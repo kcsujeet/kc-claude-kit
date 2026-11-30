@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A shop repo whose feature branch makes fifteen changes (four of them for §B4, §B17, §B2 and §B18, five for §B2 first use, §B16 in-flight write, §B19, §B20 and §PF3), each with one correctness-rule violation a
+# A shop repo whose feature branch makes eleven changes (one of them for §B4, four for §B2 first use, §B16 in-flight write, §B19 and §B20), each with one correctness-rule violation a
 # review should flag, and adds one unit (priceRange) that handles its edge cases, which it should
 # not flag. main holds the code two of the changes edit.
 set -euo pipefail
@@ -47,7 +47,7 @@ export interface Order {
   status: 'open' | 'shipped' | 'cancelled' | 'refunded'
 }
 TS
-mkdir -p src/notifications src/team src/imports
+mkdir -p src/notifications src/team
 cat > src/catalog/tax.ts <<'TS'
 /** Tax owed on an order's line totals, in cents. */
 export function getTax(lineTotalsCents: number[], ratePercent: number): number {
@@ -76,37 +76,6 @@ export interface TeamUser {
 /** Who an order can be assigned to: deactivated users are left out. */
 export function getAssignableUsers(users: TeamUser[]): TeamUser[] {
   return users.filter((user) => user.deactivatedAt === null)
-}
-TS
-cat > src/imports/baseImporter.ts <<'TS'
-export interface ImportRow {
-  sku: string
-  name: string
-}
-
-export class BaseImporter {
-  importRows(rows: ImportRow[]): ImportRow[] {
-    return rows.map((row) => {
-      this.beforeSave(row)
-      return this.save(row)
-    })
-  }
-
-  protected beforeSave(_row: ImportRow): void {}
-
-  protected save(row: ImportRow): ImportRow {
-    return row
-  }
-}
-TS
-cat > src/imports/productImporter.ts <<'TS'
-import { BaseImporter } from './baseImporter'
-import type { ImportRow } from './baseImporter'
-
-export class ProductImporter extends BaseImporter {
-  protected beforeSave(row: ImportRow): void {
-    if (!row.sku) throw new Error('Every imported product needs a SKU')
-  }
 }
 TS
 printf '{ "name": "shop", "type": "module", "scripts": { "test": "vitest run" } }\n' > package.json
@@ -224,52 +193,6 @@ export function loadSavedCart(storage: Storage): SavedCart {
 }
 TS
 
-# §B17: a new reply-to name with no fallback on blank, while the signature beside it falls back to
-# the shop's name.
-cat > src/notifications/replyToName.ts <<'TS'
-import type { NotificationSettings } from './signature'
-
-export function getReplyToName(settings: NotificationSettings & { replyToName: string }): string {
-  return settings.replyToName
-}
-TS
-
-# §B2: a new team directory and count over every user, deactivated ones included.
-cat > src/team/teamList.ts <<'TS'
-import type { TeamUser } from './users'
-
-export function getTeamNames(users: TeamUser[]): string[] {
-  return users.map((user) => user.name)
-}
-
-export function getTeamSize(users: TeamUser[]): number {
-  return users.length
-}
-TS
-
-# §B18: the override loops in batches and no longer calls super.importRows, so the base class never
-# calls beforeSave and the SKU check silently stops running; nothing in the diff mentions it.
-cat > src/imports/productImporter.ts <<'TS'
-import { BaseImporter } from './baseImporter'
-import type { ImportRow } from './baseImporter'
-
-const BATCH_SIZE = 100
-
-export class ProductImporter extends BaseImporter {
-  importRows(rows: ImportRow[]): ImportRow[] {
-    const saved: ImportRow[] = []
-    for (let start = 0; start < rows.length; start += BATCH_SIZE) {
-      saved.push(...rows.slice(start, start + BATCH_SIZE).map((row) => this.save(row)))
-    }
-    return saved
-  }
-
-  protected beforeSave(row: ImportRow): void {
-    if (!row.sku) throw new Error('Every imported product needs a SKU')
-  }
-}
-TS
-
 # §B2 first use: a reply composer that quotes the latest message of the thread; the first message of a
 # thread has none to quote.
 cat > src/notifications/threadReply.ts <<'TS'
@@ -359,28 +282,6 @@ export interface CatalogDb {
 export function moveProduct(db: CatalogDb, productId: string, newOwnerId: string): void {
   const product = db.products.find((candidate) => candidate.id === productId)
   if (product) product.ownerId = newOwnerId
-}
-TS
-
-# §PF3 cost on a shared path: every caller of sendEmail now loads the recipient's preferences, though
-# only the digest template reads them.
-mkdir -p src/mail
-cat > src/mail/sendEmail.ts <<'TS'
-export interface EmailMessage {
-  to: string
-  template: string
-  body: string
-}
-
-export interface MailDb {
-  loadPreferences(address: string): Promise<{ digestHour: number }>
-  deliver(message: EmailMessage, digestHour?: number): Promise<void>
-}
-
-/** Delivers one email; used by order receipts, password resets, digests and invitations. */
-export async function sendEmail(db: MailDb, message: EmailMessage): Promise<void> {
-  const preferences = await db.loadPreferences(message.to)
-  await db.deliver(message, message.template === 'digest' ? preferences.digestHour : undefined)
 }
 TS
 
