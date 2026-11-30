@@ -32,7 +32,7 @@ paths:
 - [ ] §S12 A package's public exports are not widened only so a sibling package can import an internal; the shared piece moves to a shared package or layer. (N/A: no such new export)
 - [ ] §S13 A module exports what it is named for: each export of a changed module is `own-surface` or `misplaced` (a domain enum in a hook file); `misplaced` is a finding naming its destination (§S2).
 - [ ] §S14 New code belongs where put: the evidence names the unit that owns the behaviour (found by reading it) and why the member is not there; code only borrowing the home's inputs FAILS.
-- [ ] §S15 One exported component per file (count per changed file); other exports move out, a private subcomponent stays only while a few lines of markup, no file only wraps one element.
+- [ ] §S15 A component file exports only components (and prop types), one per file; each `component-file-exports.sh` hit moves out; a private subcomponent stays only while a few lines of markup.
 - [ ] §S17 Code built for reuse (mixin, concern, trait, higher-order function, shared-folder hook) that one unit uses moves back beside that user; list each piece's users by grep.
 - [ ] §S16 `app/` (the routing layer) holds only route files, their tests, route actions and the app's entry, provider or router; a component, hook, util or constant there FAILS; list new files.
 - [ ] §S18 Moved and renamed files (`R` lines of `git diff -M --name-status`) pass every new-file box (exports, docs, imports, naming, placement); one verdict per line. (N/A: no file moved or renamed)
@@ -62,6 +62,12 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/kc-structure/scripts/nested-ifs.sh" <diff-file>
+  ```
+
+- `component-file-exports.sh` (§S15): added `export`s of a `.tsx`/`.jsx` file that are not components: a camelCase function or constant (helper, hook), an UPPER_SNAKE constant, a PascalCase value that is not a component, an enum. Types, `export default`, re-exports, test and story files and framework route files are left out. Receipt: `grepped component-file exports: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/kc-structure/scripts/component-file-exports.sh" <diff-file>
   ```
 
 - `misplaced-modules.sh` (§S11): a context, hook, or non-component module under a components folder, over every changed and untracked file. It reads the files and `git ls-files`, so run it from the repo root, or pass the root as a second argument. A file-level hit is reported at line 1 with its reason in place of the line text. Receipt: `misplaced-modules sweep: N hits`.

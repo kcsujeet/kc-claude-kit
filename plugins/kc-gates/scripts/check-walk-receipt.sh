@@ -39,7 +39,11 @@
 # varies along): viewport (widths in px: 1920 or more, 1024 to 1919, 600 or less), locale (two
 # codes such as de-DE, or one and rtl), print (the word print or pdf), data-size (an empty state
 # and a large one), exits (each way out of a form or dialog: a submit or confirm, a cancel or
-# close, and a failed save, walked for each set of fields that leads to a different exit).
+# close, and a failed save, walked for each set of fields that leads to a different exit), entry
+# (a value read from a selection, route or context: at least two entry contexts the screen opens from,
+# `opened from a list; opened from a deep link`), in-flight (a write or request: the view closing
+# before it ends, or a second click) and first-use (a list or a read of the latest, previous or first:
+# the first time, with no history yet).
 #
 # Consumers: a changed unit is checked from every consumer's side, not only for the values it
 # stores. A walk-item with consumers in <uses.txt> (the files, other than tests and the item itself,
@@ -196,6 +200,12 @@ get_uncovered_dimension() {
       printf '%s' "$states_text" | grep -Eq 'submit|save|confirm|apply|send|(^|[^a-z])ok([^a-z]|$)' || printf 'a submit or confirm; '
       printf '%s' "$states_text" | grep -Eq 'cancel|close|dismiss|escape|discard' || printf 'a cancel or close; '
       printf '%s' "$states_text" | grep -Eq 'fail|error|reject|offline|timeout|(^|[^0-9a-z])[45][0-9][0-9]([^0-9a-z]|$)' || printf 'a failed save' ;;
+    entry)
+      [ "$(printf '%s' "$states_text" | tr ';' '\n' | grep -Ec '(^|[^a-z])(from|via|entry|entries|deep.?link|notification|search result|bulk)([^a-z]|$)')" -ge 2 ] || printf 'two entry contexts the screen opens from (opened from a list; opened from a deep link or a search result with another selection)' ;;
+    in-flight)
+      printf '%s' "$states_text" | grep -Eq 'in.?flight|mid.?(save|action|upload|request|write)|while (saving|uploading|sending|loading)|during (the )?(save|upload|send|request|write)|(clos|unmount|navigat|leav)[a-z]* (before|during|mid|while)|second (click|tap|press|submit)|double.?(click|submit|tap)' || printf 'the view closing before the write ends, or a second click' ;;
+    first-use)
+      printf '%s' "$states_text" | grep -Eq 'first[ -](use|time|run|message|record|item|login|visit)|no (history|previous|prior)|brand new|never (used|saved)|fresh|new (account|user|shop)|zero history' || printf 'the first use, with no history yet' ;;
     data-size)
       printf '%s' "$states_text" | grep -Eq 'empty|zero|no rows|no items' || printf 'an empty state; '
       printf '%s' "$states_text" | grep -Eq 'many|long|large|overflow|truncat|paginat|[0-9]{2,} (rows|items|results|records)' || printf 'a large state' ;;

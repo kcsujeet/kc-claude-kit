@@ -13,6 +13,8 @@
 #       third field of a final.txt `fixed` line (fixed<TAB>finding<TAB>file, one line per file); the
 #       record then says settled_from=<round 3's TREE>. No further review round runs. The record says clean=yes only when
 #       nothing is open and the last round found nothing (or final.txt settles what round 3 found).
+#       The record also says review_mode=parallel|sequential, the last round's meta.env REVIEW_MODE
+#       (parallel when it has none; any other value is refused): both modes leave the same blocks.
 #   self-correct-record.sh check <tree> [--clean]
 #       Prints the record and exits 0 when one exists for that tree (with --clean, a clean one);
 #       exits 1 otherwise.
@@ -40,7 +42,7 @@ count_round_findings() {
 }
 
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file
+  local rounds="" open="" pass_dir="" size="" tree="" review_mode round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -70,6 +72,12 @@ write_record() {
   if { [ "$rounds" -gt 1 ] || [ "$open" -gt 0 ]; } && [ ! -f "$pass_dir/fixes.txt" ]; then
     problems+=("no fixes.txt: a line per finding (fixed, mechanical or open) is the record of what the rounds fixed")
   fi
+  review_mode=$(sed -n 's/^REVIEW_MODE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
+  [ -n "$review_mode" ] || review_mode=parallel
+  case "$review_mode" in
+    parallel | sequential) ;;
+    *) problems+=("round-$rounds/meta.env: REVIEW_MODE=$review_mode is neither parallel nor sequential (review-mode.sh prints the mode)") ;;
+  esac
   meta_tree=$(sed -n 's/^TREE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
   if [ -n "$meta_tree" ] && [ "$meta_tree" != "$tree" ]; then
     if [ "$rounds" -eq "$MAX_ROUNDS" ] && [ -f "$pass_dir/final.txt" ]; then
@@ -97,6 +105,7 @@ write_record() {
   mkdir -p "$records_dir"
   {
     printf 'tree=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\n' "$tree" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "$open" "$clean" "$pass_dir"
+    printf 'review_mode=%s\n' "$review_mode"
     [ -z "$size" ] || printf 'size=%s\n' "$size"
     [ -z "$settled_from" ] || printf 'settled_from=%s\n' "$settled_from"
   } > "$records_dir/$tree"

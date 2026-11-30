@@ -60,6 +60,24 @@ expect_eq "content that changed after the last round is refused" no "$written"
 expect_contains "it says the delta needs a round" "review the delta" "$output"
 git -C "$repo" checkout -q a.txt
 
+# The review mode: a sequential pass leaves the same blocks and is recorded with its mode.
+make_pass parallel-default 1 0
+write_record --rounds 1 --open 0 --pass "$pass" > /dev/null
+expect_contains "a pass that names no mode is recorded as parallel" "review_mode=parallel" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$tree")"
+rm -f "$KC_SELF_CORRECT_DIR/$tree"
+make_pass sequential 1 0
+printf 'REVIEW_MODE=sequential\n' >> "$pass/round-1/meta.env"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "a sequential pass is recorded" yes "$written"
+expect_contains "the record notes the mode" "review_mode=sequential" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$tree")"
+rm -f "$KC_SELF_CORRECT_DIR/$tree"
+make_pass odd-mode 1 0
+printf 'REVIEW_MODE=fast\n' >> "$pass/round-1/meta.env"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "a mode that is neither is refused" no "$written"
+expect_contains "it names the value" "REVIEW_MODE=fast is neither parallel nor sequential" "$output"
+rm -f "$KC_SELF_CORRECT_DIR/$tree"
+
 make_pass findings 1 1
 output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
 expect_eq "a last round with findings and nothing open is recorded" yes "$written"

@@ -28,7 +28,7 @@ paths:
 - [ ] §C9 No inline anonymous structural type in a variable declaration (name it at module scope). (N/A: no inline structural type in diff)
 - [ ] §C10 Multi-fallback `||`/`??` chains with 3+ operands extracted to a named helper. (N/A: no such chain in diff)
 - [ ] §C11 Unhappy-path complexity not tangled into the happy path. (N/A: no error branch with 3+ inline statements)
-- [ ] §C12 No thin-wrapper helper whose name restates a one-line body, even with a second caller (`simplicity` §P11). (N/A: no new single-purpose helper)
+- [ ] §C12 No thin-wrapper helper: a body of one comparison, property read or pass-through call FAILS at any caller count; every `thin-wrappers.sh` hit is a finding (`simplicity` §P11). (N/A: sweep 0 hits)
 - [ ] §C13 An expression with 2+ non-trivial sub-expressions, a 3+ link call chain or 3+ deep nesting extracts named locals first; one verdict per `dense-expressions.sh` hit. (N/A: sweep 0 hits)
 - [ ] §C14 No circular imports introduced (soft). A cycle through a module that does work at definition time is correctness §B6, which fails. (N/A: no cross-module import change)
 - [ ] §C15 No nested, long, multi-line or non-trivial-branch ternary, in any position (value, argument, JSX); one verdict per `ternaries.sh` hit, fixes within §C15's remedy limits. (N/A: sweep 0 hits)
@@ -84,6 +84,12 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/kc-clarity/scripts/dense-expressions.sh" <diff-file>
+  ```
+
+- `thin-wrappers.sh` (§C12): added functions (const arrow, `function`, Ruby `def`) whose whole body is one comparison, one property read or one call passing its own arguments straight through, and a new file whose only content is one. A function that adds a rule (two or more operations, a literal in a calculation, a format) is not listed. Test files are skipped. Receipt: `grepped thin wrappers: N hits`; every hit is a finding, whatever the caller count.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/kc-clarity/scripts/thin-wrappers.sh" <diff-file>
   ```
 
 - `numeric-literals.sh` (§C16): added code lines holding a bare number other than 0 or 1, skipping comments, a declaration that names its number, and an exact expected value in an assertion. Test files are included, since a delay or a date offset in a test is as magic as one in code. Receipt: `grepped numeric literals: N hits`.

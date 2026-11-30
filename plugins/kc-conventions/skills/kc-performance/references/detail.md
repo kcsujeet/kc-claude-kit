@@ -25,3 +25,13 @@ ImportOrderJob.perform_later(order_contract.call(order_params).to_h)
 ### §PF2
 
 - **Checklist wording (moved from SKILL.md):** Filter, sort, aggregate and paginate in the data layer: no rows loaded into application code to filter them there; a list endpoint has a default page size and a hard maximum; no `select *`. (N/A: no query or list endpoint)
+
+### §PF3. Work added to a shared path is paid by every caller
+
+- A function, service, endpoint or query that many callers share costs each of them whatever the new code does. A lookup, a preload, an extra check or a new parameter's default branch added in the shared body runs for the callers that never pass the new parameter too: a request that now also reads the user's settings whether or not the caller needs them, a list that joins a table only one screen displays, a startup step that fetches every account's metadata for one account's feature.
+
+- Examples: an email-sending helper that now loads the recipient's preferences row for every message, though only one template reads it; a report query that left-joins attachments for all reports, while one export uses them; a render helper that measures text on every call so one caller can truncate.
+
+- **How to check.** For each parameter, lookup or step added to a shared path, list the callers (a grep) and say what the unchanged ones now pay (queries, bytes, time). Work only some callers need is opt-in: behind the parameter, loaded lazily, or done by the caller that wants it.
+
+- **Checklist wording (moved from SKILL.md):** No N+1 (one query per request path, joined or batched, not one per row), and no cost added to callers that never use it: for each parameter, lookup or step added to a shared service, function or query, the evidence lists its callers and what the unchanged ones now pay, and work only some callers need runs only for those that ask. (N/A: no per-row read and no shared path changed)

@@ -27,7 +27,7 @@ paths:
 - [ ] §P8 Where the PR or review says a new member mirrors an existing sibling, the two signatures sit side by side in the evidence; an unjustified difference is a finding.
 - [ ] §P9 No refactor leftovers: no duplicated markup or block, unused import, prop or param never read, or commented-out code. (N/A: none in the diff)
 - [ ] §P10 A prop or option added to a shared component or helper for one caller's case is questioned: could the caller own it or compose the shared piece? (N/A: no shared signature changed)
-- [ ] §P11 A new helper carries knowledge its callers should not hold (API call, format, rule, several steps) or is widely used; a wrapper around one plain expression FAILS, as does proposing one.
+- [ ] §P11 A new helper carries knowledge its callers should not hold (API call, format, rule, several steps); a wrapper around one plain expression FAILS at any caller count, as does proposing one.
 - [ ] §P12 Defaults carry the everyday case: no new variant per scenario of a component, hook, util or fixture when the base unit could take a default and the differing caller passes an override.
 - [ ] §P13 Every new or reshaped unit names ~10 similar pieces read and matches their shape, name, place and wording; each difference is a finding unless explained; none exists means a `question`.
 - [ ] §P14 Every new branch, fallback or exception for a data state (blank, missing, legacy) cites the writer or query showing it can still occur; a state defaults or a backfill rule out FAILS.

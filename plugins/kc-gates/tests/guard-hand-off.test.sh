@@ -330,6 +330,51 @@ printf '%b' '- [PASS] The shop total is documented in the README for readers.\n'
 check allow "allowed: a small code branch with every checklist box PASS, no pass receipt" \
   "git push -u origin small-tool" "$small_checklist_repo"
 
+# A redirection on the push command is the shell's: `2>&1` is neither the remote nor a branch.
+check allow "§H12 allowed: push to a branch the remote has, with 2>&1 piped to tail" \
+  "git push origin HEAD:existing 2>&1 | tail -5" "$work_dir/draft-repo"
+check allow "allowed: bare push of a branch the remote has, with 2>&1 (the remote is not 2>&1)" \
+  "git push -u origin existing 2>&1 | tail" "$work_dir/draft-repo"
+check deny  "blocked: first push of a new branch, with 2>&1 piped to tail" \
+  "git push -u origin feature-new 2>&1 | tail -5" "$work_dir/draft-repo"
+check deny  "blocked: first push of a new branch, output sent to a file" \
+  "git push origin feature-new > push.log 2>&1" "$work_dir/draft-repo"
+check allow "allowed: push to a branch the remote has, stdout and stderr to a file" \
+  "git push origin HEAD:existing &> push.log" "$work_dir/draft-repo"
+redirect_reason=$(build_payload 'git push -u origin feature-new 2>&1 | tail -5' "$work_dir/draft-repo" | bash "$scripts/guard-hand-off.sh" 2>/dev/null)
+expect_contains "the block names the branch, not the redirection" "first push of branch 'feature-new'" "$redirect_reason"
+expect_not_contains "and does not read 2>&1 as a branch" "branch '2>&1'" "$redirect_reason"
+
+# A standing skip is given once for a branch (KC_READY_SKIP=branch, only after the user said to skip the
+# pass for that branch's PRs) and honoured on its later pushes and hand-offs; other branches and other
+# repositories are not skipped.
+make_repo "$work_dir/skip-repo" skip
+git -C "$work_dir/skip-repo" checkout -q -b feature-skip
+git -C "$work_dir/skip-repo" remote add origin "$work_dir/remote.git"
+make_repo "$work_dir/other-repo" other
+git -C "$work_dir/other-repo" checkout -q -b feature-skip
+git -C "$work_dir/other-repo" remote add origin "$work_dir/remote.git"
+check deny  "§H12 blocked: before any skip, the first push of feature-skip" \
+  "git push -u origin feature-skip" "$work_dir/skip-repo"
+check allow "allowed: the standing skip is given on the first push" \
+  "KC_READY_SKIP=branch git push -u origin feature-skip" "$work_dir/skip-repo"
+check allow "allowed: a later push of the same branch needs no token" \
+  "git push -u origin feature-skip" "$work_dir/skip-repo"
+check allow "allowed: a later push with a redirection, no token" \
+  "git push origin feature-skip 2>&1 | tail" "$work_dir/skip-repo"
+check allow "allowed: opening the PR of the skipped branch needs no token" \
+  "gh pr create --fill" "$work_dir/skip-repo"
+check deny  "blocked: another branch of the same repository is not skipped" \
+  "git push origin HEAD:feature-other" "$work_dir/skip-repo"
+check deny  "blocked: the same branch name in another repository is not skipped" \
+  "git push -u origin feature-skip" "$work_dir/other-repo"
+check deny  "blocked: a hand-off of a PR whose branch has no skip" \
+  "gh pr ready 13"
+check allow "allowed: the standing skip is given on a hand-off of a PR (branch from gh)" \
+  "KC_READY_SKIP=branch gh pr ready 13"
+check allow "allowed: a later hand-off of that PR needs no token" \
+  "gh pr ready 13"
+
 # Content, not a commit (kc-self-correct's tree-keyed record): the block names what is missing, and a
 # receipt kept for a tree answers for another commit of the same content.
 export KC_SELF_CORRECT_DIR="$work_dir/self-correct"
@@ -357,5 +402,6 @@ git -C "$tree_repo" add new.txt
 git -C "$tree_repo" -c user.name=t -c user.email=t@example.test commit -q -m "changed content"
 check deny  "blocked: changed content has neither a receipt nor a kept one" \
   "gh pr create --fill" "$tree_repo"
+
 
 finish

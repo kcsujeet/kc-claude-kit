@@ -187,7 +187,7 @@ getItemClassName?: (item: Item) => string | undefined // new: optional return, f
 
 ### §P11. A helper earns its place by the knowledge it carries
 
-- A new util, hook or small component is worth its indirection when it holds something its callers should not have to know, whatever its length: an API call, a data format or conversion, a domain rule, several steps in a fixed order. Wide use earns it too. Code whose meaning is plain on sight stays inline even with two callers:
+- A new util, hook or small component is worth its indirection when it holds something its callers should not have to know, whatever its length: an API call, a data format or conversion, a domain rule, several steps in a fixed order. Wide use does not: code whose meaning is plain on sight stays inline at two callers or twenty:
 
 ```ts
 // Not a finding at two call sites: the line says what it does
@@ -211,7 +211,7 @@ selectedIds.includes(Number(widget.id))
 
 - A finding that proposes a helper for a plain expression is itself a miss, under any gate. The naming skill's §N3 applies the same test to repeated predicates, and clarity §C12 to helpers that only restate their body.
 
-- **Checklist wording (moved from SKILL.md):** A helper earns its place: every new or proposed helper (util, hook, small component) carries knowledge its callers should not hold (an API call, a data format or conversion, a domain rule, several steps) or is used in many places. A helper around one plain expression FAILS even with two callers, and so does a finding that proposes one. So does a helper whose body is one call to an existing function or built-in on a field of its argument (`toWidgetId = (widget) => toNumber(widget.id)`): the called function already holds the knowledge, and a comment calling it a conversion doesn't change that. The evidence shows how the repo writes the same expression elsewhere. (N/A: no helper added or proposed)
+- **Checklist wording (moved from SKILL.md):** A helper earns its place: every new or proposed helper (util, hook, small component) carries knowledge its callers should not hold (an API call, a data format or conversion, a domain rule, several steps). A helper around one plain expression FAILS at any caller count (clarity §C12's `thin-wrappers.sh` lists them), and so does a finding that proposes one. So does a helper whose body is one call to an existing function or built-in on a field of its argument (`toWidgetId = (widget) => toNumber(widget.id)`): the called function already holds the knowledge, and a comment calling it a conversion doesn't change that. The evidence shows how the repo writes the same expression elsewhere. (N/A: no helper added or proposed)
 
 ### §P12. Defaults carry the everyday case
 

@@ -25,7 +25,9 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 
 1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-gates.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `GATES=`, a reason per gate, and `WALK=`. On a later round of `kc-self-correct` add `--later-round`.
 2. When `WALK=required`, this review is also the QA: walk each `walk-item` on its surface with `kc-verify:kc-ui`, `kc-verify:kc-ux` and the project's QA rules, every state, every audience, and save `walk-receipt.tsv`. Keep one "after" screenshot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-gates output> <walk-receipt.tsv>` must pass before any verdict.
-3. Phase 1: one Agent call per listed gate, all in one message. Give each `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES` and the repo root; add `uses.txt` for correctness.
+3. Mode: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-mode.sh" [--mode <mode>]` prints `parallel` (default) or `sequential` (`KC_REVIEW_MODE`; `--mode` wins for this run). Append `REVIEW_MODE=<mode>` to each round's `meta.env`. Only this step differs between the modes; every step after it, and every script, is the same.
+4. Parallel, phase 1: one Agent call per listed gate, all in one message. Give each `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES` and the repo root; add `uses.txt` for correctness.
+5. Sequential: no agent. For each listed gate in turn, load its topic skill (`kc-conventions:kc-<topic>`; project-conventions: read `${CLAUDE_PLUGIN_ROOT}/agents/project-conventions-gate.md`) and write that gate's block, in the same shape, to `verdicts/<gate>.txt` yourself.
 
 | Gate | Agent (`subagent_type`) | Dispatch note |
 |------|-------------------------|---------------|
@@ -42,11 +44,11 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 | security | `kc-gates:security-gate` | a handler, route, middleware, auth or token file changed, or an added line reads request input |
 | project-conventions | `kc-gates:project-conventions-gate` | the repo has `.claude/review-conventions.md` |
 
-4. Save each returned block verbatim to `verdicts/<gate>.txt`. A block with no per-box evidence goes back to the same agent.
-5. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-blocks.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-receipts.sh" <round-dir>`. Fix every line they print.
-6. Phase 2, round 1: dispatch `kc-gates:verification-gate` with both scripts' output, `select-gates.sh`'s output, every phase-1 block verbatim, your `SCOPE:` block and your classification of carried-over findings.
-7. Phase 2, later round: `verify-gate-blocks.sh`'s block is the verification record; no agent.
-8. A gate agent type that does not exist: dispatch `general-purpose` told to invoke `kc-conventions:kc-<topic>` first and follow the same contract; report the fallback. A topic skill that cannot load makes the gate FAIL.
+6. Parallel: save each returned block verbatim to `verdicts/<gate>.txt`; a block with no per-box evidence goes back to the same agent. Both modes then:
+7. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-blocks.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-receipts.sh" <round-dir>`. Fix every line they print.
+8. Parallel, phase 2, round 1: dispatch `kc-gates:verification-gate` with both scripts' output, `select-gates.sh`'s output, every phase-1 block verbatim, your `SCOPE:` block and your classification of carried-over findings.
+9. Sequential, or a later round: `verify-gate-blocks.sh`'s block is the verification record; no agent.
+10. A gate agent type that does not exist: dispatch `general-purpose` told to invoke `kc-conventions:kc-<topic>` first and follow the same contract; report the fallback. A topic skill that cannot load makes the gate FAIL.
 
 - Every gate returns `GATE:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` each) and `FINDINGS:`. Optional inputs for a caller that fixes (`FIX:` lines, `EDIT` blocks, mutation output): "### Step 3: the gate-agent contract" in detail.md.
 
@@ -118,8 +120,9 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 - [ ] §G5 The approach was questioned first: goal in one line, one other way compared; a materially simpler one leads the report. (N/A: never)
 - [ ] §G6 Under the title, `**Does it work / what can it break**` has before and after numbers (or `not measured: <why>`) and the `Uses:` line. Held by `check-review-report.sh`. (N/A: never)
 - [ ] §G7 Every `path:line` finding in `verdicts/*.txt` is in the report or on a `Dropped:` line. Held by `check-report-findings.sh`. (N/A: never)
-- [ ] §G8 QA walked once, here: every state and audience (signed out for a `public or guest path`) via kc-ui and kc-ux; one "after" screenshot per flow. Held by `check-walk-receipt.sh`. (N/A: `WALK=not-required`)
+- [ ] §G8 QA walked once, here: every state, audience, entry context, mid-write close and first use the diff touches (kc-ui, kc-ux); one "after" shot per flow. Held by `check-walk-receipt.sh`. (N/A: `WALK=not-required`)
 - [ ] §G9 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
+- [ ] §G11 The gate blocks came from the mode `review-mode.sh` printed: parallel one agent per gate, sequential the session grading each from its topic skill, no rule copied. Held by `review-mode.sh`. (N/A: never)
 - [ ] §G10 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)
 
 - Full wording of each box, and the hard rules, output examples and iteration notes: `references/detail.md`.

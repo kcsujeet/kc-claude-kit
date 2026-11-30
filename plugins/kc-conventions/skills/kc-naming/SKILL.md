@@ -18,7 +18,7 @@ paths:
 - [ ] Tick every box for each construct you add or change. Report each: PASS, FAIL (file:line) or N/A (why).
 
 - [ ] §N1 Names state the role, not the type (no `data`/`result`/`value`/`temp`/`item`/`obj` for behaviour-bearing values); function names describe the effect, not the trigger.
-- [ ] §N2 Each non-obvious operand of a `&&`/`||` chain with 2+ of them, and each parenthesized part, gets its own named boolean; naming the whole chain fails; `and-or-chains.sh` swept.
+- [ ] §N2 Each non-obvious operand of a `&&`/`||` chain with 2+ of them, each parenthesized part, and each field-to-constant comparison in a ternary test or call argument, gets a named boolean; `and-or-chains.sh` swept.
 - [ ] §N3 A domain check combining fields or hiding a rule, repeated 3+ times in the repo, is a named `isX` owned by the hook or util that holds the data; list each with its repo-wide count.
 - [ ] §N4 Each new or touched name reads true as a sentence: no subject elision, first-caller naming of a shared helper (`plainTextToHtml`, not `noteToHtml`), stale, hiding or dropped-qualifier names.
 - [ ] §N5 Names read unambiguously at the use site: no bare generic verb/noun (`check`, `run`, `handle`) and no `isOn`/`isOpen`-style boolean on a bare state word; `bare-word-declarations.sh` swept.
@@ -44,7 +44,7 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
   ```
 
-- `and-or-chains.sh` (§N2): added lines holding `&&` or `||`. Receipt: `grepped &&/||: N hits`.
+- `and-or-chains.sh` (§N2): added lines holding `&&` or `||`, or a field compared with a constant as a ternary's test or as a call argument (`tab !== 'home'` passed on). Receipt: `grepped &&/||: N hits`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/kc-naming/scripts/and-or-chains.sh" <diff-file>

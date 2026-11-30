@@ -40,6 +40,26 @@ check "§R12 box names pass-through-hooks.sh" box_names_sweep '§R12' 'pass-thro
 check "§P1 box names near-copies.sh" box_names_sweep '§P1' 'near-copies\.sh' kc-simplicity
 check "§N14 box names near-synonym-names.sh" box_names_sweep '§N14' 'near-synonym-names\.sh' kc-naming
 
+check "§C12 box names thin-wrappers.sh" box_names_sweep '§C12' 'thin-wrappers\.sh' kc-clarity
+check "§C12 box fails a wrapper at any caller count" box_names_sweep '§C12' 'any caller count' kc-clarity
+check "§P11 box no longer lets a caller count rescue a wrapper" box_names_sweep '§P11' 'any caller count' kc-simplicity
+check "§N2 box covers a constant comparison in a ternary test or call argument" box_names_sweep '§N2' 'ternary test or call argument' kc-naming
+
+output=$(run_sweep kc-clarity thin-wrappers)
+check "§C12 flags a one-comparison arrow function" grep -q 'orders.ts:1: .*isPaid.*one comparison' <<< "$output"
+check "§C12 flags a one-property-read function declared as a Ruby def" grep -q 'cart.rb:5: .*owner_name.*one property read' <<< "$output"
+check "§C12 flags a block body that only passes its arguments on" grep -q 'orders.ts:3: .*loadOrder.*passing its arguments' <<< "$output"
+check "§C12 flags a new file holding only a thin function" grep -q 'is-active.ts:2: .*the file holds only this function' <<< "$output"
+check "§C12 passes a function that adds a rule (calculation, literal, format, default)" lacks 'orderTotal\|formatPrice\|defaultQty\|loadAll\|total_with_tax\|gift_label' "$output"
+check "§C12 skips test files" lacks 'orders.test.ts' "$output"
+
+check "§S15 box names component-file-exports.sh" box_names_sweep '§S15' 'component-file-exports\.sh' kc-structure
+output=$(run_sweep kc-structure component-file-exports)
+for exported_name in formatPrice useWidgetSort PAGE_SIZE sortLabels Direction Mode; do
+  check "§S15 flags the exported $exported_name in a component file" grep -q "$exported_name" <<< "$output"
+done
+check "§S15 passes components, prop types, a framework route file, tests and non-component files" lacks 'WidgetTable\|WidgetRow\|revalidate\|buildWidget\|sortWidgets' "$output"
+
 output=$(run_sweep kc-react pass-through-hooks)
 check "§R12 flags a hook whose results only reach a child's props, through a derived value too" grep -q 'OrderPanel.tsx:2: .*useOrderReceipt' <<< "$output"
 check "§R12 flags a hook left in place when the diff turns its own use into a prop" grep -q 'RefundPanel.tsx:2: .*useRefund' <<< "$output"

@@ -48,7 +48,7 @@ A green test suite says nothing about whether a screen looks right: tests assert
 
 ### Step 4 — vary the environment
 
-1. Walk narrow (390 or less), laptop (1280) and wide (1920 or more); narrow first. Walk every dimension the change varies along: viewport, data size, locale (two, one right-to-left), print or PDF, and for a form, dialog or drawer every way out (submit, cancel then submit again, a failed save).
+1. Walk narrow (390 or less), laptop (1280) and wide (1920 or more); narrow first. Walk every dimension the change varies along: viewport, data size, locale (two, one right-to-left), print or PDF, and for a form, dialog or drawer every way out (submit, cancel then submit again, a failed save), every context the screen opens from (a list, a link, a search result, each leaving a different selection), the view closing or a second click while a write is in flight, and the first use with no history.
 2. List those on the walk receipt's `states:` field (widths in px); `check-walk-receipt.sh` fails a change whose states leave one uncovered.
 3. Check dark and light when the project has both, and the largest font scale.
 

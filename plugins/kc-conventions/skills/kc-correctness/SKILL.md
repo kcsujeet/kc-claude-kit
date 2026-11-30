@@ -18,7 +18,7 @@ paths:
 - [ ] Tick every box for each construct you add or change. Report each: PASS, FAIL (file:line) or N/A (why).
 
 - [ ] §B1 Logic is right: no off-by-one, wrong operator, inverted condition, stale closure or state, or wrong dependency array.
-- [ ] §B2 Every added path handles empty, null, zero and boundary values and each record lifecycle state (archived, deleted, expired), content-shape edge cases, and the configured timezone (see §B2).
+- [ ] §B2 Every added path handles empty, null, zero and boundary values, the first-time path (no history yet), each record lifecycle state, content-shape edge cases and the configured timezone (see §B2).
 - [ ] §B3 Values crossing a boundary match their declared type at runtime; a new caller of an existing unit is checked against its other callers' defaults and normalization (see §B3).
 - [ ] §B4 The diff does not reintroduce a fixed bug (changelog, dev logs, `git log -S <symbol>` checked), and a merge, rebase or squash keeps every side's changes (see §B4).
 - [ ] §B5 Every submitted field is traced from input through transform and payload to the receiver's handling, for each state (set, changed, cleared, untouched, invalid); no trace FAILS.
@@ -32,9 +32,11 @@ paths:
 - [ ] §B13 After a one-to-one becomes one-to-many, every accessor that picks "the" one (`first`, lowest id, `default_*`) and every fallback to it is listed with its readers.
 - [ ] §B14 A guard that refuses a delete counts only related records the delete would harm; each state of the related record gets a verdict (blocks, goes with it). (N/A: no delete guard)
 - [ ] §B15 A change moves only the states it is for: every state reaching a changed condition, fallback, default or validation is listed with its result before and after (see §B15).
-- [ ] §B16 Every stored value (cookie, cache, URL parameter, file, row, flag) is handled in each state it can be read in: a table of states and events with `file:line` or "unhandled" (see §B16).
+- [ ] §B16 Every stored value (cookie, cache, URL parameter, file, row, flag) and every write still in flight is handled in each state it can be read in: a table with `file:line` or "unhandled" (see §B16).
 - [ ] §B17 A sibling or parallel path has the original's rules and guards, or a recorded decision per rule (same, differs on purpose, missing); a difference noted only in help text FAILS.
 - [ ] §B18 A reliance on another unit's internal behaviour (`super`, a yielded block, a callback, a template method) names its seam or pinning test; none FAILS (see §B18). (N/A: no such reliance)
+- [ ] §B19 A value an action uses comes from the record being acted on, not from ambient context (selected workspace, account, tab, route); every context the screen opens from is walked. (N/A: no value from context)
+- [ ] §B20 When records move or are reassigned to a new owner, every other row pointing at them (logs, activities, attachments, children) is listed and moved, kept on purpose or refused. (N/A: no record moved)
 
 - **Point, do not double-report.** A removed export or a changed shared prop shape is structure §S10. A cast asserting a type the value does not have, as syntax, is clarity §C17. Duplicated markup, dead imports, or props threaded through and never read after a refactor are simplicity §P9. A locale formatter with no explicit time zone is datetime §D7. When a bug and one of those boxes describe the same line, report it once, under the closer fit, and name the other box in the evidence.
 

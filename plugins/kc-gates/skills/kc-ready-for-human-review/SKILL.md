@@ -36,7 +36,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> --rounds 
 3. Open the PR from the body file (`--title` its first line, `--body-file` the rest); check `gh pr view --json headRefOid` is the commit. A stuck PR head: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=<base>`. Retry a server-side push error once.
 4. Never write a block yourself to get past the receipt; run what is missing.
 5. Content changed since the receipt (a fix, a reviewer's change): `kc-self-correct` on the delta, then `ready-receipt.sh write <new-sha> --rounds <k>`. `--after <receipt-sha>` only keeps the PR in review. Answer every PR comment, bot reviewers included.
-6. The person says skip: prefix the command with `KC_READY_SKIP=1`. Never on your own.
+6. The person says skip: prefix the command with `KC_READY_SKIP=1`. When they say to skip it for all of a branch's PRs, `KC_READY_SKIP=branch` once: `branch-skip.sh` records it and the branch's later pushes and hand-offs pass with no token. Never on your own.
 7. A guard still needs the person's words: `approvals-needed.sh` lists them; ask in one message.
 
 ## After the reviewer comments
@@ -67,5 +67,6 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> --rounds 
 - [ ] §H11 A `kc-self-correct` record matches the content being handed over (its tree hash), and the receipt names that tree. Held by `ready-receipt.sh`, `guard-hand-off.sh`. (N/A: a small change needing no receipt)
 - [ ] §H5 Changes since the receipt went through `kc-self-correct` on the delta; a reviewer's change was checked like your own; every PR comment has a reply (`ready-receipt.sh`). (N/A: nothing changed since the receipt)
 - [ ] §H7 Every hand-off box has a verdict (`--verdicts`); no hand-off action ran while one was FAIL or unrecorded. Held by `guard-hand-off.sh`, `guard-tracker-transition.sh`. (N/A: no hand-off checklist)
+- [ ] §H12 A user's skip is recorded once per branch (`KC_READY_SKIP=branch`) and honoured on later pushes; a push's redirections (`2>&1`) are not read as a remote or branch. Held by `guard-hand-off.sh`. (N/A: no skip)
 - [ ] §H10 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
 - [ ] §H9 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)

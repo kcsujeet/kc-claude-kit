@@ -343,7 +343,7 @@ get_review_base_commit() {
 # The round needs every gate its diff lists, verification and a SCOPE: block. The project-conventions gate is needed only when the repo had
 # .claude/review-conventions.md at the review's head.
 check_review() {
-  local review=$1 with_scope=${2:-scope} dir=$pass_dir/$1 summary gate_report gates gate required head base_commit select_args=() verification_file is_worktree=false
+  local review=$1 with_scope=${2:-scope} dir=$pass_dir/$1 review_mode summary gate_report gates gate required head base_commit select_args=() verification_file is_worktree=false
   review_usable=false
   if [ ! -d "$dir" ]; then
     record_problem "$review: no $review/ folder in the pass folder"
@@ -375,6 +375,11 @@ check_review() {
     git -C "$repo_root" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base_commit...$head" > "$regenerated_dir/$review.diff"
     git -C "$repo_root" diff --no-ext-diff --name-only "$base_commit...$head" > "$regenerated_dir/$review.files"
   fi
+  review_mode=$(get_review_meta "$review" REVIEW_MODE)
+  case "${review_mode:-parallel}" in
+    parallel | sequential) ;;
+    *) record_problem "$review: meta.env REVIEW_MODE=$review_mode is neither parallel nor sequential (review-mode.sh prints the mode)"; return ;;
+  esac
   review_usable=true
   summary=$(print_verdicts "$review" | summarize_blocks)
   # A later round reviews only the fixes, so its always-run gates follow what the delta touches.
@@ -703,6 +708,7 @@ write_pass_receipt() {
   fi
   {
     printf 'sha=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\ntree=%s\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "$open" "$clean" "$pass_dir" "$sha_tree"
+    printf 'review_mode=%s\n' "$(get_review_meta "round-$rounds" REVIEW_MODE || true)" | sed 's/=$/=parallel/'
     [ -z "$size" ] || printf 'size=%s\n' "$size"
     ! $is_settled_after_last_round || printf 'settled=final.txt\n'
     [ -z "$widened" ] || printf 'scope_approved=%s\n' "$scope_approved"
