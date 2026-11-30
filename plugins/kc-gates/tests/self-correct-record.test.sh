@@ -97,6 +97,26 @@ expect_contains "it names the round" "round-1: no verdict blocks" "$output"
 output=$(write_record --rounds 1 --open x --pass "$pass") && written=yes || written=no
 expect_eq "--open must be a count" no "$written"
 expect_eq "check with no record for a tree" no "$(record_status check "$(printf 'a%.0s' {1..40})")"
+# After round 3 (the last review round) the fixes that settle its findings are recorded without another
+# round, when final.txt names every file they changed (§SC6).
+tree3=$tree
+make_pass settle 3 1
+printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
+printf 'fixed\tb.txt:1 a finding\tb.txt\n' > "$pass/final.txt"
+printf 'edited\n' >> "$repo/b.txt"
+settle_tree=$(cd "$repo" && bash "$scripts/tree-hash.sh")
+output=$(write_record --rounds 3 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC6 a post-round-3 edit to a file a final.txt fixed line names is recorded" yes "$written"
+expect_contains "the record says it was settled after round 3" "settled_from=$tree3" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$settle_tree")"
+printf 'edited\n' >> "$repo/a.txt"
+output=$(write_record --rounds 3 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "an edit to a file no final.txt line names is refused" no "$written"
+expect_contains "it names the file" "a.txt changed after round 3" "$output"
+rm "$pass/final.txt"
+output=$(write_record --rounds 3 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "with no final.txt the changed content is refused" no "$written"
+expect_contains "as before: it asks for a delta round" "review the delta" "$output"
+git -C "$repo" checkout -q a.txt
 expect_eq "check needs a tree hash" no "$(record_status check not-a-hash)"
 expect_contains "help prints the usage" "self-correct-record.sh write" "$(bash "$scripts/self-correct-record.sh" help)"
 
