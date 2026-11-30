@@ -8,7 +8,10 @@
 #       Records that the pass folder's rounds reviewed the content (default: the working tree as it
 #       is now). Refused unless every round has verdict blocks, rounds after the first have fixes.txt,
 #       and the last round's meta.env TREE (when it has one) is this content: content that changed
-#       after the last round needs another round on the delta. The record says clean=yes only when
+#       after the last round needs another round on the delta, except after round 3 (the last
+#       review round): with final.txt present, every file changed since round 3's TREE must be the
+#       third field of a final.txt `fixed` line (fixed<TAB>finding<TAB>file, one line per file); the
+#       record then says settled_from=<round 3's TREE>. No further review round runs. The record says clean=yes only when
 #       nothing is open and the last round found nothing (or final.txt settles what round 3 found).
 #   self-correct-record.sh check <tree> [--clean]
 #       Prints the record and exits 0 when one exists for that tree (with --clean, a clean one);
@@ -37,7 +40,7 @@ count_round_findings() {
 }
 
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" round dir problems=() findings broken clean=no meta_tree
+  local rounds="" open="" pass_dir="" size="" tree="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -69,7 +72,16 @@ write_record() {
   fi
   meta_tree=$(sed -n 's/^TREE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
   if [ -n "$meta_tree" ] && [ "$meta_tree" != "$tree" ]; then
-    problems+=("the content changed after round $rounds reviewed it (its TREE is $meta_tree, the content is $tree): review the delta as another round, within the $MAX_ROUNDS-round limit")
+    if [ "$rounds" -eq "$MAX_ROUNDS" ] && [ -f "$pass_dir/final.txt" ]; then
+      settled_from=$meta_tree
+      listed=$(awk -F '\t' '$1 == "fixed" && $3 != "" { print $3 }' "$pass_dir/final.txt")
+      while IFS= read -r changed_file; do
+        [ -n "$changed_file" ] || continue
+        printf '%s\n' "$listed" | grep -qxF -- "$changed_file" || problems+=("$changed_file changed after round $rounds but no final.txt fixed line names it (fixed<TAB>finding<TAB>$changed_file): round $rounds is the last review round, so every edit since must settle a finding listed there")
+      done < <(git -c core.quotePath=false diff --name-only "$meta_tree" "$tree")
+    else
+    problems+=("the content changed after round $rounds reviewed it (its TREE is $meta_tree, the content is $tree): review the delta as another round, within the $MAX_ROUNDS-round limit; after round $MAX_ROUNDS, settle the findings in final.txt instead")
+    fi
   fi
   if [ "${#problems[@]}" -gt 0 ]; then
     echo "self-correct-record: refused; the pass folder does not show the rounds ran:" >&2
@@ -86,6 +98,7 @@ write_record() {
   {
     printf 'tree=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\n' "$tree" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "$open" "$clean" "$pass_dir"
     [ -z "$size" ] || printf 'size=%s\n' "$size"
+    [ -z "$settled_from" ] || printf 'settled_from=%s\n' "$settled_from"
   } > "$records_dir/$tree"
   echo "self-correct record written: $records_dir/$tree (clean=$clean)"
 }

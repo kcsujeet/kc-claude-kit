@@ -35,11 +35,11 @@ Reviews your own change with `kc-gates:kc-code-review` (its gates and its QA wal
 1. `gather-review.sh --worktree origin/<base> --since-tree <previous round's TREE> --out-dir <pass>/round-<k>`, then `kc-code-review` on that delta with `select-gates.sh --later-round`, walking again what the fixes touched. No verification agent.
 2. `verify-gate-blocks.sh --later-round <pass>/round-<k> <repo>` is the verification record: save it to `verdicts/verification.txt`; put `<n> fixes re-checked`, `<n> rewrites checked`, `<n> rename-only lines kept` and a `Walk:` line per walk-item in `verdicts/checklist.txt`.
 3. Save `trace-uses.sh` output as `uses.txt`, a verdict per use in `uses-verdicts.txt` (`<use line><TAB><fine|breaks|changes>`); run those tests; fix as in round 1.
-4. Round 3 still finding something: no round 4. Settle each in `final.txt` (`fixed`, `dismissed`, or `asked` with the person's words), then tell the person the approach.
+4. Round 3 is the last review round, and no fix is reviewed again after it. What it still finds is fixed, dismissed or asked: settle each in `final.txt` (`fixed<TAB>finding<TAB>file`, one line per file changed; `dismissed`; or `asked` with the person's words), then tell the person the approach.
 
 ## Record
 
-1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" write --rounds <1-3> --open <n> --size <small|full> --pass <pass>`. It keys the record on the working tree's content and refuses when the content changed after the last round.
+1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" write --rounds <1-3> --open <n> --size <small|full> --pass <pass>`. It keys the record on the working tree's content and refuses when the content changed after the last round, except after round 3: every file changed since round 3 must be named by a `final.txt` `fixed` line.
 2. Content changed since the record (a fix, a reviewer's change, a squash that alters it): run this skill again on the delta, as a later round.
 3. Leftovers go to the person: each open finding with its reason and a one-line fix.
 
@@ -70,3 +70,4 @@ Reviews your own change with `kc-gates:kc-code-review` (its gates and its QA wal
 - [ ] §SC3 Only what lets something wrong through was fixed, QA findings included; the rest is an `open` line with its reason; "pre-existing" names the check run on the base. (N/A: round 1 found nothing)
 - [ ] §SC4 Each behaviour fix has a test that fails when it is broken; dead code was run through every input state (null, undefined, empty) first; duplication fixed by consolidating to one copy. (N/A: no fixes)
 - [ ] §SC5 The record names the content reviewed (the tree hash), not a commit, and the last round read that content. Held by `self-correct-record.sh`. (N/A: never)
+- [ ] §SC6 After round 3 no round runs: each file changed since it is named by a `final.txt` `fixed` line. Held by `self-correct-record.sh`. (N/A: round 3 found nothing)
