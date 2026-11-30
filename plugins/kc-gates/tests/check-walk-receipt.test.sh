@@ -282,7 +282,7 @@ expect_eq "exits: a 4xx status on its own is a failed save" clean "$(run_walk_re
 # each context it opens from, a write with the view closing or a second click, a first read with no history.
 printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: entry\n' > "$select_output"
 write_dimension_states 'states: empty cart; two items'
-expect_contains "entry: no entry context named fails" "two entry contexts the screen opens from" "$(run_walk_receipt_check)"
+expect_contains "§G8 entry: no entry context named fails" "two entry contexts the screen opens from" "$(run_walk_receipt_check)"
 write_dimension_states 'states: opened from the order list'
 expect_contains "entry: one entry context fails" "two entry contexts the screen opens from" "$(run_walk_receipt_check)"
 write_dimension_states 'states: opened from the order list; opened from a search result with another workspace selected'
