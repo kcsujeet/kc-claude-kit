@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # clarity §C12: a function the diff adds whose whole body is one comparison, one property read, or
 # one call that passes its own arguments straight through, and a new source file whose only content
-# is such a function. The name only restates the body, so the caller reads the expression inline
+# is such a function, whether the diff adds the file or only touches it. The name only restates the body, so the caller reads the expression inline
 # (or names a boolean in its own scope, naming §N2). A function that adds a rule (two or more
 # operations, a literal in a calculation, a format, a lookup) is not listed.
 #
-# Usage: thin-wrappers.sh <diff-file|->
+# Usage: thin-wrappers.sh <diff-file|-> [repo-root]
+#   repo-root (default: the current directory) is where a file the diff only touches is read, to see
+#   whether it holds nothing but the function; a file not found there is judged by its added lines.
 # Scans the lines the diff adds in TS/JS and Ruby code files outside tests and prints
 # "path:line: text [thin wrapper: <what the body is>]" for each hit. Recognised forms: a const
 # arrow function, a function declaration and a Ruby def, each on one line or as head, one body
@@ -16,13 +18,37 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../../../scripts/lib/diff-lines.sh
 . "$script_dir/../../../scripts/lib/diff-lines.sh"
 
-if [ "$#" -ne 1 ]; then kc_require_diff_arg "$(basename "$0")" ""; fi
-kc_require_diff_arg "$(basename "$0")" "$1"
+usage_suffix=' [repo-root]'
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then kc_require_diff_arg "$(basename "$0")" "" "$usage_suffix"; fi
+kc_require_diff_arg "$(basename "$0")" "$1" "$usage_suffix"
 
+repo_root=${2:-.}
 new_files=$(kc_added_files "$1" | tr '\n' '|')
 
-kc_added_lines "$1" | KC_TESTS=$KC_TEST_PATHS KC_NEW_FILES=$new_files awk -F '\t' '
+# The two helpers both programs use: how many lines of a file count (not blank, comment or import).
+common_awk='
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+  function significant(text) {
+    text = trim(text)
+    if (text == "") return 0
+    if (text ~ /^(\/\/|\*|\/\*|#)/) return 0
+    if (text ~ /^(import|require|require_relative)[ ({]/ || text ~ /^export[ ]+(type[ ]+)?\{.*\}[ ]+from/ || text ~ /^export[ ]+default[ ]+[A-Za-z_$][A-Za-z0-9_$]*;?$/) return 0
+    return 1
+  }
+'
+
+# Lines that count in each changed file as it stands in the repo, so a file the diff only touches is
+# known to hold nothing but one function too: `path<TAB>count`.
+whole_file_counts=$(kc_changed_files "$1" | while IFS= read -r changed_path; do
+  [ -f "$repo_root/$changed_path" ] || continue
+  awk -v path="$changed_path" "$common_awk"'
+    { counted += significant($0) }
+    END { printf "%s\t%d\n", path, counted }
+  ' "$repo_root/$changed_path"
+done)
+
+# shellcheck disable=SC2016 # awk code in single quotes, not shell expansions
+main_awk='
   # "a: T, b = 1" -> "a,b"
   function param_names(raw,    n, parts, i, out, p) {
     raw = trim(raw)
@@ -110,13 +136,6 @@ kc_added_lines "$1" | KC_TESTS=$KC_TEST_PATHS KC_NEW_FILES=$new_files awk -F '\t
     if (ruby) return text == "end"
     return text ~ /^\}[;)]*$/
   }
-  function significant(text) {
-    text = trim(text)
-    if (text == "") return 0
-    if (text ~ /^(\/\/|\*|\/\*|#)/) return 0
-    if (text ~ /^(import|require|require_relative)[ ({]/ || text ~ /^export[ ]+(type[ ]+)?\{.*\}[ ]+from/ || text ~ /^export[ ]+default[ ]+[A-Za-z_$][A-Za-z0-9_$]*;?$/) return 0
-    return 1
-  }
   BEGIN {
     PATH = "!?[A-Za-z_$@][A-Za-z0-9_$]*[?!]?(\\??\\.[A-Za-z_$][A-Za-z0-9_$]*[?!]?|\\[[A-Za-z0-9_\047\"]+\\])*"
     LIT = "-?[0-9][0-9.]*|\047[^\047]*\047|\"[^\"]*\"|:[A-Za-z_]+"
@@ -124,6 +143,11 @@ kc_added_lines "$1" | KC_TESTS=$KC_TEST_PATHS KC_NEW_FILES=$new_files awk -F '\t
     READ = "^!?[A-Za-z_$@][A-Za-z0-9_$]*[?!]?(\\??\\.[A-Za-z_$][A-Za-z0-9_$]*[?!]?|\\[[A-Za-z0-9_\047\"]+\\])+$"
     nfiles = split(ENVIRON["KC_NEW_FILES"], nf_list, "|")
     for (i = 1; i <= nfiles; i++) if (nf_list[i] != "") is_new[nf_list[i]] = 1
+    nwhole = split(ENVIRON["KC_WHOLE"], whole_lines, "\n")
+    for (i = 1; i <= nwhole; i++) {
+      split(whole_lines[i], whole_fields, "\t")
+      if (whole_fields[1] != "") whole_count[whole_fields[1]] = whole_fields[2] + 0
+    }
   }
   $1 ~ ENVIRON["KC_TESTS"] { next }
   $1 !~ /\.(ts|tsx|js|jsx|mjs|cjs|rb)$/ { next }
@@ -152,9 +176,12 @@ kc_added_lines "$1" | KC_TESTS=$KC_TEST_PATHS KC_NEW_FILES=$new_files awk -F '\t
         kind = thin_kind(body, head_params)
         if (kind == "") continue
         note = "thin wrapper: " kind
-        if ((path in is_new) && sig == span) note = note "; the file holds only this function"
+        file_total = (path in whole_count) ? whole_count[path] : ((path in is_new) ? sig : -1)
+        if (file_total == span) note = note "; the file holds only this function"
         printf "%s:%s: %s [%s]\n", path, ln[path, i], tx[path, i], note
       }
     }
   }
 '
+
+kc_added_lines "$1" | KC_TESTS=$KC_TEST_PATHS KC_NEW_FILES=$new_files KC_WHOLE=$whole_file_counts awk -F '\t' "$common_awk$main_awk"

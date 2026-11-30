@@ -52,8 +52,17 @@ check "§C12 flags a block body that only passes its arguments on" grep -q 'orde
 check "§C12 flags a new file holding only a thin function" grep -q 'is-active.ts:2: .*the file holds only this function' <<< "$output"
 check "§C12 passes a function that adds a rule (calculation, literal, format, default)" lacks 'orderTotal\|formatPrice\|defaultQty\|loadAll\|total_with_tax\|gift_label' "$output"
 check "§C12 skips test files" lacks 'orders.test.ts' "$output"
+touched_fixture="$tests_dir/sweeps/kc-clarity/thin-wrappers.touched"
+touched_output=$(bash "$plugin_dir/skills/kc-clarity/scripts/thin-wrappers.sh" "$touched_fixture/input.diff" "$touched_fixture/repo")
+check "§C12 flags a thin function in a file the diff only touches, and says the file holds only it" grep -q 'is-ready.ts:2: .*the file holds only this function' <<< "$touched_output"
+check "§C12 does not say that of a touched file that holds other code too" lacks 'mixed.ts:1: .*holds only' "$touched_output"
 
 check "§S15 box names component-file-exports.sh" box_names_sweep '§S15' 'component-file-exports\.sh' kc-structure
+inline_output=$(bash "$plugin_dir/skills/kc-naming/scripts/and-or-chains.sh" "$tests_dir/sweeps/kc-naming/and-or-chains.inline-comparisons/input.diff")
+check "§N2 flags a field compared with a constant as a ternary's test" grep -q "cart-badge.tsx:2: .*order.status === 'paid' ?" <<< "$inline_output"
+check "§N2 flags a field compared with a constant passed as an argument" grep -q "cart-badge.tsx:4: .*setActive(tab !== 'home')" <<< "$inline_output"
+check "§N2 flags the same in Ruby" grep -q "shipment.rb:5: .*deliver(shipment.carrier != :none)" <<< "$inline_output"
+check "§N2 passes a comparison that is the whole test of an if, or a named boolean" lacks 'cart-badge.tsx:\(6\|8\)' "$inline_output"
 output=$(run_sweep kc-structure component-file-exports)
 for exported_name in formatPrice useWidgetSort PAGE_SIZE sortLabels Direction Mode; do
   check "§S15 flags the exported $exported_name in a component file" grep -q "$exported_name" <<< "$output"
