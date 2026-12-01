@@ -1,11 +1,21 @@
 {
   "name": "kc-autopilot",
   "description": "Plan in, PRs out: a staff-engineer skill splits an approved plan into units, and a workflow runs each through engineer, review, persona QA and verification until clean",
-  "version": "0.6.0",
-  "author": { "name": "Sujeet Kc" },
+  "version": "0.6.1",
+  "author": {
+    "name": "Sujeet Kc"
+  },
   "dependencies": [
-    { "name": "kc-gates", "version": "^4.0.0" },
-    { "name": "kc-conventions", "version": "^2.0.0" },
-    { "name": "kc-verify" }
+    {
+      "name": "kc-gates",
+      "version": "^5.0.0"
+    },
+    {
+      "name": "kc-conventions",
+      "version": "^3.0.0"
+    },
+    {
+      "name": "kc-verify"
+    }
   ]
 }

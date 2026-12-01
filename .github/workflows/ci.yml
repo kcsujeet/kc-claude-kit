@@ -108,6 +108,13 @@ jobs:
         run: bash scripts/tests/check-box-length.test.sh
 
       # Skills compose like real roles: a role skill loads topic skills; a topic never points up to a role.
+      # A plugin's dependency ranges are met by the versions in this repo, so a major bump moves them too.
+      - name: Dependency ranges are met
+        run: bash scripts/check-dependency-ranges.sh
+
+      - name: Dependency range check tests
+        run: bash scripts/tests/check-dependency-ranges.test.sh
+
       - name: Skills compose like roles
         run: bash scripts/check-skill-composition.sh
 
