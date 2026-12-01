@@ -33,7 +33,7 @@
 # newest meta.env whose `URL=` is this repo (the command's -R, URL or api path, else the origin
 # remote) and whose `PR=<n>` is the pull request the command names, wherever its flags sit or in
 # a URL or api path; a command that names none takes the newest folder of the repo. It holds
-# review.diff, changed-files.txt and walk-receipt.tsv: select-gates.sh is run on the first two, and
+# review.diff, changed-files.txt and walk-receipt.tsv: select-topics.sh is run on the first two, and
 # each `walk-item:` it prints needs a line in the receipt. No review folder, or no walk-item
 # (WALK=not-required), means no check.
 #
@@ -463,7 +463,7 @@ EOF
 }
 
 # Prints the deny JSON when the saved review has walk-items without a full receipt line; nothing
-# otherwise, and nothing when no review folder or no select-gates.sh can be found.
+# otherwise, and nothing when no review folder or no select-topics.sh can be found.
 get_unwalked_review_verdict() {
   local scripts_dir review_dir selected uses_file problems reason problem_text
   # The reason is shown as a hook message, so the problem list is cut to a short length.
@@ -472,7 +472,7 @@ get_unwalked_review_verdict() {
   review_dir=$(find_command_review_dir "$1")
   has_review_files "$review_dir" || return 0
   selected=$(mktemp)
-  if ! bash "$scripts_dir/select-gates.sh" "$review_dir/review.diff" "$review_dir/changed-files.txt" . > "$selected" 2>/dev/null; then
+  if ! bash "$scripts_dir/select-topics.sh" "$review_dir/review.diff" "$review_dir/changed-files.txt" . > "$selected" 2>/dev/null; then
     rm -f "$selected"
     return 0
   fi
@@ -518,7 +518,7 @@ $(extract_bodies "$command")
 EOF
   problems=$(printf '%s' "$problems" | sed 's/["\\]//g; s/^ *//' | cut -c1-"$max_problem_chars")
   [ -n "$problems" ] || return 0
-  reason="Blocked by the kc-reviewer plugin: this review body is not ready to post (kc-reviewer:code-review §G6, §G7). A verdict report leads with a \"Does it work / what can it break\" section (before and after numbers or not measured, and a Uses: line), marks naming and clarity findings (non-blocking), and names every finding a gate confirmed or lists it on a Dropped: line. Fix the body, show it again, then post. $problems"
+  reason="Blocked by the kc-reviewer plugin: this review body is not ready to post (kc-reviewer:code-review §G6, §G7). A verdict report leads with a \"Does it work / what can it break\" section (before and after numbers or not measured, and a Uses: line), marks naming and clarity findings (non-blocking), and names every finding a topic confirmed or lists it on a Dropped: line. Fix the body, show it again, then post. $problems"
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$reason"
 }
 

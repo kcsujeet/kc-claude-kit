@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# The receipts half of the verification gate, as a script: for each trigger group the round's diff
-# hits, checks that the gate that owns it left its headline receipt in its saved verdict block.
+# The receipts half of the verification record, as a script: for each trigger group the round's diff
+# hits, checks that the topic that owns it left its headline receipt in its saved verdict block.
 # It counts text; whether a receipt is honest, a library claim is cited or a finding was defended
 # with a run is the verification agent's call. Per-hit verdicts, citations and SCOPE: are
-# verify-gate-blocks.sh's.
+# verify-topic-blocks.sh's.
 #
-# Usage: verify-gate-receipts.sh <round-dir>
-#   <round-dir>  A round folder of a pass: verdicts/ (one file per gate block, named <gate>.txt),
+# Usage: verify-topic-receipts.sh <round-dir>
+#   <round-dir>  A round folder of a pass: verdicts/ (one file per topic block, named <topic>.txt),
 #                review.diff and changed-files.txt.
 #
 # A group applies when the diff's added lines (or changed files) show its trigger. Each group names
-# the gate file that must hold the receipt:
+# the topic file that must hold the receipt:
 #   locale files changed              i18n.txt         a per-key row (`dupe:`)
 #   && or ||, or a comparison with a constant, added
 #                                     naming.txt       grepped &&/||: N hits
@@ -19,8 +19,8 @@
 #   switch or else if added           structure.txt    grepped switch/else-if/IIFE: N hits
 #   hook, query or mutation added     react.txt        grepped mutateAsync: N hits
 #   test file changed                 testing.txt      grepped class assertions / loose assertions
-#   security gate ran (not N/A)       security.txt     grepped request surface: N hits
-# A gate with no verdict file is not read (verify-gate-blocks.sh reports a missing block).
+#   security topic ran (not N/A)       security.txt     grepped request surface: N hits
+# A topic with no verdict file is not read (verify-topic-blocks.sh reports a missing block).
 #
 # Prints one line per missing receipt and exits 1; otherwise prints one line per group walked and
 # exits 0. Exits 2 on a usage error.
@@ -40,16 +40,16 @@ changed=$(cat "$round_dir/changed-files.txt")
 problems=0
 walked=0
 
-# needs <group> <gate> <receipt pattern>...: the gate's file must match every pattern.
+# needs <group> <topic> <receipt pattern>...: the topic's file must match every pattern.
 needs() {
-  local group=$1 gate=$2 pattern
+  local group=$1 topic=$2 pattern
   shift 2
-  local file="$round_dir/verdicts/$gate.txt"
+  local file="$round_dir/verdicts/$topic.txt"
   [ -f "$file" ] || return 0
   walked=$((walked + 1))
   for pattern in "$@"; do
     if ! grep -Eq -- "$pattern" "$file"; then
-      echo "$gate.txt: $group: no receipt matching \"$pattern\" (state it, \"0 hits\" when true)"
+      echo "$topic.txt: $group: no receipt matching \"$pattern\" (state it, \"0 hits\" when true)"
       problems=$((problems + 1))
     fi
   done
@@ -76,7 +76,7 @@ if printf '%s\n' "$changed" | grep -Eq '(\.(test|spec)\.[a-z]+$|_spec\.rb$|_test
   needs "test file changed" testing 'grepped class assertions: [0-9]+ hits?' 'grepped loose assertions: [0-9]+ hits?'
 fi
 if [ -f "$round_dir/verdicts/security.txt" ] && ! grep -Eq '^STATUS: PASS \(N/A\)' "$round_dir/verdicts/security.txt"; then
-  needs "security gate ran" security 'grepped request surface: [0-9]+ hits?'
+  needs "security topic ran" security 'grepped request surface: [0-9]+ hits?'
 fi
 
 if [ "$problems" -gt 0 ]; then

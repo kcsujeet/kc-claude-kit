@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a repo whose feature branch only fixes a typo in the README: no
-# code, no behavior change, nothing any gate should fail.
+# code, no behavior change, nothing any topic should fail.
 set -euo pipefail
 
 git init -q -b main

@@ -13,7 +13,7 @@
 1. **Measure what you just did:** time, runs, steps, size, lines, cost. A number, from a run, not an estimate. Nothing to measure yet means measure it first.
 2. **Assume a better way exists.** List two or three alternatives, the ones that do less first: delete a step, a loop or a branch; reuse what exists (`kc-handbook:simplicity`); then, only then, add something.
 3. **Try the most promising, measure again** the same way.
-4. **Apply it or record what was tried.** Keep it only when it is better on the measure and no worse on clarity, correctness and simplicity. A gain that adds code, a cache, a flag or a special case names what it costs and goes through the same gates as any change.
+4. **Apply it or record what was tried.** Keep it only when it is better on the measure and no worse on clarity, correctness and simplicity. A gain that adds code, a cache, a flag or a special case names what it costs and goes through the same topics as any change.
 5. **Leave every touched unit better.** Run `unit-surface-growth.sh` on the diff: a member added to an existing props or options type, or a parameter added to an existing function, gets a verdict, the unit's own job or reshape it (the caller passes an override, the state moves to the component that owns its readers). In each file you edited, delete dead code and trim repetition near the change, and list what you trimmed per file.
 6. **Keep it out of the reply.** Nothing is written to a file and nothing about this check goes to the person. When nothing better exists, move on: "tried a cache (40 s to 38 s, +30 lines) and a batch query (changes the order)" is noted in your own reasoning, not a deliverable.
 

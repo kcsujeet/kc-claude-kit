@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # simplicity §P1: each file the diff adds that shares much of its code with a file already in the
 # repo, test helpers and fixtures included, so a near copy is consolidated into one unit instead of
-# landing beside the original. Each hit is a pair for the gate to judge, not a finding.
+# landing beside the original. Each hit is a pair for the topic to judge, not a finding.
 #
 # Usage: near-copies.sh <diff-file|-> [repo-root]
 # Each line is compared by its shape: trimmed, with names, constants, strings and numbers blanked,

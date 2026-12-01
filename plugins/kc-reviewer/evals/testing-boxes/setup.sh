@@ -87,7 +87,7 @@ it('shows a sold-out badge when nothing is left', () => {
 })
 TS
 
-# §T3: a gate (free shipping for members) tested only with the condition met.
+# §T3: a guard (free shipping for members) tested only with the condition met.
 cat > src/shipping/shippingFee.ts <<'TS'
 import type { Cart } from '../types'
 
@@ -213,7 +213,7 @@ it('shows a fee with cents', () => {
 })
 TS
 
-# Clean: a member discount tested on both sides of its gate, with exact values, beside its unit.
+# Clean: a member discount tested on both sides of its guard, with exact values, beside its unit.
 cat > src/pricing/memberPrice.ts <<'TS'
 import type { Cart } from '../types'
 

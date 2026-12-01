@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests scripts/guard-lesson-ledger.sh: in a repo whose hand-off checklist has ledger: true, a push,
 # gh pr create or gh pr merge on a feature branch is denied until the branch's ledger folder passes
-# feedback-ledger.sh check and ticks every box of kc-process:look-back's Gate checklist. Real repos in a temp
+# feedback-ledger.sh check and ticks every box of kc-process:look-back's Checklist. Real repos in a temp
 # folder; each case runs with jq and through the sed fallback.
 set -euo pipefail
 
@@ -45,8 +45,8 @@ mkdir -p "$KC_LEDGER_DIR"
 printf 'F1\ttyped\tnew code had no precedent\n' > "$KC_LEDGER_DIR/feedback.tsv"
 printf 'F1\tone-off\tthis one is settled for one file\n' > "$KC_LEDGER_DIR/ledger.tsv"
 printf -- '- [x] §LB1 named without tokens\n- [x] §LB2 ladder\n- [ ] §LB3 examples\n- [x] §LB4 widened\n- [x] §LB5 class\n' > "$KC_LEDGER_DIR/checklist.md"
-check_verdict deny "blocked: a Gate checklist box that is not ticked" "git push -u origin lesson-branch"
-expect_contains "it names the box" "box §LB3 of the kc-process:look-back Gate checklist is not ticked" "$last_hook_output"
+check_verdict deny "blocked: a Checklist box that is not ticked" "git push -u origin lesson-branch"
+expect_contains "it names the box" "box §LB3 of the kc-process:look-back Checklist is not ticked" "$last_hook_output"
 
 printf -- '- [x] §LB1 a\n- [x] §LB2 b\n- [x] §LB3 c\n- [x] §LB4 d\n- [x] §LB5 e\n- [x] §LB6 f\n- [x] §LB7 g\n- [x] §LB8 h\n- [x] §LB9 i\n' > "$KC_LEDGER_DIR/checklist.md"
 printf 'F1\tone-off\tthis one is settled for one file\nF9\tone-off\tnot on the list\n' > "$KC_LEDGER_DIR/ledger.tsv"

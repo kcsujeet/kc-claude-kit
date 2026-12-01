@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Checks a review report names every finding the gates confirmed, so a confirmed finding never
-# vanishes between a gate's block and the report (kc-reviewer:code-review Step 4 saves each gate block to
-# verdicts/<gate>.txt in the review folder; kc-reviewer:code-review Step 4 runs this on the report before it is sent).
+# Checks a review report names every finding the topics confirmed, so a confirmed finding never
+# vanishes between a topic's block and the report (kc-reviewer:code-review Step 4 saves each topic block to
+# verdicts/<topic>.txt in the review folder; kc-reviewer:code-review Step 4 runs this on the report before it is sent).
 #
 # Usage: check-report-findings.sh <verdicts-dir> <reply-file|->
 #
-#   <verdicts-dir>  the folder of saved gate blocks (*.txt); a missing or empty one has nothing
+#   <verdicts-dir>  the folder of saved topic blocks (*.txt); a missing or empty one has nothing
 #                   to check.
 #   <reply-file|->  the review reply; - reads stdin.
 #
@@ -81,7 +81,7 @@ while IFS= read -r finding; do
   pattern="(^|[^A-Za-z0-9_.-])$escaped_name:L?$line_number([^0-9]|$)"
   if grep -Eq "$pattern" <<<"$reported_lines"; then continue; fi
   if is_dropped_with_reason "$escaped_name" "$line_number"; then continue; fi
-  echo "a gate found $finding and the reply neither reports it nor lists it under Dropped: with a reason"
+  echo "a topic found $finding and the reply neither reports it nor lists it under Dropped: with a reason"
   has_missing_finding=1
 done <<EOF
 $findings

@@ -18,7 +18,7 @@ An expensive check whose result later work will throw away runs once, on the fin
 
 - Delegating any of it: `kc-process:delegate`. Stating what code or a tool does: `kc-engineer:check-claims`.
 
-## Gate checklist
+## Checklist
 
 - [ ] §DT1 Assessed first (`kc-engineer:assess` §AS1): the task and its code are not someone else's (`task-claims.sh <key> --repo <owner/name> --path <file>...`), cause and fix presented before any build.
 - [ ] §DT2 Shaped when the change stores something new, adds a unit or moves behaviour or data (`kc-engineer:shape-the-change`). (N/A: no new storage, unit or behaviour move)

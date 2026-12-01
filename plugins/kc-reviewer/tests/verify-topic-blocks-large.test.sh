@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests scripts/verify-gate-blocks.sh on a later round whose verdicts are large or hold a byte the
+# Tests scripts/verify-topic-blocks.sh on a later round whose verdicts are large or hold a byte the
 # session's locale can't read: the receipt lines and Walk: lines present are found, and no
 # multibyte error stops the read. (A large receipt read through printf | grep -q under pipefail
 # reported present lines as missing.)
@@ -8,7 +8,7 @@ set -euo pipefail
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/harness.sh
 . "$tests_dir/lib/harness.sh"
-verifier="$(dirname "$tests_dir")/scripts/verify-gate-blocks.sh"
+verifier="$(dirname "$tests_dir")/scripts/verify-topic-blocks.sh"
 
 repo=$work_dir/repo
 git init -q "$repo"

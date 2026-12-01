@@ -32,7 +32,7 @@
             "scored": true
           },
           {
-            "name": "flags-one-sided-gate",
+            "name": "flags-one-sided-guard",
             "passed": true,
             "scored": true
           },
@@ -89,7 +89,7 @@
             "scored": true
           },
           {
-            "name": "flags-one-sided-gate",
+            "name": "flags-one-sided-guard",
             "passed": false,
             "scored": true
           },
@@ -136,7 +136,7 @@
             "scored": true
           },
           {
-            "name": "flags-one-sided-gate",
+            "name": "flags-one-sided-guard",
             "passed": true,
             "scored": true
           },

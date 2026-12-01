@@ -22,9 +22,9 @@ Full wording, layers and examples: `references/detail.md`.
 11. Apply the bar: it came from the person, a human reviewer or real harm; twice, or once at real cost; smaller than the problem; no rule already says it (widen that one).
 12. When the thing to fix came from your last fix, or findings stop shrinking, stop and say so.
 13. Write the lessons as one batch, not one pull request per comment.
-14. Tick the Gate checklist in the ledger folder's `checklist.md` (`- [x] §LBn ...`). `guard-lesson-ledger.sh` blocks `git push`, `gh pr create` and `gh pr merge` on a lesson PR until the check passes and every box is ticked.
+14. Tick the Checklist in the ledger folder's `checklist.md` (`- [x] §LBn ...`). `guard-lesson-ledger.sh` blocks `git push`, `gh pr create` and `gh pr merge` on a lesson PR until the check passes and every box is ticked.
 
-## Gate checklist
+## Checklist
 
 - [ ] §LB1 The lesson's class is named without the instance's code tokens: no backticked word, identifier, unit or file name from the feedback or the fix. Held by `feedback-ledger.sh check`.
 - [ ] §LB2 The ledger line climbs a ladder: `ladder:<instance> -> <mechanism> -> <class>`, asking at each step what else it would catch. Held by `feedback-ledger.sh check`.

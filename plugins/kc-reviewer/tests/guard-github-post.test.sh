@@ -212,7 +212,7 @@ fi
 
 # --- walk receipt: a review with walk-items cannot be posted or approved without a full receipt ---
 # gather-review.sh's folders (kc-review-<sha>) are found under TMPDIR for this repo, whose origin
-# the guard reads from the directory it runs in; select-gates.sh names the items.
+# the guard reads from the directory it runs in; select-topics.sh names the items.
 base_tmp=$TMPDIR
 walk_tmp=$(mktemp -d)
 walk_repo=$(mktemp -d)
@@ -339,7 +339,7 @@ check allow "walk: a newer unwalked review of another repo is ignored, without a
 check deny  "walk: -R names the other repo, whose review is the one checked" "$walk_token gh pr review -R acme/other 12 --approve"
 rm -rf "$walk_tmp"/kc-review-*
 
-# select-gates.sh cannot read the review: the guard never blocks what it can't check.
+# select-topics.sh cannot read the review: the guard never blocks what it can't check.
 write_review app/models/order.rb
 if [ "$(id -u)" -ne 0 ]; then
   chmod 000 "$review_folder/review.diff"
@@ -490,7 +490,7 @@ works_body='**Does it work / what can it break**\n- Measured: checkout query bef
 # shellcheck disable=SC2016 # backticks in the fixture text are literal
 ok_report='### Review: Add free shipping\n'"$works_body"'\n`abc1234` `cart.ts`: follows existing conventions and naming. No changes.'
 # shellcheck disable=SC2016 # backticks in the fixture text are literal
-bare_report='### Review: Add free shipping\n**Verdict:** FAILED (1 gate failing)\n\n**Naming:**\n- 🟡 `cart.ts:L4`: `tmp` is opaque. Rename `total`.'
+bare_report='### Review: Add free shipping\n**Verdict:** FAILED (1 topic failing)\n\n**Naming:**\n- 🟡 `cart.ts:L4`: `tmp` is opaque. Rename `total`.'
 check allow "report: a verdict report that leads with the does-it-work section posts" "$walk_token gh pr comment 12 -b '$ok_report'"
 check deny "report: a verdict report with no does-it-work section is denied" "$walk_token gh pr comment 12 -b '$bare_report'"
 expect_last_reason "report: the denial says what to add" "Does it work / what can it break"
@@ -499,9 +499,9 @@ check allow "report: a comment that gives no verdict is not checked" "$walk_toke
 check deny "report: asking whether to QA the change in the app is denied" "$walk_token gh pr comment 12 -b 'Should I QA this change in the running app first?'"
 expect_last_reason "report: the denial says the walk is never a choice" "never offered as a choice"
 check allow "report: saying the walk will happen, with no question, posts" "$walk_token gh pr comment 12 -b 'I will walk it in the running app now.'"
-check allow "report: an unrelated question posts" "$walk_token gh pr comment 12 -b 'Which gate do you want first?'"
+check allow "report: an unrelated question posts" "$walk_token gh pr comment 12 -b 'Which topic do you want first?'"
 check deny "report: no token still denies a verdict report first" "gh pr comment 12 -b '$ok_report'"
-# Findings the gates confirmed stay in the report: with a verdicts/ folder in the review.
+# Findings the topics confirmed stay in the report: with a verdicts/ folder in the review.
 mkdir -p "$review_folder/verdicts"
 # shellcheck disable=SC2016 # backticks in the fixture text are literal
 printf 'STATUS: FAIL\nFINDINGS:\n- 🟠 src/orders/refund.ts:42@abc1234: skips archived orders.\n' > "$review_folder/verdicts/naming.txt"

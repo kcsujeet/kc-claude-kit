@@ -1,30 +1,30 @@
-# Verification gate detail
+# Verification topic detail
 
-The verification record's full text: the boxes the scripts count (`verify-gate-blocks.sh`, `verify-gate-receipts.sh`) and the ones the orchestrator judges itself, since there is no verification agent. Each `### ` heading is a box id or section of it.
+The verification record's full text: the boxes the scripts count (`verify-topic-blocks.sh`, `verify-topic-receipts.sh`) and the ones the orchestrator judges itself, since there is no verification agent. Each `### ` heading is a box id or section of it.
 
 
-- This is the receipts gate: it does not re-derive findings, it checks that every OTHER gate actually produced the evidence its own checklist demands. Its evidence source is the sibling gates' verdict blocks (their `TOPIC:`/`STATUS:`/`BOXES:`/`FINDINGS:` output), the orchestrator's `SCOPE:` block, and on a re-review the orchestrator's classification of each carried-over finding, not a fresh read of the diff. It walks the Always items on every diff, plus every trigger group below whose trigger the diff hits, ticking each box PASS / FAIL / N/A with cited evidence. The gate is FAIL if any applicable box is FAIL.
+- This is the receipts topic: it does not re-derive findings, it checks that every OTHER topic actually produced the evidence its own checklist demands. Its evidence source is the sibling topics' verdict blocks (their `TOPIC:`/`STATUS:`/`BOXES:`/`FINDINGS:` output), the orchestrator's `SCOPE:` block, and on a re-review the orchestrator's classification of each carried-over finding, not a fresh read of the diff. It walks the Always items on every diff, plus every trigger group below whose trigger the diff hits, ticking each box PASS / FAIL / N/A with cited evidence. The topic is FAIL if any applicable box is FAIL.
 
-- A trigger group here does not restate another gate's rule; it confirms that gate's mandatory receipt shows up in the review output. "No boolean issues found" is not evidence; "grepped &&/||: 3 hits, 3 verdicts below" is. If a gate's headline receipt is missing from the output, this gate fails even when the underlying gate reported PASS: a PASS with no receipt is indistinguishable from a gate that never looked.
+- A trigger group here does not restate another topic's rule; it confirms that topic's mandatory receipt shows up in the review output. "No boolean issues found" is not evidence; "grepped &&/||: 3 hits, 3 verdicts below" is. If a topic's headline receipt is missing from the output, this topic fails even when the underlying topic reported PASS: a PASS with no receipt is indistinguishable from a topic that never looked.
 
 - This applies identically to two scenarios:
 - **Peer review**: reviewing someone else's PR / branch / diff.
-- **Self-review**: the reviewing agent is also the one who wrote the diff, about to say "done" / "ready" / "lint and types pass." Lint and types passing is not the same as convention-clean; a self-review skips this gate at the same cost a peer review would.
+- **Self-review**: the reviewing agent is also the one who wrote the diff, about to say "done" / "ready" / "lint and types pass." Lint and types passing is not the same as convention-clean; a self-review skips this topic at the same cost a peer review would.
 
 ### Inputs
 
 - What the record is checked against, all saved in the round folder:
 
-- `select-gates.sh`'s output: which topics the diff needs, and why each other topic is N/A;
-- every returned topic block, verbatim, from naming, clarity, structure, simplicity, datetime, react, rails, i18n, testing, correctness, security, project-conventions. A topic `select-gates.sh` marks N/A has no block, and its absence is not a missing receipt; a topic it lists with no block is.
+- `select-topics.sh`'s output: which topics the diff needs, and why each other topic is N/A;
+- every returned topic block, verbatim, from naming, clarity, structure, simplicity, datetime, react, rails, i18n, testing, correctness, security, project-conventions. A topic `select-topics.sh` marks N/A has no block, and its absence is not a missing receipt; a topic it lists with no block is.
 - the orchestrator's `SCOPE:` block (§G1-§G5);
 - on a re-review, the orchestrator's classification of each carried-over finding (fixed, declined-with-reason, still open);
 - the head SHA, the saved diff file and the changed-file list, so the trigger groups the diff hits can be told.
 
-- `verify-gate-blocks.sh`'s passing output already checks the §V3 counts, §V7, §V12 and §V13: cite them and judge the rest. Read the diff file only to decide which trigger groups apply. Do not re-grade the diff against another topic's rules; judge whether that topic's receipt is present and enumerated.
+- `verify-topic-blocks.sh`'s passing output already checks the §V3 counts, §V7, §V12 and §V13: cite them and judge the rest. Read the diff file only to decide which trigger groups apply. Do not re-grade the diff against another topic's rules; judge whether that topic's receipt is present and enumerated.
 
 
-### Gate checklist (full wording)
+### Checklist (full wording)
 
 - [ ] §V1 Always items walked with evidence: every non-trivial changed file read at the actual head SHA, every finding cites `file:line` plus the short head SHA, nothing was posted to GitHub. (N/A: never; applies to every review)
 - [ ] §V2 Per-trigger receipt lines present for every trigger group the diff hits (list which groups applied, and cite each group's receipt). Each group has its own N/A condition, walked independently:
@@ -35,9 +35,9 @@ The verification record's full text: the boxes the scripts count (`verify-gate-b
   - hooks/queries/mutations added/edited → named consumers per new hook, `mutateAsync` grep receipt (N/A: no hook/query/mutation added/edited)
   - state added/edited → lowest-common-ancestor placement stated, rationale comment confirmed for order-dependent mutations (N/A: no state added/edited)
   - dead wrappers kept anywhere in the diff → what each earns its place stated (N/A: no wrapper-shaped code in diff)
-  - switch or if/else-if chain added → `grepped switch/else-if/IIFE: N hits` and `nested-if scan: N hits`, and the structure gate's lookup-object boxes walked per chain (N/A: no chain added)
-  - test files touched or behavior changed → `grepped class assertions: N hits` / `grepped loose assertions: N hits` with per-hit verdicts, and either the mutation sweep's summary line with a verdict per survivor and per line it did not reach (when the dispatch gave its output and it ran) or the gated conditions named with the test covering each side (N/A: no test file touched and no behavior change)
-  - security gate ran → `grepped request surface: N hits`, a verdict per hit naming its §SEC box (N/A: gate did not run, or 0 hits stated)
+  - switch or if/else-if chain added → `grepped switch/else-if/IIFE: N hits` and `nested-if scan: N hits`, and the structure topic's lookup-object boxes walked per chain (N/A: no chain added)
+  - test files touched or behavior changed → `grepped class assertions: N hits` / `grepped loose assertions: N hits` with per-hit verdicts, and either the mutation sweep's summary line with a verdict per survivor and per line it did not reach (when the dispatch gave its output and it ran) or the guarded conditions named with the test covering each side (N/A: no test file touched and no behavior change)
+  - security topic ran → `grepped request surface: N hits`, a verdict per hit naming its §SEC box (N/A: topic did not run, or 0 hits stated)
   - exported APIs added → doc-comment box walked (N/A: no new exported API)
   - fixed-value discriminator added → enum boxes walked, call sites checked (N/A: no new discriminator type)
   - self-review only → lint/typecheck receipt, fan-out run only on request or once before a PR, UI looked at rendered, commit/push/PR permission confirmed (N/A: this is a peer review of someone else's diff, not a self-review)
@@ -46,12 +46,12 @@ The verification record's full text: the boxes the scripts count (`verify-gate-b
 - [ ] §V5 On a re-review, a prior finding is marked fixed only when the construct is gone; a construct that was renamed, moved to another file, or re-wrapped is still open and is re-raised citing the prior comment. (N/A: first round, or no prior finding)
 - [ ] §V6 A finding the author defended as intentional is not marked resolved on the claim alone; when it concerns observable behavior or layout, the review cites a run, a visual check, or a concrete numeric walkthrough showing the intended result actually works. (N/A: no finding was defended)
 - [ ] §V7 The orchestrator's `SCOPE:` block is present and walks §G1-§G5 from the kc-reviewer:code-review skill's Step 1 one box at a time, each with evidence (the command run or the issue quoted) or its N/A reason; a missing block or a box with no evidence FAILS. (N/A: never; every review has a scope)
-- [ ] §V8 Fixes and rewrites were re-checked: on a re-review, code verified as fixed this round was walked against every gate's checklist like any new line (`<n> fixes re-checked`), and every rewrite a gate proposed in a finding passes every gate's checklist itself, not only the rule that surfaced it (`<n> rewrites checked`). A proposed fix that changes behaviour carries its before/after per state, including when each input arrives (correctness §B15), and its run (`ran:` the test for the break and the suite it passed on a scratch copy), unless it asks for an outcome and a test with no code; one with no such table or run, or whose table moves a state the fix is not for, FAILS. (N/A: first round with no proposed rewrite)
+- [ ] §V8 Fixes and rewrites were re-checked: on a re-review, code verified as fixed this round was walked against every topic's checklist like any new line (`<n> fixes re-checked`), and every rewrite a topic proposed in a finding passes every topic's checklist itself, not only the rule that surfaced it (`<n> rewrites checked`). A proposed fix that changes behaviour carries its before/after per state, including when each input arrives (correctness §B15), and its run (`ran:` the test for the break and the suite it passed on a scratch copy), unless it asks for an outcome and a test with no code; one with no such table or run, or whose table moves a state the fix is not for, FAILS. (N/A: first round with no proposed rewrite)
 - [ ] §V9 On a re-review, each finding says where it came from: new code in this round's commits, a line an earlier round saw and let pass, or a change our own earlier comment asked for. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/rename-only-lines.sh" "$DIFF_FILE"` yourself: a line it lists keeps the verdict the earlier round gave it, unless the rename itself is the problem (`<n> rename-only lines kept`); a finding on one, or a finding with no origin, FAILS. (N/A: first round)
-- [ ] §V10 A review whose `select-gates.sh` output gives the public-path walk reason (`walk: public or guest path`) has a `Walk:` receipt in its Checklist: each audience that can reach the change (signed out included) with what it saw in the running app, and the two replays (another record's id, the same id again) of each write a link, callback or return URL triggers; no receipt FAILS whatever the gates returned. (N/A: no public-path reason)
+- [ ] §V10 A review whose `select-topics.sh` output gives the public-path walk reason (`walk: public or guest path`) has a `Walk:` receipt in its Checklist: each audience that can reach the change (signed out included) with what it saw in the running app, and the two replays (another record's id, the same id again) of each write a link, callback or return URL triggers; no receipt FAILS whatever the topics returned. (N/A: no public-path reason)
 - [ ] §V11 Each `walk-item:` line has a `Walk:` receipt of what was seen on its `walk-item` QA surface, also for a change made for another reviewer's or a bot's comment; a re-review walks the delta's items, not only its own findings; an item with no receipt FAILS. (N/A: no `walk-item` lines)
-- [ ] §V12 Every citation `path:line@sha` passes `check-gate-citations.sh <head-sha> <repo-root> <gate-output-file>...` (receipt: exit 0, or verify-gate-blocks.sh's §V12 line). (N/A: no citations)
-- [ ] §V13 Script: every box of each topic's checklist has a verdict whose evidence says what was checked and what was found (`verify-gate-blocks.sh`). (N/A: never)
+- [ ] §V12 Every citation `path:line@sha` passes `check-topic-citations.sh <head-sha> <repo-root> <topic-output-file>...` (receipt: exit 0, or verify-topic-blocks.sh's §V12 line). (N/A: no citations)
+- [ ] §V13 Script: every box of each topic's checklist has a verdict whose evidence says what was checked and what was found (`verify-topic-blocks.sh`). (N/A: never)
 
 - ---
 
@@ -65,77 +65,77 @@ The verification record's full text: the boxes the scripts count (`verify-gate-b
 
 #### §V2. Trigger-group receipts
 
-- Each subsection below names the gate that owns the underlying rule and the exact receipt shape that gate must show in its output. This gate does not re-judge the rule; it judges whether the receipt is there.
+- Each subsection below names the topic that owns the underlying rule and the exact receipt shape that topic must show in its output. This topic does not re-judge the rule; it judges whether the receipt is there.
 
 ### Locale files touched
 
-- Owning gate: **i18n**. Required receipt: the per-key audit table (the row shape is in the `kc-handbook:i18n` skill's §I1; do not duplicate it here, cross-reference it). Both this gate and the i18n gate must show the table; if the i18n gate's own output is missing it, that is an i18n gate FAIL, and this gate also FAILs because the receipt isn't present in the review. A summary line ("checked N keys, all clean") in place of the table fails both gates.
+- Owning topic: **i18n**. Required receipt: the per-key audit table (the row shape is in the `kc-handbook:i18n` skill's §I1; do not duplicate it here, cross-reference it). Both this topic and the i18n topic must show the table; if the i18n topic's own output is missing it, that is an i18n topic FAIL, and this topic also FAILs because the receipt isn't present in the review. A summary line ("checked N keys, all clean") in place of the table fails both topics.
 
 - N/A: no locale files changed in the diff.
 
 ### Boolean logic added or edited
 
-- Owning gate: **naming**. Required receipt: `grepped &&/||: N hits` stated explicitly (including `0 hits` when true), followed by one verdict per hit: extracted-to-a-named-boolean or flagged. A verdict that groups hits ("all 3 look fine") instead of addressing each individually fails this box even if the underlying naming gate happened to pass.
+- Owning topic: **naming**. Required receipt: `grepped &&/||: N hits` stated explicitly (including `0 hits` when true), followed by one verdict per hit: extracted-to-a-named-boolean or flagged. A verdict that groups hits ("all 3 look fine") instead of addressing each individually fails this box even if the underlying naming topic happened to pass.
 
 - N/A: the diff adds or edits no `&&`/`||` chain.
 
 ### Ternaries, casts, `any`, non-null assertions, or conditional spreads added or edited
 
-- Owning gate: **clarity** (§C4, §C15, §C17, §C19). Required receipts: `grepped ternaries: N hits`, `grepped as-casts: N hits`, `grepped any: N hits`, `grepped non-null assertions: N hits`, and `grepped conditional spreads: N hits`, each stated explicitly with `0 hits` when true, each hit given its own verdict (kept as a simple ternary / flagged as nested-long-multiline / cast is redundant / cast asserts a type the value does not have / cast is genuinely narrowing an unknown / spread flagged or dismissed). Every ternary hit is labelled single-line or MULTI-LINE; an unlabelled ternary verdict fails this box. Separate grep lines are required: a combined "grepped ternaries and casts: N hits" collapses independent sweeps into one and loses which construct each hit belongs to.
+- Owning topic: **clarity** (§C4, §C15, §C17, §C19). Required receipts: `grepped ternaries: N hits`, `grepped as-casts: N hits`, `grepped any: N hits`, `grepped non-null assertions: N hits`, and `grepped conditional spreads: N hits`, each stated explicitly with `0 hits` when true, each hit given its own verdict (kept as a simple ternary / flagged as nested-long-multiline / cast is redundant / cast asserts a type the value does not have / cast is genuinely narrowing an unknown / spread flagged or dismissed). Every ternary hit is labelled single-line or MULTI-LINE; an unlabelled ternary verdict fails this box. Separate grep lines are required: a combined "grepped ternaries and casts: N hits" collapses independent sweeps into one and loses which construct each hit belongs to.
 
 - N/A: the diff adds or edits no ternary, no `as` cast, no `any`, no non-null assertion, and no conditional spread.
 
 ### Hooks, queries, or mutations added or edited
 
-- Owning gates: **react** §R12 (fetch ownership) and §R13 (mutation pattern), and **structure** §S2 (co-location) and §S8 (unnecessary exports). Required receipts:
+- Owning topics: **react** §R12 (fetch ownership) and §R13 (mutation pattern), and **structure** §S2 (co-location) and §S8 (unnecessary exports). Required receipts:
 - For every new hook, its consumers named explicitly by file: `"useFoo has 1 consumer (Foo.tsx, same folder ✓)"` or `"useFoo has 1 consumer (components/Foo.tsx), should move down to components/"`. A count with no file name ("useFoo has 1 consumer") is not a receipt.
 - `mutateAsync` grep receipt (react §R13): `grepped mutateAsync: N hits` with a verdict per hit (justified-async caller vs. should switch to `mutate` + callback).
 - Any internal plumbing constant introduced alongside a new data-fetching hook (a query-key fragment, a resource-name string, a path constant) is confirmed unexported unless something outside the file actually imports it; state the grep result, not an assumption (structure §S8). This folds the "no unnecessary export" check into this group rather than treating it as its own trigger.
-- If the diff touches form validation, one receipt line confirming hand-rolled checks were checked against the validation library's own API before being kept (owning gate: **react**, form box).
+- If the diff touches form validation, one receipt line confirming hand-rolled checks were checked against the validation library's own API before being kept (owning topic: **react**, form box).
 
 - N/A: no hook, query, or mutation added or edited in the diff.
 
 ### State added or edited
 
-- Owning gate: **react** §R15 (placement) and **clarity** §C7 (ordering rationale). Required receipts:
+- Owning topic: **react** §R15 (placement) and **clarity** §C7 (ordering rationale). Required receipts:
 - Placement stated explicitly: which component/hook owns the new state, and why that is the lowest common ancestor that actually consumes it (not "might need it later").
 - For any two-step or order-dependent mutation (`update` then `remove`, `setX` then `setY` where order matters), confirmation that a rationale comment exists at the call site, with `file:line`.
 
 - N/A: no state added or edited in the diff.
 
-### Dead wrappers (always evaluated, not trigger-gated)
+### Dead wrappers (always evaluated, not trigger-conditional)
 
-- Owning gate: **structure**. This one has no "diff touches X" trigger: every diff can contain a dead wrapper anywhere, so it is walked every round. Required receipt: for every wrapper-shaped piece of code kept in the diff, a one-line statement of what it adds: transformation, type narrowing, a default value, a side effect, or re-export documentation. "Matches an existing pattern in the codebase" is explicitly not an acceptable receipt; a copy-pasted dead wrapper is still dead.
+- Owning topic: **structure**. This one has no "diff touches X" trigger: every diff can contain a dead wrapper anywhere, so it is walked every round. Required receipt: for every wrapper-shaped piece of code kept in the diff, a one-line statement of what it adds: transformation, type narrowing, a default value, a side effect, or re-export documentation. "Matches an existing pattern in the codebase" is explicitly not an acceptable receipt; a copy-pasted dead wrapper is still dead.
 
 - N/A: no wrapper-shaped code (single-item wrap-then-spread, passthrough function, single-use alias, identity transform, promise-around-promise, producer/consumer re-derivation) anywhere in the diff.
 
 ### Switch or if/else-if chain added
 
-- Owning gate: **structure**, lookup-object boxes (§S5). Required receipts: `grepped switch/else-if/IIFE: N hits` and `nested-if scan: N hits`, each with per-hit verdicts, then each chain walked individually against the structure gate's branch-selection box: does it just select a value (map it), does per-branch computation get an exemption it shouldn't (it doesn't; use a thunk map), is there a trailing default (the map's fallback), is nesting flattened, does a surviving chain do genuinely divergent work with the finding saying so. A group verdict ("no switch/chain issues") without walking each chain fails this box.
+- Owning topic: **structure**, lookup-object boxes (§S5). Required receipts: `grepped switch/else-if/IIFE: N hits` and `nested-if scan: N hits`, each with per-hit verdicts, then each chain walked individually against the structure topic's branch-selection box: does it just select a value (map it), does per-branch computation get an exemption it shouldn't (it doesn't; use a thunk map), is there a trailing default (the map's fallback), is nesting flattened, does a surviving chain do genuinely divergent work with the finding saying so. A group verdict ("no switch/chain issues") without walking each chain fails this box.
 
 - N/A: the diff adds no `switch` and no `if`/`else-if` chain.
 
 ### Numeric literals added
 
-- Owning gate: **clarity** (§C16). Required receipt: `grepped numeric literals: N hits`, `0 hits` stated when true, each hit with its verdict (named, a design token, plain on sight, or flagged).
+- Owning topic: **clarity** (§C16). Required receipt: `grepped numeric literals: N hits`, `0 hits` stated when true, each hit with its verdict (named, a design token, plain on sight, or flagged).
 
 - N/A: the sweep found no hit.
 
 ### Test files touched or behavior changed
 
-- Owning gate: **testing** (§T2, §T3, §T6). Required receipts: `grepped class assertions: N hits` and `grepped loose assertions: N hits`, each with per-hit verdicts and `0 hits` stated when true. Then, when the dispatch gave the mutation sweep's output, its summary line for each area, with a verdict for each surviving mutant (the test that would fail on it, no behaviour and its deletion, or one of testing §T3's two sides that need no new case, named) and for each line the time budget did not reach; a survivor count with no verdicts fails this box like any aggregated sweep. Otherwise, or when the sweep printed `not run`, for every gate the diff adds or changes, the condition named with the test that covers each side (`mode === Mode.EDIT: widget.test.tsx:40 (met), :52 (not met)`). "Gates are tested" without naming them fails this box.
+- Owning topic: **testing** (§T2, §T3, §T6). Required receipts: `grepped class assertions: N hits` and `grepped loose assertions: N hits`, each with per-hit verdicts and `0 hits` stated when true. Then, when the dispatch gave the mutation sweep's output, its summary line for each area, with a verdict for each surviving mutant (the test that would fail on it, no behaviour and its deletion, or one of testing §T3's two sides that need no new case, named) and for each line the time budget did not reach; a survivor count with no verdicts fails this box like any aggregated sweep. Otherwise, or when the sweep printed `not run`, for every topic the diff adds or changes, the condition named with the test that covers each side (`mode === Mode.EDIT: widget.test.tsx:40 (met), :52 (not met)`). "Topics are tested" without naming them fails this box.
 
 - N/A: no test file touched and no behavior change in the diff.
 
 ### Exported APIs added
 
-- Owning gate: **structure**, doc-comment box. Required receipt: for every new exported function, hook, component, or props/type interface, a stated verdict: has a doc comment that adds real information, missing one it needs, or the name is self-explanatory enough that a doc comment would only restate it. A blanket "exports documented ✓" without walking each export fails this box.
+- Owning topic: **structure**, doc-comment box. Required receipt: for every new exported function, hook, component, or props/type interface, a stated verdict: has a doc comment that adds real information, missing one it needs, or the name is self-explanatory enough that a doc comment would only restate it. A blanket "exports documented ✓" without walking each export fails this box.
 
 - N/A: the diff adds no new exported function, hook, component, or props/type interface.
 
 ### Fixed-value discriminator added
 
-- Owning gate: **structure**, enum boxes. Required receipts: the new discriminator type is confirmed as an enum (not a literal union) if it represents a serialized/compared domain state; every call site in the same diff that compares the field is confirmed to use the enum member (grep the field name and cite the result), not the raw string.
+- Owning topic: **structure**, enum boxes. Required receipts: the new discriminator type is confirmed as an enum (not a literal union) if it represents a serialized/compared domain state; every call site in the same diff that compares the field is confirmed to use the enum member (grep the field name and cite the result), not the raw string.
 
 - N/A: the diff adds no new fixed-value discriminator type.
 
@@ -143,7 +143,7 @@ The verification record's full text: the boxes the scripts count (`verify-gate-b
 
 - Applies only when the reviewing agent is also the diff's author, about to declare the work done. Required receipts:
 - The project's lint and typecheck commands (detected from its own `package.json` scripts, Makefile, or CI config, never assumed from a specific package manager or another project's convention) were run, with the exact command and pass/fail result cited.
-- The gate fan-out ran only when it should: when the user asked for a review, or once before opening a PR for a big change, never after each fix. When it ran, every topic (naming, clarity, structure, simplicity, datetime, react, i18n, testing, correctness, security, project-conventions) was walked against my own diff, not just lint and typecheck.
+- The topic fan-out ran only when it should: when the user asked for a review, or once before opening a PR for a big change, never after each fix. When it ran, every topic (naming, clarity, structure, simplicity, datetime, react, i18n, testing, correctness, security, project-conventions) was walked against my own diff, not just lint and typecheck.
 - UI changes were looked at rendered in a browser (the dev server), because a DOM emulator lays nothing out. A screen that replaces an existing one is compared side by side with it. The check is part of the fix, not a next step: a UI fix reported done, or a reply telling someone it is fixed, before it was seen rendered FAILS, and so does offering the check as an option ("QA first, or post as is?"). Only when the session has no way to render the UI at all does the report say so instead, and then nothing is called fixed. (N/A for this item: the diff changes no UI.)
 - If the diff was committed, pushed, or turned into a PR, the user explicitly used one of those words. "Make the changes" or "implement this" is not permission to commit, push, or open a PR.
 
@@ -181,7 +181,7 @@ The verification record's full text: the boxes the scripts count (`verify-gate-b
 
 #### §V8. Fixes and rewrites are re-checked
 
-- Code you verify as a fix is new code. On a re-review, a replacement that resolves the original finding while adding a multi-line ternary, a dead wrapper or a misplaced export is a finding of its own, and quoting it approvingly without walking it is a documented miss. Likewise, a rewrite a gate proposes must pass every gate's checklist, not only the box that surfaced the problem. A proposed fix that changes behaviour is checked for bugs as well as style: it lists every state reaching the line with its result before and after (correctness §B15). A table is still the reviewer's guess at the states, so a behaviour change is also run: applied to a scratch copy with a test for the break it fixes, then the suite. Receipt: `<n> fixes re-checked` and `<n> rewrites checked`, each with the gates walked and, for behaviour changes, the states listed and the `ran:` result.
+- Code you verify as a fix is new code. On a re-review, a replacement that resolves the original finding while adding a multi-line ternary, a dead wrapper or a misplaced export is a finding of its own, and quoting it approvingly without walking it is a documented miss. Likewise, a rewrite a topic proposes must pass every topic's checklist, not only the box that surfaced the problem. A proposed fix that changes behaviour is checked for bugs as well as style: it lists every state reaching the line with its result before and after (correctness §B15). A table is still the reviewer's guess at the states, so a behaviour change is also run: applied to a scratch copy with a test for the break it fixes, then the suite. Receipt: `<n> fixes re-checked` and `<n> rewrites checked`, each with the topics walked and, for behaviour changes, the states listed and the `ran:` result.
 
 - ---
 
@@ -191,11 +191,11 @@ The verification record's full text: the boxes the scripts count (`verify-gate-b
 
 #### §V10. A public path is walked, not only read
 
-- Applies when `select-gates.sh` gives the public-path reason; other walk-items are §V11's. Gates read code; what another record's id or a second opening of a link does shows only when the change runs. The Checklist's `Walk:` line names each audience walked with what it saw (signed out included) and, for each write a link, callback or return URL triggers, both replays with their results. "Reviewed the handler", or audiences with no observed result, fails like an aggregated receipt (§V3).
+- Applies when `select-topics.sh` gives the public-path reason; other walk-items are §V11's. Topics read code; what another record's id or a second opening of a link does shows only when the change runs. The Checklist's `Walk:` line names each audience walked with what it saw (signed out included) and, for each write a link, callback or return URL triggers, both replays with their results. "Reviewed the handler", or audiences with no observed result, fails like an aggregated receipt (§V3).
 
 ### How to use this in the output
 
-- The review ends with a **Checklist** subsection that names every group applicable to this diff (Always, plus each trigger group hit) with either a one-line receipt or `"n/a, diff does not touch X"`. A group that appears as an eyeballed aggregate instead of an enumerated receipt is unacceptable and fails this gate, even if every other gate reported PASS.
+- The review ends with a **Checklist** subsection that names every group applicable to this diff (Always, plus each trigger group hit) with either a one-line receipt or `"n/a, diff does not touch X"`. A group that appears as an eyeballed aggregate instead of an enumerated receipt is unacceptable and fails this topic, even if every other topic reported PASS.
 
 - Example (generic file names):
 
@@ -212,13 +212,13 @@ The verification record's full text: the boxes the scripts count (`verify-gate-b
 - State: n/a, diff does not add or edit component state.
 - Dead wrappers: widget-actions.ts:L30 `const submitWidget = (data) => mutate(data)` kept, earns its place, narrows `unknown` payload to `WidgetInput`.
 - Switch/if-else-if: n/a, diff adds no chain.
-- Tests: grepped class assertions: 0 hits. grepped loose assertions: 1 hit, widget-list.test.tsx:L30 `toBeGreaterThan(0)` on a known count of 3, flagged. Gate `isFilterOpen`: widget-list.test.tsx:L41 (met), :L55 (not met).
+- Tests: grepped class assertions: 0 hits. grepped loose assertions: 1 hit, widget-list.test.tsx:L30 `toBeGreaterThan(0)` on a known count of 3, flagged. Topic `isFilterOpen`: widget-list.test.tsx:L41 (met), :L55 (not met).
 - Exported APIs: n/a, diff adds no new export.
 - Fixed-value discriminator: n/a, diff adds no new discriminator type.
 - Self-review: lint (`npm run lint`) pass, typecheck (`npm run typecheck`) pass; fan-out run because the user asked for a review; widget list checked rendered at 375 and 1024 px, no wrapping or overflow; no commit/push/PR performed, none requested.
 - Request surface: grepped request surface: 2 hits: payments_controller.rb:5 §SEC2 FAIL (payment and order looked up apart), :8 §SEC7 FAIL (open redirect).
 - Walk: public-path reason; walked signed out and as another account; the return link with another order's id was refused, opened twice it recorded once.
-- Fixes and rewrites: 2 fixes re-checked (all gates); 1 rewrite checked (all gates).
+- Fixes and rewrites: 2 fixes re-checked (all topics); 1 rewrite checked (all topics).
 ```
 
-- A skipped group means it was not verified; that is a gate FAIL, not a shorter report. An aggregated group where enumeration is required is the same failure as a missing one: it looks complete and isn't.
+- A skipped group means it was not verified; that is a topic FAIL, not a shorter report. An aggregated group where enumeration is required is the same failure as a missing one: it looks complete and isn't.

@@ -9,7 +9,7 @@
 # basename count is taken over `git ls-files` plus untracked, non-ignored files.
 # Prints `path:1: <basename> shared with N other file(s): <paths>` per hit.
 # Framework-mandated names (index, page, layout, route) are still printed; the
-# gate dismisses them in writing. A name with no collision still gets the
+# topic dismisses them in writing. A name with no collision still gets the
 # generic-name read from the diff itself.
 # Exits 0 with or without hits, 2 on a usage error.
 set -euo pipefail

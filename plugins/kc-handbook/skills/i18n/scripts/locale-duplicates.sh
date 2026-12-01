@@ -8,7 +8,7 @@
 # Usage: locale-duplicates.sh <locale-dir> <value> <leaf-key>
 # Prints `value: path:line: text` for each value hit, then
 # `key: path:line: text` for each key hit, each group sorted by path and line.
-# Every hit is printed, including the file being added to; the gate decides
+# Every hit is printed, including the file being added to; the topic decides
 # which are duplicates, and reasons about semantic equivalents itself.
 # Exits 0 with or without hits, 2 on a usage error.
 set -euo pipefail

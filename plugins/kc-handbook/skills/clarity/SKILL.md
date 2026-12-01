@@ -80,7 +80,7 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/non-null-assertions.sh" <diff-file>
   ```
 
-- `dense-expressions.sh` (§C13): added lines in non-test code files holding a call chain of 3+ links (2+ of them calls), calls nested 3+ deep, or 3+ non-trivial parts (call, `??`/`||` fallback, ternary, cast) in 70+ characters. Receipt: `grepped dense expressions: N hits`; `verify-gate-blocks.sh` checks N against the script's own count and that each hit is named `path:line`.
+- `dense-expressions.sh` (§C13): added lines in non-test code files holding a call chain of 3+ links (2+ of them calls), calls nested 3+ deep, or 3+ non-trivial parts (call, `??`/`||` fallback, ternary, cast) in 70+ characters. Receipt: `grepped dense expressions: N hits`; `verify-topic-blocks.sh` checks N against the script's own count and that each hit is named `path:line`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/dense-expressions.sh" <diff-file>

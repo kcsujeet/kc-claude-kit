@@ -25,7 +25,7 @@ A role, built from topic skills the way a person in it uses them. The design com
   bash "${CLAUDE_PLUGIN_ROOT}/skills/staff-frontend-engineer/scripts/drilled-props.sh" <diff-file>
   `~
 
-## Gate checklist
+## Checklist
 
 - [ ] §FE1 The parent component tree was read before the design, and the design names it.
 - [ ] §FE2 Each piece of state has one owner, the nearest component holding all its readers; siblings share through it.

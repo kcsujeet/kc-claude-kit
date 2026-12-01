@@ -6,7 +6,7 @@
 #
 #   ready-receipt.sh write <sha> --rounds <1-3> --open <n> --pass <dir>
 #                    [--size small|full] [--scope-approved "<the user's words>"]
-#       After a pass: its gate rounds, the findings it left open for the
+#       After a pass: its topic rounds, the findings it left open for the
 #       user, the pass folder, and the size pass-size.sh gave it. The receipt
 #       records clean=yes only when the last round found nothing, <sha> is its
 #       head and nothing is open; guard-merge.sh merges only a clean head.
@@ -77,10 +77,10 @@
 #       Prints this text and the exact line formats of the pass folder's files.
 #
 # The pass folder holds round-1/, gather-review.sh's --out-dir for the one
-# gate round (review.diff, changed-files.txt, meta.env) plus a verdicts/
+# topic round (review.diff, changed-files.txt, meta.env) plus a verdicts/
 # folder with the blocks its agents returned, copied verbatim, and the
 # orchestrator's SCOPE: block. The review's diff is made again from git,
-# BASE...HEAD_SHA as meta.env names them, so the gates it needs come from the
+# BASE...HEAD_SHA as meta.env names them, so the topics it needs come from the
 # real change, not from a saved file. When <sha> is past round 1's head, or a
 # finding is left open, the folder also holds fixes.txt, one tab-separated line per round-1 finding:
 #
@@ -104,8 +104,8 @@
 #
 # A write after a pass is refused unless:
 #   - the round has a well-formed block (TOPIC:, STATUS:, BOXES: with evidence
-#     on every box) for every gate select-gates.sh lists for its diff (the
-#     project-conventions gate only when .claude/review-conventions.md was in
+#     on every box) for every topic select-topics.sh lists for its diff (the
+#     project-conventions topic only when .claude/review-conventions.md was in
 #     the repo at that review's head: a pass can add the file midway), and for
 #     verification, and a SCOPE: block marking §G1-§G5 each once, PASS, FAIL
 #     or N/A, with evidence;
@@ -138,7 +138,7 @@ print_formats() {
   cat <<'FORMATS'
 
 Pass folder, and the exact lines each file must hold:
-  round-<k>/verdicts/<name>.txt   one gate's block, as it returned:
+  round-<k>/verdicts/<name>.txt   one topic's block, as it returned:
                                     TOPIC: <name>
                                     STATUS: PASS | PASS (N/A) | FAIL
                                     BOXES:
@@ -147,7 +147,7 @@ Pass folder, and the exact lines each file must hold:
                                   and, in round 1, one block  SCOPE:  BOXES:  with
                                   - [PASS|FAIL|N/A] §G1: <evidence>  through §G5, each once.
                                   Verification: an agent's block, or the output of
-                                  verify-gate-blocks.sh (it carries SOURCE: verify-gate-blocks.sh
+                                  verify-topic-blocks.sh (it carries SOURCE: verify-topic-blocks.sh
                                   and is run again here, so it must still pass).
   fixes.txt                       one line per round-1 finding, fields split by TAB:
                                     fixed<TAB><finding><TAB><test file the fix commits changed>
@@ -194,8 +194,8 @@ print_verdicts() {
 # Prints one line per block in the verdict text on stdin:
 #   block<TAB><TOPIC name|SCOPE><TAB><status><TAB><boxes with evidence><TAB><malformed boxes><TAB><their labels>
 # and one line per SCOPE box: scope<TAB><id><TAB><verdict><TAB><evidence>.
-# Code fences around a pasted block are ignored. What a gate box needs is a
-# verdict, an id and evidence, in whatever layout the gate gave them: a box
+# Code fences around a pasted block are ignored. What a topic box needs is a
+# verdict, an id and evidence, in whatever layout the topic gave them: a box
 # with nothing after its id (its colon missing too) counts when evidence
 # follows under it as indented lines or a table, blank lines between or not;
 # another box or a block header (STATUS:, FINDINGS:) under it is not evidence.
@@ -203,9 +203,9 @@ summarize_blocks() {
   awk '
     function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
     function strip_label(s) { sub(/^[A-Z]+:/, "", s); return trim(s) }
-    # A gate that graded two diffs headed its blocks `TOPIC: <name> (<label>)`; the
-    # one trailing parenthesised label is dropped, so the gate name is <name>.
-    function get_gate_name(s) { s = strip_label(s); sub(/[[:space:]]*\([^()]*\)$/, "", s); return s }
+    # A topic that graded two diffs headed its blocks `TOPIC: <name> (<label>)`; the
+    # one trailing parenthesised label is dropped, so the topic name is <name>.
+    function get_topic_name(s) { s = strip_label(s); sub(/[[:space:]]*\([^()]*\)$/, "", s); return s }
     function mark_malformed(box_label) { malformed++; malformed_labels = malformed_labels (malformed_labels == "" ? "" : ", ") box_label }
     function get_box_label(s) { s = trim(s); sub(/[[:space:]].*$/, "", s); sub(/:$/, "", s); return s == "" ? "a box with no id" : s }
     function is_nested_text(line) { return line ~ /^[[:space:]]+[^[:space:]]/ || line ~ /^\|/ }
@@ -224,7 +224,7 @@ summarize_blocks() {
       kind = ""
     }
     /^[[:space:]]*```/ { next }
-    /^TOPIC:/ { emit_block(); kind = "gate"; name = get_gate_name($0); status = ""; boxes = 0; malformed = 0; malformed_labels = ""; section = ""; next }
+    /^TOPIC:/ { emit_block(); kind = "topic"; name = get_topic_name($0); status = ""; boxes = 0; malformed = 0; malformed_labels = ""; section = ""; next }
     /^SCOPE:/ { emit_block(); kind = "scope"; name = "SCOPE"; status = "-"; boxes = 0; malformed = 0; malformed_labels = ""; section = "boxes"; next }
     kind == "" { next }
     /^STATUS:/ { settle_bare_box(0); status = strip_label($0); next }
@@ -253,7 +253,7 @@ summarize_blocks() {
       if (is_known_verdict && has_id && has_evidence) {
         boxes++
         if (kind == "scope") printf "scope\t%s\t%s\t%s\n", id, verdict, evidence
-      } else if (is_known_verdict && has_id && kind == "gate") {
+      } else if (is_known_verdict && has_id && kind == "topic") {
         awaiting_evidence = 1
         pending_label = get_box_label(rest)
       } else {
@@ -271,25 +271,25 @@ get_scope_rows() {
     $1 == "scope" && is_box($2)' <<< "$1"
 }
 
-check_gate_block() {
-  local review=$1 summary=$2 gate=$3 rows block_count status boxes malformed_box_count malformed_box_labels
-  rows=$(printf '%s\n' "$summary" | awk -F '\t' -v gate="$gate" '$1 == "block" && $2 == gate')
+check_topic_block() {
+  local review=$1 summary=$2 topic=$3 rows block_count status boxes malformed_box_count malformed_box_labels
+  rows=$(printf '%s\n' "$summary" | awk -F '\t' -v topic="$topic" '$1 == "block" && $2 == topic')
   block_count=$(printf '%s' "$rows" | grep -c . || true)
   if [ "$block_count" -eq 0 ]; then
-    record_problem "$review: no TOPIC: $gate block"
+    record_problem "$review: no TOPIC: $topic block"
     return
   fi
   if [ "$block_count" -gt 1 ]; then
-    record_problem "$review: $block_count TOPIC: $gate blocks; keep the one the gate returned last"
+    record_problem "$review: $block_count TOPIC: $topic blocks; keep the one the topic returned last"
     return
   fi
   IFS=$'\t' read -r _ _ status boxes malformed_box_count malformed_box_labels <<< "$rows"
   case "$status" in
     PASS | 'PASS (N/A)' | FAIL) ;;
-    *) record_problem "$review: TOPIC: $gate has no STATUS: PASS, PASS (N/A) or FAIL" ;;
+    *) record_problem "$review: TOPIC: $topic has no STATUS: PASS, PASS (N/A) or FAIL" ;;
   esac
-  [ "$boxes" -gt 0 ] || record_problem "$review: TOPIC: $gate has no BOXES: line with a box"
-  [ "$malformed_box_count" -eq 0 ] || record_problem "$review: TOPIC: $gate has $malformed_box_count box(es) with no verdict or no evidence: $malformed_box_labels"
+  [ "$boxes" -gt 0 ] || record_problem "$review: TOPIC: $topic has no BOXES: line with a box"
+  [ "$malformed_box_count" -eq 0 ] || record_problem "$review: TOPIC: $topic has $malformed_box_count box(es) with no verdict or no evidence: $malformed_box_labels"
 }
 
 check_scope_block() {
@@ -343,10 +343,10 @@ get_review_base_commit() {
     || true
 }
 
-# The round needs every gate its diff lists, verification and a SCOPE: block. The project-conventions gate is needed only when the repo had
+# The round needs every topic its diff lists, verification and a SCOPE: block. The project-conventions topic is needed only when the repo had
 # .claude/review-conventions.md at the review's head.
 check_review() {
-  local review=$1 with_scope=${2:-scope} dir=$pass_dir/$1 review_mode summary gate_report gates gate required head base_commit select_args=() verification_file is_worktree=false
+  local review=$1 with_scope=${2:-scope} dir=$pass_dir/$1 review_mode summary topic_report topics topic required head base_commit select_args=() verification_file is_worktree=false
   review_usable=false
   if [ ! -d "$dir" ]; then
     record_problem "$review: no $review/ folder in the pass folder"
@@ -385,25 +385,25 @@ check_review() {
   esac
   review_usable=true
   summary=$(print_verdicts "$review" | summarize_blocks)
-  # A later round reviews only the fixes, so its always-run gates follow what the delta touches.
+  # A later round reviews only the fixes, so its always-run topics follow what the delta touches.
   [ "$with_scope" = scope ] || select_args=(--later-round)
-  gate_report=$(bash "$reviewer_scripts/select-gates.sh" "${select_args[@]+"${select_args[@]}"}" "$regenerated_dir/$review.diff" "$regenerated_dir/$review.files" "$repo_root")
-  gates=$(printf '%s\n' "$gate_report" | sed -n 's/^GATES=//p')
+  topic_report=$(bash "$reviewer_scripts/select-topics.sh" "${select_args[@]+"${select_args[@]}"}" "$regenerated_dir/$review.diff" "$regenerated_dir/$review.files" "$repo_root")
+  topics=$(printf '%s\n' "$topic_report" | sed -n 's/^TOPICS=//p')
   if ! git -C "$repo_root" cat-file -e "$head:.claude/review-conventions.md" 2>/dev/null; then
-    gates=${gates/,project-conventions/}
+    topics=${topics/,project-conventions/}
   fi
-  for gate in ${gates//,/ }; do
-    check_gate_block "$review" "$summary" "$gate"
+  for topic in ${topics//,/ }; do
+    check_topic_block "$review" "$summary" "$topic"
   done
-  check_gate_block "$review" "$summary" verification
+  check_topic_block "$review" "$summary" verification
   [ "$with_scope" != scope ] || check_scope_block "$review" "$summary"
-  # A verification block made by verify-gate-blocks.sh is only as good as its last run: run it again.
-  verification_file=$(grep -l '^SOURCE: verify-gate-blocks.sh' "$dir"/verdicts/* 2>/dev/null | head -n 1 || true)
+  # A verification block made by verify-topic-blocks.sh is only as good as its last run: run it again.
+  verification_file=$(grep -l '^SOURCE: verify-topic-blocks.sh' "$dir"/verdicts/* 2>/dev/null | head -n 1 || true)
   if [ -n "$verification_file" ]; then
     local rerun_args=() rerun_output
     [ "$with_scope" = scope ] || rerun_args=(--later-round)
-    if ! rerun_output=$(bash "$reviewer_scripts/verify-gate-blocks.sh" "${rerun_args[@]+"${rerun_args[@]}"}" "$dir" "$repo_root" 2>&1); then
-      record_problem "$review: the verification block is verify-gate-blocks.sh's, and the script now finds:"
+    if ! rerun_output=$(bash "$reviewer_scripts/verify-topic-blocks.sh" "${rerun_args[@]+"${rerun_args[@]}"}" "$dir" "$repo_root" 2>&1); then
+      record_problem "$review: the verification block is verify-topic-blocks.sh's, and the script now finds:"
       while IFS= read -r line; do record_problem "  $line"; done <<< "$rerun_output"
     fi
   fi
@@ -465,7 +465,7 @@ check_uses_record() {
   fi
 }
 
-# Prints the number of findings a round's gate blocks list (bullets under FINDINGS:).
+# Prints the number of findings a round's topic blocks list (bullets under FINDINGS:).
 count_round_findings() {
   print_verdicts "$1" | awk '/^FINDINGS:/ { in_findings = 1; next } /^TOPIC:/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }'
 }
@@ -501,7 +501,7 @@ check_final_settlement() {
   [ "$line_count" -ge "$finding_count" ] || record_problem "final.txt settles $line_count finding(s); round $MAX_ROUNDS found $finding_count"
   git -C "$repo_root" diff --no-color --no-ext-diff "$last_ref" "$sha" > "$regenerated_dir/final.diff"
   fix_size=$(count_changed_lines "$regenerated_dir/final.diff")
-  [ "$fix_size" -lt "$last_round_size" ] || record_problem "the final fixes change $fix_size lines, round $MAX_ROUNDS changed $last_round_size: too big to land without a gate round; ask the user about the approach"
+  [ "$fix_size" -lt "$last_round_size" ] || record_problem "the final fixes change $fix_size lines, round $MAX_ROUNDS changed $last_round_size: too big to land without a topic round; ask the user about the approach"
 }
 
 # Prints the number of uses a round's uses-verdicts.txt marks breaks.
@@ -632,7 +632,7 @@ get_widened_footprint() {
 write_pass_receipt() {
   local rounds=$1 open=$2 size=$3 scope_approved=$4 line round_one_head="" round_one_ref="" last_ref="" sha_tree=""
   local widened="" last_head="" clean=no is_sha_in_clone=true round_one_usable=false last_round_usable=false
-  printf '%s' "$rounds" | grep -Eqx '[1-9][0-9]*' || { echo "ready-receipt: --rounds is a count of gate rounds" >&2; exit 2; }
+  printf '%s' "$rounds" | grep -Eqx '[1-9][0-9]*' || { echo "ready-receipt: --rounds is a count of topic rounds" >&2; exit 2; }
   [ "$rounds" -le "$MAX_ROUNDS" ] || { echo "ready-receipt: --rounds is at most $MAX_ROUNDS: past round $MAX_ROUNDS the fixes keep making findings, so stop and ask the user whether the approach is wrong" >&2; exit 2; }
   printf '%s' "$open" | grep -Eqx '[0-9]+' || { echo "ready-receipt: --open is a count" >&2; exit 2; }
   case "$size" in '' | small | full) ;; *) echo "ready-receipt: --size is small or full" >&2; exit 2 ;; esac

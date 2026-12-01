@@ -8,15 +8,15 @@ A personal [Claude Code](https://code.claude.com/docs) toolkit that works in any
 
 ```
 /plugin marketplace add kcsujeet/kc-claude-kit
-/plugin install kc-gates@kc-claude-kit
+/plugin install kc-reviewer@kc-claude-kit
 /plugin install kc-verify@kc-claude-kit
 /plugin install kc-instructions@kc-claude-kit
 /plugin install kc-usage-band@kc-claude-kit
 /plugin install kc-image-preview@kc-claude-kit
 ```
 
-- `kc-gates` brings `kc-conventions` with it. On your first prompt its hook copies two small rules into `~/.claude/rules/` (a pointer rule that names the skill to load for each kind of work, and an always-on rule with reply habits), so they load in every project. Set `KC_PROCESS_AUTO_INSTALL=0` to opt out. To commit a copy into one project, run `/kc-process:init` there.
-- `KC_REVIEW_MODE` (in the environment or a settings file's `env`, a project's over your user one) picks how `kc-reviewer:code-review` runs its gates: `parallel` (default, one agent per gate) or `sequential` (the session grades each gate itself, no agent dispatches, slower). `--mode` overrides it for one run.
+- `kc-reviewer` brings `kc-conventions` with it. On your first prompt its hook copies two small rules into `~/.claude/rules/` (a pointer rule that names the skill to load for each kind of work, and an always-on rule with reply habits), so they load in every project. Set `KC_PROCESS_AUTO_INSTALL=0` to opt out. To commit a copy into one project, run `/kc-process:init` there.
+- `KC_REVIEW_MODE` (in the environment or a settings file's `env`, a project's over your user one) picks how `kc-reviewer:code-review` runs its topics: `parallel` (default, one agent per topic) or `sequential` (the session grades each topic itself, no agent dispatches, slower). `--mode` overrides it for one run.
 
 - `kc-autopilot` is a work in progress; install it only to try it: `/plugin install kc-autopilot@kc-claude-kit`.
 
@@ -26,8 +26,8 @@ A personal [Claude Code](https://code.claude.com/docs) toolkit that works in any
 
 | Plugin | What it is for | When you would use it |
 |---|---|---|
-| [`kc-gates`](plugins/kc-process) | Code review: `kc-reviewer:code-review`, `kc-process:self-correct`, `kc-process:ready-for-human-review`, `kc-reviewer:post-review`, plus the hooks that guard pushes, merges and posts. | Every PR. |
-| [`kc-conventions`](plugins/kc-process) | The coding rules (one checklist skill per topic) and the process skills (assess, shape, look back). | Always on; installed with `kc-gates`. |
+| [`kc-reviewer`](plugins/kc-process) | Code review: `kc-reviewer:code-review`, `kc-process:self-correct`, `kc-process:ready-for-human-review`, `kc-reviewer:post-review`, plus the hooks that guard pushes, merges and posts. | Every PR. |
+| [`kc-conventions`](plugins/kc-process) | The coding rules (one checklist skill per topic) and the process skills (assess, shape, look back). | Always on; installed with `kc-reviewer`. |
 | [`kc-verify`](plugins/kc-process) | QA: the change in the running app, whether a person can use it, end to end. | Any change a person sees. |
 | [`kc-instructions`](plugins/kc-instructions) | Audits a repo's Claude setup: what belongs in `CLAUDE.md`, a rule, a skill or a hook. | Once per repo. |
 | [`kc-usage-band`](plugins/kc-usage-band) | A status row above the prompt: model, branch, context, rate limits, cost. | Always on. Terminal only. |
@@ -38,7 +38,7 @@ A personal [Claude Code](https://code.claude.com/docs) toolkit that works in any
 
 - **Rules are checklists.** Each topic skill in `kc-conventions` is a list of one-line boxes. Claude ticks them while writing; review ticks the same boxes.
 - **A pointer rule loads the skill.** "Doing X, load skill Y" is the only rule text loaded while you work; the skill loads when the work needs it.
-- **Review is one agent per topic.** `kc-reviewer:code-review` runs the gate agents, scripts count every receipt, and the result is one PASSED or FAILED in chat. Nothing is posted without your say-so.
+- **Review is one agent per topic.** `kc-reviewer:code-review` runs the reviewers, scripts count every receipt, and the result is one PASSED or FAILED in chat. Nothing is posted without your say-so.
 - **Hooks hold what must not be skipped.** A guard blocks an unreviewed push, an unapproved post or a merge on a red round; it costs nothing until it fires.
 - **Your own change is reviewed and fixed by you first.** `kc-process:self-correct` runs `kc-reviewer:code-review` (which includes the one QA walk) on your change, committed or not, fixes every finding in rounds and proves each fix with a test. `kc-process:ready-for-human-review` then answers whether a human reviewer can take it: the review matches the content, the hand-off checklist and CI's commands pass, a receipt is written.
 
@@ -61,7 +61,7 @@ flowchart TD
   T["Ticket and review sessions<br/>Opus · medium<br/>assess, judge, draft, decide"]
   X["Mechanical sessions<br/>Sonnet · medium<br/>exact steps, e.g. cleanup"]
   H["Hands-on agents<br/>Sonnet<br/>code, tests, walks"]
-  G["Review gate agents<br/>Sonnet<br/>grade one checklist"]
+  G["Reviewer agent<br/>Sonnet<br/>grade one checklist"]
   U["Unnamed agents<br/>Opus (default)<br/>no model named"]
   M --> T
   M --> X
@@ -78,7 +78,7 @@ flowchart TD
 
 - Most start on their own when the topic comes up; you can type any as `/plugin:skill`.
 
-- **[`kc-gates`](plugins/kc-process):** [`kc-reviewer:code-review`](plugins/kc-reviewer/skills/code-review/SKILL.md) (review a PR, branch or changes, walking every changed behaviour: the one QA, own PRs and others'), [`kc-process:ready-for-human-review`](plugins/kc-process/skills/ready-for-human-review/SKILL.md) (is this change ready for a human reviewer: receipt and hand-off), [`kc-process:self-correct`](plugins/kc-process/skills/self-correct/SKILL.md) (review and QA your own change and fix every finding until clean), [`kc-reviewer:post-review`](plugins/kc-reviewer/skills/post-review/SKILL.md) (draft PR comments and replies, post on your signal).
+- **[`kc-reviewer`](plugins/kc-process):** [`kc-reviewer:code-review`](plugins/kc-reviewer/skills/code-review/SKILL.md) (review a PR, branch or changes, walking every changed behaviour: the one QA, own PRs and others'), [`kc-process:ready-for-human-review`](plugins/kc-process/skills/ready-for-human-review/SKILL.md) (is this change ready for a human reviewer: receipt and hand-off), [`kc-process:self-correct`](plugins/kc-process/skills/self-correct/SKILL.md) (review and QA your own change and fix every finding until clean), [`kc-reviewer:post-review`](plugins/kc-reviewer/skills/post-review/SKILL.md) (draft PR comments and replies, post on your signal).
 
 - **[`kc-verify`](plugins/kc-process):** [`kc-qa:ui`](plugins/kc-qa/skills/ui/SKILL.md) (the change rendered, every state), [`kc-qa:ux`](plugins/kc-qa/skills/ux/SKILL.md) (a person can use it), [`kc-qa:e2e`](plugins/kc-qa/skills/e2e/SKILL.md) (every layer, front to back).
 

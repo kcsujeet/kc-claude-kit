@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The QA surface of a changed file, and the evidence each surface's walk needs, shared by
-# select-gates.sh (which prints a surface per walk-item) and check-walk-receipt.sh (which accepts
+# select-topics.sh (which prints a surface per walk-item) and check-walk-receipt.sh (which accepts
 # only that surface's evidence), so the two never disagree. Sourced, never executed.
 #
 # Surfaces: browser (a UI file), api (a handler, route, serializer, public path), terminal (a

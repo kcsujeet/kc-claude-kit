@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Tests scripts/check-gate-fixes.sh against gate verdict blocks written in a scratch directory:
+# Tests scripts/check-topic-fixes.sh against topic verdict blocks written in a scratch directory:
 # which edits kc-process:ready-for-human-review may apply as written, and which are the caller's to write (§SC2).
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/harness.sh
 . "$tests_dir/lib/harness.sh"
-check="$(dirname "$tests_dir")/scripts/check-gate-fixes.sh"
+check="$(dirname "$tests_dir")/scripts/check-topic-fixes.sh"
 
 verdicts="$work_dir/verdicts"
 mkdir -p "$verdicts"

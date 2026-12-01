@@ -4,7 +4,7 @@ Translation/locale-key rules for the diff under review. Covers nine independent 
 
 ### §I1. The per-key audit table is the mandatory first output
 
-- Before evaluating any rule below, the gate agent produces one row per NEW key in the diff. Without this table, no locale finding (or lack of one) is valid evidence — an aggregate dedup report ("greped 7 keys, all unique ✓") hides exactly the violations a direct-value grep cannot see: a generic leaf sitting in the wrong file, a singular-only label that should have been an ICU plural, a key whose name doesn't match its own value. Only walking each key individually surfaces those. This is why the table, not a summary sentence, is the required evidence.
+- Before evaluating any rule below, the reviewer produces one row per NEW key in the diff. Without this table, no locale finding (or lack of one) is valid evidence — an aggregate dedup report ("greped 7 keys, all unique ✓") hides exactly the violations a direct-value grep cannot see: a generic leaf sitting in the wrong file, a singular-only label that should have been an ICU plural, a key whose name doesn't match its own value. Only walking each key individually surfaces those. This is why the table, not a summary sentence, is the required evidence.
 
 - Required row shape:
 
@@ -21,7 +21,7 @@ feature.json:L44: deleteWidgetMessage = "Are you sure you want to delete this wi
 
 - [ ] Do not batch rows from memory. For every new key, walk §I2 through §I9 below and fill in the corresponding cell — a row filled in without actually running the grep and the plural/naming checks is the exact glaze-over that ships violations. Output the table first, then let the individual boxes' findings expand on any row marked FLAG.
 
-- **Checklist wording (moved from SKILL.md):** Per-key audit table produced: one row per NEW key in the diff, in the required shape (below). Absence of the table is an automatic gate FAIL — an aggregate report ("N keys, all unique ✓") does not satisfy this box. (N/A: no locale files changed)
+- **Checklist wording (moved from SKILL.md):** Per-key audit table produced: one row per NEW key in the diff, in the required shape (below). Absence of the table is an automatic topic FAIL — an aggregate report ("N keys, all unique ✓") does not satisfy this box. (N/A: no locale files changed)
 
 ### §I2. Only the source locale is edited
 

@@ -25,7 +25,7 @@ check() {
 }
 
 # A repo with one topic skill (§T1 with box and detail, §RL3 served by lettered sub-boxes, and a
-# reference file whose sub-checklist repeats its parent id) and one gate citing them.
+# reference file whose sub-checklist repeats its parent id) and one topic citing them.
 new_kit() {
   local repo=$1
   mkdir -p "$repo/plugins/kit-a/skills/testing/references" "$repo/plugins/kit-a/agents"
@@ -45,10 +45,10 @@ EOF
 - [ ] §RL6 The backfill runs before the old value stops being written.
 EOF
   # shellcheck disable=SC2016  # backticks are literal Markdown
-  printf 'Grade §T1 and §RL3a. Run `select-gates.sh`.\n' > "$repo/plugins/kit-a/agents/testing-gate.md"
+  printf 'Grade §T1 and §RL3a. Run `select-topics.sh`.\n' > "$repo/plugins/kit-a/agents/testing-topic.md"
   mkdir -p "$repo/plugins/kit-a/scripts" "$repo/plugins/kit-a/tests"
-  printf '#!/usr/bin/env bash\necho gates\n' > "$repo/plugins/kit-a/scripts/select-gates.sh"
-  printf '#!/usr/bin/env bash\nbash ../scripts/select-gates.sh\n' > "$repo/plugins/kit-a/tests/select-gates.test.sh"
+  printf '#!/usr/bin/env bash\necho topics\n' > "$repo/plugins/kit-a/scripts/select-topics.sh"
+  printf '#!/usr/bin/env bash\nbash ../scripts/select-topics.sh\n' > "$repo/plugins/kit-a/tests/select-topics.test.sh"
 }
 
 # --- rules lint -------------------------------------------------------------------------
@@ -60,8 +60,8 @@ printf -- '- [ ] §T1 A value derived by convention is passed by a caller it mis
 check "lint: a new rule reusing an existing box id is flagged" lint-rules.sh "$work_dir/dup" "box id §T1 is used for more than one box"
 
 new_kit "$work_dir/renumbered"
-printf 'Also grade §T7.\n' >> "$work_dir/renumbered/plugins/kit-a/agents/testing-gate.md"
-check "lint: a gate citing a rule that was renumbered away is flagged" lint-rules.sh "$work_dir/renumbered" "§T7 refers to no rule"
+printf 'Also grade §T7.\n' >> "$work_dir/renumbered/plugins/kit-a/agents/testing-topic.md"
+check "lint: a topic citing a rule that was renumbered away is flagged" lint-rules.sh "$work_dir/renumbered" "§T7 refers to no rule"
 
 new_kit "$work_dir/no-box"
 printf '### §T2. Exact assertions when the value is known\n' >> "$work_dir/no-box/plugins/kit-a/skills/testing/SKILL.md"
@@ -86,7 +86,7 @@ printf 'More in [the reference](docs/reference.md#install).\n' > "$work_dir/stal
 check "lint: a README link to a file that does not exist is flagged" lint-rules.sh "$work_dir/stale-link" "README.md: links to docs/reference.md, which is not in the repo"
 
 new_kit "$work_dir/stale-relative-link"
-printf 'See [other](../missing.md).\n' >> "$work_dir/stale-relative-link/plugins/kit-a/agents/testing-gate.md"
+printf 'See [other](../missing.md).\n' >> "$work_dir/stale-relative-link/plugins/kit-a/agents/testing-topic.md"
 check "lint: a relative link in a plugin file is resolved from that file" lint-rules.sh "$work_dir/stale-relative-link" "links to ../missing.md"
 
 new_kit "$work_dir/stale-docs-path"
@@ -96,7 +96,7 @@ check "lint: a backticked docs path that does not exist is flagged" lint-rules.s
 
 new_kit "$work_dir/plugin-docs-path"
 # shellcheck disable=SC2016  # backticks are literal Markdown
-printf 'Use the repo template in `docs/pull_request_template.md`.\n' >> "$work_dir/plugin-docs-path/plugins/kit-a/agents/testing-gate.md"
+printf 'Use the repo template in `docs/pull_request_template.md`.\n' >> "$work_dir/plugin-docs-path/plugins/kit-a/agents/testing-topic.md"
 check "lint: a docs path in plugin text names the installing repo's file and is not flagged" lint-rules.sh "$work_dir/plugin-docs-path" clean
 
 new_agreement() {
@@ -124,7 +124,7 @@ new_kit "$work_dir/covered"
 mkdir -p "$work_dir/covered/plugins/kit-b/scripts" "$work_dir/covered/plugins/kit-a/scripts/lib" \
   "$work_dir/covered/plugins/kit-a/skills/testing/scripts" "$work_dir/covered/plugins/kit-a/tests/sweeps/testing/class-assertions" \
   "$work_dir/covered/scripts"
-ln -s ../../kit-a/scripts/select-gates.sh "$work_dir/covered/plugins/kit-b/scripts/select-gates.sh"
+ln -s ../../kit-a/scripts/select-topics.sh "$work_dir/covered/plugins/kit-b/scripts/select-topics.sh"
 printf '#!/usr/bin/env bash\n' > "$work_dir/covered/plugins/kit-a/skills/testing/scripts/class-assertions.sh"
 printf '+expect(el.className)\n' > "$work_dir/covered/plugins/kit-a/tests/sweeps/testing/class-assertions/input.diff"
 printf '# shellcheck shell=bash\n' > "$work_dir/covered/plugins/kit-a/scripts/lib/diff-lines.sh"

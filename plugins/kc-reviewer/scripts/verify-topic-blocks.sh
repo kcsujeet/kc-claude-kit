@@ -1,46 +1,46 @@
 #!/usr/bin/env bash
-# The mechanical half of the verification gate, as a script: reads one review round's saved verdict
+# The mechanical half of the verification record, as a script: reads one review round's saved verdict
 # blocks and fails with one line per problem, so a round is not sent back to an agent, three
 # times, for things a script counts. It does not re-grade the diff or judge a finding.
 #
-# Usage: verify-gate-blocks.sh [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>
+# Usage: verify-topic-blocks.sh [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>
 #
-#   --topics      The topics the caller dispatched, instead of the list select-gates.sh prints: a
+#   --topics      The topics the caller dispatched, instead of the list select-topics.sh prints: a
 #                 caller that reviews a fix grades only the topics its findings touched.
 #
-#   <round-dir>   A round folder of a pass: verdicts/ (one file per gate block, the `SCOPE:` block,
+#   <round-dir>   A round folder of a pass: verdicts/ (one file per topic block, the `SCOPE:` block,
 #                 and for a later round `checklist.txt`), review.diff, changed-files.txt, meta.env.
 #   <repo-root>   The repo the round reviewed; its history holds the head the blocks cite.
 #   --later-round The round reviews only the fixes since the round before: no `SCOPE:` block is
 #                 needed, and the lines `<n> fixes re-checked`, `<n> rewrites checked` and
 #                 `<n> rename-only lines kept` (the last equal to what rename-only-lines.sh lists
 #                 for review.diff) must be in verdicts/ (`checklist.txt`), and each `walk-item:`
-#                 path select-gates.sh prints must be on a `Walk:` line there.
+#                 path select-topics.sh prints must be on a `Walk:` line there.
 #
 # What it checks, each problem one line `<file>: <problem>`:
-#   - a gate select-gates.sh lists for the round has no `TOPIC:` block;
-#   - every citation `path:line@sha` resolves at the head (check-gate-citations.sh; a path that is
+#   - a topic select-topics.sh lists for the round has no `TOPIC:` block;
+#   - every citation `path:line@sha` resolves at the head (check-topic-citations.sh; a path that is
 #     only a file's name is told where the file is);
 #   - a sweep receipt `grepped <what>: <n> hits` is followed, in its box, by at least n distinct
 #     `path:line` verdicts;
-#   - `grepped dense expressions: <n> hits` (clarity §C13): n must equal what kc-handbook'
+#   - `grepped dense expressions: <n> hits` (clarity §C13): n must equal what kc-handbook's
 #     dense-expressions.sh finds in review.diff, each of those hits must be named `path:line` in the
 #     box, and a diff with a hit must carry the receipt;
 #   - a PASS or N/A box that states runtime or visual behaviour (how something renders, loads, fits or
 #     behaves) by reasoning ("estimated", "by calculation", "should render", "would fit", "in theory")
 #     with no screenshot or recording path, `measured <number>`, passed-test count, request line or
-#     exit 0: the gate runs or measures it and cites that;
+#     exit 0: the topic runs or measures it and cites that;
 #   - a box marked FAIL whose text opens with PASS or N/A, or marked PASS or N/A whose text opens
 #     with FAIL;
-#   - a gate block missing a verdict for a box of its checklist (kc-handbook' kc-<gate> skill, or the
+#   - a topic block missing a verdict for a box of its checklist (the kc-handbook skill of its name, or the
 #     repo's .claude/review-conventions.md for project-conventions), or a box with no evidence (fewer
 #     than three words saying what was checked and what was found);
-#   - a gate's STATUS that its boxes contradict (PASS with a FAIL box, FAIL with none, PASS (N/A)
+#   - a topic's STATUS that its boxes contradict (PASS with a FAIL box, FAIL with none, PASS (N/A)
 #     with a box that is not N/A), or no STATUS;
 #   - no `SCOPE:` block marking §G1 to §G5 once each (round 1);
 #   - the later-round lines above.
-# A verification block that carries `SOURCE: verify-gate-blocks.sh` is this script's own output and
-# is not read back as a gate block.
+# A verification block that carries `SOURCE: verify-topic-blocks.sh` is this script's own output and
+# is not read back as a topic block.
 #
 # Prints the problems and exits 1; when there are none, prints a `TOPIC: verification` block in the
 # shape ready-receipt.sh reads, with what it checked as evidence, and exits 0. Exits 2 on a usage
@@ -87,13 +87,13 @@ problem() { printf '%s\n' "$1" >> "$problems"; }
 files=()
 for verdict_file in "$round_dir"/verdicts/*; do
   [ -f "$verdict_file" ] || continue
-  grep -q '^SOURCE: verify-gate-blocks.sh' "$verdict_file" && continue
+  grep -q '^SOURCE: verify-topic-blocks.sh' "$verdict_file" && continue
   files+=("$verdict_file")
 done
 [ "${#files[@]}" -gt 0 ] || { problem "verdicts/: no verdict blocks"; }
 
-# Per file: block, box and sweep checks. Prints `P<TAB>problem`, `G<TAB>gate` (a block seen),
-# `B<TAB>id` (a SCOPE box), `K<TAB>kind` (SCOPE block seen, a box, a sweep, a gate block checked).
+# Per file: block, box and sweep checks. Prints `P<TAB>problem`, `G<TAB>topic` (a block seen),
+# `B<TAB>id` (a SCOPE box), `K<TAB>kind` (SCOPE block seen, a box, a sweep, a topic block checked).
 read_blocks() {
   # Byte-wise: a verdict copied from a terminal can hold a byte that is not valid in the session's
   # locale, and a multibyte awk then stops on it.
@@ -152,14 +152,14 @@ read_blocks() {
       if (box_verdict != "FAIL" && lead ~ /^(FAIL|fails)([^A-Za-z]|$)/) say(name ": " box_id " is marked " box_verdict " but its text says " substr(lead, 1, 12))
       if (box_verdict != "FAIL" && is_unrun_behaviour_claim(box_text)) say(name ": " box_id " states behaviour it did not run or measure (\"" trim(reasoning_phrase) "\"): run or measure it (in the running app for what a person sees, a test or a request otherwise) and cite the screenshot or recording path, the passed-test count, the request line or the value (measured 412px wide at 1920)")
       if (kind == "scope") printf "B\t%s\n", box_id
-      if (kind == "gate") printf "I\t%s\t%s\n", name, box_id
+      if (kind == "topic") printf "I\t%s\t%s\n", name, box_id
       if (split(lead, evidence_words, /[[:space:]]+/) < MIN_EVIDENCE_WORDS) say(name ": " box_id " has no evidence: say what was checked and what was found")
       check_sweeps(box_id, box_text)
     }
     function flush_block() {
       flush_box()
       if (kind == "") return
-      if (kind == "gate") {
+      if (kind == "topic") {
         printf "G\t%s\n", name
         printf "K\tblock\n"
         if (status == "") say("TOPIC: " name " has no STATUS: line")
@@ -170,7 +170,7 @@ read_blocks() {
       kind = ""
     }
     /^[[:space:]]*```/ { next }
-    /^TOPIC:/ { flush_block(); kind = "gate"; name = trim(substr($0, 7)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; next }
+    /^TOPIC:/ { flush_block(); kind = "topic"; name = trim(substr($0, 7)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; next }
     /^SCOPE:/ { flush_block(); kind = "scope"; name = "SCOPE"; status = "-"; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 1; next }
     kind == "" { next }
     /^STATUS:/ { flush_box(); status = trim(substr($0, 8)); next }
@@ -203,16 +203,16 @@ box_count=$(count_kind box)
 sweep_count=$(count_kind sweep)
 : "${block_count:=0}" "${box_count:=0}" "${sweep_count:=0}"
 
-# The gates select-gates.sh lists for this round each have a block.
+# The topics select-topics.sh lists for this round each have a block.
 select_args=()
 $is_later_round && select_args+=(--later-round)
-gate_report=$(bash "$scripts_dir/select-gates.sh" "${select_args[@]+"${select_args[@]}"}" "$round_dir/review.diff" "$round_dir/changed-files.txt" "$repo_root")
-gates=$(printf '%s\n' "$gate_report" | sed -n 's/^GATES=//p')
-git -C "$repo_root" cat-file -e "$head_sha:.claude/review-conventions.md" 2>/dev/null || gates=${gates/,project-conventions/}
-[ -z "$topics_override" ] || gates=$topics_override
-for gate in ${gates//,/ }; do
-  if ! { [ -f "$work/awk.txt" ] && grep -q "^G	$gate$" "$work/awk.txt"; }; then
-    problem "verdicts/: no TOPIC: $gate block"
+topic_report=$(bash "$scripts_dir/select-topics.sh" "${select_args[@]+"${select_args[@]}"}" "$round_dir/review.diff" "$round_dir/changed-files.txt" "$repo_root")
+topics=$(printf '%s\n' "$topic_report" | sed -n 's/^TOPICS=//p')
+git -C "$repo_root" cat-file -e "$head_sha:.claude/review-conventions.md" 2>/dev/null || topics=${topics/,project-conventions/}
+[ -z "$topics_override" ] || topics=$topics_override
+for topic in ${topics//,/ }; do
+  if ! { [ -f "$work/awk.txt" ] && grep -q "^G	$topic$" "$work/awk.txt"; }; then
+    problem "verdicts/: no TOPIC: $topic block"
   fi
 done
 
@@ -275,28 +275,28 @@ if [ -n "$dense_script" ]; then
   fi
 fi
 
-# Every box of a gate's checklist has a verdict (§V13): a gate that grades a few boxes and skips the
-# rest passes nothing it skipped. A topic gate's checklist is kc-handbook' kc-<gate> skill
-# (KC_GATE_CHECKLIST_ROOT overrides the skills folder); project-conventions' is the repo's
-# .claude/review-conventions.md at the head. A gate with no checklist found is not held to one.
-checklist_root=${KC_GATE_CHECKLIST_ROOT:-${conventions_root:+$conventions_root/skills}}
+# Every box of a topic's checklist has a verdict (§V13): a topic that grades a few boxes and skips the
+# rest passes nothing it skipped. A handbook topic's checklist is the kc-handbook skill of its name
+# (KC_TOPIC_CHECKLIST_ROOT overrides the skills folder); project-conventions' is the repo's
+# .claude/review-conventions.md at the head. A topic with no checklist found is not held to one.
+checklist_root=${KC_TOPIC_CHECKLIST_ROOT:-${conventions_root:+$conventions_root/skills}}
 required_box_count=0
 # Prints the box ids of a checklist file, without their §, one per line.
 list_checklist_ids() { grep -oE '^- \[ \] §?[A-Za-z]+[0-9]+[a-z]?' "$1" | sed -E 's/^- \[ \] §?//' | sort -u; }
 if [ -f "$work/awk.txt" ]; then
-  while IFS= read -r graded_gate; do
-    checklist_file=$work/checklist-$graded_gate.md
-    if [ "$graded_gate" = project-conventions ]; then
+  while IFS= read -r graded_topic; do
+    checklist_file=$work/checklist-$graded_topic.md
+    if [ "$graded_topic" = project-conventions ]; then
       git -C "$repo_root" show "$head_sha:.claude/review-conventions.md" > "$checklist_file" 2>/dev/null || continue
     else
-      [ -n "$checklist_root" ] && [ -f "$checklist_root/$graded_gate/SKILL.md" ] || continue
-      cp "$checklist_root/$graded_gate/SKILL.md" "$checklist_file"
+      [ -n "$checklist_root" ] && [ -f "$checklist_root/$graded_topic/SKILL.md" ] || continue
+      cp "$checklist_root/$graded_topic/SKILL.md" "$checklist_file"
     fi
     list_checklist_ids "$checklist_file" > "$work/required.txt"
     required_box_count=$((required_box_count + $(grep -c . "$work/required.txt" || true)))
-    awk -F '\t' -v gate="$graded_gate" '$1 == "I" && $2 == gate { id = $3; sub(/^§/, "", id); if (match(id, /^[A-Za-z]+[0-9]+[a-z]?/)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
+    awk -F '\t' -v topic="$graded_topic" '$1 == "I" && $2 == topic { id = $3; sub(/^§/, "", id); if (match(id, /^[A-Za-z]+[0-9]+[a-z]?/)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
     missing_ids=$(comm -23 "$work/required.txt" "$work/graded.txt" | paste -sd ' ' -)
-    [ -z "$missing_ids" ] || problem "TOPIC: $graded_gate has no verdict for $missing_ids: grade every box of its checklist (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
+    [ -z "$missing_ids" ] || problem "TOPIC: $graded_topic has no verdict for $missing_ids: grade every box of its checklist (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
   done < <(sed -n 's/^G\t//p' "$work/awk.txt" | sort -u)
 fi
 
@@ -305,7 +305,7 @@ citation_count=0
 if [ "${#files[@]}" -gt 0 ]; then
   citation_count=$(grep -hEo '[A-Za-z0-9_./-]+:L?[0-9]+@[0-9a-fA-F]{4,40}' "${files[@]}" | sort -u | grep -c . || true)
   citation_out=$work/citations.txt
-  if ! bash "$scripts_dir/check-gate-citations.sh" "$head_sha" "$repo_root" "${files[@]}" > "$citation_out" 2>"$work/citations.err"; then
+  if ! bash "$scripts_dir/check-topic-citations.sh" "$head_sha" "$repo_root" "${files[@]}" > "$citation_out" 2>"$work/citations.err"; then
     if [ -s "$citation_out" ]; then
       while IFS= read -r citation_line; do
         cited=$(printf '%s' "$citation_line" | sed -E 's/^[^:]*: ([^:]+):L?[0-9]+@.*$/\1/')
@@ -318,7 +318,7 @@ if [ "${#files[@]}" -gt 0 ]; then
         problem "$citation_line$hint"
       done < "$citation_out"
     else
-      problem "check-gate-citations.sh failed: $(head -n 1 "$work/citations.err")"
+      problem "check-topic-citations.sh failed: $(head -n 1 "$work/citations.err")"
     fi
   fi
 fi
@@ -357,7 +357,7 @@ if $is_later_round; then
     walk_count=$((walk_count + 1))
     grep -F "$walk_path" <<<"$receipt_text" | grep 'Walk:' >/dev/null \
       || problem "verdicts/: walk-item $walk_path has no \"Walk:\" line naming it"
-  done < <(printf '%s\n' "$gate_report" | sed -n 's/^walk-item: //p' | sed -E 's/ surface: [a-z]+$//')
+  done < <(printf '%s\n' "$topic_report" | sed -n 's/^walk-item: //p' | sed -E 's/ surface: [a-z]+$//')
 fi
 
 if [ -s "$problems" ]; then
@@ -370,8 +370,8 @@ short_head=${head_sha:0:7}
   echo "TOPIC: verification"
   echo "STATUS: PASS"
   echo "BOXES:"
-  echo "- [PASS] §V3: $block_count gate block(s), $box_count box(es): each STATUS matches its boxes, no box contradicts its verdict, $sweep_count sweep receipt(s) each followed by its per-hit path:line verdicts, a block for every gate select-gates.sh lists ($gates)"
-  echo "- [PASS] §V13: every box of each gate's checklist has a verdict with evidence ($required_box_count checklist box(es))"
+  echo "- [PASS] §V3: $block_count topic block(s), $box_count box(es): each STATUS matches its boxes, no box contradicts its verdict, $sweep_count sweep receipt(s) each followed by its per-hit path:line verdicts, a block for every topic select-topics.sh lists ($topics)"
+  echo "- [PASS] §V13: every box of each topic's checklist has a verdict with evidence ($required_box_count checklist box(es))"
   echo "- [PASS] §V12: $citation_count citation(s) path:line@sha, every one resolves at head $short_head"
   if $is_later_round; then
     echo "- [PASS] §V8: the round's \"fixes re-checked\" and \"rewrites checked\" lines are in verdicts/"
@@ -381,5 +381,5 @@ short_head=${head_sha:0:7}
   fi
   echo "FINDINGS:"
   echo "- none"
-  echo "SOURCE: verify-gate-blocks.sh (mechanical receipts only; whether each trigger group's receipt is there, §V4 cited library claims, §V5 renamed-is-not-fixed and §V6 defended findings are not judged by a script)"
+  echo "SOURCE: verify-topic-blocks.sh (mechanical receipts only; whether each trigger group's receipt is there, §V4 cited library claims, §V5 renamed-is-not-fixed and §V6 defended findings are not judged by a script)"
 }

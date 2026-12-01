@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests scripts/check-report-findings.sh: a finding a gate confirmed must be in the review reply
+# Tests scripts/check-report-findings.sh: a finding a topic confirmed must be in the review reply
 # or on a Dropped: line, never silently missing.
 set -euo pipefail
 
@@ -35,8 +35,8 @@ get_check_output() {
 }
 
 missing_findings_report=$(get_check_output "### Review: Add refunds")
-expect_contains "a finding the reply never names is reported" "a gate found total.ts:4 and the reply neither reports it nor lists it under Dropped: with a reason" "$missing_findings_report"
-expect_contains "a finding with @sha is reported by basename and line" "a gate found refund.ts:42 and the reply" "$missing_findings_report"
+expect_contains "a finding the reply never names is reported" "a topic found total.ts:4 and the reply neither reports it nor lists it under Dropped: with a reason" "$missing_findings_report"
+expect_contains "a finding with @sha is reported by basename and line" "a topic found refund.ts:42 and the reply" "$missing_findings_report"
 expect_eq "a line outside FINDINGS: is not a finding" 2 "$(printf '%s\n' "$missing_findings_report" | wc -l | tr -d ' ')"
 
 expect_eq "findings named as basename:Lline and basename:line are clean" clean \

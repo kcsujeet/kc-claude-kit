@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests that kc-reviewer:code-review's sequential wording carries no gate rule: it points at each topic skill
+# Tests that kc-reviewer:code-review's sequential wording carries no topic rule: it points at each topic skill
 # and never copies a checklist box. Reads the sequential step in SKILL.md and the "Review mode" section
 # of references/detail.md, and fails when either holds a box id (§X1) or the first words of any box
 # from a topic skill's checklist, so the topic skill stays the only home of a rule.

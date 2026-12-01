@@ -10,7 +10,7 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 walk_receipt_checker="$(dirname "$tests_dir")/scripts/check-walk-receipt.sh"
 
 select_output=$work_dir/select.txt
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb\nwalk-item: src/cart/total.ts\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb\nwalk-item: src/cart/total.ts\n' > "$select_output"
 printf 'png' > "$work_dir/total.png"
 receipt=$work_dir/walk-receipt.tsv
 
@@ -52,12 +52,12 @@ printf 'design\tnone: no mock for this page\nenv\tbin/review-env up\tGET /health
 printf 'webm' > "$work_dir/total.webm"
 expect_eq "a recording in the shared capture formats (webm) is evidence" clean "$(run_walk_receipt_check)"
 
-printf 'GATES=naming\nWALK=not-required\nwalk: no non-test source file in the diff\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=not-required\nwalk: no non-test source file in the diff\n' > "$select_output"
 rm -f "$receipt"
 expect_eq "no walk-item lines: nothing to walk, passes with no receipt" clean "$(run_walk_receipt_check)"
 
 # A browser change is walked beside its design: the receipt names it, or says why there is none.
-printf 'GATES=react\nWALK=required\nwalk: x\nwalk-item: src/storefront/OrderPanel.tsx surface: browser\n' > "$select_output"
+printf 'TOPICS=react\nWALK=required\nwalk: x\nwalk-item: src/storefront/OrderPanel.tsx surface: browser\n' > "$select_output"
 printf 'png' > "$work_dir/panel.png"; printf 'png' > "$work_dir/panel-design.png"
 printf 'env\tbin/review-env up\t%s\nsrc/storefront/OrderPanel.tsx\tpanel shows totals on the right\t%s\tstates: empty cart; two items\n' "$work_dir/panel.png" "$work_dir/panel.png" > "$receipt"
 expect_contains "§UI7 design-walk: a browser walk with no design line fails" "design: no design line" "$(run_walk_receipt_check)"
@@ -69,7 +69,7 @@ printf 'env\tbin/review-env up\t%s\ndesign\tnone: no mock exists for this page\n
 expect_eq "§UI7 design-walk: none with a reason passes" clean "$(run_walk_receipt_check)"
 printf 'env\tbin/review-env up\t%s\ndesign\tnone:\nsrc/storefront/OrderPanel.tsx\tpanel\t%s\tstates: empty cart; two items\n' "$work_dir/panel.png" "$work_dir/panel.png" > "$receipt"
 expect_contains "§UI7 design-walk: none with no reason fails" "design: none needs a reason" "$(run_walk_receipt_check)"
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: app/jobs/nightly_export.rb surface: terminal\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: app/jobs/nightly_export.rb surface: terminal\n' > "$select_output"
 printf 'exported 3 rows\n' > "$work_dir/run.txt"
 printf 'env\tbin/export\texit 0: %s\napp/jobs/nightly_export.rb\texported 3 rows\texit 0: %s\tstates: no rows; three rows\n' "$work_dir/run.txt" "$work_dir/run.txt" > "$receipt"
 expect_eq "§UI7 design-walk: a change nobody sees needs no design line" clean "$(run_walk_receipt_check)"
@@ -80,7 +80,7 @@ expect_eq "usage error exits 2" 2 "$status"
 
 status=0
 unreadable=$(bash "$walk_receipt_checker" "$work_dir/no-such-select.txt" "$receipt" 2>&1) || status=$?
-expect_eq "an unreadable select-gates file exits 2" 2 "$status"
+expect_eq "an unreadable select-topics file exits 2" 2 "$status"
 expect_contains "it says which file it cannot read" "check-walk-receipt.sh: cannot read $work_dir/no-such-select.txt" "$unreadable"
 
 # A blank `walk-item:` line names no file to walk.
@@ -89,7 +89,7 @@ rm -f "$receipt"
 expect_eq "a blank walk-item line is not an item" clean "$(run_walk_receipt_check)"
 
 # The environment line: the one command that brought the app up, with evidence it answered.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb\nwalk-item: src/cart/total.ts\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb\nwalk-item: src/cart/total.ts\n' > "$select_output"
 printf 'png' > "$work_dir/total.png"
 write_with_env() { printf 'design\tnone: no mock for this page\nenv\t%s\t%s\n' "$1" "$2" > "$receipt"; printf '%b' "$items_only" >> "$receipt"; }
 items_only='app/models/order.rb\tcreated an order\tPOST /orders 201\tstates: empty cart; two items\nsrc/cart/total.ts\tcart page\tPOST /orders 201\tstates: empty cart; two items\n'
@@ -108,12 +108,12 @@ printf '%b' "$items_only" >> "$receipt"
 expect_contains "env: a capture that does not exist fails" "env: evidence file does not exist" "$(run_walk_receipt_check)"
 write_with_env 'bin/review-env up' 'total.png'
 expect_eq "env: a capture beside the receipt is evidence" clean "$(run_walk_receipt_check)"
-printf 'GATES=naming\nWALK=not-required\nwalk: none\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=not-required\nwalk: none\n' > "$select_output"
 rm -f "$receipt"
 expect_eq "env: nothing to walk needs no env line" clean "$(run_walk_receipt_check)"
 
 # Run transcripts: a command-line change is walked by running it; `exit <N>: <path>` is its evidence.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: bin/sync-orders\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: bin/sync-orders\n' > "$select_output"
 printf 'sync: 3 orders (dry run)\n' > "$work_dir/run.txt"
 : > "$work_dir/empty.txt"
 write_cli() { printf '%b' "env\t$1\t$2\nbin/sync-orders\tdry run listed 3 orders\t$3\tstates: dry run; --help\n" > "$receipt"; }
@@ -135,12 +135,12 @@ write_cli 'bin/sync-orders --dry-run' 'exit 0: empty.txt' 'exit 0: run.txt'
 expect_contains "env: an empty transcript file fails" "env: transcript file is empty: empty.txt" "$(run_walk_receipt_check)"
 write_cli 'bin/sync-orders --dry-run' 'run.txt' 'exit 0: run.txt'
 expect_contains "env: a transcript with no exit code fails" "env: evidence is none of" "$(run_walk_receipt_check)"
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb\n' > "$select_output"
 rm -f "$receipt"
 expect_contains "the no-receipt message names the surface to walk" "on its QA surface (browser, API, terminal, unit)" "$(run_walk_receipt_check)"
 
-# QA surfaces: select-gates.sh names a surface per walk-item, and only that surface's evidence passes.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/ui/Cart.tsx surface: browser\nwalk-item: app/controllers/orders_controller.rb surface: api\nwalk-item: scripts/sync.sh surface: terminal\nwalk-item: lib/pricing.rb surface: unit\n' > "$select_output"
+# QA surfaces: select-topics.sh names a surface per walk-item, and only that surface's evidence passes.
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/ui/Cart.tsx surface: browser\nwalk-item: app/controllers/orders_controller.rb surface: api\nwalk-item: scripts/sync.sh surface: terminal\nwalk-item: lib/pricing.rb surface: unit\n' > "$select_output"
 printf 'HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\r\n{"id":7}\n' > "$work_dir/resp.txt"
 printf '{"id":7}\n' > "$work_dir/body-only.txt"
 write_surfaces() {
@@ -179,22 +179,22 @@ expect_contains "env: with all four surfaces it may use any of their kinds, pros
 cp "$work_dir/resp.txt" "$work_dir/out.png"
 write_surfaces 'exit 0: run.txt' 'total.png' 'curl -si https://shop.test/orders/7: out.png' 'exit 0: run.txt' 'exit 0: run.txt'
 expect_eq "surfaces: a curl line whose saved file is named like a capture is still a curl response" clean "$(run_walk_receipt_check)"
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/ui/Cart.tsx surface: browser\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/ui/Cart.tsx surface: browser\n' > "$select_output"
 printf 'design\tnone: no mock for this page\nenv\tbin/review-env up\tGET /health 200\nsrc/ui/Cart.tsx\tcart shows 2 items\ttotal.png\tstates: one item; many items\n' > "$receipt"
 expect_contains "env: a browser-only walk takes a capture for the env line, not a request line" "env: evidence is none of a screenshot or recording, after the command: GET /health 200" "$(run_walk_receipt_check)"
 printf 'design\tnone: no mock for this page\nenv\tbin/review-env up\ttotal.png\nsrc/ui/Cart.tsx\tcart shows 2 items\ttotal.png\tstates: one item; many items\n' > "$receipt"
 expect_eq "env: a browser-only walk with a capture env line passes" clean "$(run_walk_receipt_check)"
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: scripts/sync.sh surface: terminal\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: scripts/sync.sh surface: terminal\n' > "$select_output"
 printf 'design\tnone: no mock for this page\nenv\tscripts/sync.sh --dry-run\tGET /health 200\nscripts/sync.sh\tdry run listed 3 orders\texit 0: run.txt\tstates: dry run; --help\n' > "$receipt"
 expect_contains "env: a terminal-only walk needs a transcript for the env line, not a request line" "env: evidence is none of a run transcript (exit 0: run.txt), after the command: GET /health 200" "$(run_walk_receipt_check)"
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: scripts/sync.sh\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: scripts/sync.sh\n' > "$select_output"
 printf 'design\tnone: no mock for this page\nenv\tscripts/sync.sh --dry-run\tGET /health 200\nscripts/sync.sh\tdry run listed 3 orders\ttotal.png\tstates: dry run; --help\n' > "$receipt"
 expect_eq "legacy: a walk-item line with no surface accepts any kind (capture here)" clean "$(run_walk_receipt_check)"
 printf 'design\tnone: no mock for this page\nenv\tscripts/sync.sh --dry-run\tGET /health 200\nscripts/sync.sh\tdry run listed 3 orders\tcurl -si https://shop.test/x: resp.txt\tstates: dry run; --help\n' > "$receipt"
 expect_eq "legacy: a curl response is accepted with no surface" clean "$(run_walk_receipt_check)"
 
 # The states walked: one walk of one state is not QA.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb\n' > "$select_output"
 write_states() { printf 'design\tnone: no mock for this page\nenv\tbin/review-env up\tGET /health 200\napp/models/order.rb\tcreated an order\tPOST /orders 201\t%s\n' "$1" > "$receipt"; }
 printf 'design\tnone: no mock for this page\nenv\tbin/review-env up\tGET /health 200\napp/models/order.rb\tcreated an order\tPOST /orders 201\n' > "$receipt"
 missing_states=$(run_walk_receipt_check)
@@ -216,7 +216,7 @@ write_states 'only state:'
 expect_contains "§G8: only state with no reason fails" "fewer than two states walked" "$(run_walk_receipt_check)"
 
 # Dimensions: a walk-dimension item needs its states field to cover each dimension the diff varies along.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: viewport\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: viewport\n' > "$select_output"
 write_dimension_states() { printf 'design\tnone: no mock for this page\nenv\tbin/review-env up\tGET /health 200\nsrc/cart/total.tsx\tcard sits at the top\tPOST /orders 201\t%s\n' "$1" > "$receipt"; }
 write_dimension_states 'states: 1280px; 390px'
 viewport_missing=$(run_walk_receipt_check)
@@ -237,7 +237,7 @@ expect_eq "viewport: widths written as 1920x1080, 1366w and @375 count" clean "$
 write_dimension_states 'states: 1000 rows; 2000 rows; 500 rows'
 expect_contains "viewport: counts without px are not widths" "varies along viewport" "$(run_walk_receipt_check)"
 
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: locale\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: locale\n' > "$select_output"
 write_dimension_states 'states: de-DE; empty cart'
 expect_contains "locale: one locale fails" "varies along locale" "$(run_walk_receipt_check)"
 write_dimension_states 'states: en-US; de-DE'
@@ -249,20 +249,20 @@ expect_contains "locale: hyphenated words are not locales" "varies along locale"
 write_dimension_states 'states: ar-SA rtl; empty cart'
 expect_eq "locale: one locale and rtl pass" clean "$(run_walk_receipt_check)"
 
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: print\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: print\n' > "$select_output"
 write_dimension_states 'states: screen; narrow screen'
 expect_contains "print: no print state fails" "a print or pdf state" "$(run_walk_receipt_check)"
 write_dimension_states 'states: screen; print preview'
 expect_eq "print: a print state passes" clean "$(run_walk_receipt_check)"
 
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: data-size\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: data-size\n' > "$select_output"
 write_dimension_states 'states: one item; two items'
 expect_contains "data-size: no empty state and no large state fails" "an empty state; a large state" "$(run_walk_receipt_check)"
 write_dimension_states 'states: empty cart; 500 rows'
 expect_eq "data-size: empty and 500 rows pass" clean "$(run_walk_receipt_check)"
 
 # Exits: a form or dialog is walked through each way out, a failed save included.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: exits\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: exits\n' > "$select_output"
 write_dimension_states 'states: fill the address and save; empty address shows required'
 exits_missing=$(run_walk_receipt_check)
 expect_contains "exits: only the happy path names the cancel that is missing" "a cancel or close" "$exits_missing"
@@ -280,7 +280,7 @@ expect_eq "exits: a 4xx status on its own is a failed save" clean "$(run_walk_re
 
 # Entry, in flight and first use (§G8, kc-qa:ux §UX1): a screen that reads a selection or route is walked from
 # each context it opens from, a write with the view closing or a second click, a first read with no history.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: entry\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: entry\n' > "$select_output"
 write_dimension_states 'states: empty cart; two items'
 expect_contains "§G8 entry: no entry context named fails" "two entry contexts the screen opens from" "$(run_walk_receipt_check)"
 write_dimension_states 'states: opened from the order list'
@@ -291,7 +291,7 @@ write_dimension_states 'states: from a notification link; from the account page'
 expect_eq "entry: two entries pass for a screen in another area" clean "$(run_walk_receipt_check)"
 
 # In flight: a write is walked with the view closing before it ends, and a second click.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: in-flight\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: in-flight\n' > "$select_output"
 write_dimension_states 'states: save succeeds; save fails with 500'
 expect_contains "in-flight: no closing mid-write and no second click fails" "the view closing before the write ends, or a second click" "$(run_walk_receipt_check)"
 write_dimension_states 'states: save succeeds; dialog closed before the save ends'
@@ -302,7 +302,7 @@ write_dimension_states 'states: tab changed mid-upload; upload ok'
 expect_eq "in-flight: a change mid-upload passes" clean "$(run_walk_receipt_check)"
 
 # First use: a list or a read of the latest, previous or first is walked with no history yet.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: first-use\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: first-use\n' > "$select_output"
 write_dimension_states 'states: ten items; two items'
 expect_contains "first-use: a walk of populated states only fails" "the first use, with no history yet" "$(run_walk_receipt_check)"
 write_dimension_states 'states: first message in a thread; thread of five'
@@ -310,21 +310,21 @@ expect_eq "first-use: the first message passes" clean "$(run_walk_receipt_check)
 write_dimension_states 'states: brand new account with no history; ten items'
 expect_eq "first-use: a brand new account passes" clean "$(run_walk_receipt_check)"
 
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: viewport\nwalk-dimension: src/cart/total.tsx: print\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: viewport\nwalk-dimension: src/cart/total.tsx: print\n' > "$select_output"
 write_dimension_states 'states: 1920px; 1280px; 390px'
 expect_contains "two dimensions: the one left uncovered is named" "varies along print" "$(run_walk_receipt_check)"
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\n' > "$select_output"
 write_dimension_states 'states: empty cart; two items'
 expect_eq "no walk-dimension line needs no dimension" clean "$(run_walk_receipt_check)"
 
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: app/[locale]/page.tsx\nwalk-dimension: app/[locale]/page.tsx: print\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: app/[locale]/page.tsx\nwalk-dimension: app/[locale]/page.tsx: print\n' > "$select_output"
 printf 'design\tnone: no mock for this page\nenv\tbin/review-env up\tGET /health 200\napp/[locale]/page.tsx\tpage\tPOST /orders 201\tstates: screen; narrow screen\n' > "$receipt"
 expect_contains "a path with regex characters still gets its dimension checked" "varies along print" "$(run_walk_receipt_check)"
 
 # Consumers (§V11, §B8): a changed unit is walked from every consumer's side. uses.txt is
 # trace-uses.sh's output; each consumer file of an item needs an entry in the fifth field with an
 # omitted or partial input and its output before and after, or an only-state reason.
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb surface: api\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: app/models/order.rb surface: api\n' > "$select_output"
 uses_file=$work_dir/uses.txt
 cat > "$uses_file" <<'USES'
 name Order (definition, app/models/order.rb): 3 uses

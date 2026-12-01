@@ -13,7 +13,7 @@ BOXES:
 - [FAIL] §N5: grepped bare-word declarations: 175 hits.
   - The short-scope locals (`base`, `head`, `command`, `dir`, `rest`, `words`, `target`, `output`, `status`, `reason`) are read beside their declaration and mirror guard-hand-off.sh, so they pass.
   - `gh_words`, `has_word` and `flag_value` mirror the sibling by the user's decision, so they pass.
-  - name-collisions run for `put`, `problem`, `local_commit`, `path_pattern`, `review_head`, `added_lines`, `finding_lines` and `gate_block` found no unrelated shell collision. The one exception is `added_lines` as a local in kc-handbook:structure nested-ifs.sh and in select-gates.sh:34.
+  - name-collisions run for `put`, `problem`, `local_commit`, `path_pattern`, `review_head`, `added_lines`, `finding_lines` and `topic_block` found no unrelated shell collision. The one exception is `added_lines` as a local in kc-handbook:structure nested-ifs.sh and in select-topics.sh:34.
   - FAIL: check-lesson-proof.test.sh:32 `put` is a bare verb with no subject (finding 6).
   - FAIL: ready-receipt.sh:58 `problem` is a bare noun (finding 4).
 - [FAIL] §N6: grepped unverbed functions: 29 hits.
@@ -21,7 +21,7 @@ BOXES:
   - FAIL: check-lesson-proof.sh:48 `path_pattern`.
   - FAIL: ready-receipt.sh:58 `problem`.
   - FAIL: ready-receipt.sh:164 `review_head`, :170 `added_lines`, :178 `finding_lines`, :192 `widened_footprint`.
-  - FAIL: ready-receipt.test.sh:57 `gate_block`.
+  - FAIL: ready-receipt.test.sh:57 `topic_block`.
   - PASS (repo precedent, `usage`): build-comment-payloads.sh:47, gather-review.sh:27, pass-size.sh:28, review-threads.sh:31, review-tally.sh:21.
   - PASS (sibling, `main`): guard-hand-off.sh:163, guard-github-post.sh:67.
   - PASS (verb-led, or mirrors a sibling): `gh_words`, `flag_value`, `has_word`, `print_deny`, `describe_pr`, `summarize_blocks`, `check_*`, `write_pass_receipt`, `expect_*`, `commit_*`, `save_*`, `build_*`, `edit_scope`, `add_finding`, `git_in`, `finds_on_fix_lines`.
@@ -35,5 +35,5 @@ FINDINGS:
 - 🟡 plugins/kc-process/scripts/guard-lesson-proof.sh:64@67d1eb0: `is_checked_command` reads as "checked by what?" at the call in `main`. It matches only the commands the lesson-proof check guards. Rename it to `is_lesson_proof_guarded_command`, in the definition and the call on line 174.
 - 🟡 plugins/kc-process/scripts/check-lesson-proof.sh:48@67d1eb0: `path_pattern` is a noun phrase for a function that prints a regex. Rename it to `get_path_pattern`, in the definition and the calls on lines 58 and 64.
 - 🟡 plugins/kc-process/scripts/ready-receipt.sh:58@67d1eb0: `problem` is a noun and is bare at its call sites (`problem "$review: ..."`). Rename it to `record_problem`, in the definition and at every call in the file.
-- 🟡 plugins/kc-process/scripts/ready-receipt.sh:164@67d1eb0 (`review_head`), :170 (`added_lines`), :178 (`finding_lines`), :192 (`widened_footprint`): noun-phrase function names read as variables at their call sites. Rename to `get_review_head`, `list_added_lines`, `list_finding_lines` and `get_widened_footprint`, at the definitions and every call. The new `added_lines` name also avoids a clash with the local of that name in select-gates.sh:34.
-- 🟡 plugins/kc-process/tests/check-lesson-proof.test.sh:32@67d1eb0 and plugins/kc-process/tests/ready-receipt.test.sh:57@67d1eb0: `put` is a bare verb with no subject, used as `put path content` at many sites. Rename it to `write_repo_file`. `gate_block` is a noun for a builder. Rename it to `build_gate_block`. Change each at its definition and every call.
+- 🟡 plugins/kc-process/scripts/ready-receipt.sh:164@67d1eb0 (`review_head`), :170 (`added_lines`), :178 (`finding_lines`), :192 (`widened_footprint`): noun-phrase function names read as variables at their call sites. Rename to `get_review_head`, `list_added_lines`, `list_finding_lines` and `get_widened_footprint`, at the definitions and every call. The new `added_lines` name also avoids a clash with the local of that name in select-topics.sh:34.
+- 🟡 plugins/kc-process/tests/check-lesson-proof.test.sh:32@67d1eb0 and plugins/kc-process/tests/ready-receipt.test.sh:57@67d1eb0: `put` is a bare verb with no subject, used as `put path content` at many sites. Rename it to `write_repo_file`. `topic_block` is a noun for a builder. Rename it to `build_topic_block`. Change each at its definition and every call.

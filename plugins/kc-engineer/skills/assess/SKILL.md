@@ -27,12 +27,12 @@ Do this before any code, then present the cause and the fix with the rules it fo
 16. When the fix changes a look people hold against a reference, open the reference and show a picture of the change beside it before building.
 17. Stop for approval when the fix makes a call that is the person's (§AS2 to §AS7) or they asked to see it first; otherwise state cause and fix in a few lines. New storage, a new unit or moved behaviour gets its shape approved before any build.
 
-## Gate checklist
+## Checklist
 
 - [ ] §AS1 Reproduced: <entry point, environment, data, what was seen>, or Not reproduced: <why>, in every cause-and-fix proposal; a copy of one layer is no reproduction. (N/A: no problem reported)
 - [ ] §AS2 Asked only what is the person's to decide (two readings, a product call, scope past the request, an irreversible action), first in the message, ending the turn before dependent work.
 - [ ] §AS3 Any other choice of approach was made: the fewest lines and moving parts a test or run can prove, said in a line with why; no options offered that you could rank.
-- [ ] §AS4 Asked before changing a public API shape, a database schema or a shared contract package, and before choosing which kind of gate a change goes behind, and at what level.
+- [ ] §AS4 Asked before changing a public API shape, a database schema or a shared contract package, and before choosing which kind of flag a change goes behind, and at what level.
 - [ ] §AS5 No invented product decisions, user-facing copy or acceptance criteria; each specific added was checked against the person's words or cut.
 - [ ] §AS6 Scope not widened: the adjacent problem is noted as its own follow-up; a shared file was edited with an exact edit of your own entry and its diff read afterwards.
 - [ ] §AS7 An unresolved assumption is said at the top of the summary; a check covering part of a set says which part and why before it runs.

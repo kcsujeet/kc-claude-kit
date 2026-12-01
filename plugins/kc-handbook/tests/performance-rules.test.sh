@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that the performance topic keeps its boundary-payload box and sweep, that the security topic
-# grades the same sweep's request-input hits, and that the correctness gate preloads the topic so
+# grades the same sweep's request-input hits, and that the correctness topic preloads the topic so
 # the box is graded. The sweep's exact output is pinned by tests/sweeps/performance.
 set -euo pipefail
 

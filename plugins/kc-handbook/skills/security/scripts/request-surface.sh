@@ -8,8 +8,8 @@
 # `path:line: text` per hit. A routes file also hits on its verb and resource lines, and a
 # controller file on each method it defines. Exits 0 with or without hits, 2 on a usage error.
 #
-# The request_surface_pattern is in scripts/lib/request-surface-pattern.sh, which kc-gates'
-# select-gates.sh sources too.
+# The request_surface_pattern is in scripts/lib/request-surface-pattern.sh, which kc-reviewer'
+# select-topics.sh sources too.
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "$0")" && pwd)

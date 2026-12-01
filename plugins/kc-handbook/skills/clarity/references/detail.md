@@ -22,7 +22,7 @@ Readability rules for the diff under review. None of these are automatically wro
 - Hover-typing the access in an editor shows `any`.
 - The PR adds the backend column/serializer but doesn't update the TS interface.
 
-- **Flag** the access and ask for the field to be added to the interface. Illustration: a PR uses `booking?.packagesEnabled` to gate a tab, but the `Booking` type doesn't declare `packagesEnabled`. Adding `packagesEnabled?: boolean` to the interface makes a typo or rename surface as a compile error.
+- **Flag** the access and ask for the field to be added to the interface. Illustration: a PR uses `booking?.packagesEnabled` to guard a tab, but the `Booking` type doesn't declare `packagesEnabled`. Adding `packagesEnabled?: boolean` to the interface makes a typo or rename surface as a compile error.
 
 - **Why this slips through:** optional-chained access on a non-declared field is one of TypeScript's quieter failure modes. A reviewer assumes the access is type-safe because the codebase already uses the field elsewhere, but those sites have the same hole. The type definition is the one place that protects every consumer.
 
@@ -242,7 +242,7 @@ return `${labelA} ${format({ value: valueB, mode: MODE })}`
 
 - **Enumerate by script, do not eyeball.** The `dense-expressions.sh` sweep (see Sweeps) lists added lines with a call chain of 3+ links, calls nested 3+ deep, or 3+ non-trivial parts in a line of 70+ characters; it skips comments, imports and test files, and reads a line broken across several lines one line at a time. Each hit gets its own verdict: extracted to named locals, or dismissed with the reason it reads plainly. State `grepped dense expressions: N hits` (`0 hits` when none) and name each hit as `path:line` in the box.
 
-- **Checklist wording (moved from SKILL.md):** An expression (template literal, call argument, JSX prop, assignment, or return) that inlines 2+ non-trivial sub-expressions (each a `??`/optional-chain fallback, call, ternary, or cast), a call chain of 3+ links, or calls nested 3+ deep extracts them to named locals first. **Enumerate with the `dense-expressions.sh` sweep, do not eyeball**: one verdict per hit, and `verify-gate-blocks.sh` fails the round when the receipt's count is not the script's or a hit has no `path:line` verdict. (N/A: only when `dense-expressions.sh` returns 0 hits, stated as `grepped dense expressions: 0 hits`)
+- **Checklist wording (moved from SKILL.md):** An expression (template literal, call argument, JSX prop, assignment, or return) that inlines 2+ non-trivial sub-expressions (each a `??`/optional-chain fallback, call, ternary, or cast), a call chain of 3+ links, or calls nested 3+ deep extracts them to named locals first. **Enumerate with the `dense-expressions.sh` sweep, do not eyeball**: one verdict per hit, and `verify-topic-blocks.sh` fails the round when the receipt's count is not the script's or a hit has no `path:line` verdict. (N/A: only when `dense-expressions.sh` returns 0 hits, stated as `grepped dense expressions: 0 hits`)
 
 ### §C14. Circular imports (soft)
 
@@ -297,15 +297,15 @@ setTimeout(() => pollStatus(), RETRY_DELAY_MS)
 
 ### §C18. Do not suggest removing a readable intermediate
 
-- A named intermediate that splits an expression into readable parts (a named branch, a named clause, a named sub-expression) is the fix for §C13 and §C15, not a defect. A review, from any gate, must not suggest inlining it because it:
+- A named intermediate that splits an expression into readable parts (a named branch, a named clause, a named sub-expression) is the fix for §C13 and §C15, not a defect. A review, from any topic, must not suggest inlining it because it:
 
 - looks redundant next to the expression it names;
 - costs an extra narrowing step for the type checker (the value has to be re-checked after being named);
 - eagerly evaluates a branch the ternary will not take, when the branch is trivial (formatting, key building, a cheap lookup).
 
-- This does not protect a pure alias that renames one identifier to another with nothing added (`const handleClose = onClose`): that is a dead wrapper (structure §S4). The line is whether the name describes a computed value or only repeats an existing one. The clarity gate grades its own proposed fixes against this box; simplicity §P6 and structure §S4 point here so their inline suggestions pass the same test.
+- This does not protect a pure alias that renames one identifier to another with nothing added (`const handleClose = onClose`): that is a dead wrapper (structure §S4). The line is whether the name describes a computed value or only repeats an existing one. The clarity topic grades its own proposed fixes against this box; simplicity §P6 and structure §S4 point here so their inline suggestions pass the same test.
 
-- **Checklist wording (moved from SKILL.md):** No finding this gate proposes suggests removing a named intermediate that makes an expression readable on the grounds that it looks redundant, costs a type-narrowing step, or eagerly evaluates a trivial branch the ternary will not take. Sibling gates that propose inlining (simplicity §P6, structure §S4) apply the same test. (N/A: no finding proposes removing a named intermediate)
+- **Checklist wording (moved from SKILL.md):** No finding this topic proposes suggests removing a named intermediate that makes an expression readable on the grounds that it looks redundant, costs a type-narrowing step, or eagerly evaluates a trivial branch the ternary will not take. Sibling topics that propose inlining (simplicity §P6, structure §S4) apply the same test. (N/A: no finding proposes removing a named intermediate)
 
 ### §C19. Conditional spreads
 

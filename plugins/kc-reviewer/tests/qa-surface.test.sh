@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/lib/qa-surface.sh and the receipt check's use of it: each changed file gets one QA
-# surface, and the walk receipt takes only that surface's evidence (verification-gate §V11). Kept
+# surface, and the walk receipt takes only that surface's evidence (verification-topic §V11). Kept
 # small so the lesson-ledger guard can run it twice inside its timeout.
 set -euo pipefail
 
@@ -32,7 +32,7 @@ expect_eq "a path the override does not match keeps the default" unit "$(kc_get_
 # The receipt check: a terminal item takes a run transcript and refuses a screenshot.
 select_output=$work_dir/select.txt
 receipt=$work_dir/walk-receipt.tsv
-printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: scripts/sync.sh surface: terminal\n' > "$select_output"
+printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: scripts/sync.sh surface: terminal\n' > "$select_output"
 printf 'synced 3 orders\n' > "$work_dir/run.txt"
 printf 'png' > "$work_dir/shot.png"
 run_check() {

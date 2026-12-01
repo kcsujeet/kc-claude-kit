@@ -54,7 +54,7 @@ trivial: no new storage, no new unit, no behaviour move: fixes the rounding of o
 - [x] §SH8 approval: "shape B, ship it behind the pilot flag" (shop owner, in chat)
 ```
 
-#### Gate checklist
+#### Checklist
 
 - The shape file's boxes, in order; `check-shape.sh` grades them and `guard-shape.sh` holds source edits until the file passes (or declares the change trivial). (N/A for all: the change adds no source code)
 

@@ -22,7 +22,7 @@ check_skill() {
   words=$(wc -w < "$file")
   [ "$words" -le "$max_words" ] || fail "$skill: SKILL.md is $words words, over $max_words; move wording to references/detail.md"
   grep -q '^1\. ' "$file" || fail "$skill: no numbered steps"
-  grep -qE '^## (Review |Gate |Investigation )?[Cc]hecklist' "$file" || fail "$skill: no checklist section"
+  grep -qE '^## (Review |Topic |Investigation )?[Cc]hecklist' "$file" || fail "$skill: no checklist section"
   for id in "$@"; do
     grep -qE "^- \[ \] $id( |\$)" "$file" || fail "$skill: box $id is missing from the checklist"
   done
@@ -56,7 +56,7 @@ verification="$plugins_root/kc-reviewer/skills/code-review/references/verificati
 for id in $(ids §V 13); do
   grep -qE "^- \[ \] $id " "$verification" || fail "verification record: box $id is missing"
 done
-grep -q 'verify-gate-receipts.sh' "$verification" || fail "verification record: does not name the receipts script it relies on"
+grep -q 'verify-topic-receipts.sh' "$verification" || fail "verification record: does not name the receipts script it relies on"
 
 [ "$failures" -eq 0 ] && echo "ok   process and review skills are steps and a checklist"
 exit "$failures"

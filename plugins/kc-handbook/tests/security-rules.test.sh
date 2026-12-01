@@ -40,7 +40,7 @@ grep -qE "^### §SEC10\. " "$detail" || fail "§SEC10 has a checklist box but no
 for section in §SEC1 §SEC2 §SEC3 §SEC4 §SEC5 §SEC6 §SEC7 §SEC8 §SEC9; do
   grep -qE "^### $section\. " "$detail" || fail "$section has a checklist box but no detail section"
 done
-! sed -n '/^### §SEC7\. /,/^### §SEC8\. /p' "$detail" | grep -qE ' \? .+ : ' || fail "§SEC7's Prefer example must not be a ternary (clarity §C15): gates copy it into fixes"
+! sed -n '/^### §SEC7\. /,/^### §SEC8\. /p' "$detail" | grep -qE ' \? .+ : ' || fail "§SEC7's Prefer example must not be a ternary (clarity §C15): topics copy it into fixes"
 sed -n '/^## Sweeps/,$p' "$skill" | grep -q 'skills/security/scripts/request-surface.sh' || fail "Sweeps must list request-surface.sh"
 [ -x "$plugin_dir/skills/security/scripts/request-surface.sh" ] || fail "request-surface.sh must be executable"
 box_has security §SEC2 'ids that must belong together' i || fail "kc-handbook:security must carry the ids-belong-together box"

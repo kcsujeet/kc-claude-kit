@@ -92,7 +92,7 @@ const rate = coerceNumber(input)
 
 #### A non-trivial conversion repeated across call sites → one named helper
 
-- When the same small conversion/encoding is written inline at 2+ call sites, extract a named helper so the encoding lives in one place. This is easy to miss because each instance is individually a "fine short ternary": no single one trips a ternary-complexity rule, and a boolean-to-value mapping isn't discriminator-selection, so other gates pass each instance in isolation. The smell is the *repetition of the mapping*, especially both directions of the same encoding (encode at write, decode at read) — adding one more case then means editing N sites, and it's easy to get a branch backwards.
+- When the same small conversion/encoding is written inline at 2+ call sites, extract a named helper so the encoding lives in one place. This is easy to miss because each instance is individually a "fine short ternary": no single one trips a ternary-complexity rule, and a boolean-to-value mapping isn't discriminator-selection, so other topics pass each instance in isolation. The smell is the *repetition of the mapping*, especially both directions of the same encoding (encode at write, decode at read) — adding one more case then means editing N sites, and it's easy to get a branch backwards.
 
 ```ts
 // Flag: the same boolean<->Mode encoding inlined at four sites (read + write, two fields)
@@ -209,7 +209,7 @@ selectedIds.includes(Number(widget.id))
 
 - Before accepting one, grep how the repo already writes the same expression. When most call sites write it inline, so does this one.
 
-- A finding that proposes a helper for a plain expression is itself a miss, under any gate. The naming skill's §N3 applies the same test to repeated predicates, and clarity §C12 to helpers that only restate their body.
+- A finding that proposes a helper for a plain expression is itself a miss, under any topic. The naming skill's §N3 applies the same test to repeated predicates, and clarity §C12 to helpers that only restate their body.
 
 - **Checklist wording (moved from SKILL.md):** A helper earns its place: every new or proposed helper (util, hook, small component) carries knowledge its callers should not hold (an API call, a data format or conversion, a domain rule, several steps). A helper around one plain expression FAILS at any caller count (clarity §C12's `thin-wrappers.sh` lists them), and so does a finding that proposes one. So does a helper whose body is one call to an existing function or built-in on a field of its argument (`toWidgetId = (widget) => toNumber(widget.id)`): the called function already holds the knowledge, and a comment calling it a conversion doesn't change that. The evidence shows how the repo writes the same expression elsewhere. (N/A: no helper added or proposed)
 

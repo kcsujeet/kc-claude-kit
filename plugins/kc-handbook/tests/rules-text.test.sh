@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks that the lessons whose review gates did not grade reliably in an eval stay in their rule text
+# Checks that the lessons whose review topics did not grade reliably in an eval stay in their rule text
 # and on their checklist box: kc-handbook:correctness §B16 (a value is read under the rules it was written
 # by) and §B2 (markup patterns on near-misses), kc-handbook:structure §S14 (change the dependency, not the
 # home) and kc-handbook:naming §N4 (a shared helper is named for what it handles).

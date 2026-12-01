@@ -6,9 +6,9 @@
 #   1. A checklist box id (`- [ ] §T1`) is used once per file. A reference file's sub-boxes may
 #      repeat their parent's id (references/ files are skipped).
 #   2. A rule's detail heading (`### §T1.`) has a box in its plugin, with that id or a lettered
-#      sub-id (`§RL3a` for `§RL3`): a rule with no box gets skipped by the gates.
+#      sub-id (`§RL3a` for `§RL3`): a rule with no box gets skipped by the topics.
 #   3. Every `§` reference resolves to a box or heading id, or to a lettered sub-id of one.
-#   4. Every script named in backticks (`select-gates.sh`) exists in the repo.
+#   4. Every script named in backticks (`select-topics.sh`) exists in the repo.
 #   5. Every relative Markdown link `](path)` and backticked `docs/....md` path in README.md,
 #      CLAUDE.md, docs/*.md and plugins/**/*.md resolves to a file (anchors after `#` are ignored,
 #      http and mailto links and `<placeholder>` targets skipped; plugin text may name docs paths

@@ -75,7 +75,7 @@ A green test suite says nothing about whether a screen looks right: tests assert
 
 - [ ] Use what the project has (a browser tool, its screenshot setup, a simulator, a dev server); install no new framework. If you cannot see the UI, say so.
 
-## Gate checklist
+## Checklist
 
 - [ ] Do not report a UI change verified until every box is ticked:
 

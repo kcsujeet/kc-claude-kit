@@ -137,7 +137,7 @@
 
 - If nothing is available and you genuinely cannot see the UI, say that plainly and let the user decide. A confident "looks good" from something that never rendered the page is the exact failure this skill exists to prevent.
 
-#### Gate checklist
+#### Checklist
 
 - [ ] Do not report a UI change verified until every box is ticked:
 

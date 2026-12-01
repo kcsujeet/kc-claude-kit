@@ -1,6 +1,6 @@
 # Testing: examples and edge cases per box
 
-Test rules for the diff under review. Covers eight independent failure modes: behavior shipped without a test, class names asserted as a proxy for behavior, a gate tested from one side only, setup copied between tests instead of named once, a test placed away from its unit, bounds asserted where the exact value is known, a submit tested only on its happy path, and an output tested only for its status.
+Test rules for the diff under review. Covers eight independent failure modes: behavior shipped without a test, class names asserted as a proxy for behavior, a guard tested from one side only, setup copied between tests instead of named once, a test placed away from its unit, bounds asserted where the exact value is known, a submit tested only on its happy path, and an output tested only for its status.
 
 ### §T1. New behavior has a test
 
@@ -33,7 +33,7 @@ Test rules for the diff under review. Covers eight independent failure modes: be
 - **Flag:**
 - A case for behaviour the diff didn't change (the old default, a click that already worked), unless the change could plausibly have broken it and no existing test pins it; then name why.
 - A caller's test that asserts the shared unit's behaviour (validation, submit handling, formatting) instead of what the caller passes it.
-- A case per imaginable guard: an optional callback called with `?.`, a fallback to the existing default. See §T3 for what is and isn't a gate.
+- A case per imaginable guard: an optional callback called with `?.`, a fallback to the existing default. See §T3 for what is and isn't a guard.
 
 ```tsx
 // Flag: the caller re-tests the shared form's Enter handling and validation
@@ -71,12 +71,12 @@ expect(screen.getByRole('option', { name: 'Widget A' })).toHaveAttribute('aria-s
 
 - **Checklist wording (moved from SKILL.md):** No assertion on a class name as the evidence that a state is correct; assert what the user or a consumer observes (role, text, accessible state, a data attribute, an emitted value). A class that is itself the contract (a `className`-style prop the component forwards) is exempt. **Enumerate with the `class-assertions.sh` sweep** (see below). (N/A: only when `class-assertions.sh` returns 0 hits, stated as `grepped class assertions: 0 hits`)
 
-### §T3. Gates are tested both ways
+### §T3. Guards are tested both ways
 
-- A gate (`if (mode === Mode.EDIT) render <Editor/>`, a feature flag, a permission check, a view-type condition) is only pinned when a test shows it both open and closed. A test that only mounts the gated thing under the condition still passes if the condition is deleted, because the thing then mounts everywhere.
+- A guard (`if (mode === Mode.EDIT) render <Editor/>`, a feature flag, a permission check, a view-type condition) is only pinned when a test shows it both open and closed. A test that only mounts the guarded thing under the condition still passes if the condition is deleted, because the thing then mounts everywhere.
 
 ```tsx
-// Flag: one side only; deleting the gate keeps this green
+// Flag: one side only; deleting the guard keeps this green
 it('shows the editor in edit mode', () => {
   renderWidget({ mode: Mode.EDIT })
   expect(screen.getByTestId('widget-editor')).toBeInTheDocument()
@@ -89,7 +89,7 @@ it('hides the editor outside edit mode', () => {
 })
 ```
 
-- Component-level tests of the gated thing in isolation do not satisfy this box; the gate lives in the parent, so the test has to mount the parent.
+- Component-level tests of the guarded thing in isolation do not satisfy this box; the guard lives in the parent, so the test has to mount the parent.
 
 - **What needs no new case.** Both ways is for a condition that changes what someone gets. Two sides don't:
 
@@ -98,7 +98,7 @@ it('hides the editor outside edit mode', () => {
 
 - A surviving mutant on either gets that verdict, not a request for a test.
 
-- **Checklist wording (moved from SKILL.md):** Every gate (a condition that mounts, enables, or routes something) is tested both ways: once with the condition met and once without, so deleting the gate fails a test. **Enumerate with the `surviving-mutants.sh` sweep's output** when the dispatch gives it: every surviving mutant, gate or not, gets its own verdict, the test that would fail on it, or no behaviour (the code changes nothing) and its deletion. Without it, or when it printed `not run`, each gate is named with the test covering each side. Two sides need no new case, and their verdict says which applies: the off side of an opt-in the change adds (existing callers' unchanged default), and a guard that only keeps an absent optional input from crashing (`onChange?.(value)`). Neither is a reason to ask for a test. (N/A: no gating logic, condition or early exit added or changed)
+- **Checklist wording (moved from SKILL.md):** Every guard (a condition that mounts, enables, or routes something) is tested both ways: once with the condition met and once without, so deleting the topic fails a test. **Enumerate with the `surviving-mutants.sh` sweep's output** when the dispatch gives it: every surviving mutant, topic or not, gets its own verdict, the test that would fail on it, or no behaviour (the code changes nothing) and its deletion. Without it, or when it printed `not run`, each topic is named with the test covering each side. Two sides need no new case, and their verdict says which applies: the off side of an opt-in the change adds (existing callers' unchanged default), and a guard that only keeps an absent optional input from crashing (`onChange?.(value)`). Neither is a reason to ask for a test. (N/A: no guarding logic, condition or early exit added or changed)
 
 ### §T4. Repeated setup becomes a local helper
 

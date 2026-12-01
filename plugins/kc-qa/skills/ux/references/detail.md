@@ -52,7 +52,7 @@
 
 - [ ] Report as `kc-qa:ui` Step 6 does: one line per surface, each finding with the state that produces it and the steps from a fresh page load, and what was not checked. A QA pass on shipped work ends at the report there too. For someone who doesn't know the change, add the walkthrough of kc-qa:ui Step 6b.
 
-#### Gate checklist
+#### Checklist
 
 - [ ] Do not report a change usable until every box is ticked:
 

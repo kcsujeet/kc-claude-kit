@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Step 1 of kc-reviewer:code-review: saves the diff under review, its changed-file list and
-# its metadata to one directory, so every gate reads the same files.
+# its metadata to one directory, so every topic reads the same files.
 #
 # Usage: gather-review.sh (<pr-number> [--since <sha> | --whole] | --branch [<base>] | --worktree [<base>] [--since-tree <tree>]) [--out-dir <dir>]
 #
@@ -9,7 +9,7 @@
 #                    of the current directory.
 #   --since <sha>    PR mode, for a re-review: save only what changed from <sha>,
 #                    the head reviewed last time, to the PR's head, so the
-#                    gates read the new commits and not the whole PR again.
+#                    topics read the new commits and not the whole PR again.
 #                    Without it, the script looks for the last review the
 #                    signed-in gh user submitted on the PR and uses the commit
 #                    that review read, so a re-review is a delta without anyone

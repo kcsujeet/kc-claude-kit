@@ -41,10 +41,10 @@ expect_eq "jargon in an option label is denied" denied "$(get_hook_verdict_for_q
 expect_eq "jargon in an option description is denied" denied "$(get_hook_verdict_for_question "Product: should guests see prices?" "Yes" "Matches src/prices.ts")"
 expect_eq "jargon in the header is denied" denied "$(get_hook_verdict_for_question "Product: should guests see prices?" "Yes" "Shows prices" "kc-header")"
 expect_eq "a plain word like gateway is not jargon" allowed "$(get_hook_verdict_for_question "Product: should the payment gateway name show on the receipt?")"
-expect_eq "a gate name is denied" denied "$(get_hook_verdict_for_question "Product: the naming gate and the clarity gate disagree. Which wins?")"
+expect_eq "a topic name is denied" denied "$(get_hook_verdict_for_question "Product: the naming topic and the clarity topic disagree. Which wins?")"
 expect_eq "a leading-slash path is denied" denied "$(get_hook_verdict_for_question "Scope: should it live under ~/notes?")"
 expect_eq "a review-conventions mention is denied" denied "$(get_hook_verdict_for_question "Scope: record this in review-conventions?")"
-expect_eq "ordinary words gate, finding and checklist are allowed" allowed "$(get_hook_verdict_for_question "Product: which kind of gate should the checklist feature go behind, with a finding count?")"
+expect_eq "ordinary words topic, finding and checklist are allowed" allowed "$(get_hook_verdict_for_question "Product: which kind of topic should the checklist feature go behind, with a finding count?")"
 expect_eq "a kind on a later line does not count" denied "$(get_hook_verdict_for_question "$(printf 'Should we refactor the helper?\nProduct: ok')")"
 
 output=$(printf '%s' '{"tool_name":"AskUserQuestion","tool_input":{}}' | bash "$hook")

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Checks the citations in review gate output against the head under review: every citation shaped
+# Checks the citations in review topic output against the head under review: every citation shaped
 # `path:line@sha` or `path:Lline@sha` must carry a sha that is a prefix of the head sha, and its
 # line must exist in that file at the head (`git show <head>:<path>`). A citation with an older
 # sha, or a line past the end of the file, was read from another commit or never read, so the
 # finding it backs is not evidence.
 #
-# Usage: check-gate-citations.sh <head-sha> <repo-root> <gate-output-file>...
+# Usage: check-topic-citations.sh <head-sha> <repo-root> <topic-output-file>...
 #
 # Prints one line per bad citation (`<file>: <citation>: <problem>`) and exits 1 when there is
 # any, 0 when every citation holds (or there are none), 2 on a usage error.
 set -euo pipefail
 
 script_name=$(basename "$0")
-[ "$#" -ge 3 ] || { echo "usage: $script_name <head-sha> <repo-root> <gate-output-file>..." >&2; exit 2; }
+[ "$#" -ge 3 ] || { echo "usage: $script_name <head-sha> <repo-root> <topic-output-file>..." >&2; exit 2; }
 head_sha=$1
 repo_root=$2
 shift 2

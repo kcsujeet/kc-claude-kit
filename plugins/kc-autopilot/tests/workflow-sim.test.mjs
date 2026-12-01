@@ -319,7 +319,7 @@ const tests = {
     const verify = labelled(calls, 'U1 verify')[0]
     assert.equal(verify.agentType, 'kc-autopilot:ops')
     assert.ok(calls.indexOf(verify) > Math.max(...reviewerCalls.map(c => calls.indexOf(c))), 'verification runs after every topic returned')
-    assert.match(verify.prompt, new RegExp(`bash /cr/scripts/verify-gate-blocks\\.sh --topics ${graded.join(',')} /repo/\\.autopilot/runs/r1/U1/review/r1 /wt/U1$`, 'm'))
+    assert.match(verify.prompt, new RegExp(`bash /cr/scripts/verify-topic-blocks\\.sh --topics ${graded.join(',')} /repo/\\.autopilot/runs/r1/U1/review/r1 /wt/U1$`, 'm'))
     for (const t of graded) assert.ok(verify.prompt.includes(`cat > /repo/.autopilot/runs/r1/U1/review/r1/verdicts/${t}.txt <<'KC_BLOCK_`) && verify.prompt.includes(`TOPIC: ${t}\nSTATUS: PASS`), `the verification run lacks ${t}'s block`)
     assert.ok(verify.prompt.includes(SCOPE_PASS))
     assert.equal(labelled(calls, 'U1 verify recheck').length, 0)
@@ -373,9 +373,9 @@ const tests = {
   },
 
   'a verification script that cannot run fails the unit': async () => {
-    const { byId } = await simulate({ answer: firstCalls(hasLabel('verify'), { exit_code: 2, output: 'verify-gate-blocks.sh: no review.diff' }) })
+    const { byId } = await simulate({ answer: firstCalls(hasLabel('verify'), { exit_code: 2, output: 'verify-topic-blocks.sh: no review.diff' }) })
     assert.equal(byId.U1.status, 'failed')
-    assert.match(byId.U1.reason, /verify-topic-blocks\.sh failed: verify-gate-blocks\.sh: no review\.diff/)
+    assert.match(byId.U1.reason, /verify-topic-blocks\.sh failed: verify-topic-blocks\.sh: no review\.diff/)
   },
 
   'a topic that returns nothing once is retried': async () => {

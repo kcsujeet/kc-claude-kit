@@ -181,8 +181,8 @@ return <Cell><ValueCell hasPrimary={hasPrimary} value={value} showFallback={show
 - **Side-effect-only components are a BLOCKER.** A component whose only job is `useEffect` + `return null` is a hook wearing a JSX wrapper. It misleads the reader scanning the JSX tree for output, forces the parent to mount `<X />` when `useX()`/`withX(...)` would be honest, and resists composing with existing hooks/HOCs covering the same ground.
 
 - Suggested fix order (match whatever shape the target repo already uses for the concern):
-1. **HOC** — preferred for route-gating (permission checks, feature-flag gates, setup-state guards): `withSomeGuard(Page)`, composable as `withA(withB(Page))`.
-2. **Hook** — for a lifecycle side-effect that doesn't gate rendering per-route (analytics page-view tracking, scroll restoration). Called from the parent.
+1. **HOC** — preferred for route-guarding (permission checks, feature-flag topics, setup-state guards): `withSomeGuard(Page)`, composable as `withA(withB(Page))`.
+2. **Hook** — for a lifecycle side-effect that doesn't guard rendering per-route (analytics page-view tracking, scroll restoration). Called from the parent.
 3. **Folding into an existing hook/HOC** — only when the existing thing genuinely owns the same domain; check the existing thing's actual responsibility before suggesting consolidation (two guards that both `router.replace` are not automatically the same concern).
 
 - **Skip-via-ternary in map callbacks.** `arr.map(item => cond ? null : (<Row>...</Row>))` forces the reader to parse the ternary as wrapping the whole JSX block. Prefer a block body with a guard clause:
@@ -317,7 +317,7 @@ const COLUMNS = [{ key: 'name' }, { key: 'size' }]
 
 - A change to sizing or layout that looks right on a wide screen can collapse on a narrow one. For any diff touching width, height, min/max sizing, flex or grid layout, or positioning, check it at 375, 600, 768, 1024 and 1920 px (a wide desktop shows what a viewport-relative unit or an unbounded width does when the screen is bigger than the design):
 
-- Measure in the running app, never estimate, the usable width per column or cell at each width, after subtracting padding, gaps, and fixed-width siblings. A box that says a layout holds "by calculation" or "estimated" FAILS (`verify-gate-blocks.sh` rejects it): cite the screenshot path or the measured value.
+- Measure in the running app, never estimate, the usable width per column or cell at each width, after subtracting padding, gaps, and fixed-width siblings. A box that says a layout holds "by calculation" or "estimated" FAILS (`verify-topic-blocks.sh` rejects it): cite the screenshot path or the measured value.
 - Confirm the content still renders readably at each: text does not overflow, controls stay tappable, nothing is clipped.
 - Put the numbers in the finding ("7 columns at 375 px leave 41 px per cell after padding").
 

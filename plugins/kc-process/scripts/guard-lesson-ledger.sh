@@ -2,11 +2,11 @@
 # PreToolUse guard for Bash: a lesson PR ships with its ledger. In a repo whose
 # .claude/hand-off-checklist.md front matter says `ledger: true`, `git push`, `gh pr create` and
 # `gh pr merge` on a branch other than the default are denied until the branch's ledger folder
-# passes `feedback-ledger.sh check` and ticks every box of kc-process:look-back's "## Gate checklist".
+# passes `feedback-ledger.sh check` and ticks every box of kc-process:look-back's "## Checklist".
 #
 # The ledger folder is $KC_LEDGER_DIR, or <git dir>/kc-ledger/<branch, with / as ->/ and holds
 # feedback.tsv (`feedback-ledger.sh list`), ledger.tsv (a verdict per item) and checklist.md (the
-# gate checklist with each box ticked, `- [x] §LB1 ...`). The boxes are read from the kc-process
+# checklist with each box ticked, `- [x] §LB1 ...`). The boxes are read from the kc-process
 # plugin installed beside this one; with none found, checklist.md must hold a ticked box and no
 # unticked one. The block names each missing file, unticked box or ledger problem.
 #
@@ -46,11 +46,11 @@ is_lesson_repo() {
     END { exit !(closed && found) }' "$checklist"
 }
 
-# Prints the box ids ("§LB1" ...) of kc-process:look-back's Gate checklist, or nothing when it is not installed.
-get_gate_checklist_ids() {
+# Prints the box ids ("§LB1" ...) of kc-process:look-back's Checklist, or nothing when it is not installed.
+get_topic_checklist_ids() {
   local skill="$scripts_dir"/../skills/look-back/SKILL.md
   [ -f "$skill" ] || return 0
-  awk '/^## Gate checklist/ { in_list = 1; next } /^## / { in_list = 0 } in_list && /^- \[[ xX]\] §/ { if (match($0, /§[A-Za-z]+[0-9]+/)) print substr($0, RSTART, RLENGTH) }' "$skill" | sort -u
+  awk '/^## Checklist/ { in_list = 1; next } /^## / { in_list = 0 } in_list && /^- \[[ xX]\] §/ { if (match($0, /§[A-Za-z]+[0-9]+/)) print substr($0, RSTART, RLENGTH) }' "$skill" | sort -u
 }
 
 # Prints the first of the usual base branches that exists in the repo $1, or nothing.
@@ -82,7 +82,7 @@ get_ledger_problems() {
     [ -f "$ledger_dir/$file_name" ] || missing_files="$missing_files $file_name"
   done
   if [ -n "$missing_files" ]; then
-    echo "the ledger folder $ledger_dir is missing:$missing_files (run feedback-ledger.sh list, give each item a verdict, and tick the kc-process:look-back Gate checklist in checklist.md)"
+    echo "the ledger folder $ledger_dir is missing:$missing_files (run feedback-ledger.sh list, give each item a verdict, and tick the kc-process:look-back Checklist in checklist.md)"
     return 0
   fi
   base_ref=$(get_base_ref "$dir")
@@ -98,10 +98,10 @@ get_ledger_problems() {
   fi
   rm -f "$diff_file"
   local ids
-  ids=$(get_gate_checklist_ids)
+  ids=$(get_topic_checklist_ids)
   if [ -n "$ids" ]; then
     for box_id in $ids; do
-      grep -Eq "^[[:space:]]*-[[:space:]]+\[[xX]\][[:space:]]+$box_id([^0-9]|$)" "$ledger_dir/checklist.md" || echo "box $box_id of the kc-process:look-back Gate checklist is not ticked in $ledger_dir/checklist.md"
+      grep -Eq "^[[:space:]]*-[[:space:]]+\[[xX]\][[:space:]]+$box_id([^0-9]|$)" "$ledger_dir/checklist.md" || echo "box $box_id of the kc-process:look-back Checklist is not ticked in $ledger_dir/checklist.md"
     done
   else
     grep -Eq '^[[:space:]]*-[[:space:]]+\[[xX]\]' "$ledger_dir/checklist.md" || echo "no box is ticked in $ledger_dir/checklist.md"

@@ -26,7 +26,7 @@ A screen can match its design in every state and still leave people stuck. `kc-q
 15. Use the keyboard alone: focus visible, every control reachable.
 16. Report as `kc-qa:ui` Step 6: one line per surface, each finding with its state and the steps from a fresh page load, and what was not checked; add the walkthrough of kc-qa:ui Step 6b for someone who does not know the change.
 
-## Gate checklist
+## Checklist
 
 - [ ] Do not report a change usable until every box is ticked:
 

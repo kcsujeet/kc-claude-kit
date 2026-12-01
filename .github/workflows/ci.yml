@@ -62,6 +62,10 @@ jobs:
       - name: Checklist boxes are one line
         run: bash scripts/check-box-length.sh
 
+      # The word the kit retired for a review topic's checkpoint is left in no tracked file or file name.
+      - name: No retired word
+        run: bash scripts/check-no-gate-word.sh
+
       # What the kit puts in every session's context: always-on rules, skill and agent
       # descriptions, hook-printed text. Report only; a budget is set by passing a flag
       # (--budget-rules, --budget-descriptions, --max-description, --budget-hooks, --budget-tool-hooks,
@@ -127,6 +131,9 @@ jobs:
 
       - name: Paragraph check tests
         run: bash scripts/tests/check-no-paragraphs.test.sh
+
+      - name: Retired-word check tests
+        run: bash scripts/tests/check-no-gate-word.test.sh
 
       # An end-of-turn hook (Stop, SubagentStop) runs after the person has read the reply, so one that
       # reminds or blocks only adds noise. Each must be in .claude/stop-hooks-allowed.txt with the

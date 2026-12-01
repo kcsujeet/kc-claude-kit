@@ -1,17 +1,17 @@
 ---
 name: code-review
-description: "Gate-based code review of a PR, branch or changes in any repo: one gate agent per convention topic, one PASSED/FAILED result in chat. Use on \"review this PR\", \"review my code\", \"review my changes\", \"review my branch\", \"is this clean\", \"good to merge\", \"code review please\", a bare PR URL or branch."
+description: "Topic-based code review of a PR, branch or changes in any repo: the reviewer agent grades each topic, one PASSED/FAILED result in chat. Use on \"review this PR\", \"review my code\", \"review my changes\", \"review my branch\", \"is this clean\", \"good to merge\", \"code review please\", a bare PR URL or branch."
 ---
 
 
 # Reviewing code
 
-Orchestrate one gate agent per convention topic over a diff and report one PASSED or FAILED verdict in chat. The gates' rules live in the `kc-handbook` topic skills; the gates are this plugin's agents. Run every script from the target repo's root and read what it prints. The full wording of each step and rule is in `${CLAUDE_PLUGIN_ROOT}/skills/code-review/references/detail.md`: read the matching `### ` section when a line here is unclear.
+Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED or FAILED verdict in chat. The topics' rules live in the `kc-handbook` topic skills; how the reviewer grades a topic lives in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`. Run every script from the target repo's root and read what it prints. The full wording of each step and rule is in `${CLAUDE_PLUGIN_ROOT}/skills/code-review/references/detail.md`: read the matching `### ` section when a line here is unclear.
 
 ## Step 1: gather context
 
 1. Diff: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gather-review.sh" <num>` for a PR, or `gather-review.sh --branch [<base>]` for a local branch. It saves `review.diff` and `changed-files.txt` and prints `meta.env` (`HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES`).
-2. When `meta.env` has `FETCH=`, run that command so gates can read files at the head SHA.
+2. When `meta.env` has `FETCH=`, run that command so topics can read files at the head SHA.
 3. On a PR, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scope-facts.sh" <num>`: author, other open PRs, body, linked issues.
 4. On a re-review `gather-review.sh <num>` saves only the delta (`SINCE=`). Then run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-threads.sh" <num> --mine <login>` and classify each author reply: commit SHA (verify the whole class), reasoned push-back (surface it, never re-post over it), no reply (re-raise).
 5. Uses: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/trace-uses.sh" "$DIFF_FILE" > <review-dir>/uses.txt` (`--also <dir>` for a sibling repo). Run the tests it lists.
@@ -23,8 +23,8 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 
 ## Step 2: select the topics and dispatch the reviewer
 
-1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-gates.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `GATES=`, a reason per gate, and `WALK=`. On a later round (the delta of the author's own fixes) add `--later-round`.
-2. When `WALK=required`, this review is also the QA: walk each `walk-item` on its surface, every state, every audience, with the project's QA rules, and save `walk-receipt.tsv`. Keep one "after" screenshot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-gates output> <walk-receipt.tsv>` must pass before any verdict.
+1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-topics.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `TOPICS=`, a reason per topic, and `WALK=`. On a later round (the delta of the author's own fixes) add `--later-round`.
+2. When `WALK=required`, this review is also the QA: walk each `walk-item` on its surface, every state, every audience, with the project's QA rules, and save `walk-receipt.tsv`. Keep one "after" screenshot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-topics output> <walk-receipt.tsv>` must pass before any verdict.
 3. Mode: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-mode.sh" [--mode <mode>]` prints `parallel` (default) or `sequential` (`KC_REVIEW_MODE`; `--mode` wins for this run). Append `REVIEW_MODE=<mode>` to each round's `meta.env`. It picks only how many reviewer dispatches there are; the reviewer, every step after, and every script are the same.
 4. Parallel: one `kc-reviewer:reviewer` Agent call per listed topic, all in one message, each given that one topic.
 5. Sequential: one `kc-reviewer:reviewer` Agent call given every listed topic; it grades them one after another and returns one block each.
@@ -42,31 +42,31 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 | project-conventions | the repo has `.claude/review-conventions.md` |
 
 7. Save each returned block verbatim to `verdicts/<topic>.txt`; a block with no per-box evidence goes back to the reviewer.
-8. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-blocks.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-receipts.sh" <round-dir>`. Fix every line they print. The passing output of `verify-gate-blocks.sh` is the verification record, in both modes and every round: no agent.
+8. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-blocks.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-receipts.sh" <round-dir>`. Fix every line they print. The passing output of `verify-topic-blocks.sh` is the verification record, in both modes and every round: no agent.
 9. A `kc-reviewer:reviewer` agent type that does not exist: dispatch `general-purpose` told to read `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md` and follow it; report the fallback.
 
-- The reviewer returns, per topic, `TOPIC:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` for every box of the topic's checklist; `verify-gate-blocks.sh` fails a skipped box) and `FINDINGS:`. How a topic is graded lives only in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`.
+- The reviewer returns, per topic, `TOPIC:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` for every box of the topic's checklist; `verify-topic-blocks.sh` fails a skipped box) and `FINDINGS:`. How a topic is graded lives only in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`.
 
 ## Step 3: verify every finding
 
 1. Re-read each cited `file:line` at the head SHA; check every file a finding names.
 2. Measure a behavior claim against the real module, not a mock.
 3. Drop a finding that fails any check and list it on `Dropped:` with a one-clause reason.
-4. Walk each proposed fix against every gate's checklist and its uses (`trace-uses.sh --symbols <names>`).
+4. Walk each proposed fix against every topic's checklist and its uses (`trace-uses.sh --symbols <names>`).
 5. Judge what the scripts cannot, from the blocks and the diff: the verification boxes §V4, §V5, §V6, §V8, §V9, §V10 and §V11 (`references/verification-detail.md`).
-6. Mark a finding that only refuses too much `(fails safe)`; it still fails its gate.
+6. Mark a finding that only refuses too much `(fails safe)`; it still fails its topic.
 
 ## Step 4: aggregate and report
 
-1. PASSED only when every gate is `PASS` or `PASS (N/A)` and `SCOPE:` has no FAIL box. One finding fails its gate and the review.
-2. A box the project-conventions gate lists as overridden (§X3) is reported as overridden, not failed.
+1. PASSED only when every topic is `PASS` or `PASS (N/A)` and `SCOPE:` has no FAIL box. One finding fails its topic and the review.
+2. A box the project-conventions topic lists as overridden (§X3) is reported as overridden, not failed.
 3. Run `check-review-report.sh` and `check-report-findings.sh` on the report; `guard-github-post.sh` runs them again on a post.
 4. Report in chat, one line per finding, no em dash, no paragraphs; 🔴 must-fix, 🟠 should-address, 🟡 low (chat only).
 5. Post nothing to GitHub: the review ends in chat.
 
 ```
 ### Review: <PR title>
-**Head:** `<short-sha>` (re-review: `since <short-sha>`) · **Verdict:** ✅ PASSED | ❌ FAILED (<n> gate(s) failing)
+**Head:** `<short-sha>` (re-review: `since <short-sha>`) · **Verdict:** ✅ PASSED | ❌ FAILED (<n> topic(s) failing)
 
 **Does it work / what can it break**
 - Measured: <before -> after>, or `not measured: <why>`.
@@ -74,9 +74,9 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 
 **Approach:** <the simpler design and the findings it replaces, or "no simpler shape found: <alternative weighed>">.
 
-**Gate status:** one row per gate, every round: | naming | ✅ PASS / ❌ FAIL / ⚪ N/A | ... clarity, structure, simplicity, datetime, react, rails, i18n, testing, correctness, security, project-conventions, verification
+**Topic status:** one row per topic, every round: | naming | ✅ PASS / ❌ FAIL / ⚪ N/A | ... clarity, structure, simplicity, datetime, react, rails, i18n, testing, correctness, security, project-conventions, verification
 
-**<Gate>:** (only gates with findings)
+**<Topic>:** (only topics with findings)
 - 🔴 `<file>:L<n>`: <issue>. <fix>. (non-blocking) (fails safe)
 
 **Checklist:** Always; Scope; one line per trigger group (a receipt or `n/a, diff does not touch X`); Walk; Integrity
@@ -89,16 +89,16 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 **Overall:** <one sentence; if FAILED, what must change>.
 ```
 
-- The Gate status table is mandatory. Report ✅ PASSED with one line when the whole PR is clean.
+- The Topic status table is mandatory. Report ✅ PASSED with one line when the whole PR is clean.
 
 ## Rules that hold in every step
 
-- One failed box is a finding; one finding fails its gate and the review. Never "looks good with nits".
+- One failed box is a finding; one finding fails its topic and the review. Never "looks good with nits".
 - Question the approach before the lines (§G5), and apply DRY, YAGNI and KISS to every diff.
 - Check a convention against 2-3 files in the repo before citing it; drop what you cannot confirm, never what you confirmed.
 - A round reviews one version of the code; fixes are the next round, on the fixes and the uses they change.
 - A sweep is complete: every hit gets a `file:line` verdict, none piped through `head`.
-- A fix you propose passes every gate and changes no state the fix is not for.
+- A fix you propose passes every topic and changes no state the fix is not for.
 - A finding asks for the whole fix in one comment: every place with the same case.
 - A finding about a screen is seen in the running app; a bug is reproduced.
 - A contested call is settled once and written to `.claude/review-conventions.md`.
@@ -118,7 +118,7 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 - [ ] §G7 Every `path:line` finding in `verdicts/*.txt` is in the report or on a `Dropped:` line. Held by `check-report-findings.sh`. (N/A: never)
 - [ ] §G8 QA walked once, here: every state, audience, entry context, mid-write close and first use the diff touches; one "after" shot per flow. Held by `check-walk-receipt.sh`. (N/A: `WALK=not-required`)
 - [ ] §G9 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
-- [ ] §G11 The gate blocks came from the mode `review-mode.sh` printed: parallel one agent per gate, sequential the session grading each from its topic skill, no rule copied. Held by `review-mode.sh`. (N/A: never)
+- [ ] §G11 The topic blocks came from `kc-reviewer:reviewer` dispatches in the shape `review-mode.sh` printed (one per topic, or one for all); this session graded none. Held by `review-mode.sh`. (N/A: never)
 - [ ] §G10 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)
 
 - Full wording of each box, and the hard rules, output examples and iteration notes: `references/detail.md`.

@@ -4,7 +4,7 @@
 # is the agent's: kc-engineer:assess §AS3 says any other choice of approach is yours. It denies a
 # question that
 #   - holds code or review words (the regex below: backtick, path, file name, section id, kc- name,
-#     a gate's name), since it then does not stand alone for someone who has not read the review; or
+#     a topic's name), since it then does not stand alone for someone who has not read the review; or
 #   - does not begin "Product:", "Scope:", "Irreversible:" or "Intent:", naming its kind.
 # The question, header and every option label and description are checked.
 #
@@ -24,7 +24,7 @@ deny_question() {
 questions=$(printf '%s' "$payload" | jq -c '.tool_input.questions[]? | {q: (.question // ""), all: ([.header, .question, (.options[]? | .label, .description)] | map(select(. != null)) | join("\n"))}')
 [ -n "$questions" ] || exit 0
 
-code_or_review_word_pattern='`|§|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.[A-Za-z]{1,5}\b|\.(rb|tsx?|jsx?|sh|md|json|ya?ml|py|go|rs)\b|(^|[[:space:]])(~|\.{1,2})?/[A-Za-z]|\bkc-[a-z]|review-conventions|\b(naming|clarity|structure|simplicity|testing|correctness|security|verification|project-conventions)[ -]gate\b'
+code_or_review_word_pattern='`|§|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.[A-Za-z]{1,5}\b|\.(rb|tsx?|jsx?|sh|md|json|ya?ml|py|go|rs)\b|(^|[[:space:]])(~|\.{1,2})?/[A-Za-z]|\bkc-[a-z]|review-conventions|\b(naming|clarity|structure|simplicity|testing|correctness|security|verification|project-conventions)[ -]topic\b'
 kind='^[[:space:]]*(product|scope|irreversible|intent):'
 
 shopt -s nocasematch

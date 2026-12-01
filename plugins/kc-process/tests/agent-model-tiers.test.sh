@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks every plugin agent file against kc-process:delegate's tree: each names its model, a deciding
-# agent runs on the strongest tier, and every other agent (gates, workers, script runners) on a mid
+# agent runs on the strongest tier, and every other agent (topics, workers, script runners) on a mid
 # one. A new agent is executing until it is added to deciding_agents below, so none lands on a tier
 # by accident. Usage: agent-model-tiers.test.sh [<plugins dir>] (default: this repo's plugins/).
 set -euo pipefail
@@ -11,9 +11,9 @@ plugins_root=${1:-$(dirname "$(dirname "$tests_dir")")}
 # Agents that decide (judge findings, approaches or what ships), as <plugin>/<agent>.
 deciding_agents=" kc-autopilot/staff-reviewer "
 # Reviewed exceptions: agents that make a bounded call on a list they are handed, which a
-# strongest-tier gate checks downstream, so they stay on a mid tier. Each needs its reason.
+# strongest-tier reviewer checks downstream, so they stay on a mid tier. Each needs its reason.
 #   skeptic: two vote per finding, and a finding drops only when both refute it.
-#   triage:  fix or dismiss to a schema, each dismissal logged; staff-reviewer gates the final diff.
+#   triage:  fix or dismiss to a schema, each dismissal logged; staff-reviewer checks the final diff.
 bounded_mid_agents=" kc-autopilot/skeptic kc-autopilot/triage "
 strongest_models='^(best|opus|fable|claude-opus-.*|claude-fable-.*)$'
 mid_models='^(sonnet|claude-sonnet-.*)$'

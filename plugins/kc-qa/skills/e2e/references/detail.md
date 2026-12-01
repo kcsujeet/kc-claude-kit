@@ -67,7 +67,7 @@
 
 - [ ] Say so plainly and stop. Offer what you *can* do instead: read the two sides of the contract against each other, name the fields that do not line up, or write the integration test that would catch it. A confident report from a flow that was never executed is worse than no report, because it ends the investigation.
 
-#### Gate checklist
+#### Checklist
 
 - [ ] Do not report a flow verified until every box is ticked:
 

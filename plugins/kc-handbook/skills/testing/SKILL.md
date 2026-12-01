@@ -1,6 +1,6 @@
 ---
 name: testing
-description: "Testing conventions for test files and the code they cover: tests first, a test for every behavior and bug fix at its owning unit, exact assertions, no class-name assertions, gates tested both ways. Use when writing or reviewing tests, or any change that adds behavior or fixes a bug."
+description: "Testing conventions for test files and the code they cover: tests first, a test for every behavior and bug fix at its owning unit, exact assertions, no class-name assertions, guards tested both ways. Use when writing or reviewing tests, or any change that adds behavior or fixes a bug."
 user-invocable: false
 paths:
   - "**/*.{ts,tsx,js,jsx,mjs,cjs,rb,py,swift,go,java,kt,php,cs,rs}"
@@ -19,7 +19,7 @@ paths:
 
 - [ ] §T1 Every new behaviour or fix has a test at its owning unit that fails if it breaks; list each case added and each test deleted with what covers it now (see §T1).
 - [ ] §T2 No assertion on a class name as evidence of state; assert what a user or consumer observes (role, text, accessible state, emitted value); `class-assertions.sh` swept. (N/A: 0 hits)
-- [ ] §T3 Every gate (a condition that mounts, enables or routes) is tested both ways so deleting it fails a test; each surviving mutant of `surviving-mutants.sh` gets a verdict (see §T3).
+- [ ] §T3 Every guard (a condition that mounts, enables or routes) is tested both ways so deleting it fails a test; each surviving mutant of `surviving-mutants.sh` gets a verdict (see §T3).
 - [ ] §T4 Setup repeated across 2+ tests (render, fixtures, datetimes) is a local helper with overrides; a helper or `describe` only one test uses FAILS; `repeated-render.sh` swept, a verdict per hit.
 - [ ] §T5 A new or moved test sits beside the unit that owns the behaviour and is named after it; a caller's test asserts only the caller's wiring. (N/A: no test file added or moved)
 - [ ] §T6 Assertions are exact when the value is known (`toBe(3)`, `toEqual([0, 25])`), not `toBeTruthy()`/`toBeGreaterThan(0)`; `toBeCloseTo` for inexact values; `loose-assertions.sh` swept.
@@ -68,7 +68,7 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/repeated-render.sh" <diff-file>
   ```
 
-- `surviving-mutants.sh` (§T3), run by the review's caller, never by a gate: the dispatch gives its output, and the gate grades it. In a throwaway checkout of HEAD, it breaks each condition and early exit on the diff's added code lines one at a time (and swaps the two sides of a value fallback, `a?.b || c.d` or `??`, which a fixture that leaves one side empty never tells apart), runs the tests, and prints each break no test noticed, after a summary line. The caller runs it from the repo root, with the install command as `--setup` when a fresh checkout needs one, once per area with `--paths` set to its paths, before dispatching the gates. In a fix check it runs on the whole diff, so a test added for an earlier survivor is shown to catch it. It takes minutes, inside its `--max-minutes` budget (default 8), and lists every line the budget did not reach. Receipt: its summary line, then a verdict per survivor and per line not reached; `not run: <reason>` is stated as the receipt, and §T3 is then walked by hand.
+- `surviving-mutants.sh` (§T3), run by the review's caller, never by the reviewer: the dispatch gives its output, and the reviewer grades it. In a throwaway checkout of HEAD, it breaks each condition and early exit on the diff's added code lines one at a time (and swaps the two sides of a value fallback, `a?.b || c.d` or `??`, which a fixture that leaves one side empty never tells apart), runs the tests, and prints each break no test noticed, after a summary line. The caller runs it from the repo root, with the install command as `--setup` when a fresh checkout needs one, once per area with `--paths` set to its paths, before dispatching the topics. In a fix check it runs on the whole diff, so a test added for an earlier survivor is shown to catch it. It takes minutes, inside its `--max-minutes` budget (default 8), and lists every line the budget did not reach. Receipt: its summary line, then a verdict per survivor and per line not reached; `not run: <reason>` is stated as the receipt, and §T3 is then walked by hand.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/surviving-mutants.sh" <diff-file> --test '<command>' [--setup '<command>'] [--paths '<regex>']

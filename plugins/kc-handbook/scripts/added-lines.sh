@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Citation map: prints every line a unified diff adds as `path:line: text`, where
 # `line` is the line number in the new-side source file, not in the diff file.
-# Gates cite findings from this output so a line number always points into the
+# Topics cite findings from this output so a line number always points into the
 # repo at the head SHA.
 #
 # Usage: added-lines.sh <diff-file|->

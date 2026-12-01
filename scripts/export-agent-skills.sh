@@ -52,7 +52,7 @@
 #     them. Re-run the export instead of moving it.
 #   - Claude Code-only frontmatter (disable-model-invocation, paths,
 #     allowed-tools) is kept; other tools ignore what they do not know.
-#   - Gate agents and hooks are Claude Code features and are not exported.
+#   - Topic agents and hooks are Claude Code features and are not exported.
 
 set -euo pipefail
 

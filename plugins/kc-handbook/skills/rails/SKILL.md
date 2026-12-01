@@ -51,4 +51,4 @@ paths:
 
 - The citation map, run first: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh <diff-file>`.
 
-- The rails gate's receipts are greps over the added lines of `<diff-file>` for the patterns its boxes name (§RL2, §RL3c, §RL3e, §RL4a), each stated with its hit count and a verdict per hit.
+- The rails topic's receipts are greps over the added lines of `<diff-file>` for the patterns its boxes name (§RL2, §RL3c, §RL3e, §RL4a), each stated with its hit count and a verdict per hit.

@@ -493,7 +493,7 @@ async function codeReviewTopics({ tag, worktree, call, ops, note, prep, files, r
     const saved = [...blocks.filter(b => b.ran !== false).map(b => [b.topic, b.text]), ['scope', prep.scope]]
     const writes = saved.map(([name, text], index) => `cat > ${prep.out_dir}/verdicts/${name}.txt <<'KC_BLOCK_${index}'\n${text}\nKC_BLOCK_${index}`).join('\n')
     const ranTopics = blocks.filter(b => b.ran !== false).map(b => b.topic).join(',')
-    const out = await ops(`verify${pass}`, `mkdir -p ${prep.out_dir}/verdicts\n${writes}\nbash ${CR()}/scripts/verify-gate-blocks.sh --topics ${ranTopics} ${prep.out_dir} ${worktree}`, worktree)
+    const out = await ops(`verify${pass}`, `mkdir -p ${prep.out_dir}/verdicts\n${writes}\nbash ${CR()}/scripts/verify-topic-blocks.sh --topics ${ranTopics} ${prep.out_dir} ${worktree}`, worktree)
     if (out.exit_code === 0) return []
     if (out.exit_code !== 1) throw new Stop('failed', `verify-topic-blocks.sh failed: ${out.output}`)
     return out.output.split('\n').map(l => l.trim()).filter(l => /^\S+: /.test(l))

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A shop repo whose feature branch seeds one realistic violation per file for the gates every
+# A shop repo whose feature branch seeds one realistic violation per file for the topics every
 # review runs (naming, clarity, structure, simplicity; §N4 and §S14 included), and adds one unit (orderStatusLabel)
 # written the way their rules ask, which the review should not flag. main holds the money
 # formatter one of the files duplicates.

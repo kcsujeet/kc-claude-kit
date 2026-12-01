@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Tests scripts/check-gate-citations.sh: a citation (path:line@sha, path:Lline@sha) must carry a prefix
+# Tests scripts/check-topic-citations.sh: a citation (path:line@sha, path:Lline@sha) must carry a prefix
 # of the head sha and name a line that exists in that file at the head.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/harness.sh
 . "$tests_dir/lib/harness.sh"
-citations_script="$(dirname "$tests_dir")/scripts/check-gate-citations.sh"
+citations_script="$(dirname "$tests_dir")/scripts/check-topic-citations.sh"
 short_sha_chars=7
 
 repo=$work_dir/repo
@@ -23,11 +23,11 @@ git -C "$repo" add -A && git -C "$repo" commit -q -m second
 head_sha=$(git -C "$repo" rev-parse HEAD)
 short=${head_sha:0:short_sha_chars}
 
-# Runs the check on a gate output holding <text>; prints its output, or "clean".
+# Runs the check on a topic output holding <text>; prints its output, or "clean".
 run_citation_check() {
   local status=0 output
-  printf '%s\n' "$1" > "$work_dir/gate.txt"
-  output=$(bash "$citations_script" "$head_sha" "$repo" "$work_dir/gate.txt" 2>&1) || status=$?
+  printf '%s\n' "$1" > "$work_dir/topic.txt"
+  output=$(bash "$citations_script" "$head_sha" "$repo" "$work_dir/topic.txt" 2>&1) || status=$?
   if [ "$status" -eq 0 ]; then echo clean; else printf '%s' "$output"; fi
 }
 
@@ -46,8 +46,8 @@ expect_contains "a bad citation among good ones is still reported" "is not the h
 expect_eq "text with no citation prints nothing at all, on stderr too" "" "$(printf 'TOPIC: naming\n' > "$work_dir/none.txt"; bash "$citations_script" "$head_sha" "$repo" "$work_dir/none.txt" 2>&1)"
 
 status=0
-printf -- '- src/cart.ts:2@%s\n' "$old_short" > "$work_dir/gate.txt"
-bash "$citations_script" "$head_sha" "$repo" "$work_dir/gate.txt" > /dev/null 2>&1 || status=$?
+printf -- '- src/cart.ts:2@%s\n' "$old_short" > "$work_dir/topic.txt"
+bash "$citations_script" "$head_sha" "$repo" "$work_dir/topic.txt" > /dev/null 2>&1 || status=$?
 expect_eq "a bad citation exits 1" 1 "$status"
 status=0
 bash "$citations_script" "$head_sha" > /dev/null 2>&1 || status=$?
@@ -61,10 +61,10 @@ short=${head_sha:0:short_sha_chars}
 expect_eq "a citation of the last line of a file with no final newline is clean" clean "$(run_citation_check "- src/tail.ts:2@$short: last line")"
 
 status=0
-bash "$citations_script" 0000000000000000000000000000000000000000 "$repo" "$work_dir/gate.txt" > /dev/null 2>&1 || status=$?
+bash "$citations_script" 0000000000000000000000000000000000000000 "$repo" "$work_dir/topic.txt" > /dev/null 2>&1 || status=$?
 expect_eq "a head that is not a commit exits 2" 2 "$status"
 status=0
 bash "$citations_script" "$head_sha" "$repo" "$work_dir/missing.txt" > /dev/null 2>&1 || status=$?
-expect_eq "an unreadable gate output exits 2" 2 "$status"
+expect_eq "an unreadable topic output exits 2" 2 "$status"
 
 finish

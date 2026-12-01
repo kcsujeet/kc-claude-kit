@@ -70,5 +70,5 @@ FINDINGS:
 - <severity 🔴|🟠|🟡> <file>:<line>: <issue>. <fix>
 ```
 
-- [ ] List every box of the checklist, each with evidence saying what was checked and what was found; an N/A box states its condition. A box with no verdict fails `verify-gate-blocks.sh`. No em dash (U+2014) in a block.
+- [ ] List every box of the checklist, each with evidence saying what was checked and what was found; an N/A box states its condition. A box with no verdict fails `verify-topic-blocks.sh`. No em dash (U+2014) in a block.
 - A box is FAIL if ANY matching construct violates it; the STATUS is FAIL if ANY box is FAIL; a PASS that lists a finding means FAIL. Severity only weights the message: a single 🟡 fails its box.

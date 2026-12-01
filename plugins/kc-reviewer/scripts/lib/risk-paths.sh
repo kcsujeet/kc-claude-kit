@@ -1,12 +1,12 @@
 # shellcheck shell=bash
-# Path and added-line rules shared by pass-size.sh and select-gates.sh, so the two never disagree
+# Path and added-line rules shared by pass-size.sh and select-topics.sh, so the two never disagree
 # about what counts. Sourced, never executed.
 
-# Mirrors KC_TEST_PATHS in kc-handbook' scripts/lib/diff-lines.sh.
+# Mirrors KC_TEST_PATHS in kc-handbook's scripts/lib/diff-lines.sh.
 KC_RISK_TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|e2e)/)'
 KC_RISK_LOCALE_PATHS='((^|/)(locales?|i18n|translations|lang)/|\.(po|pot|xlf|xliff)$)'
 KC_RISK_GENERATED_PATHS='((^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Gemfile\.lock|Cargo\.lock|poetry\.lock|composer\.lock)$|\.snap$|\.min\.(js|css)$|(^|/)(dist|build|generated|__generated__)/)'
-# shellcheck disable=SC2034 # read by select-gates.sh
+# shellcheck disable=SC2034 # read by select-topics.sh
 KC_RISK_SOURCE_PATHS='\.(sh|bash|js|jsx|ts|tsx|mjs|cjs|rb|erb|py|swift|go|java|kt|php|cs|rs|vue|svelte|html)$'
 # Width a line is cut to when a script quotes it as the reason for a verdict.
 # shellcheck disable=SC2034 # read by pass-size.sh
@@ -22,7 +22,7 @@ KC_RISK_UNCOUNTED_PATHS="($KC_RISK_TEST_PATHS|$KC_RISK_LOCALE_PATHS|$KC_RISK_GEN
 # with <path-ERE>, only those of files whose path matches it (pass KC_RISK_SOURCE_PATHS so prose,
 # config and data files never read as code).
 # The path patterns go through ENVIRON, not -v: -v expands backslash escapes, so GNU awk warns on
-# \. (onto stderr, which select-gates.sh's callers read) and reads it as any character.
+# \. (onto stderr, which select-topics.sh's callers read) and reads it as any character.
 kc_added_code() {
   KC_TESTS=$KC_RISK_TEST_PATHS KC_ONLY=${2:-} awk '
     /^\+\+\+ / {

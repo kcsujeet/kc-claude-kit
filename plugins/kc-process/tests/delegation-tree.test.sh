@@ -31,7 +31,7 @@ expect_tier "Child session that decides" strongest
 expect_tier "Unnamed agent" strongest
 expect_tier "Mechanical session" mid
 expect_tier "Hands-on agent" mid
-expect_tier "Review gate agent" mid
+expect_tier "Reviewer agent" mid
 # Sessions keep their effort: high for the orchestrator, medium for child and mechanical sessions.
 effort_of() { awk -F'|' -v role="$1" 'index($2, " " role) == 1 { gsub(/ /, "", $4); print $4; exit }' "$skill"; }
 for role_effort in "Orchestrating (main) session=high" "Child session that decides=medium" "Mechanical session=medium"; do

@@ -26,8 +26,8 @@ write_installed_plugins() {
     entries=$(jq -c --arg v "$version" --arg path "$cache/$version" \
       '. + [{scope: "user", installPath: $path, version: $v}]' <<< "$entries")
   done
-  jq -n --argjson gates "$entries" --arg other "$config/plugins/cache/elsewhere/other/1.0.0" '{version: 2, plugins: {
-    "kc-process@shop-kit": $gates,
+  jq -n --argjson topics "$entries" --arg other "$config/plugins/cache/elsewhere/other/1.0.0" '{version: 2, plugins: {
+    "kc-process@shop-kit": $topics,
     "other@elsewhere": [{scope: "user", installPath: $other, version: "1.0.0"}]}}' \
     > "$config/plugins/installed_plugins.json"
 }

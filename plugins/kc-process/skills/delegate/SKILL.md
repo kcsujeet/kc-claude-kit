@@ -19,10 +19,10 @@ Delegated work costs about the number of calls times the context each call re-re
    | Child session that decides, one per task (a ticket, a review, a re-review), in its own worktree | strongest | medium | assesses, judges findings, drafts, decides |
    | Mechanical session with exact steps (e.g. cleaning up worktrees) | mid (e.g. Sonnet) | medium | runs the steps |
    | Hands-on agent under a child session (code, tests, walks) | mid, named in the brief or agent file | | executes its brief |
-   | Review gate agent (grades one checklist) | mid, named in the agent file | | grades box by box |
+   | Reviewer agent (grades one checklist) | mid, named in the agent file | | grades box by box |
    | Unnamed agent | `CLAUDE_CODE_SUBAGENT_MODEL`, set to the strongest | | may decide, so never lands on a mid model |
 
-4. A mid-model agent may make a bounded call on a list it is handed when a strongest-model gate checks the result downstream; name each such agent and its reason.
+4. A mid-model agent may make a bounded call on a list it is handed when a strongest-model reviewer checks the result downstream; name each such agent and its reason.
 5. Results go to files: each agent writes findings to a file; the orchestrator reads summaries, not transcripts.
 6. Keep every session's context small: a fresh session per phase (assess, build, review, each feedback round), handed over through a notes file.
 7. Start sessions and agents fresh, not forked, with a full brief (goal, files, what done looks like, what was ruled out). `guard-fork-context.sh` refuses a fork while the context is above 100k tokens. An orchestrator stays thin and restarts fresh when its context grows.
@@ -31,7 +31,7 @@ Delegated work costs about the number of calls times the context each call re-re
 10. Never switch a running session's model; the cache is per model.
 11. Measure: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/subagent-cost.sh" <transcript.jsonl or folder>...` shows calls and cached tokens per agent.
 
-## Gate checklist
+## Checklist
 
 - [ ] §D1 Each independent result is waited on by its own short poll, never several in one call and no timeout over 10 minutes on a quick check (`guard-batched-wait.sh`). (N/A: waits on nothing)
 - [ ] §D2 Files the person will use (screenshots, reports, exports) are saved in the session's workspace, never a temporary folder. (N/A: no files for the person)

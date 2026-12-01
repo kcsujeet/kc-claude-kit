@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that kc-process:self-correct keeps the fix-writing habits that no script can run for it, each in its
-# step and on its gate checklist box (dead code is run against every input state before it is removed,
+# step and on its checklist box (dead code is run against every input state before it is removed,
 # a duplication finding is fixed by one shared copy, QA findings are fixed like code-review ones), and
 # that kc-process:ready-for-human-review keeps the every-comment-answered check, which ready-receipt.sh enforces.
 set -euo pipefail
@@ -17,7 +17,7 @@ cat "$plugin_dir/skills/ready-for-human-review/SKILL.md" "$plugin_dir/skills/rea
 failures=0
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-grep -q 'Code a gate calls dead is proven dead before it goes' "$self_correct" || fail "dead-code removal bullet missing"
+grep -q 'Code a topic calls dead is proven dead before it goes' "$self_correct" || fail "dead-code removal bullet missing"
 grep -q 'every input state its type admits (null, undefined, empty, zero)' "$self_correct" || fail "dead-code removal must run every input state"
 grep -q 'A duplication finding is fixed by consolidating to one copy' "$self_correct" || fail "duplication bullet missing"
 grep -q 'a QA finding is a finding like any other and is fixed in the same rounds' "$self_correct" || fail "QA findings are fixed in the rounds"

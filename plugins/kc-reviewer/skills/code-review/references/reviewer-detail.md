@@ -40,4 +40,4 @@ EDIT <path>
 >>>>>>> END
 ```
 
-- `DELETE <path>` and `MOVE <path> <new-path>` stand alone. A new file, a new branch or condition, or anything longer is a `FIX:` line, never an edit; `check-gate-fixes.sh` lists any edit that breaks this. You never apply an edit yourself.
+- `DELETE <path>` and `MOVE <path> <new-path>` stand alone. A new file, a new branch or condition, or anything longer is a `FIX:` line, never an edit; `check-topic-fixes.sh` lists any edit that breaks this. You never apply an edit yourself.

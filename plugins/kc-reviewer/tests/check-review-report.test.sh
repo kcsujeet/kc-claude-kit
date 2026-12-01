@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests scripts/check-review-report.sh (§G6): a report must lead with a does-it-work section
-# before the gate table, holding a measurement or "not measured:" and a uses line, and every
-# naming or clarity finding must end with (non-blocking). Other gates' findings are untouched.
+# before the topic table, holding a measurement or "not measured:" and a uses line, and every
+# naming or clarity finding must end with (non-blocking). Other topics' findings are untouched.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -17,9 +17,9 @@ run_check() {
   echo "$code"
 }
 
-head_lines=$'### Review: Add free shipping\n**Head:** `abc1234` · **Verdict:** ❌ FAILED (1 gate failing)\n'
+head_lines=$'### Review: Add free shipping\n**Head:** `abc1234` · **Verdict:** ❌ FAILED (1 topic failing)\n'
 works=$'**Does it work / what can it break**\n- Measured: checkout query before 420 ms -> after 38 ms (1,000 orders); orders spec 48 passed.\n- Uses: 4 traced, 3 run in the orders spec, 1 read.\n'
-table=$'\n**Gate status:**\n| Gate | Status |\n|------|--------|\n| naming | ❌ FAIL |\n'
+table=$'\n**Topic status:**\n| Topic | Status |\n|------|--------|\n| naming | ❌ FAIL |\n'
 labeled=$'\n**Naming:**\n- 🟡 `cart.ts:L4`: `tmp` is opaque. Rename `freeShippingTotal`. (non-blocking)\n- 🟡 `cart.ts:L9`: `d` is opaque. Rename `discount`. (non-blocking) (fails safe)\n\n**Correctness:**\n- 🔴 `cart.ts:L20`: total can go negative. Clamp at 0.\n'
 good="$head_lines$works$table$labeled"
 
@@ -30,8 +30,8 @@ expect_eq "§G6 no section is reported" 1 "$(run_check "$no_section")"
 expect_contains "the problem names the missing section" 'no `**Does it work' "$(cat "$work_dir/last-output")"
 
 late="$head_lines$table$works$labeled"
-expect_eq "§G6 a section after the gate table is reported" 1 "$(run_check "$late")"
-expect_contains "the problem says to move it above the table" "comes after the gate table" "$(cat "$work_dir/last-output")"
+expect_eq "§G6 a section after the topic table is reported" 1 "$(run_check "$late")"
+expect_contains "the problem says to move it above the table" "comes after the topic table" "$(cat "$work_dir/last-output")"
 
 unmeasured=$'**Does it work / what can it break**\n- Measured: it is faster.\n- Uses: 4 traced, 3 run, 1 read.\n'
 expect_eq "§G6 a section with no numbers and no not-measured line is reported" 1 "$(run_check "$head_lines$unmeasured$table$labeled")"

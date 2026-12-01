@@ -1,6 +1,6 @@
 # Renaming, retiring or backfilling a stored value
 
-Read in full by the rails gate when the diff changes an `enum` member, a status, reason, type or kind constant, a column's meaning or type, or writes a backfill. Failing any box here fails §RL6.
+Read in full by the rails topic when the diff changes an `enum` member, a status, reason, type or kind constant, a column's meaning or type, or writes a backfill. Failing any box here fails §RL6.
 
 - **Trigger sweep:** grep the added lines for `enum :`, changed constants, `update_all`, `update_columns`, `in_batches`, `execute`, `UPDATE`, and every file under `db/migrate/` and the app's task folder.
 

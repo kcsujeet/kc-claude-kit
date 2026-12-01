@@ -12,10 +12,10 @@ Review detail for react §R11-§R13, §R21-§R23 and §R27, moved out of `SKILL.
 
 - Two failure modes:
 - **Duplicated ownership** — a parent fetches a list a child already fetches for itself. With identical query keys the cache layer dedupes to one request, but **different params = different keys = two separate requests**, owned in two places that can drift.
-- **Over-fetch for a derived flag** — pulling a full list only to compute a boolean (is-it-empty, show/hide a tab, gate a skeleton) is wasteful, and gating a whole page's skeleton on data only one section needs blocks the rest of the page.
+- **Over-fetch for a derived flag** — pulling a full list only to compute a boolean (is-it-empty, show/hide a tab, guard a skeleton) is wasteful, and guarding a whole page's skeleton on data only one section needs blocks the rest of the page.
 
 ```tsx
-// Flag: parent fetches the whole list just to gate visibility, while a child
+// Flag: parent fetches the whole list just to guard visibility, while a child
 // already fetches (a filtered version of) the same data
 const { data: items, isLoading } = useItems({ enabled })
 if (isLoading) return <Skeleton />

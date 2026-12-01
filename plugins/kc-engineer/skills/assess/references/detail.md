@@ -47,7 +47,7 @@
 
 - Order of work, in general (an expensive check whose result later work throws away runs once, on the finished work):
 
-- A small two-file fix reviewed by every gate and walked in the app while uncommitted, then reviewed and walked again at hand-off, so review and QA took two-thirds of the time.
+- A small two-file fix reviewed by every topic and walked in the app while uncommitted, then reviewed and walked again at hand-off, so review and QA took two-thirds of the time.
 - Screenshots for a pull request taken before the copy was final.
 - A performance profile taken halfway through the refactor it was meant to judge.
 
@@ -59,12 +59,12 @@
 
 - [ ] Run the same check again right before marking the pull request ready, with the commit the work started from: the default branch moves while the work is open. When it already changed or fixed that code, or another open pull request now changes it, ask the person instead of handing off. Example: a pull request ready to hand off after another one merged, rewrote the same component and fixed the bug another way.
 
-#### Gate checklist
+#### Checklist
 
 - [ ] §AS1 Reproduced: <reporter's entry point, environment, data, what was seen>, or Not reproduced: <why>, in every cause-and-fix proposal; a copy of one layer (a template rendered alone, another browser version, a fixture) does not count. (N/A: the task reports no problem)
 - [ ] §AS2 Asked only what is the person's to decide (what they want when there are two readings, a product call, scope past the request, an irreversible action or one that reaches others), in the host's question box or as the first thing in the message, ending the turn before the dependent work; a request buried in the body is a note, not an ask.
 - [ ] §AS3 Any other choice of approach was made: the one with the fewest lines and moving parts that a test or run can prove, said in a line with why, and no options offered that you could rank.
-- [ ] §AS4 Asked before changing a public API shape, a database schema or a shared contract package, and before choosing which kind of gate a change goes behind (paid entitlement, developers-only flag, support-switchable flag) and at what level.
+- [ ] §AS4 Asked before changing a public API shape, a database schema or a shared contract package, and before choosing which kind of flag a change goes behind (paid entitlement, developers-only flag, support-switchable flag) and at what level.
 - [ ] §AS5 No invented product decisions, user-facing copy or acceptance criteria: text written from the person's own words claims no more than they said, and each specific added was checked against their words or cut.
 - [ ] §AS6 Scope not widened: the adjacent problem is noted and offered as its own follow-up, not fixed or folded into the plan; a shared file (config, lockfile, hosts file) was edited with an exact edit of your own entry, never a pattern replace, and its diff read afterwards.
 - [ ] §AS7 An unresolved assumption is said at the top of the summary; narrowing (a check or audit covering part of the set) says which part and why before it runs, and the result is reported as about that part.

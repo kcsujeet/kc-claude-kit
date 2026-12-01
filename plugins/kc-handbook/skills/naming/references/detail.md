@@ -225,7 +225,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/skills/naming/scripts/name-collisions.sh" <name> [<r
 
 - It prints `path:line: text` per hit; every hit other than the declaration itself is a candidate collision the verdict must address.
 
-- One line per identifier in the gate evidence, with the collision count:
+- One line per identifier in the topic evidence, with the collision count:
 
 ```
 grepped bare-word declarations: 4 hits
@@ -326,7 +326,7 @@ export const useWidgetFormTypedPrice = () => { /* ... */ }
 
 ### §N2 evidence requirement: enumerate boolean chains by grep, do not eyeball
 
-- The §N2 box is graded on whether you **listed** the chains, not on whether you noticed them. Reading a long diff and forming impressions is how a three-operand guard slips through while the reviewer still ticks the box: the miss that prompted this rule was a three-clause `if (!a || !b || a.index === b.index) return` buried in a 1,000-line diff, on a gate reported as PASS.
+- The §N2 box is graded on whether you **listed** the chains, not on whether you noticed them. Reading a long diff and forming impressions is how a three-operand guard slips through while the reviewer still ticks the box: the miss that prompted this rule was a three-clause `if (!a || !b || a.index === b.index) return` buried in a 1,000-line diff, on a topic reported as PASS.
 
 - Chains are greppable, so find them mechanically **before** reading for meaning, over the diff's **added lines only** — over the diff you were given (e.g. `gh pr diff <num>` for a PR, `git diff <default-branch>...HEAD` for a branch), saved to a file and passed to the `and-or-chains.sh` sweep (see Sweeps).
 
@@ -334,7 +334,7 @@ export const useWidgetFormTypedPrice = () => { /* ... */ }
 
 - A condition split one clause per line yields one hit per line, and each line on its own looks like a single operand. Before giving a verdict, reassemble the whole condition from its first line to its last and count the clauses, not the lines: a four-clause `Boolean(...)` wrapped one clause per line is four operands, the same as if it were on one line. Give the verdict once, on the condition's first line, and mark the continuation hits as part of it.
 
-- Then produce one line per hit in the gate evidence, with a verdict and the count:
+- Then produce one line per hit in the topic evidence, with a verdict and the count:
 
 ```
 grepped &&/||: 6 hits
@@ -344,7 +344,7 @@ grepped &&/||: 6 hits
 ...
 ```
 
-- A group line ("booleans look fine") is insufficient. **Silence is not a pass:** a gate that found none must print `grepped &&/||: 0 hits`, so "no receipt" can never be mistaken for "nothing there." Single-operand JSX guards (`{editMode && <X />}`) pass trivially, but they still get listed — the count is what proves the sweep ran.
+- A group line ("booleans look fine") is insufficient. **Silence is not a pass:** a topic that found none must print `grepped &&/||: 0 hits`, so "no receipt" can never be mistaken for "nothing there." Single-operand JSX guards (`{editMode && <X />}`) pass trivially, but they still get listed — the count is what proves the sweep ran.
 
 - When a checklist box cites a convention rather than a hard rule (e.g. what counts as an established helper name in this codebase), grep the target repo for 2–3 existing examples before citing the convention — do not assert a house style from memory.
 

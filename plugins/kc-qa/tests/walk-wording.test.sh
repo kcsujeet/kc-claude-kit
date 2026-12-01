@@ -2,11 +2,11 @@
 # Tests that the walk wording in kc-qa:ui and kc-qa:ux names the dimensions check-walk-receipt.sh enforces
 # beyond size, locale, print, data and exits: the entry contexts a screen opens from, the view closing
 # or a second click while a write is in flight, and first use (kc-qa:ux §UX1, kc-qa:ui Step 4; the checker's
-# own cases are kc-reviewer' check-walk-receipt.test.sh and select-gates.test.sh, kc-reviewer:code-review §G8).
+# own cases are kc-reviewer' check-walk-receipt.test.sh and select-topics.test.sh, kc-reviewer:code-review §G8).
 set -euo pipefail
 
 plugin_dir=$(cd "$(dirname "$0")/.." && pwd)
-gates_dir=$plugin_dir/../kc-reviewer
+topics_dir=$plugin_dir/../kc-reviewer
 failures=0
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 ok() { echo "ok   $1"; }
@@ -25,7 +25,7 @@ check_has "kc-qa:ui Step 4 names first use" "$ui_step" 'first use'
 check_has "§UX1 names first use" "$ux_box" 'first use'
 check_has "§UX1 names the view closed mid-action" "$ux_box" 'closed mid-action'
 for dimension in entry in-flight first-use; do
-  if grep -q "$dimension" "$gates_dir/scripts/check-walk-receipt.sh" && grep -q "$dimension" "$gates_dir/scripts/select-gates.sh"; then
+  if grep -q "$dimension" "$topics_dir/scripts/check-walk-receipt.sh" && grep -q "$dimension" "$topics_dir/scripts/select-topics.sh"; then
     ok "the walk checker and the selector both know the $dimension dimension"
   else
     fail "the walk checker and the selector both know the $dimension dimension"

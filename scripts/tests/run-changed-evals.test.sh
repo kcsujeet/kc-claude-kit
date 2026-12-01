@@ -106,9 +106,9 @@ write_repo_file plugins/shop/evals/totals/case.yaml 'name: totals\ntags: [review
 write_repo_file plugins/shop/evals/totals/prompt.md '---\nplugins: ["../.."]\n---\nReview it.\n'
 write_repo_file plugins/shop/evals/totals/graders/finds-it.md 'pattern: shipping\n'
 write_repo_file plugins/shop/evals/greeting/prompt.md '---\nname: greeting\ntags: [negative]\n---\nSay hi.\n'
-write_repo_file plugins/gates/evals/whole-fix/case.yaml 'name: whole-fix\n'
-write_repo_file plugins/gates/evals/whole-fix/prompt.md '---\nplugins: ["../..", "../../../shop"]\n---\nReview it.\n'
-write_repo_file plugins/gates/skills/review/SKILL.md 'Review the whole fix.\n'
+write_repo_file plugins/review/evals/whole-fix/case.yaml 'name: whole-fix\n'
+write_repo_file plugins/review/evals/whole-fix/prompt.md '---\nplugins: ["../..", "../../../shop"]\n---\nReview it.\n'
+write_repo_file plugins/review/skills/review/SKILL.md 'Review the whole fix.\n'
 write_repo_file plugins/shop/skills/checkout/SKILL.md 'A total includes tax.\n'
 write_repo_file plugins/other/skills/x/SKILL.md 'Other.\n'
 commit_change base
@@ -302,12 +302,12 @@ expect_output "it says so" "has no graders, so it checks nothing"
 reset_tree
 
 create_branch beside-another-plugin
-write_repo_file plugins/gates/evals/whole-fix/prompt.md '---\nplugins: ["../..", "../../../shop"]\n---\nReview my branch.\n'
+write_repo_file plugins/review/evals/whole-fix/prompt.md '---\nplugins: ["../..", "../../../shop"]\n---\nReview my branch.\n'
 commit_change "a case that loads a second plugin"
 write_result whole-fix true false
 run_script
 expect_status "a case loading a second plugin runs" 0
-if grep -qE -- '^plugin eval \. --eval-dir plugins/gates/evals --case whole-fix ' "$calls"; then
+if grep -qE -- '^plugin eval \. --eval-dir plugins/review/evals --case whole-fix ' "$calls"; then
   pass "it runs from the repo root with --eval-dir"
 else
   fail "it runs from the repo root with --eval-dir (got: $(cat "$calls"))"
@@ -317,11 +317,11 @@ write_repo_file plugins/shop/skills/checkout/SKILL.md 'A total includes tax, alw
 commit_change "the second plugin's rule changes after the run"
 run_script --check
 expect_status "a change to the second plugin stales the record" 1
-expect_output "it names both plugins" "other code in plugins/gates plugins/shop"
+expect_output "it names both plugins" "other code in plugins/review plugins/shop"
 
 create_branch two-cases
 write_repo_file plugins/shop/evals/totals/graders/finds-it.md 'pattern: freight\n'
-write_repo_file plugins/gates/evals/whole-fix/prompt.md '---\nplugins: ["../..", "../../../shop"]\n---\nReview this branch.\n'
+write_repo_file plugins/review/evals/whole-fix/prompt.md '---\nplugins: ["../..", "../../../shop"]\n---\nReview this branch.\n'
 commit_change "two cases"
 write_result totals true false
 write_result whole-fix false false
@@ -329,7 +329,7 @@ run_script
 expect_status "one failing case fails the run" 1
 expect_calls "each changed case runs once" 2
 expect_output "the passing case is reported" "ok   plugins/shop/evals/totals"
-expect_output "the failing case is reported" "FAIL plugins/gates/evals/whole-fix"
+expect_output "the failing case is reported" "FAIL plugins/review/evals/whole-fix"
 reset_tree
 
 # The base moving on after the branch was cut changes nothing the branch did.

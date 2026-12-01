@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Checks a review's walk receipt against the `walk-item:` lines select-gates.sh printed, so a
+# Checks a review's walk receipt against the `walk-item:` lines select-topics.sh printed, so a
 # review that changed behaviour nobody ran cannot be posted or approved on the strength of "I
-# looked at the code" (verification-gate §V11).
+# looked at the code" (verification-topic §V11).
 #
-# Usage: check-walk-receipt.sh <select-gates-output> <walk-receipt.tsv> [<uses.txt>]
+# Usage: check-walk-receipt.sh <select-topics-output> <walk-receipt.tsv> [<uses.txt>]
 #
 #   <uses.txt>             trace-uses.sh's output for the same diff (kc-reviewer:code-review saves it beside
 #                          review.diff). With it, a walk-item whose changed names have uses in other
 #                          non-test files also needs a fifth field naming each of those consumers
 #                          (see "Consumers" below). Without it that check is skipped.
 #
-#   <select-gates-output>  select-gates.sh's output saved to a file; only its `walk-item: <path>`
+#   <select-topics-output>  select-topics.sh's output saved to a file; only its `walk-item: <path>`
 #                          lines are read. None means nothing to walk: the check passes.
 #   <walk-receipt.tsv>     one line per item, tab-separated: <path> <what was seen> <evidence>
 #                          (kc-reviewer:code-review saves it as walk-receipt.tsv beside review.diff).
-#                          select-gates.sh names each item's QA surface: `walk-item: <path> surface:
+#                          select-topics.sh names each item's QA surface: `walk-item: <path> surface:
 #                          browser|api|terminal|unit`, and only that surface's evidence is accepted
-#                          (a line with no surface, from an older select-gates.sh, takes any kind):
+#                          (a line with no surface, from an older select-topics.sh, takes any kind):
 #                            browser   a screenshot or recording (png, jpg, jpeg, gif, webp, mp4, mov,
 #                                      webm; a relative path is read from the receipt's folder)
 #                            api       `curl <args>: <file>`, a real request whose <file> exists, is not
@@ -34,7 +34,7 @@
 #                          `only state: <why>` (three or more words) when it has one. One walk of one
 #                          state is not QA: list every shape the output can take and walk each.
 #
-# A walk-item that select-gates.sh marks `walk-dimension: <path>: <dimension>` needs its states field
+# A walk-item that select-topics.sh marks `walk-dimension: <path>: <dimension>` needs its states field
 # to cover that dimension (the walk of the states the author picked can miss the one the change
 # varies along): viewport (widths in px: 1920 or more, 1024 to 1919, 600 or less), locale (two
 # codes such as de-DE, or one and rtl), print (the word print or pdf), data-size (an empty state
@@ -64,7 +64,7 @@
 #
 # Prints one line per problem (`walk-item <path>: <problem>`, or `env: <problem>`): no receipt line,
 # nothing seen, evidence that is neither, or fewer than two states walked with no reason. Exits 0
-# when every item has a full line, 1 when any does not, 2 on a usage error or an unreadable <select-gates-output>. A missing or unreadable receipt is not an
+# when every item has a full line, 1 when any does not, 2 on a usage error or an unreadable <select-topics-output>. A missing or unreadable receipt is not an
 # error: every item then has no receipt line, which exits 1.
 set -euo pipefail
 
@@ -76,7 +76,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib/qa-surface.sh"
 
 script_name=$(basename "$0")
-[ "$#" -eq 2 ] || [ "$#" -eq 3 ] || { echo "usage: $script_name <select-gates-output> <walk-receipt.tsv> [<uses.txt>]" >&2; exit 2; }
+[ "$#" -eq 2 ] || [ "$#" -eq 3 ] || { echo "usage: $script_name <select-topics-output> <walk-receipt.tsv> [<uses.txt>]" >&2; exit 2; }
 [ -r "$1" ] || { echo "$script_name: cannot read $1" >&2; exit 2; }
 select_output=$1
 receipt=$2

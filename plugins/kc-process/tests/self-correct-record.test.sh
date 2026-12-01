@@ -21,7 +21,7 @@ printf 'two\n' >> "$repo/a.txt"
 printf 'new\n' > "$repo/b.txt"
 tree=$(cd "$repo" && bash "$reviewer_scripts/tree-hash.sh")
 
-# Builds pass folder <name> with <rounds> rounds, each with one gate block listing <findings> findings.
+# Builds pass folder <name> with <rounds> rounds, each with one topic block listing <findings> findings.
 make_pass() {
   local name=$1 rounds=$2 findings=$3 round
   pass="$work_dir/$name"

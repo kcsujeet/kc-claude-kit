@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Step 2 of kc-reviewer:code-review: decides which phase-1 gates a diff needs, from its
-# changed files and added lines, so no gate runs on a diff it has nothing to
-# grade (a React gate on a Ruby-only change) and none is left out by judgment.
+# Step 2 of kc-reviewer:code-review: decides which phase-1 topics a diff needs, from its
+# changed files and added lines, so no topic runs on a diff it has nothing to
+# grade (a React topic on a Ruby-only change) and none is left out by judgment.
 #
-# Usage: select-gates.sh [--later-round] <diff-file> <changed-files> [<repo-root>]
+# Usage: select-topics.sh [--later-round] <diff-file> <changed-files> [<repo-root>]
 #
 #   --later-round    The diff is a later round's delta (the fixes since the round before), not the
-#                    whole change. The always-run gates then run when the delta touches their topic,
+#                    whole change. The always-run topics then run when the delta touches their topic,
 #                    since the lines an earlier round passed are not read again: a delta whose
-#                    changed files are all tests runs only the testing gate (the code under test is
+#                    changed files are all tests runs only the testing topic (the code under test is
 #                    unchanged, so correctness has nothing new to grade; testing owns whether an
 #                    assertion is exact); a delta whose every added line is a rename (see
 #                    rename-only-lines.sh) and whose removed lines are the same count runs only the
-#                    naming gate; any other delta runs the gates round 1 runs. The topic gates
+#                    naming topic; any other delta runs the topics round 1 runs. The trigger topics
 #                    (datetime, react, rails, i18n, security, project-conventions) pick themselves
 #                    by their own triggers in every round. A `round:` line says which case applied.
 #                    Without the flag (round 1) nothing changes.
@@ -22,10 +22,10 @@
 #   <repo-root>      Where the changed files and .claude/review-conventions.md
 #                    are read (default: the current directory).
 #
-# Prints `GATES=<gate>,<gate>,...` (the ones to dispatch, in table order), then
-# one line per gate: `<gate>: run (<why>)` or `<gate>: N/A (<why>)`. naming,
+# Prints `TOPICS=<topic>,<topic>,...` (the ones to dispatch, in table order), then
+# one line per topic: `<topic>: run (<why>)` or `<topic>: N/A (<why>)`. naming,
 # clarity, structure, simplicity, testing and correctness always run (round 1); the
-# verification gate is phase 2 and always runs, so it is not listed.
+# verification record is phase 2 and always runs, so it is not listed.
 #
 # Then `WALK=required` or `WALK=not-required` and a `walk: <why>` line. Required when the diff
 # changes any non-test source file (KC_RISK_TEST_PATHS and KC_RISK_SOURCE_PATHS from
@@ -168,18 +168,18 @@ first_react_module() {
   done < "$changed_files"
 }
 
-selected_gates=()
-gate_lines=()
+selected_topics=()
+topic_lines=()
 
-run_gate() {
-  selected_gates+=("$1")
-  gate_lines+=("$1: run ($2)")
+run_topic() {
+  selected_topics+=("$1")
+  topic_lines+=("$1: run ($2)")
 }
-skip_gate() {
-  gate_lines+=("$1: N/A ($2)")
+skip_topic() {
+  topic_lines+=("$1: N/A ($2)")
 }
 
-# Which always-run gates a later round's delta needs: every one (full), only testing (tests), or only
+# Which always-run topics a later round's delta needs: every one (full), only testing (tests), or only
 # naming (renames). Round 1 is always full.
 delta_kind=full
 delta_reason=""
@@ -196,91 +196,91 @@ if $is_later_round && [ -s "$changed_files" ]; then
   fi
 fi
 
-# run_always_gate <gate> <delta kind it runs for>: round 1 and a full delta run it; a delta of another kind skips it.
-run_always_gate() {
+# run_always_topic <topic> <delta kind it runs for>: round 1 and a full delta run it; a delta of another kind skips it.
+run_always_topic() {
   if [ "$delta_kind" = full ]; then
-    run_gate "$1" "always"
+    run_topic "$1" "always"
   elif [ "$delta_kind" = "$2" ]; then
-    run_gate "$1" "$delta_reason"
+    run_topic "$1" "$delta_reason"
   else
-    skip_gate "$1" "$delta_reason, nothing for $1 to grade"
+    skip_topic "$1" "$delta_reason, nothing for $1 to grade"
   fi
 }
 
-run_always_gate naming renames
-run_always_gate clarity none
-run_always_gate structure none
-run_always_gate simplicity none
+run_always_topic naming renames
+run_always_topic clarity none
+run_always_topic structure none
+run_always_topic simplicity none
 
 date_pattern='\b(Date|DateTime|Time|Temporal|Timecop|moment|dayjs|luxon|strftime|strptime|iso8601|timezone|time_zone|getTime|toISOString|toLocaleDateString|toLocaleTimeString|toLocaleString|DateTimeFormat)\b|date-fns|\.(ago|from_now|since|until)\b|\b[0-9]+\.(seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b'
 date_hit=$(first_added_line "$date_pattern")
 if [ -n "$date_hit" ]; then
-  run_gate datetime "an added line has date or time code: $date_hit"
+  run_topic datetime "an added line has date or time code: $date_hit"
 else
-  skip_gate datetime "no added line has date or time code"
+  skip_topic datetime "no added line has date or time code"
 fi
 
 react_hit=$(first_changed_path '\.(jsx|tsx)$')
 [ -n "$react_hit" ] || react_hit=$(first_react_module)
 if [ -n "$react_hit" ]; then
-  run_gate react "$react_hit"
+  run_topic react "$react_hit"
 else
-  skip_gate react "no .jsx or .tsx file, and no changed JS or TS file imports React or a React library or defines a hook"
+  skip_topic react "no .jsx or .tsx file, and no changed JS or TS file imports React or a React library or defines a hook"
 fi
 
 rails_hit=$(first_changed_path '\.(rb|rake|gemspec)$|(^|/)Gemfile(\.lock)?$|(^|/)db/')
 if [ -n "$rails_hit" ]; then
-  run_gate rails "$rails_hit"
+  run_topic rails "$rails_hit"
 else
-  skip_gate rails "no Ruby, rake, Gemfile or db/ file changed"
+  skip_topic rails "no Ruby, rake, Gemfile or db/ file changed"
 fi
 
 locale_hit=$(first_changed_path '(^|/)(locales?|i18n|translations)/|\.(po|pot|xlf|xliff|strings|arb)$')
 # shellcheck disable=SC2016 # `$t(` is a literal call, not an expansion.
 translation_call_pattern='(^|[^A-Za-z0-9_.$])t\(|\$t\(|useTranslations|I18n\.t\b|i18n\.t\b|i18next|formatMessage'
 if [ -n "$locale_hit" ]; then
-  run_gate i18n "$locale_hit"
+  run_topic i18n "$locale_hit"
 else
   translation_hit=$(first_added_line "$translation_call_pattern")
   if [ -n "$translation_hit" ]; then
-    run_gate i18n "an added line calls a translation: $translation_hit"
+    run_topic i18n "an added line calls a translation: $translation_hit"
   else
-    skip_gate i18n "no locale file changed and no added line calls a translation"
+    skip_topic i18n "no locale file changed and no added line calls a translation"
   fi
 fi
 
-run_always_gate testing tests
-run_always_gate correctness none
+run_always_topic testing tests
+run_always_topic correctness none
 
 # A request handler, or the code around one: request_surface_pattern is the pattern the security
-# sweep (kc-handbook' request-surface.sh) matches request input with.
+# sweep (kc-handbook's request-surface.sh) matches request input with.
 # Controllers, routes, API and route handlers, middleware, and auth, session, token and webhook code.
 security_path_pattern='(^|/)(controllers?|routes?|routing|api|middleware|handlers?|endpoints?|webhooks?|callbacks?|policies|guards?)(/|\.[A-Za-z0-9]+$)|(^|/)[^/]*(_controller|[-_.]routes?|[-_.]middleware|[-_.]handler|[-_.]policy)\.[A-Za-z0-9]+$|(^|/)(routes|middleware|route)\.[A-Za-z0-9]+$|(^|/)[^/]*(auth|session|login|password|oauth|sso|jwt|webhook|permission|(access|api|refresh|bearer|csrf|id)[-_]?token)[^/]*\.(rb|erb|py|go|java|kt|php|cs|rs|js|jsx|ts|tsx|mjs|cjs|swift)$'
 security_path=$(grep -vE "$KC_RISK_TEST_PATHS" "$changed_files" | grep -E '\.(sh|bash|js|jsx|ts|tsx|mjs|cjs|rb|erb|py|swift|go|java|kt|php|cs|rs)$' | grep -E "$security_path_pattern" | head -n 1 || true)
 if [ -n "$security_path" ]; then
-  run_gate security "$security_path"
+  run_topic security "$security_path"
 else
   # shellcheck disable=SC2154 # request_surface_pattern comes from kc-handbook's request-surface-pattern.sh
 security_hit=$(first_added_line "$request_surface_pattern" "$added_source")
   if [ -n "$security_hit" ]; then
-    run_gate security "an added line reads request input or declares a handler: $security_hit"
+    run_topic security "an added line reads request input or declares a handler: $security_hit"
   else
-    skip_gate security "no controller, route, handler, middleware or auth file changed and no added line reads request input"
+    skip_topic security "no controller, route, handler, middleware or auth file changed and no added line reads request input"
   fi
 fi
 
 if [ -f "$repo_root/.claude/review-conventions.md" ]; then
-  run_gate project-conventions ".claude/review-conventions.md exists"
+  run_topic project-conventions ".claude/review-conventions.md exists"
 else
-  skip_gate project-conventions "the repo has no .claude/review-conventions.md"
+  skip_topic project-conventions "the repo has no .claude/review-conventions.md"
 fi
 
-gates_csv=$(IFS=,; printf '%s' "${selected_gates[*]}")
-printf 'GATES=%s\n' "$gates_csv"
-printf '%s\n' "${gate_lines[@]}"
+topics_csv=$(IFS=,; printf '%s' "${selected_topics[*]}")
+printf 'TOPICS=%s\n' "$topics_csv"
+printf '%s\n' "${topic_lines[@]}"
 case "$delta_kind" in
-  renames) echo "round: later, renames only (naming runs; the other always-run gates are N/A)" ;;
-  tests) echo "round: later, tests only (testing runs; the other always-run gates are N/A)" ;;
+  renames) echo "round: later, renames only (naming runs; the other always-run topics are N/A)" ;;
+  tests) echo "round: later, tests only (testing runs; the other always-run topics are N/A)" ;;
 esac
 
 walk_hit=$(kc_public_path_hit "$changed_files" "$repo_root")

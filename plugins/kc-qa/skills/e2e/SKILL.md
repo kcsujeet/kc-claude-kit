@@ -20,7 +20,7 @@ Unit tests prove each layer alone. They pass while the client sends a field the 
 9. Report, numbered: each step and what you saw, the findings each with its state and step, and what you could not exercise and why.
 10. When you cannot run it, say so and stop; offer to read the two sides of the contract against each other, name the fields that do not line up, or write the integration test that would catch it.
 
-## Gate checklist
+## Checklist
 
 - [ ] Do not report a flow verified until every box is ticked:
 

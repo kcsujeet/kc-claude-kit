@@ -5,14 +5,14 @@ Costs model calls. Run by hand before a release. Not picked up by CI (CI runs on
 `<repo>` is this repository's root; `$SCRATCH` is any scratch directory.
 
 1. `bash <repo>/plugins/kc-autopilot/tests/e2e/make-fixture.sh "$SCRATCH/ap-e2e"`
-2. `cd "$SCRATCH/ap-e2e" && claude --plugin-dir <repo>/plugins/kc-autopilot --plugin-dir <repo>/plugins/kc-reviewer --plugin-dir <repo>/plugins/kc-handbook --plugin-dir <repo>/plugins/kc-qa`
+2. `cd "$SCRATCH/ap-e2e" && claude --plugin-dir <repo>/plugins/kc-autopilot --plugin-dir <repo>/plugins/kc-process --plugin-dir <repo>/plugins/kc-engineer --plugin-dir <repo>/plugins/kc-reviewer --plugin-dir <repo>/plugins/kc-handbook --plugin-dir <repo>/plugins/kc-qa`
 3. In the session: `/kc-autopilot:kc-run docs/plans/reset.md --dry-run`
 
 Headless instead of steps 2-3 (prompt first, then flags; `--allowedTools` takes one comma-separated string; the high idle ceiling lets the run wait for the background workflow):
 
 ```bash
 cd "$SCRATCH/ap-e2e" && CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000 claude -p "/kc-autopilot:kc-run docs/plans/reset.md --dry-run" \
-  --plugin-dir <repo>/plugins/kc-autopilot --plugin-dir <repo>/plugins/kc-reviewer \
+  --plugin-dir <repo>/plugins/kc-autopilot --plugin-dir <repo>/plugins/kc-process --plugin-dir <repo>/plugins/kc-engineer --plugin-dir <repo>/plugins/kc-reviewer \
   --plugin-dir <repo>/plugins/kc-handbook --plugin-dir <repo>/plugins/kc-qa \
   --permission-mode auto --allowedTools "Workflow,Bash,Read,Write,Edit,Agent,Skill" \
   --max-budget-usd 40 --output-format json < /dev/null > "$SCRATCH/ap-e2e-run.json"
@@ -20,8 +20,8 @@ cd "$SCRATCH/ap-e2e" && CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000 claude -p "
 
 Pass when all hold:
 - Both units end `done`; U2's worktree branched from U1's branch.
-- Every unit's decision log shows a design gate and a final gate by the staff reviewer.
-- Each unit ran the kc-reviewer gates and the lens reviewers (visible in `/workflows`).
+- Every unit's decision log shows a design check and a final check by the staff reviewer.
+- Each unit ran the kc-reviewer topics and the lens reviewers (visible in `/workflows`).
 - U2's verifier evidence for AC2 is a screenshot after a reload showing 0.
 - `pr-body.md` exists under `.autopilot/runs/<id>/U*/`, and no push or PR happened.
 

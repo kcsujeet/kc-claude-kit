@@ -15,7 +15,7 @@ A role, built from topic skills the way a person in it uses them. Backend roles 
 4. Write only the specs a behaviour needs, at its owning layer: `kc-handbook:testing`.
 5. Leave each touched file better, specs included: `kc-engineer:kaizen`.
 
-## Gate checklist
+## Checklist
 
 - [ ] §SR1 Similar code in each touched layer was read first, and the change follows it or says why not.
 - [ ] §SR2 The topic skills for the work were loaded: rails always, security and performance when their code is touched.

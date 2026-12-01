@@ -28,7 +28,7 @@ paths:
 - [ ] §B9 A claim about what a value holds (comment, commit message, test reasoning) was checked against every writer: class body, concerns, callbacks, factories, seeds. (N/A: no such claim)
 - [ ] §B10 A bug fix names its cause as a searchable pattern, the grep run across code and tests, and a verdict per hit (fixed, safe and why, follow-up). (N/A: the diff fixes no bug)
 - [ ] §B11 A client mirroring a server calculation reads each input from the record the server reads; the evidence puts both side by side. (N/A: no mirrored server calculation)
-- [ ] §B12 A list shows only what the viewer can open: it applies each item's own access check server-side; the evidence names both. (N/A: no list of individually gated items)
+- [ ] §B12 A list shows only what the viewer can open: it applies each item's own access check server-side; the evidence names both. (N/A: no list of individually guarded items)
 - [ ] §B13 After a one-to-one becomes one-to-many, every accessor that picks "the" one (`first`, lowest id, `default_*`) and every fallback to it is listed with its readers.
 - [ ] §B14 A guard that refuses a delete counts only related records the delete would harm; each state of the related record gets a verdict (blocks, goes with it). (N/A: no delete guard)
 - [ ] §B15 A change moves only the states it is for: every state reaching a changed condition, fallback, default or validation is listed with its result before and after (see §B15).

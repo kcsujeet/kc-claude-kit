@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Prints how kc-reviewer:code-review runs its gates: "parallel" (one agent per gate, the default) or
-# "sequential" (the session grades each gate itself, one after another, and dispatches no agent).
-# The one reader of the setting; no other script or skill parses it.
+# Prints the dispatch shape of kc-reviewer:code-review: "parallel" (one kc-reviewer:reviewer dispatch per
+# topic, the default) or "sequential" (one dispatch given every topic). The reviewer grades the same way
+# in both, and the session grades no topic itself. The one reader of the setting; no other script or
+# skill parses it.
 #
 # Usage: review-mode.sh [--mode parallel|sequential] [<settings.json>...]
 #   Precedence, strongest first: --mode (this run only), the KC_REVIEW_MODE environment variable

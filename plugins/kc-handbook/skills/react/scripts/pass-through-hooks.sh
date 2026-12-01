@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # react §R12: a hook called in a component whose results are only handed on as props (directly or
 # through a value derived from them), never read by the component itself. The fetch may belong in
-# the child that reads it. Each hit is a hook call for the gate to judge, not a finding.
+# the child that reads it. Each hit is a hook call for the topic to judge, not a finding.
 #
 # Usage: pass-through-hooks.sh <diff-file|-> [repo-root]
 # Reads each changed .tsx/.jsx file whole from repo-root (default: the current directory), so a
