@@ -198,8 +198,8 @@ done
 sort -rn "$scratch/tool-hooks" | sed 's/^/  /'
 echo "  max: $tool_hooks_max bytes per ordinary call"
 
-# A hand-off reminder (remind-better-line.sh) stays silent on the ordinary calls above, so it is
-# run once more against a `git push` payload. Report only: it is paid once per hand-off, not on every call.
+# A PostToolUse hook may stay silent on the ordinary calls above and speak only at a hand-off, so each
+# is run once more against a `git push` payload. Report only: it is paid once per hand-off, not on every call.
 echo
 echo "Hand-off tool-hook output (a git push, bytes printed; report only):"
 for hooks_file in "$root"/plugins/*/hooks/hooks.json; do

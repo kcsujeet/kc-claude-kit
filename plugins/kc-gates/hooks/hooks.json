@@ -184,17 +184,6 @@
             "timeout": 120
           }
         ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/remind-better-line.sh\"",
-            "shell": "bash",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "Stop": [

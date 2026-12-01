@@ -41,7 +41,6 @@ kc-claude-kit/
     │   ├── scripts/tree-hash.sh, self-correct-record.sh, review-mode.sh (the one reader of `KC_REVIEW_MODE`: parallel or sequential gates), branch-skip.sh (a skip recorded once per branch), gather-review.sh (--worktree), guard-github-post.sh, guard-hand-off.sh, guard-loop-stop.sh, guard-prose-rule.sh, guard-batched-wait.sh, guard-merge.sh, remind-look-back.sh, remind-look-back-prompt.sh, remind-after-replies.sh, check-reply-sources.sh, check-reply-length.sh, remind-reply-rules.sh, update-after-merge.sh, lib/hook-input.sh, lib/reply-misses.sh, lib/typed-message.jq
     │   ├── scripts/change-class.sh, approvals-needed.sh  # a small change's lighter path through the guards; every typed phrase ahead in one block
     │   ├── scripts/guard-ask-product-only.sh  # denies a question to the person that holds code or review words or does not say its product, scope, irreversible or intent kind
-    │   ├── scripts/remind-better-line.sh  # PostToolUse: on git push, gh pr create or gh pr ready, a line to measure and look for a better way
     │   ├── scripts/guard-review-walk.sh, lib/review-dir.sh  # no verification gate dispatch while the walk receipt kc-code-review writes fails (PreToolUse)
     │   ├── scripts/guard-unchecked-claim.sh     # PreToolUse: denies a commit message, PR or issue text or tracker write that states a fact about code, data or a tool that nothing in the turn read
     │   ├── scripts/update-marketplace.sh, check-loaded-version.sh  # plugin updates during a session; the one check of the loaded version, for the whole kit
