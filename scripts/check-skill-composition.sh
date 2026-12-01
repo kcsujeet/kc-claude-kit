@@ -53,8 +53,8 @@ links=$(
             }
           }
           {
-            target = $2; plugin = ""
-            if (index(target, ":")) { plugin = substr(target, 1, index(target, ":") - 1); target = substr(target, index(target, ":") + 1) }
+            target = $2; plugin = ""; colon = index(target, ":")
+            if (colon) { plugin = substr(target, 1, colon - 1); target = substr(target, colon + 1) }
             if (plugin == "") plugin = ((from_plugin "/" target) in is_skill) ? from_plugin : first_plugin[target]
             node = plugin "/" target
           }
@@ -63,7 +63,7 @@ links=$(
 )
 cycles=$(printf '%s\n' "$links" | awk '
   NF == 3 { targets[$1] = targets[$1] " " $2; place[$1 SUBSEP $2] = $3; nodes[$1] = 1; nodes[$2] = 1 }
-  function visit(node,    count, list, i, next_node, j, path) {
+  function walk_from(node,    count, list, i, next_node, j, path) {
     state[node] = 1; depth++; stack[depth] = node
     count = split(targets[node], list, " ")
     for (i = 1; i <= count; i++) {
@@ -75,11 +75,11 @@ cycles=$(printf '%s\n' "$links" | awk '
         print path
         for (j = depth; j >= 1 && stack[j] != next_node; j--) print "  " stack[j - 1] " names " stack[j] " at " place[stack[j - 1] SUBSEP stack[j]]
         print "  " node " names " next_node " at " place[node SUBSEP next_node]
-      } else if (state[next_node] == 0) visit(next_node)
+      } else if (state[next_node] == 0) walk_from(next_node)
     }
     depth--; state[node] = 2
   }
-  END { for (node in nodes) if (state[node] == 0) visit(node) }')
+  END { for (node in nodes) if (state[node] == 0) walk_from(node) }')
 if [ -n "$cycles" ]; then
   echo "skills name each other in a cycle; references point one way: the workflow names its steps, a role names its topics, and a step or sibling never names back:"
   printf '%s\n' "$cycles"

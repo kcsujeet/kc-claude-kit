@@ -54,6 +54,8 @@ printf '# Naming\n' > "$skills/kc-naming/SKILL.md"
 printf 'see kc-b\n' > "$skills/kc-a/SKILL.md"; printf 'see kc-c\n' > "$skills/kc-b/SKILL.md"; printf 'see kc-a\n' > "$skills/kc-c/SKILL.md"
 status=0; output=$(bash "$script" "$repo" 2>&1) || status=$?
 expect_eq "a cycle through three skills fails" 1 "$status"
+case "$output" in *"kc-conventions/kc-a -> kc-conventions/kc-b -> kc-conventions/kc-c -> kc-conventions/kc-a"*|*"kc-conventions/kc-b -> kc-conventions/kc-c -> kc-conventions/kc-a -> kc-conventions/kc-b"*|*"kc-conventions/kc-c -> kc-conventions/kc-a -> kc-conventions/kc-b -> kc-conventions/kc-c"*) found=yes ;; *) found=no ;; esac
+expect_eq "it prints the cycle's path" yes "$found"
 printf 'end\n' > "$skills/kc-c/SKILL.md"
 status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
 expect_eq "a chain with no way back passes" 0 "$status"
@@ -70,6 +72,20 @@ printf 'see kc-conventions:kc-c\n' > "$repo/plugins/other/skills/kc-a/SKILL.md"
 status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
 expect_eq "a cycle written with plugin prefixes across plugins fails" 1 "$status"
 rm -rf "$repo/plugins/other"
+
+# A bare name means the skill in the same plugin, even when an earlier plugin has one of that name.
+mkdir -p "$repo/plugins/aaa/skills/kc-c" "$skills/kc-e"
+printf 'see kc-conventions:kc-e\n' > "$repo/plugins/aaa/skills/kc-c/SKILL.md"
+printf 'see kc-c\n' > "$skills/kc-e/SKILL.md"
+printf 'end\n' > "$skills/kc-c/SKILL.md"
+status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
+expect_eq "a bare name resolves to the same plugin's skill: no false cycle" 0 "$status"
+rm -rf "$repo/plugins/aaa" "$skills/kc-e"
+
+# A skill naming itself is no cycle.
+printf 'kc-c again\n' > "$skills/kc-c/SKILL.md"
+status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
+expect_eq "a skill naming itself passes" 0 "$status"
 
 status=0; bash "$script" "$work_dir/none" > /dev/null 2>&1 || status=$?
 expect_eq "a folder with no plugins is a usage error" 2 "$status"
