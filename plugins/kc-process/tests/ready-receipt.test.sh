@@ -78,7 +78,7 @@ save_review() {
 }
 
 build_gate_block() {
-  printf 'GATE: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: 0 hits, swept shop/\nFINDINGS:\n' "$1"
+  printf 'TOPIC: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: 0 hits, swept shop/\nFINDINGS:\n' "$1"
 }
 
 # Writes a block for every gate select-gates.sh lists for the review, and for
@@ -106,9 +106,9 @@ build_pass() {
   printf 'fixed\tshop/total.sh:4 prints nothing for f1\tshop/total.test.sh\nmechanical\tshop/tax.sh:2 unclear name\n' > "$pass_dir/fixes.txt"
 }
 
-# Heads the naming gate's block `GATE: naming <label>`, as a gate that graded two diffs does.
+# Heads the naming gate's block `TOPIC: naming <label>`, as a gate that graded two diffs does.
 relabel_naming_gate() {
-  sed -i.bak "s/^GATE: naming\$/GATE: naming $1/" "$pass_dir/round-1/verdicts/naming.txt"
+  sed -i.bak "s/^TOPIC: naming\$/TOPIC: naming $1/" "$pass_dir/round-1/verdicts/naming.txt"
   rm "$pass_dir/round-1/verdicts/naming.txt.bak"
 }
 
@@ -213,73 +213,73 @@ expect_said "it names the folder" "no pass folder $work_dir/no-such-pass"
 build_pass
 rm "$pass_dir/round-1/verdicts/testing.txt"
 expect_write refused "a listed gate with no block is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the round and the gate" "round-1: no GATE: testing block"
+expect_said "it names the round and the gate" "round-1: no TOPIC: testing block"
 
 build_pass
 rm "$pass_dir/round-1/verdicts/verification.txt"
 expect_write refused "a round with no verification block is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the verification gate" "round-1: no GATE: verification block"
+expect_said "it names the verification gate" "round-1: no TOPIC: verification block"
 
 build_pass
-printf 'GATE: naming\nBOXES:\n- [PASS] §N1: 0 hits\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nBOXES:\n- [PASS] §N1: 0 hits\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "a block with no STATUS: is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the missing status" "GATE: naming has no STATUS:"
+expect_said "it names the missing status" "TOPIC: naming has no STATUS:"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nFINDINGS:\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nFINDINGS:\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "a block with no boxes is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the missing boxes" "GATE: naming has no BOXES: line with a box"
+expect_said "it names the missing boxes" "TOPIC: naming has no BOXES: line with a box"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits\n- [PASS] §N2:\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits\n- [PASS] §N2:\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "a box with no evidence is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it counts the bare box and names it" "GATE: naming has 1 box(es) with no verdict or no evidence: §N2"
+expect_said "it counts the bare box and names it" "TOPIC: naming has 1 box(es) with no verdict or no evidence: §N2"
 
 # What a gate box needs is a verdict, an id and evidence; the layout a gate gave them in is not checked.
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Stored values, one row per state:\n\n  | State | Handler |\n  | --- | --- |\n  | missing | shop/total.sh:3 |\n\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Stored values, one row per state:\n\n  | State | Handler |\n  | --- | --- |\n  | missing | shop/total.sh:3 |\n\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write written "a box whose evidence is a table after a blank line is no bad box" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Rows:\n| State | Handler |\n| --- | --- |\n| missing | shop/total.sh:3 |\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Rows:\n| State | Handler |\n| --- | --- |\n| missing | shop/total.sh:3 |\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write written "a box whose evidence is a table at the margin is no bad box" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n  - [PASS] §N1 Bare\n  - [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n  - [PASS] §N1 Bare\n  - [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "an indented box under a bare box is the next box, not its evidence" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the bare one" "GATE: naming has 1 box(es) with no verdict or no evidence: §N1"
+expect_said "it names the bare one" "TOPIC: naming has 1 box(es) with no verdict or no evidence: §N1"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits\n- [PASS] §N2 Bare\n  FINDINGS:\n  - none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits\n- [PASS] §N2 Bare\n  FINDINGS:\n  - none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "a block header indented under a bare box is not its evidence" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the box with only a header under it" "GATE: naming has 1 box(es) with no verdict or no evidence: §N2"
+expect_said "it names the box with only a header under it" "TOPIC: naming has 1 box(es) with no verdict or no evidence: §N2"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Every new name conforms.\n  - shop/total.sh order_total matches order_tax\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Every new name conforms.\n  - shop/total.sh order_total matches order_tax\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write written "a box with no colon after its name and evidence under it is no bad box" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits\n- [PASS] §N2 Inline chains.\n\n- [PASS] §N3\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits\n- [PASS] §N2 Inline chains.\n\n- [PASS] §N3\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "boxes with no colon and nothing under them are refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names each one" "GATE: naming has 2 box(es) with no verdict or no evidence: §N2, §N3"
+expect_said "it names each one" "TOPIC: naming has 2 box(es) with no verdict or no evidence: §N2, §N3"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Every new name conforms. Each unit, read:\n  - shop/total.sh order_total matches order_tax\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Every new name conforms. Each unit, read:\n  - shop/total.sh order_total matches order_tax\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write written "a box whose evidence is in bullets under it is no bad box" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Every new name conforms:\n- [PASS] §N2: 0 hits\nFINDINGS:\n  - none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Every new name conforms:\n- [PASS] §N2: 0 hits\nFINDINGS:\n  - none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "a bare box followed by the next box, not bullets, is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it counts the bare box before the next one" "GATE: naming has 1 box(es) with no verdict or no evidence"
+expect_said "it counts the bare box before the next one" "TOPIC: naming has 1 box(es) with no verdict or no evidence"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Every new name conforms:\n  - [shop/total.sh:3](shop/total.sh) order_total matches order_tax\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1 Every new name conforms:\n  - [shop/total.sh:3](shop/total.sh) order_total matches order_tax\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write written "an evidence bullet that opens with a link counts" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [MAYBE] §N1 Every new name conforms:\n  - shop/total.sh order_total matches order_tax\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [MAYBE] §N1 Every new name conforms:\n  - shop/total.sh order_total matches order_tax\n- [PASS] §N2: 0 hits\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "an unknown verdict with bullets under it is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it counts the unknown verdict and names the box" "GATE: naming has 1 box(es) with no verdict or no evidence: §N1"
+expect_said "it counts the unknown verdict and names the box" "TOPIC: naming has 1 box(es) with no verdict or no evidence: §N1"
 
 build_pass
 edit_scope round-1 's/^- \[N\/A\] §G3: .*/- [N\/A] §G3:\
@@ -288,33 +288,33 @@ expect_write refused "a SCOPE: box with its evidence only in bullets is refused"
 expect_said "it counts the SCOPE box and names it" "SCOPE: has 1 box(es) with no verdict or no evidence: §G3"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits in shop/total.sh\n  and shop/tax.sh\n\n- [PASS] §N2: 0 hits\nFINDINGS:\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits in shop/total.sh\n  and shop/tax.sh\n\n- [PASS] §N2: 0 hits\nFINDINGS:\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write written "a box whose evidence wraps, or a blank line between boxes, is no bad box" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 
 build_pass
-printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits\nFINDINGS:\n- none' > "$pass_dir/round-1/verdicts/a-naming.txt"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: 0 hits\nFINDINGS:\n- none' > "$pass_dir/round-1/verdicts/a-naming.txt"
 rm "$pass_dir/round-1/verdicts/naming.txt"
 expect_write written "a block saved with no trailing newline keeps the next file's block" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 
 build_pass
 relabel_naming_gate "(server)"
-expect_write written "a block headed GATE: <name> (<label>) is that gate's block" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
+expect_write written "a block headed TOPIC: <name> (<label>) is that gate's block" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 
 build_pass
 relabel_naming_gate "(server) (client)"
 expect_write refused "only one trailing label is dropped" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the gate with its first label left" "no GATE: naming block"
+expect_said "it names the gate with its first label left" "no TOPIC: naming block"
 
 build_pass
 relabel_naming_gate "(server)"
 build_gate_block naming >> "$pass_dir/round-1/verdicts/clarity.txt"
 expect_write refused "a labelled block and a plain one for one gate are two blocks" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the repeated gate" "2 GATE: naming blocks"
+expect_said "it names the repeated gate" "2 TOPIC: naming blocks"
 
 build_pass
 build_gate_block naming >> "$pass_dir/round-1/verdicts/clarity.txt"
 expect_write refused "two blocks for one gate are refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the repeated gate" "2 GATE: naming blocks"
+expect_said "it names the repeated gate" "2 TOPIC: naming blocks"
 
 build_pass
 rm "$pass_dir/round-1/verdicts/scope.txt"
@@ -376,7 +376,7 @@ build_repo conventions
 build_pass
 rm "$pass_dir/round-1/verdicts/project-conventions.txt"
 expect_write refused "conventions the repo had at a review's head need their gate" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the conventions gate" "round-1: no GATE: project-conventions block"
+expect_said "it names the conventions gate" "round-1: no TOPIC: project-conventions block"
 
 # The receipt is for the history round 1 reviewed.
 build_repo
@@ -417,7 +417,7 @@ build_repo
 build_pass
 cp "$tests_dir/fixtures/ready-receipt/real-verdicts/"*.txt "$pass_dir/round-1/verdicts/"
 expect_write written "a pass folder with real gate replies is written" "$round_one" --rounds 1 --open 0 --pass "$pass_dir"
-summary=$(cat "$tests_dir/fixtures/ready-receipt/real-verdicts/"*.txt | grep -cE '^GATE:')
+summary=$(cat "$tests_dir/fixtures/ready-receipt/real-verdicts/"*.txt | grep -cE '^TOPIC:')
 expect_eq "each real reply holds one block" 2 "$summary"
 
 # The gates come from the change git holds, not from the folder's saved diff.
@@ -428,7 +428,7 @@ build_pass
 rm "$pass_dir/round-1/verdicts/"*
 save_verdicts round-1 scope
 expect_write refused "a folder whose saved diff leaves a file out still needs that file's gate" "$round_one" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the gate the real change needs" "round-1: no GATE: rails block"
+expect_said "it names the gate the real change needs" "round-1: no TOPIC: rails block"
 
 build_pass
 printf 'HEAD_SHA=%s\n' "$round_one" > "$pass_dir/round-1/meta.env"
@@ -749,7 +749,7 @@ save_fix_round round-2 "$round_one" "$fixed_head"
 printf 'echo g1\necho g2\necho g3\n' >> "$repo/shop/tax.sh"
 third_head=$(commit_all "round 2 fixes, three lines")
 save_fix_round round-3 "$fixed_head" "$third_head"
-printf 'GATE: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/tax.sh:6 g3 is unclear\nFINDINGS:\n- 🟡 shop/tax.sh:6: g3 is unclear. Rename it.\n- 🟡 shop/tax.sh:5: g2 is unclear.\n' > "$pass_dir/round-3/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/tax.sh:6 g3 is unclear\nFINDINGS:\n- 🟡 shop/tax.sh:6: g3 is unclear. Rename it.\n- 🟡 shop/tax.sh:5: g2 is unclear.\n' > "$pass_dir/round-3/verdicts/naming.txt"
 printf 'echo tax3\n' >> "$repo/shop/tax.sh"
 printf '# total\n' >> "$repo/shop/total.test.sh"
 final_head=$(commit_all "final fixes after round 3")
@@ -794,8 +794,8 @@ rm "$pass_dir/round-2/verdicts/testing.txt"
 printf 'name total (shop/total.sh): 2 uses\n  shop/report.sh:3: total\n  shop/report.sh:4: total\n' > "$pass_dir/round-2/uses.txt"
 printf '  shop/report.sh:3: total fine\n' > "$pass_dir/round-2/uses-verdicts.txt"
 expect_write refused "a pass with several faults is refused" "$fixed_head" --rounds 2 --open 1 --pass "$pass_dir"
-expect_said "all at once: round 1's missing gate" "round-1: no GATE: testing block"
-expect_said "all at once: round 2's missing gate" "round-2: no GATE: testing block"
+expect_said "all at once: round 1's missing gate" "round-1: no TOPIC: testing block"
+expect_said "all at once: round 2's missing gate" "round-2: no TOPIC: testing block"
 expect_said "all at once: the fix with no test" "a fix names the test that fails when it is broken"
 expect_said "all at once: the open reason" "got 'later'"
 expect_said "all at once: the unjudged use" "2 of 2 listed use(s) have no fine, breaks or changes line"
@@ -810,7 +810,7 @@ expect_preflight() {
   expect_eq "$label" "$expectation" "$actual"
 }
 expect_preflight refused "preflight refuses the same pass" "$fixed_head" --rounds 2 --open 1 --pass "$pass_dir"
-expect_said "preflight: lists the missing gate" "round-1: no GATE: testing block"
+expect_said "preflight: lists the missing gate" "round-1: no TOPIC: testing block"
 expect_said "preflight: lists the unjudged uses" "2 of 2 listed use(s) have no fine, breaks or changes line"
 expect_said "preflight: lists the open reason" "got 'later'"
 expect_eq "preflight writes no receipt" absent "$([ -e "$KC_READY_DIR/$fixed_head" ] && echo present || echo absent)"
@@ -849,7 +849,7 @@ expect_write written "a round-3 delta of one test file needs only the testing an
 rm -f "$KC_READY_DIR/$tests_head"
 rm "$pass_dir/round-3/verdicts/testing.txt"
 expect_write refused "and the testing block is still needed" "$tests_head" --rounds 3 --open 0 --pass "$pass_dir"
-expect_said "it names the testing gate" "round-3: no GATE: testing block"
+expect_said "it names the testing gate" "round-3: no TOPIC: testing block"
 printf 'echo f3\n' >> "$repo/shop/tax.sh"
 source_head=$(commit_all "a source fix")
 rm -rf "$pass_dir/round-3"
@@ -859,7 +859,7 @@ build_gate_block verification > "$pass_dir/round-3/verdicts/verification.txt"
 printf 'summary: 0 names, 0 uses, 0 test files\n' > "$pass_dir/round-3/uses.txt"
 : > "$pass_dir/round-3/uses-verdicts.txt"
 expect_write refused "a source delta still needs every always-run gate" "$source_head" --rounds 3 --open 0 --pass "$pass_dir"
-expect_said "it names a gate round 1 runs" "round-3: no GATE: naming block"
+expect_said "it names a gate round 1 runs" "round-3: no TOPIC: naming block"
 
 # A verification block made by verify-gate-blocks.sh is the round's record, and is run again here.
 build_repo
@@ -868,10 +868,10 @@ rm -f "$KC_READY_DIR/$fixed_head"
 bash "$reviewer_scripts/verify-gate-blocks.sh" "$pass_dir/round-1" "$repo" > "$pass_dir/round-1/verdicts/verification.txt"
 expect_write written "the script's passing output is accepted as the verification record" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 rm -f "$KC_READY_DIR/$fixed_head"
-printf 'GATE: naming\nSTATUS: FAIL\nBOXES:\n- [PASS] §X1: 0 hits, swept shop/\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
+printf 'TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [PASS] §X1: 0 hits, swept shop/\nFINDINGS:\n- none\n' > "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "a script block over verdicts that no longer pass is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 expect_said "it says whose block it is" "the verification block is verify-gate-blocks.sh's, and the script now finds:"
-expect_said "it lists what the script finds" "GATE: naming says STATUS: FAIL but no box is FAIL"
+expect_said "it lists what the script finds" "TOPIC: naming says STATUS: FAIL but no box is FAIL"
 
 # A sequential review (the session wrote each gate's block itself, and verify-gate-blocks.sh made the
 # verification record) leaves the same blocks, and its receipt says so. A mode that is neither is refused.
@@ -885,7 +885,7 @@ expect_contains "the receipt notes the mode" "review_mode=sequential" "$(bash "$
 rm -f "$KC_READY_DIR/$fixed_head"
 rm "$pass_dir/round-1/verdicts/naming.txt"
 expect_write refused "a sequential pass with a gate's block missing is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
-expect_said "it names the missing gate" "round-1: no GATE: naming block"
+expect_said "it names the missing gate" "round-1: no TOPIC: naming block"
 build_repo
 build_pass
 rm -f "$KC_READY_DIR/$fixed_head"

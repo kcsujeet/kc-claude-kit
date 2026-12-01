@@ -1,9 +1,9 @@
 # Verification gate detail
 
-The verification gate's full text before it was cut to its judgment boxes, moved verbatim. Each `### ` heading is a box id or section of `agents/verification-gate.md`.
+The verification record's full text: the boxes the scripts count (`verify-gate-blocks.sh`, `verify-gate-receipts.sh`) and the ones the orchestrator judges itself, since there is no verification agent. Each `### ` heading is a box id or section of it.
 
 
-- This is the receipts gate: it does not re-derive findings, it checks that every OTHER gate actually produced the evidence its own checklist demands. Its evidence source is the sibling gates' verdict blocks (their `GATE:`/`STATUS:`/`BOXES:`/`FINDINGS:` output), the orchestrator's `SCOPE:` block, and on a re-review the orchestrator's classification of each carried-over finding, not a fresh read of the diff. It walks the Always items on every diff, plus every trigger group below whose trigger the diff hits, ticking each box PASS / FAIL / N/A with cited evidence. The gate is FAIL if any applicable box is FAIL.
+- This is the receipts gate: it does not re-derive findings, it checks that every OTHER gate actually produced the evidence its own checklist demands. Its evidence source is the sibling gates' verdict blocks (their `TOPIC:`/`STATUS:`/`BOXES:`/`FINDINGS:` output), the orchestrator's `SCOPE:` block, and on a re-review the orchestrator's classification of each carried-over finding, not a fresh read of the diff. It walks the Always items on every diff, plus every trigger group below whose trigger the diff hits, ticking each box PASS / FAIL / N/A with cited evidence. The gate is FAIL if any applicable box is FAIL.
 
 - A trigger group here does not restate another gate's rule; it confirms that gate's mandatory receipt shows up in the review output. "No boolean issues found" is not evidence; "grepped &&/||: 3 hits, 3 verdicts below" is. If a gate's headline receipt is missing from the output, this gate fails even when the underlying gate reported PASS: a PASS with no receipt is indistinguishable from a gate that never looked.
 
@@ -13,15 +13,15 @@ The verification gate's full text before it was cut to its judgment boxes, moved
 
 ### Inputs
 
-- The dispatch prompt gives you:
+- What the record is checked against, all saved in the round folder:
 
-- `select-gates.sh`'s output: which phase-1 gates the diff needs, and why each other gate is N/A;
-- every dispatched phase-1 gate's returned verdict block, verbatim (from naming, clarity, structure, simplicity, datetime, react, rails, i18n, testing, correctness, security, project-conventions). A gate `select-gates.sh` marks N/A has no block, and its absence is not a missing receipt; a gate it lists with no block is.
+- `select-gates.sh`'s output: which topics the diff needs, and why each other topic is N/A;
+- every returned topic block, verbatim, from naming, clarity, structure, simplicity, datetime, react, rails, i18n, testing, correctness, security, project-conventions. A topic `select-gates.sh` marks N/A has no block, and its absence is not a missing receipt; a topic it lists with no block is.
 - the orchestrator's `SCOPE:` block (§G1-§G5);
 - on a re-review, the orchestrator's classification of each carried-over finding (fixed, declined-with-reason, still open);
-- the head SHA, the path to the saved unified diff file, and the changed-file list, so you can tell which trigger groups the diff hits.
+- the head SHA, the saved diff file and the changed-file list, so the trigger groups the diff hits can be told.
 
-- When the dispatch gives `verify-gate-blocks.sh`'s passing output, its §V3 counts, §V7 and §V12 results are already checked: cite them and walk the rest. Read the diff file only to decide which trigger groups apply. Do not re-grade the diff against another gate's rules; judge whether that gate's receipt is present and enumerated.
+- `verify-gate-blocks.sh`'s passing output already checks the §V3 counts, §V7, §V12 and §V13: cite them and judge the rest. Read the diff file only to decide which trigger groups apply. Do not re-grade the diff against another topic's rules; judge whether that topic's receipt is present and enumerated.
 
 
 ### Gate checklist (full wording)
@@ -51,6 +51,7 @@ The verification gate's full text before it was cut to its judgment boxes, moved
 - [ ] §V10 A review whose `select-gates.sh` output gives the public-path walk reason (`walk: public or guest path`) has a `Walk:` receipt in its Checklist: each audience that can reach the change (signed out included) with what it saw in the running app, and the two replays (another record's id, the same id again) of each write a link, callback or return URL triggers; no receipt FAILS whatever the gates returned. (N/A: no public-path reason)
 - [ ] §V11 Each `walk-item:` line has a `Walk:` receipt of what was seen on its `walk-item` QA surface, also for a change made for another reviewer's or a bot's comment; a re-review walks the delta's items, not only its own findings; an item with no receipt FAILS. (N/A: no `walk-item` lines)
 - [ ] §V12 Every citation `path:line@sha` passes `check-gate-citations.sh <head-sha> <repo-root> <gate-output-file>...` (receipt: exit 0, or verify-gate-blocks.sh's §V12 line). (N/A: no citations)
+- [ ] §V13 Script: every box of each topic's checklist has a verdict whose evidence says what was checked and what was found (`verify-gate-blocks.sh`). (N/A: never)
 
 - ---
 
@@ -142,8 +143,8 @@ The verification gate's full text before it was cut to its judgment boxes, moved
 
 - Applies only when the reviewing agent is also the diff's author, about to declare the work done. Required receipts:
 - The project's lint and typecheck commands (detected from its own `package.json` scripts, Makefile, or CI config, never assumed from a specific package manager or another project's convention) were run, with the exact command and pass/fail result cited.
-- The gate fan-out ran only when it should: when the user asked for a review, or once before opening a PR for a big change, never after each fix. When it ran, every gate (naming, clarity, structure, simplicity, datetime, react, i18n, testing, correctness, security, project-conventions, this gate) was walked against my own diff, not just lint and typecheck.
-- UI changes were looked at rendered in a browser (the dev server, or the kc-qa plugin's `kc-qa:ui`), because a DOM emulator lays nothing out. A screen that replaces an existing one is compared side by side with it. The check is part of the fix, not a next step: a UI fix reported done, or a reply telling someone it is fixed, before it was seen rendered FAILS, and so does offering the check as an option ("QA first, or post as is?"). Only when the session has no way to render the UI at all does the report say so instead, and then nothing is called fixed. (N/A for this item: the diff changes no UI.)
+- The gate fan-out ran only when it should: when the user asked for a review, or once before opening a PR for a big change, never after each fix. When it ran, every topic (naming, clarity, structure, simplicity, datetime, react, i18n, testing, correctness, security, project-conventions) was walked against my own diff, not just lint and typecheck.
+- UI changes were looked at rendered in a browser (the dev server), because a DOM emulator lays nothing out. A screen that replaces an existing one is compared side by side with it. The check is part of the fix, not a next step: a UI fix reported done, or a reply telling someone it is fixed, before it was seen rendered FAILS, and so does offering the check as an option ("QA first, or post as is?"). Only when the session has no way to render the UI at all does the report say so instead, and then nothing is called fixed. (N/A for this item: the diff changes no UI.)
 - If the diff was committed, pushed, or turned into a PR, the user explicitly used one of those words. "Make the changes" or "implement this" is not permission to commit, push, or open a PR.
 
 - N/A: this is a peer review of someone else's diff, not a self-review.

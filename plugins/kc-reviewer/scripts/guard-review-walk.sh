@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Agent): no verification-gate dispatch while the review's walk receipt fails.
+# PreToolUse hook (Bash): no verification record while the review's walk receipt fails.
 # kc-reviewer:code-review's walk rule says every behaviour a diff changes is seen on its QA surface (browser,
 # API, terminal, unit) before the verdict; guard-github-post.sh already refuses to post or approve
-# such a review, and the verification gate is the review's phase 2, which comes right before the
-# verdict, so holding its dispatch holds the verdict at the action that leads to it. The check ran
-# at Stop before; a Stop hook runs after the reply was read, so it only showed a second copy.
+# such a review, and verify-gate-blocks.sh, whose passing output is the review's verification record,
+# is the last step before the verdict, so holding it holds the verdict at the action that leads to
+# it. The check ran at Stop before; a Stop hook runs after the reply was read, so it only showed a
+# second copy.
 #
 # The review is the `$KC_REVIEW_DIR` folder, or else the newest saved `${TMPDIR:-/tmp}/kc-review-*`
 # folder from the last day (gather-review.sh; lib/review-dir.sh) whose head commit is in the git
 # checkout the session runs in (the payload's cwd), so another session's review in another repo
 # never holds this one's dispatches. select-gates.sh is run on its diff, and check-walk-receipt.sh
-# on its walk-receipt.tsv. While that check fails, a dispatch of `kc-reviewer:verification-gate` is
+# on its walk-receipt.tsv. While that check fails, a Bash command that runs verify-gate-blocks.sh is
 # denied, so the walk comes first. The report's shape (§G6), its confirmed findings (§G7) and the
 # rule that the walk is never offered are checked where the report is posted (guard-github-post.sh).
 # Everything the guard can't read (no jq, no review folder, select-gates.sh failing) lets the
@@ -50,11 +51,11 @@ payload=$(cat)
 session_cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)
 [ -n "$session_cwd" ] || session_cwd=$PWD
 [ "$(printf '%s' "$payload" | jq -r '.hook_event_name // empty' 2>/dev/null)" = PreToolUse ] || exit 0
-[ "$(printf '%s' "$payload" | jq -r '.tool_input.subagent_type // empty' 2>/dev/null)" = kc-reviewer:verification-gate ] || exit 0
+printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null | grep -Eq '(^|[^[:alnum:]_.-])verify-gate-blocks\.sh([^[:alnum:]_.-]|$)' || exit 0
 
 problems=$(get_walk_problems)
 [ -n "$problems" ] || exit 0
 walk_steps="Walk each changed behaviour on its QA surface (browser, API, terminal, unit), as every audience that can reach it (signed out too for a public path, replaying each write with another record's id and again with the same id), and write one line per walk-item to walk-receipt.tsv beside review.diff: path, what was seen, evidence (the surface's evidence: browser a screenshot or recording path, api a curl request and its saved response, terminal or unit a run transcript, exit 0: run.txt)."
-block_reason="Blocked by the kc-reviewer plugin: the review has items it has not walked, so the verification gate cannot run yet (it audits the walk receipt). $walk_steps Then dispatch it again. $problems"
+block_reason="Blocked by the kc-reviewer plugin: the review has items it has not walked, so the verification record cannot be made yet (it audits the walk receipt). $walk_steps Then run it again. $problems"
 printf '%s' "$block_reason" | jq -Rsc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: .}}'
 exit 0

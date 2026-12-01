@@ -14,11 +14,11 @@ review_text=$(mktemp)
 verification_text=$(mktemp)
 trap 'rm -f "$review_text" "$verification_text"' EXIT
 cat "$review_dir/SKILL.md" "$review_dir/references/detail.md" > "$review_text"
-cat "$plugin_dir/agents/verification-gate.md" "$review_dir/references/verification-detail.md" > "$verification_text"
+cat "$review_dir/references/verification-detail.md" > "$verification_text"
 review="$review_text"
 verification="$verification_text"
 review_skill="$review_dir/SKILL.md"
-gate="$plugin_dir/agents/security-gate.md"
+reviewer="$plugin_dir/agents/reviewer.md"
 
 max_skill_lines=500
 failures=0
@@ -31,19 +31,21 @@ grep -q 'gives the public-path reason (`walk: public or guest path`), a signed-o
 grep -q 'with the public-path reason, also the audiences walked (signed out included)' "$review" || fail "kc-reviewer:code-review: the Walk line asks for audiences only with the public-path reason"
 grep -qE '^- \[ \] §V11 .*walk-item.*Walk:.*no receipt FAILS' "$verification" || fail "verification-gate §V11 box: a walk-item with no receipt FAILS"
 grep -q 'signed out in a fresh browser profile included' "$review" || fail "kc-reviewer:code-review: the walk includes signed out"
-grep -q 'kc-qa:ui` and `kc-qa:e2e`' "$review" || fail "kc-reviewer:code-review: the walk names kc-qa:ui and kc-qa:e2e"
+! grep -q 'kc-qa:' "$review" || fail "kc-reviewer:code-review: a role never names another role's skill, so the walk names no kc-qa skill"
+grep -q 'kc-qa:ui' "$plugin_dir/../kc-process/skills/self-correct/SKILL.md" || fail "kc-process:self-correct: the walk names kc-qa:ui"
+grep -q 'kc-qa:e2e' "$plugin_dir/../kc-process/skills/self-correct/SKILL.md" || fail "kc-process:self-correct: the walk names kc-qa:ui and kc-qa:e2e"
 grep -q '^- Walk: ' "$review" || fail "kc-reviewer:code-review: the Checklist template has a Walk line"
-grep -qE '^\| security \| `kc-reviewer:security-gate`' "$review" || fail "kc-reviewer:code-review: security row in the phase-1 table"
+grep -qE '^\| security \| a handler, route' "$review" || fail "kc-reviewer:code-review: security row in the topic table"
 grep -qE '^\| security \| \.\.\. \|' "$review" || fail "kc-reviewer:code-review: security row in the gate-status template"
 grep -qE '^- \[ \] §V10 .*public-path walk reason.*Walk:.*no receipt FAILS' "$verification" || fail "verification-gate §V10 box: a public-path reason with no receipt FAILS"
 grep -q 'N/A: no public-path reason)' "$verification" || fail "verification-gate §V10 box: its N/A condition"
 grep -q 'other walk-items are §V11' "$verification" || fail "verification-gate §V10: every other walk-item is §V11's"
 grep -q 'grepped request surface: N hits' "$verification" || fail "verification-gate §V2: the security receipt"
-grep -q 'kc-handbook:security' "$gate" || fail "security-gate preloads kc-handbook:security"
+grep -qE '^\| security \| no handler, route, callback or request input' "$reviewer" || fail "the reviewer's N/A table has the security row"
 [ "$(wc -l < "$review_skill")" -lt "$max_skill_lines" ] || fail "kc-reviewer:code-review SKILL.md must stay under $max_skill_lines lines"
 grep -q 'replayed with another record' "$plugin_dir/../kc-qa/skills/e2e/SKILL.md" || fail "kc-qa:e2e: the replay box"
 ! grep -q 'it is not a security review' "$review" || fail "kc-reviewer:code-review: 'What this skill is not' must not deny the security gate it runs"
-grep -q 'correctness, security, project-conventions, this gate) was walked' "$verification" || fail "verification-gate self-review: the gate list includes security"
+grep -q 'correctness, security, project-conventions) was walked' "$verification" || fail "verification self-review: the topic list includes security"
 
 [ "$failures" -eq 0 ] && echo "ok   security walk text"
 exit "$failures"

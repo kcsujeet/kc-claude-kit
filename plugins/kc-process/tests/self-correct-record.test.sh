@@ -27,7 +27,7 @@ make_pass() {
   pass="$work_dir/$name"
   for ((round = 1; round <= rounds; round++)); do
     mkdir -p "$pass/round-$round/verdicts"
-    printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-$round/verdicts/naming.txt"
+    printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-$round/verdicts/naming.txt"
     printf 'HEAD_SHA=%s\nTREE=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$tree" > "$pass/round-$round/meta.env"
   done
   if [ "$findings" -gt 0 ]; then

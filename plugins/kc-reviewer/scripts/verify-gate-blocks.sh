@@ -3,7 +3,10 @@
 # blocks and fails with one line per problem, so a round is not sent back to an agent, three
 # times, for things a script counts. It does not re-grade the diff or judge a finding.
 #
-# Usage: verify-gate-blocks.sh [--later-round] <round-dir> <repo-root>
+# Usage: verify-gate-blocks.sh [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>
+#
+#   --topics      The topics the caller dispatched, instead of the list select-gates.sh prints: a
+#                 caller that reviews a fix grades only the topics its findings touched.
 #
 #   <round-dir>   A round folder of a pass: verdicts/ (one file per gate block, the `SCOPE:` block,
 #                 and for a later round `checklist.txt`), review.diff, changed-files.txt, meta.env.
@@ -15,7 +18,7 @@
 #                 path select-gates.sh prints must be on a `Walk:` line there.
 #
 # What it checks, each problem one line `<file>: <problem>`:
-#   - a gate select-gates.sh lists for the round has no `GATE:` block;
+#   - a gate select-gates.sh lists for the round has no `TOPIC:` block;
 #   - every citation `path:line@sha` resolves at the head (check-gate-citations.sh; a path that is
 #     only a file's name is told where the file is);
 #   - a sweep receipt `grepped <what>: <n> hits` is followed, in its box, by at least n distinct
@@ -39,7 +42,7 @@
 # A verification block that carries `SOURCE: verify-gate-blocks.sh` is this script's own output and
 # is not read back as a gate block.
 #
-# Prints the problems and exits 1; when there are none, prints a `GATE: verification` block in the
+# Prints the problems and exits 1; when there are none, prints a `TOPIC: verification` block in the
 # shape ready-receipt.sh reads, with what it checked as evidence, and exits 0. Exits 2 on a usage
 # error. What it leaves to a reader (is each trigger group's receipt there, is a library claim
 # cited, was a finding defended with a run) is in the block's SOURCE line.
@@ -48,15 +51,19 @@ set -euo pipefail
 script_name=$(basename "$0")
 scripts_dir=$(cd "$(dirname "$0")" && pwd)
 usage() {
-  echo "usage: $script_name [--later-round] <round-dir> <repo-root>" >&2
+  echo "usage: $script_name [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>" >&2
   exit 2
 }
 
 is_later_round=false
-if [ "${1:-}" = --later-round ]; then
-  is_later_round=true
-  shift
-fi
+topics_override=""
+while [ "$#" -gt 2 ]; do
+  case "$1" in
+    --later-round) is_later_round=true; shift ;;
+    --topics) [ "$#" -gt 3 ] || usage; topics_override=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
 [ "$#" -eq 2 ] || usage
 round_dir=$1
 repo_root=$2
@@ -155,15 +162,15 @@ read_blocks() {
       if (kind == "gate") {
         printf "G\t%s\n", name
         printf "K\tblock\n"
-        if (status == "") say("GATE: " name " has no STATUS: line")
-        else if (status == "PASS" && fails > 0) say("GATE: " name " says STATUS: PASS but " fails " box(es) are FAIL (" fail_ids ")")
-        else if (status == "FAIL" && fails == 0) say("GATE: " name " says STATUS: FAIL but no box is FAIL")
-        else if (status == "PASS (N/A)" && passes + fails > 0) say("GATE: " name " says STATUS: PASS (N/A) but a box is not N/A")
+        if (status == "") say("TOPIC: " name " has no STATUS: line")
+        else if (status == "PASS" && fails > 0) say("TOPIC: " name " says STATUS: PASS but " fails " box(es) are FAIL (" fail_ids ")")
+        else if (status == "FAIL" && fails == 0) say("TOPIC: " name " says STATUS: FAIL but no box is FAIL")
+        else if (status == "PASS (N/A)" && passes + fails > 0) say("TOPIC: " name " says STATUS: PASS (N/A) but a box is not N/A")
       } else printf "K\tscope\n"
       kind = ""
     }
     /^[[:space:]]*```/ { next }
-    /^GATE:/ { flush_block(); kind = "gate"; name = trim(substr($0, 6)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; next }
+    /^TOPIC:/ { flush_block(); kind = "gate"; name = trim(substr($0, 7)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; next }
     /^SCOPE:/ { flush_block(); kind = "scope"; name = "SCOPE"; status = "-"; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 1; next }
     kind == "" { next }
     /^STATUS:/ { flush_box(); status = trim(substr($0, 8)); next }
@@ -202,9 +209,10 @@ $is_later_round && select_args+=(--later-round)
 gate_report=$(bash "$scripts_dir/select-gates.sh" "${select_args[@]+"${select_args[@]}"}" "$round_dir/review.diff" "$round_dir/changed-files.txt" "$repo_root")
 gates=$(printf '%s\n' "$gate_report" | sed -n 's/^GATES=//p')
 git -C "$repo_root" cat-file -e "$head_sha:.claude/review-conventions.md" 2>/dev/null || gates=${gates/,project-conventions/}
+[ -z "$topics_override" ] || gates=$topics_override
 for gate in ${gates//,/ }; do
   if ! { [ -f "$work/awk.txt" ] && grep -q "^G	$gate$" "$work/awk.txt"; }; then
-    problem "verdicts/: no GATE: $gate block"
+    problem "verdicts/: no TOPIC: $gate block"
   fi
 done
 
@@ -288,7 +296,7 @@ if [ -f "$work/awk.txt" ]; then
     required_box_count=$((required_box_count + $(grep -c . "$work/required.txt" || true)))
     awk -F '\t' -v gate="$graded_gate" '$1 == "I" && $2 == gate { id = $3; sub(/^§/, "", id); if (match(id, /^[A-Za-z]+[0-9]+[a-z]?/)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
     missing_ids=$(comm -23 "$work/required.txt" "$work/graded.txt" | paste -sd ' ' -)
-    [ -z "$missing_ids" ] || problem "GATE: $graded_gate has no verdict for $missing_ids: grade every box of its checklist (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
+    [ -z "$missing_ids" ] || problem "TOPIC: $graded_gate has no verdict for $missing_ids: grade every box of its checklist (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
   done < <(sed -n 's/^G\t//p' "$work/awk.txt" | sort -u)
 fi
 
@@ -359,7 +367,7 @@ fi
 
 short_head=${head_sha:0:7}
 {
-  echo "GATE: verification"
+  echo "TOPIC: verification"
   echo "STATUS: PASS"
   echo "BOXES:"
   echo "- [PASS] §V3: $block_count gate block(s), $box_count box(es): each STATUS matches its boxes, no box contradicts its verdict, $sweep_count sweep receipt(s) each followed by its per-hit path:line verdicts, a block for every gate select-gates.sh lists ($gates)"

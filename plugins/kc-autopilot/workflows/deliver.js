@@ -5,9 +5,9 @@ export const meta = {
   phases: [
     { title: 'Design', detail: 'engineer proposes, staff reviewer picks' },
     { title: 'Build', detail: 'engineer builds and fixes in the unit worktree' },
-    { title: 'Review', detail: 'kc-reviewer gates plus lens reviewers, skeptics, triage' },
+    { title: 'Review', detail: 'kc-reviewer topics plus lens reviewers, skeptics, triage' },
     { title: 'QA', detail: 'personas drive the running app; verifier confirms' },
-    { title: 'Ship', detail: 'staff final gate, push, ready PR, CI' },
+    { title: 'Ship', detail: 'staff final check, push, ready PR, CI' },
   ],
 }
 
@@ -15,20 +15,20 @@ const A = args
 const CFG = A.config
 const LIMITS = CFG.limits
 // Review rounds in which minor findings may ride along with a serious one. A round with only
-// minor findings never starts a fix; after these rounds each fix adds new code for the gates to
+// minor findings never starts a fix; after these rounds each fix adds new code for the topics to
 // nit, so a large unit would never run dry, and minor findings are listed in the PR instead.
 const MINOR_FIX_ROUNDS = 2
 const WORKERS = CFG.models.workers
 const STAFF = CFG.models.staff
 const SCRIPTS = `${A.plugin_root}/scripts`
 const CONFIG_PATH = `${A.run_dir}/config.json`
-// kc-reviewer:code-review's phase-1 gates (plugins/kc-reviewer/skills/code-review/SKILL.md, Step 2).
-// A full review runs all ten; a gate with no file it applies to (APPLIES) gets
-// its PASS (N/A) block without an agent.
-const GATE_TOPICS = ['naming', 'clarity', 'structure', 'simplicity', 'datetime', 'react', 'rails', 'i18n', 'testing', 'correctness', 'project-conventions']
+// kc-reviewer:code-review's topics (plugins/kc-reviewer/skills/code-review/SKILL.md, Step 2).
+// A full review runs all eleven, one kc-reviewer:reviewer dispatch each; a topic with no file it
+// applies to (APPLIES) gets its PASS (N/A) block without an agent.
+const REVIEW_TOPICS = ['naming', 'clarity', 'structure', 'simplicity', 'datetime', 'react', 'rails', 'i18n', 'testing', 'correctness', 'project-conventions']
 const LENSES = ['security', 'data', 'compatibility', 'concurrency', 'accessibility', 'observability', 'plan-fit', 'readability', 'simplicity',
   'type-safety', 'error-handling', 'performance', 'dependencies']
-// The files a gate or lens can apply to. One with no such file in the diff is
+// The files a topic or lens can apply to. One with no such file in the diff is
 // skipped without starting an agent; every other check always applies.
 const APPLIES = {
   react: f => /\.(jsx|tsx)$/.test(f),
@@ -39,7 +39,7 @@ const APPLIES = {
 }
 const applies = (check, files) => !APPLIES[check] || files.some(APPLIES[check])
 // A re-review of only the fix still runs these, whatever the last round found.
-const ALWAYS_GATES = ['correctness', 'testing']
+const ALWAYS_TOPICS = ['correctness', 'testing']
 const ALWAYS_LENSES = ['security']
 
 // ---------- schemas ----------
@@ -186,7 +186,7 @@ async function runUnit(unit, baseBranch, progress, parentPr) {
     return out
   }
 
-  // Design gate: engineer proposes, staff picks; one rework allowed. A proposal
+  // Design check: engineer proposes, staff picks; one rework allowed. A proposal
   // with no approaches, or a pick of an approach that was not proposed, is a rework.
   let decision = null
   let direction = ''
@@ -195,20 +195,20 @@ async function runUnit(unit, baseBranch, progress, parentPr) {
     const approaches = proposal.approaches || []
     if (!approaches.length) {
       direction = 'Propose 2-3 genuinely different approaches; the last proposal had none.'
-      note('design gate', 'rework', 'engineer returned no approaches')
+      note('design check', 'rework', 'engineer returned no approaches')
       continue
     }
-    const verdict = await call(`Design gate.\n${context}\nApproaches: ${JSON.stringify(approaches)}\nEngineer recommends: ${proposal.recommendation}`,
-      { agentType: 'kc-autopilot:staff-reviewer', model: STAFF, schema: DESIGN, label: `${tag} design gate ${attempt}`, phase: 'Design' })
+    const verdict = await call(`Design check.\n${context}\nApproaches: ${JSON.stringify(approaches)}\nEngineer recommends: ${proposal.recommendation}`,
+      { agentType: 'kc-autopilot:staff-reviewer', model: STAFF, schema: DESIGN, label: `${tag} design check ${attempt}`, phase: 'Design' })
     const picked = verdict && verdict.verdict === 'pick' ? approaches[verdict.approach_index] : undefined
     if (picked) {
       decision = { approach: picked, rationale: verdict.rationale, direction: verdict.direction }
-      note('design gate', `approach ${verdict.approach_index}`, verdict.rationale)
+      note('design check', `approach ${verdict.approach_index}`, verdict.rationale)
     } else {
       direction = !verdict ? 'no verdict returned'
         : verdict.verdict === 'pick' ? `${verdict.direction} (staff picked approach ${verdict.approach_index}, which was not proposed)`
         : verdict.direction
-      note('design gate', 'rework', direction)
+      note('design check', 'rework', direction)
     }
   }
   if (!decision) throw new Stop('blocked:no-approach', direction)
@@ -222,12 +222,12 @@ async function runUnit(unit, baseBranch, progress, parentPr) {
   const qaLog = Object.fromEntries(personas.map(p => [p.name, { persona: p.name, confirmed: [], evidence: [] }]))
   // Confirmed bugs the verifier traced to the base branch, outside this unit's criteria.
   const qaPreexisting = []
-  // Receipt-only verification FAILs left after one gate recheck, from the last review.
+  // Verification problems left after one topic recheck, from the last review.
   let reviewReceipts = []
   let criteria = []
   let finalRationale = ''
   let prUrl = null
-  // null: review the whole diff. After review fixes: { base, gates, lenses }, a
+  // null: review the whole diff. After review fixes: { base, topics, lenses }, a
   // re-review of only the fix commits, by the checks that found something.
   let focus = null
   const nextRound = (kind, items) => {
@@ -253,7 +253,7 @@ async function runUnit(unit, baseBranch, progress, parentPr) {
     history.push(...review.fix.map(f => ({ round: progress.rounds + 1, decision: 'fixed', finding: f.finding, reason: f.reason })),
       ...review.dismiss.map(f => ({ round: progress.rounds + 1, decision: 'dismissed', finding: f.finding, reason: f.reason })))
     if (review.fix.length) {
-      focus = review.headSha ? { base: review.headSha, ...review.topics } : null
+      focus = review.headSha ? { base: review.headSha, ...review.next } : null
       nextRound('review', review.fix.map(f => `${f.finding} (${f.reason})`))
       continue
     }
@@ -280,11 +280,11 @@ async function runUnit(unit, baseBranch, progress, parentPr) {
     history.push(...caused.map(b => ({ round: progress.rounds + 1, decision: 'fixed', finding: `QA: ${b.title}`, reason: `confirmed by the verifier (${b.persona || 'unattributed'}): ${b.steps.join(' → ')}` })))
     if (failing.length || bugs.length) { nextRound('qa', [...failing, ...bugs]); continue }
 
-    const final = await call(`Final gate.\n${context}\nGet the diff with: git -C ${worktree} diff ${baseBranch}...HEAD\nContract results: ${JSON.stringify(criteria)}\nDecision log: ${JSON.stringify(decisions)}`,
-      { agentType: 'kc-autopilot:staff-reviewer', model: STAFF, schema: FINAL, label: `${tag} final gate`, phase: 'Ship' })
-    if (!final || final.verdict !== 'approve') { nextRound('staff', [final ? final.direction : 'final gate returned nothing']); continue }
+    const final = await call(`Final check.\n${context}\nGet the diff with: git -C ${worktree} diff ${baseBranch}...HEAD\nContract results: ${JSON.stringify(criteria)}\nDecision log: ${JSON.stringify(decisions)}`,
+      { agentType: 'kc-autopilot:staff-reviewer', model: STAFF, schema: FINAL, label: `${tag} final check`, phase: 'Ship' })
+    if (!final || final.verdict !== 'approve') { nextRound('staff', [final ? final.direction : 'final check returned nothing']); continue }
     finalRationale = final.rationale
-    note('final gate', 'approve', final.rationale)
+    note('final check', 'approve', final.rationale)
 
     const result = unitResult(unit, progress.rounds, criteria, decision.rationale, finalRationale, reviewLog, { qa: Object.values(qaLog), preexisting: qaPreexisting, receipts: reviewReceipts }, decisions)
     const ship = await call(`Worktree: ${worktree}\nBranch: ${branch}\nBase: ${baseBranch}\nTitle: ${unit.contract.pr_title}\nScratch: ${state}\nScripts directory: ${SCRIPTS}\ndry_run: ${A.dry_run}\nparent_pr: ${parentPr || 'none'}\nDeferred minor items: ${JSON.stringify(result.review.deferred_minor)}`,
@@ -313,10 +313,10 @@ function contractResults(unit, checked) {
     : { id, statement, passes: false, evidence: NOT_CHECKED }))
 }
 
-// ---------- review: kc-reviewer gates + lenses, skeptics, triage ----------
-// Returns {fix, dismiss, receipts, deferred}: triage's verdict on every gate FAIL and
+// ---------- review: kc-reviewer topics + lenses, skeptics, triage ----------
+// Returns {fix, dismiss, receipts, deferred}: triage's verdict on every topic FAIL and
 // surviving lens finding, the review's incomplete receipts, and minor findings deferred to the PR.
-async function reviewStage({ unit, tag, worktree, baseBranch, state, context, call, note, retryOnce, history, reviewRound, focus }) {
+async function reviewStage({ unit, tag, worktree, baseBranch, state, context, call, ops, note, retryOnce, history, reviewRound, focus }) {
   const earlier = history.length
     ? `Earlier review decisions (do not re-raise or reverse one unless you give a new concrete scenario it did not consider): ${JSON.stringify(history)}`
     : ''
@@ -324,11 +324,11 @@ async function reviewStage({ unit, tag, worktree, baseBranch, state, context, ca
   const prep = await reviewPrep({ unit, tag, worktree, reviewBase, state, call, retryOnce, reviewRound, partial: !!focus })
   const files = prep.files || []
   const inFocus = (name, always, picked) => !focus || always.includes(name) || picked.includes(name)
-  const gateTopics = GATE_TOPICS.filter(g => inFocus(g, ALWAYS_GATES, focus ? focus.gates : []))
+  const reviewTopics = REVIEW_TOPICS.filter(t => inFocus(t, ALWAYS_TOPICS, focus ? focus.topics : []))
   const lensNames = LENSES.filter(l => inFocus(l, ALWAYS_LENSES, focus ? focus.lenses : []))
-  for (const name of [...gateTopics, ...lensNames].filter(n => !applies(n, files))) note(`${GATE_TOPICS.includes(name) ? 'gate' : 'lens'} ${name}`, 'skipped', 'no file it applies to in the diff')
-  const gates = () => codeReviewGates({ unit, tag, worktree, reviewBase, call, note, earlier, prep, files, gateTopics, focus })
-  // The repo's own review skills run beside the kit's gates, as lenses, every full review and
+  for (const name of [...reviewTopics, ...lensNames].filter(n => !applies(n, files))) note(`${REVIEW_TOPICS.includes(name) ? 'topic' : 'lens'} ${name}`, 'skipped', 'no file it applies to in the diff')
+  const topicsReview = () => codeReviewTopics({ tag, worktree, call, ops, note, prep, files, reviewTopics })
+  // The repo's own review skills run beside the kit's topics, as lenses, every full review and
   // again on the fix when they found something.
   const repoSkills = CFG.review.skills.map(skill => `skill:${skill}`).filter(lens => !focus || focus.lenses.includes(lens))
   const lenses = [...lensNames.filter(l => applies(l, files)).map(lens => ({ lens, agentType: 'kc-autopilot:lens-reviewer' })),
@@ -351,7 +351,7 @@ async function reviewStage({ unit, tag, worktree, baseBranch, state, context, ca
     }
     return found
   }
-  const [gateResult, ...lensResults] = await settle([gates, ...lenses.map(l => () => lensUntilDry(l))])
+  const [topicResult, ...lensResults] = await settle([topicsReview, ...lenses.map(l => () => lensUntilDry(l))])
   const lensFindings = lensResults.flat()
 
   // Two skeptics, each judging every serious lens finding at once, guard against
@@ -369,45 +369,46 @@ async function reviewStage({ unit, tag, worktree, baseBranch, state, context, ca
     judged = toJudge.filter((f, index) => refutations(index) < 2)
   }
   const kept = [...judged, ...lensFindings.filter(f => !serious(f))]
-  const receipts = gateResult.receiptsIncomplete
+  const receipts = topicResult.receiptsIncomplete
   const minor = f => f.severity === 'minor'
   // Minor findings never start a fix round on their own; they ride along with a
   // serious one in the first review rounds, and are listed in the PR otherwise.
-  const deferMinor = reviewRound > MINOR_FIX_ROUNDS || [...gateResult.fails, ...kept].every(minor)
-  const deferred = deferMinor ? [...gateResult.fails, ...kept].filter(minor) : []
-  const fails = deferMinor ? gateResult.fails.filter(f => !minor(f)) : gateResult.fails
+  const deferMinor = reviewRound > MINOR_FIX_ROUNDS || [...topicResult.fails, ...kept].every(minor)
+  const deferred = deferMinor ? [...topicResult.fails, ...kept].filter(minor) : []
+  const fails = deferMinor ? topicResult.fails.filter(f => !minor(f)) : topicResult.fails
   const toTriage = deferMinor ? kept.filter(f => !minor(f)) : kept
   const headSha = prep.head_sha
   // The checks whose findings the fix answers; the re-review of the fix runs them again.
-  const topics = { gates: [...new Set(fails.map(f => f.lens).filter(l => GATE_TOPICS.includes(l)))], lenses: [...new Set(toTriage.map(f => f.lens).filter(l => LENSES.includes(l) || l.startsWith('skill:')))] }
-  if (!fails.length && !toTriage.length) return { fix: [], dismiss: [], receipts, deferred, headSha, topics }
+  const next = { topics: [...new Set(fails.map(f => f.lens).filter(l => REVIEW_TOPICS.includes(l)))], lenses: [...new Set(toTriage.map(f => f.lens).filter(l => LENSES.includes(l) || l.startsWith('skill:')))] }
+  if (!fails.length && !toTriage.length) return { fix: [], dismiss: [], receipts, deferred, headSha, next }
 
-  const triage = await call(`Triage these findings for ${worktree}.\n${planSpecs(unit)}\nGate FAILs: ${JSON.stringify(fails)}\nLens findings: ${JSON.stringify(toTriage)}${fails.some(f => f.lens === 'verification') ? '\nItems with lens "verification" cite code in this diff: never dismiss one as a format or citation issue.' : ''}${earlier && `\n${earlier}\nDismiss an item that only reverses an earlier decision, with reason "reverses round N decision without new scenario" (N from that decision).`}`,
+  const triage = await call(`Triage these findings for ${worktree}.\n${planSpecs(unit)}\nTopic FAILs: ${JSON.stringify(fails)}\nLens findings: ${JSON.stringify(toTriage)}${earlier && `\n${earlier}\nDismiss an item that only reverses an earlier decision, with reason "reverses round N decision without new scenario" (N from that decision).`}`,
     { agentType: 'kc-autopilot:triage', model: WORKERS, schema: TRIAGE, label: `${tag} triage`, phase: 'Review' })
-  return { ...(triage || { fix: [...fails, ...toTriage].map(f => ({ finding: `${f.location} ${f.scenario}`, reason: 'triage returned nothing' })), dismiss: [] }), receipts, deferred, headSha, topics }
+  return { ...(triage || { fix: [...fails, ...toTriage].map(f => ({ finding: `${f.location} ${f.scenario}`, reason: 'triage returned nothing' })), dismiss: [] }), receipts, deferred, headSha, next }
 }
 
 // What the plan fixes for this unit: names, signatures and files there are
-// out of scope for gate-driven fixes (triage dismisses with "specified by plan").
+// out of scope for topic-driven fixes (triage dismisses with "specified by plan").
 function planSpecs(unit) {
   const brief = u => ({ id: u.id, title: u.title, scope: u.scope, criteria: u.contract.criteria.map(c => c.statement) })
   const dependents = A.units.filter(u => ancestors(u.id).has(unit.id)).map(brief)
-  return [`Plan specifies (names, signatures and files here are not changed by a gate-driven fix; dismiss such a fix with reason "specified by plan"):`,
+  return [`Plan specifies (names, signatures and files here are not changed by a topic-driven fix; dismiss such a fix with reason "specified by plan"):`,
     `Cross-unit architecture: ${A.architecture}`, `This unit: ${JSON.stringify(brief(unit))}`,
     `Units that depend on this one: ${JSON.stringify(dependents)}`].join('\n')
 }
 
-// ---------- kc-reviewer gates, dispatched the way kc-reviewer:code-review does ----------
+// ---------- kc-reviewer topics, dispatched the way kc-reviewer:code-review does ----------
 // Workflow agents cannot spawn agents, so the workflow runs kc-reviewer:code-review's
-// orchestration itself (plugins/kc-reviewer/skills/code-review/SKILL.md):
-// Step 1 gather + SCOPE block, Step 2 phase-1 gates in parallel, then the
-// verification gate on their verbatim blocks, Step 4 aggregation.
+// orchestration itself (plugins/kc-reviewer/skills/code-review/SKILL.md): Step 1 gather + SCOPE
+// block, Step 2 one kc-reviewer:reviewer dispatch per topic in parallel (its parallel shape), then
+// verify-topic-blocks.sh on their verbatim blocks as the verification record (no verification
+// agent), Step 4 aggregation.
 const CR = () => A.code_review_root
 const SEVERITY = { '🔴': 'blocker', '🟠': 'major', '🟡': 'minor' }
 
-// Parses a gate's verdict block (GATE/STATUS/BOXES/FINDINGS lines; a SCOPE:
+// Parses a reviewer's TOPIC block (TOPIC/STATUS/BOXES/FINDINGS lines; a SCOPE:
 // header reads as BOXES); null when it does not have kc-reviewer:code-review's shape.
-function parseGateBlock(text) {
+function parseTopicBlock(text) {
   if (typeof text !== 'string') return null
   const sections = { BOXES: [], FINDINGS: [] }
   let status = null
@@ -415,7 +416,7 @@ function parseGateBlock(text) {
   let sawBoxes = false
   for (const raw of text.split('\n')) {
     const line = raw.trim()
-    const header = line.match(/^(GATE|STATUS|BOXES|FINDINGS|SCOPE):\s*(.*)$/)
+    const header = line.match(/^(TOPIC|STATUS|BOXES|FINDINGS|SCOPE):\s*(.*)$/)
     if (header) {
       current = header[1] === 'SCOPE' ? 'BOXES' : header[1]
       if (current === 'STATUS') status = (header[2].match(/^(PASS \(N\/A\)|PASS|FAIL)\b/) || [])[1] || null
@@ -434,15 +435,15 @@ function parseGateBlock(text) {
 const locationOf = text => (text.match(/[\w./-]+\.[\w]+:\d+(?:[-,]\d+)*(?:@[0-9a-f]+)?/) || [null])[0]
 
 // One fail entry per finding line; with no findings, one per FAIL box; with
-// neither, one saying the gate FAILED without box details (never nothing).
-function gateFails(gate, parsed) {
+// neither, one saying the topic FAILED without box details (never nothing).
+function topicFails(topic, parsed) {
   const fromFindings = parsed.findings.map(f => {
     const sev = Object.keys(SEVERITY).find(e => f.startsWith(e))
-    return { location: locationOf(f) || gate, scenario: `${gate}: ${f}`, severity: sev ? SEVERITY[sev] : 'major', lens: gate }
+    return { location: locationOf(f) || topic, scenario: `${topic}: ${f}`, severity: sev ? SEVERITY[sev] : 'major', lens: topic }
   })
   if (fromFindings.length) return fromFindings
-  if (parsed.failBoxes.length) return parsed.failBoxes.map(b => ({ location: locationOf(b) || gate, scenario: `${gate} ${b}`, severity: 'major', lens: gate }))
-  return [{ location: gate, scenario: `${gate}: FAILED without box details`, severity: 'major', lens: gate }]
+  if (parsed.failBoxes.length) return parsed.failBoxes.map(b => ({ location: locationOf(b) || topic, scenario: `${topic} ${b}`, severity: 'major', lens: topic }))
+  return [{ location: topic, scenario: `${topic}: FAILED without box details`, severity: 'major', lens: topic }]
 }
 
 async function reviewPrep({ unit, tag, worktree, reviewBase, state, call, retryOnce, reviewRound, partial }) {
@@ -456,121 +457,66 @@ async function reviewPrep({ unit, tag, worktree, reviewBase, state, call, retryO
     { agentType: 'kc-autopilot:review-prep', model: WORKERS, effort: 'low', schema: PREP, label: `${tag} ${label}`, phase: 'Review' }))
   if (!prep) throw new Stop('failed', 'kc-reviewer prep did not run')
   if (prep.exit_code !== 0) throw new Stop('failed', `kc-reviewer gather failed: ${prep.output || ''}`)
-  return prep
+  return { ...prep, out_dir: outDir }
 }
 
-async function codeReviewGates({ unit, tag, worktree, reviewBase, call, note, earlier, prep, files, gateTopics, focus }) {
+async function codeReviewTopics({ tag, worktree, call, ops, note, prep, files, reviewTopics }) {
   const inputs = [`Head SHA: ${prep.head_sha}`, `Diff file: ${prep.diff_file}`, `Changed files: ${prep.changed_files}`, `Repo root: ${worktree}`].join('\n')
 
-  // A null or malformed block is retried once (kc-reviewer:code-review sends a shapeless verdict back); twice fails closed.
+  // A null or malformed block is retried once (kc-reviewer:code-review sends a shapeless block back); twice fails closed.
   // A FAIL naming no FAIL box and no finding is malformed too, but a second one
-  // is kept: gateFails/auditItems turn it into a "FAILED without box details" item.
+  // is kept: topicFails turns it into a "FAILED without box details" item.
   const unexplainedFail = p => p.status === 'FAIL' && !p.failBoxes.length && !p.findings.length
-  const runGate = async (gate, prompt, pass = '') => {
+  const runTopic = async (topic, prompt, pass = '') => {
     let parsed = null
     let text = null
-    for (const label of [`gate ${gate}${pass}`, `gate ${gate}${pass} retry`]) {
-      text = await call(prompt, { agentType: `kc-reviewer:${gate}-gate`, model: WORKERS, label: `${tag} ${label}`, phase: 'Review' })
-      parsed = parseGateBlock(text)
+    for (const label of [`topic ${topic}${pass}`, `topic ${topic}${pass} retry`]) {
+      text = await call(`Topics: ${topic}\n${prompt}`, { agentType: 'kc-reviewer:reviewer', model: WORKERS, label: `${tag} ${label}`, phase: 'Review' })
+      parsed = parseTopicBlock(text)
       if (parsed && !unexplainedFail(parsed)) break
-      const why = parsed ? 'STATUS: FAIL with no FAIL box or finding' : (text ? 'verdict block has no STATUS:/BOXES:' : 'returned nothing')
-      note(`gate ${gate}`, parsed ? 'malformed' : 'null', `${why}; retrying once`)
+      const why = parsed ? 'STATUS: FAIL with no FAIL box or finding' : (text ? 'block has no STATUS:/BOXES:' : 'returned nothing')
+      note(`topic ${topic}`, parsed ? 'malformed' : 'null', `${why}; retrying once`)
     }
-    if (!parsed) throw new Stop('failed', `kc-reviewer ${gate} gate did not return a verdict block`)
-    return { gate, text: text.trim(), ...parsed }
+    if (!parsed) throw new Stop('failed', `kc-reviewer ${topic} topic did not return a block`)
+    return { topic, text: text.trim(), ...parsed }
   }
-  // A gate with no file it applies to gets the N/A block it would return itself.
-  const notApplicable = gate => {
-    const text = `GATE: ${gate}\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] no file this gate applies to in the diff\nFINDINGS:\n- none`
-    return { gate, text, ...parseGateBlock(text) }
+  // A topic with no file it applies to gets the N/A block it would return itself.
+  const notApplicable = topic => {
+    const text = `TOPIC: ${topic}\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] no file this topic applies to in the diff\nFINDINGS:\n- none`
+    return { topic, text, ran: false, ...parseTopicBlock(text) }
   }
-  let phase1 = await settle(gateTopics.map(gate => () => (applies(gate, files) ? runGate(gate, inputs) : notApplicable(gate))))
-  const verify = pass => runGate('verification', [
-    inputs, `Phase-1 gate verdict blocks, verbatim:\n\n${phase1.map(g => g.text).join('\n\n')}`, prep.scope,
-    focus && `Re-review of the fix only (the diff is ${focus.base}...HEAD). Only these gates ran: ${gateTopics.join(', ')}.`,
-    earlier && `Re-review. ${earlier}`,
-  ].filter(Boolean).join('\n\n'), pass)
-  const failed = g => g.status === 'FAIL' || g.findings.length > 0
+  let blocks = await settle(reviewTopics.map(topic => () => (applies(topic, files) ? runTopic(topic, inputs) : notApplicable(topic))))
 
-  // Verification items that cite code in the diff go to triage like any gate
-  // FAIL; receipt-only items re-run the gates they name once, then whatever is
+  // The verification record is verify-topic-blocks.sh's output: the blocks that ran and the SCOPE
+  // block are saved beside the gathered diff, and the script is run on them through ops.
+  const verify = async pass => {
+    const saved = [...blocks.filter(b => b.ran !== false).map(b => [b.topic, b.text]), ['scope', prep.scope]]
+    const writes = saved.map(([name, text], index) => `cat > ${prep.out_dir}/verdicts/${name}.txt <<'KC_BLOCK_${index}'\n${text}\nKC_BLOCK_${index}`).join('\n')
+    const ranTopics = blocks.filter(b => b.ran !== false).map(b => b.topic).join(',')
+    const out = await ops(`verify${pass}`, `mkdir -p ${prep.out_dir}/verdicts\n${writes}\nbash ${CR()}/scripts/verify-gate-blocks.sh --topics ${ranTopics} ${prep.out_dir} ${worktree}`, worktree)
+    if (out.exit_code === 0) return []
+    if (out.exit_code !== 1) throw new Stop('failed', `verify-topic-blocks.sh failed: ${out.output}`)
+    return out.output.split('\n').map(l => l.trim()).filter(l => /^\S+: /.test(l))
+  }
+
+  // Each problem line the script prints is about the review's write-up (citations, receipts, a
+  // missing verdict), so it is a receipt: the topics it names run again once, and whatever is
   // left is recorded as incomplete receipts and does not block the unit.
-  let verification = await verify('')
-  let audit = auditItems(verification, prep.files || [], worktree)
-  if (audit.receipts.length) {
-    const named = gateTopics.filter(g => applies(g, files) && audit.receipts.some(r => r.gates.includes(g)))
-    const findings = audit.receipts.map(r => `- ${r.text}`).join('\n')
-    const rerun = await settle(named.map(gate => () => runGate(gate, `${inputs}\n\nThe verification gate failed your last verdict's receipts:\n${findings}\nReturn a complete verdict block that fixes them.`, ' recheck')))
-    phase1 = phase1.map(g => rerun.find(r => r.gate === g.gate) || g)
-    verification = await verify(' recheck')
-    // Code items from the first pass stay: the recheck only re-audits receipts.
-    const second = auditItems(verification, prep.files || [], worktree)
-    const code = [...audit.code, ...second.code.filter(c => !audit.code.some(a => a.scenario === c.scenario))]
-    audit = { code, receipts: second.receipts }
+  let problems = await verify('')
+  if (problems.length) {
+    const named = reviewTopics.filter(t => applies(t, files) && problems.some(line => new RegExp(`(^|[^\\w-])${t}([^\\w-]|$)`, 'i').test(line)))
+    const listed = problems.map(line => `- ${line}`).join('\n')
+    const rerun = await settle(named.map(topic => () => runTopic(topic, `${inputs}\n\nThe verification record (verify-topic-blocks.sh) failed your last block's receipts:\n${listed}\nReturn a complete block that fixes them.`, ' recheck')))
+    blocks = blocks.map(b => rerun.find(r => r.topic === b.topic) || b)
+    problems = await verify(' recheck')
   }
 
-  const scope = parseGateBlock(`STATUS: PASS\n${prep.scope}`) || { failBoxes: ['scope block unreadable'], findings: [] }
-  const fails = [...phase1.flatMap(g => (failed(g) ? gateFails(g.gate, g) : [])), ...audit.code,
+  const scope = parseTopicBlock(`STATUS: PASS\n${prep.scope}`) || { failBoxes: ['scope block unreadable'], findings: [] }
+  const failed = b => b.status === 'FAIL' || b.findings.length > 0
+  const fails = [...blocks.flatMap(b => (failed(b) ? topicFails(b.topic, b) : [])),
     ...scope.failBoxes.map(b => ({ location: 'scope', scenario: `scope ${b}`, severity: 'major', lens: 'scope' }))]
-  const passed = !phase1.some(failed) && !audit.code.length && !scope.failBoxes.length
-  return { passed, fails, receiptsIncomplete: audit.receipts.map(r => r.text) }
-}
-
-// Sorts a verification verdict's items. Its FINDINGS lead with "<gate, or
-// file:line>" (plugins/kc-reviewer/agents/verification-gate.md, Output): a
-// lead naming a gate or the SCOPE block is receipt-only; a lead citing a file
-// in the diff is code. A finding with neither, and every FAIL box when there
-// are no findings, is receipt-only and names the gates its text mentions.
-// Every verification box audits the review's write-up (citations, receipts, docs,
-// SCOPE, re-check evidence); a code defect is re-raised by the gate that owns it.
-const ABOUT_REVIEW = /§V\d|\b(orchestrator|scope|verification)\b/i
-
-function auditItems(verification, files, worktree) {
-  if (!(verification.status === 'FAIL' || verification.findings.length)) return { code: [], receipts: [] }
-  const mentioned = text => GATE_TOPICS.filter(g => new RegExp(`(^|[^\\w-])${g}([^\\w-]|$)`, 'i').test(text))
-  const code = []
-  const receipts = []
-  // An item naming no gate has nothing to re-run, so triage judges it as code,
-  // unless its lead names SCOPE, verification, the orchestrator or a §V box: those are about the review's
-  // own write-up, which no engineer change can fix, so they stay receipts.
-  const sort = (text, location, severity, receiptLike, aboutReview = false) => {
-    const gates = mentioned(text)
-    if (receiptLike && (gates.length || aboutReview)) receipts.push({ text, gates })
-    else code.push({ location: location || 'verification', scenario: text, severity, lens: 'verification' })
-  }
-  for (const f of verification.findings) {
-    const sev = Object.keys(SEVERITY).find(e => f.startsWith(e))
-    const lead = ((sev ? f.slice(sev.length) : f).trim().match(/^(.+?):\s/) || [null, ''])[1]
-    const aboutReview = ABOUT_REVIEW.test(lead)
-    const leadsWithGate = aboutReview || GATE_TOPICS.some(g => new RegExp(`^${g}([^\\w-]|$)`, 'i').test(lead))
-    const location = diffLocation(lead, files, worktree)
-    sort(`verification: ${f}`, location || diffLocation(f, files, worktree), sev ? SEVERITY[sev] : 'major', leadsWithGate || !location, aboutReview)
-  }
-  if (!verification.findings.length) {
-    const boxes = verification.failBoxes.length ? verification.failBoxes : ['FAILED without box details']
-    for (const b of boxes) sort(`verification ${b}`, diffLocation(b, files, worktree), 'major', true)
-  }
-  return { code, receipts }
-}
-
-// The first "<path>:<line>", "<path>:L<line>", "<path>#L<line>" (a GitHub
-// anchor) or "<path> line <line>" in text
-// whose path is a changed file, as "<changed path>:<line>". The path may carry
-// ./, a/, b/ or the worktree prefix, and matches a changed file by path suffix,
-// or by basename when only one changed file has it.
-function diffLocation(text, files, worktree) {
-  const prefix = worktree ? `${worktree.replace(/\/$/, '')}/` : null
-  for (const m of text.matchAll(/([\w./@+-]*\w\.\w+)(?::L?(\d+)|#L(\d+)|\s+line\s+(\d+))/gi)) {
-    let path = m[1]
-    if (prefix && path.startsWith(prefix)) path = path.slice(prefix.length)
-    path = path.replace(/^(\.\/|[ab]\/)+/, '')
-    const base = path.split('/').pop()
-    const bySuffix = files.filter(f => f === path || f.endsWith(`/${path}`) || path.endsWith(`/${f}`))
-    const byBase = files.filter(f => f.split('/').pop() === base)
-    const file = bySuffix.length === 1 ? bySuffix[0] : (!bySuffix.length && byBase.length === 1 ? byBase[0] : null)
-    if (file) return `${file}:${m[2] || m[3] || m[4]}`
-  }
-  return null
+  const passed = !blocks.some(failed) && !scope.failBoxes.length
+  return { passed, fails, receiptsIncomplete: problems.map(line => `verification: ${line}`) }
 }
 
 // ---------- QA: boot, personas in parallel, verifier, stop ----------

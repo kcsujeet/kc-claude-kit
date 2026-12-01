@@ -103,7 +103,7 @@
 # approach goes back to the user.
 #
 # A write after a pass is refused unless:
-#   - the round has a well-formed block (GATE:, STATUS:, BOXES: with evidence
+#   - the round has a well-formed block (TOPIC:, STATUS:, BOXES: with evidence
 #     on every box) for every gate select-gates.sh lists for its diff (the
 #     project-conventions gate only when .claude/review-conventions.md was in
 #     the repo at that review's head: a pass can add the file midway), and for
@@ -139,7 +139,7 @@ print_formats() {
 
 Pass folder, and the exact lines each file must hold:
   round-<k>/verdicts/<name>.txt   one gate's block, as it returned:
-                                    GATE: <name>
+                                    TOPIC: <name>
                                     STATUS: PASS | PASS (N/A) | FAIL
                                     BOXES:
                                     - [PASS|FAIL|N/A] <box id>: <evidence>
@@ -181,7 +181,7 @@ dismissals=()
 record_problem() { problems+=("$1"); }
 
 # Prints a review folder's verdict files, each ended by a newline: a file saved
-# without one would join its last line to the next file's GATE: line and hide
+# without one would join its last line to the next file's TOPIC: line and hide
 # that block.
 print_verdicts() {
   local file
@@ -192,7 +192,7 @@ print_verdicts() {
 }
 
 # Prints one line per block in the verdict text on stdin:
-#   block<TAB><GATE name|SCOPE><TAB><status><TAB><boxes with evidence><TAB><malformed boxes><TAB><their labels>
+#   block<TAB><TOPIC name|SCOPE><TAB><status><TAB><boxes with evidence><TAB><malformed boxes><TAB><their labels>
 # and one line per SCOPE box: scope<TAB><id><TAB><verdict><TAB><evidence>.
 # Code fences around a pasted block are ignored. What a gate box needs is a
 # verdict, an id and evidence, in whatever layout the gate gave them: a box
@@ -203,14 +203,14 @@ summarize_blocks() {
   awk '
     function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
     function strip_label(s) { sub(/^[A-Z]+:/, "", s); return trim(s) }
-    # A gate that graded two diffs headed its blocks `GATE: <name> (<label>)`; the
+    # A gate that graded two diffs headed its blocks `TOPIC: <name> (<label>)`; the
     # one trailing parenthesised label is dropped, so the gate name is <name>.
     function get_gate_name(s) { s = strip_label(s); sub(/[[:space:]]*\([^()]*\)$/, "", s); return s }
     function mark_malformed(box_label) { malformed++; malformed_labels = malformed_labels (malformed_labels == "" ? "" : ", ") box_label }
     function get_box_label(s) { s = trim(s); sub(/[[:space:]].*$/, "", s); sub(/:$/, "", s); return s == "" ? "a box with no id" : s }
     function is_nested_text(line) { return line ~ /^[[:space:]]+[^[:space:]]/ || line ~ /^\|/ }
     function is_box_line(line) { return line ~ /^[[:space:]]*- \[(PASS|FAIL|N\/A)\]/ }
-    function is_block_header(line) { return line ~ /^[[:space:]]*(GATE|SCOPE|STATUS|BOXES|FINDINGS):/ }
+    function is_block_header(line) { return line ~ /^[[:space:]]*(TOPIC|SCOPE|STATUS|BOXES|FINDINGS):/ }
     function is_evidence_line(line) { return is_nested_text(line) && !is_box_line(line) }
     function settle_bare_box(has_nested_evidence) {
       if (!awaiting_evidence) return
@@ -224,7 +224,7 @@ summarize_blocks() {
       kind = ""
     }
     /^[[:space:]]*```/ { next }
-    /^GATE:/ { emit_block(); kind = "gate"; name = get_gate_name($0); status = ""; boxes = 0; malformed = 0; malformed_labels = ""; section = ""; next }
+    /^TOPIC:/ { emit_block(); kind = "gate"; name = get_gate_name($0); status = ""; boxes = 0; malformed = 0; malformed_labels = ""; section = ""; next }
     /^SCOPE:/ { emit_block(); kind = "scope"; name = "SCOPE"; status = "-"; boxes = 0; malformed = 0; malformed_labels = ""; section = "boxes"; next }
     kind == "" { next }
     /^STATUS:/ { settle_bare_box(0); status = strip_label($0); next }
@@ -276,20 +276,20 @@ check_gate_block() {
   rows=$(printf '%s\n' "$summary" | awk -F '\t' -v gate="$gate" '$1 == "block" && $2 == gate')
   block_count=$(printf '%s' "$rows" | grep -c . || true)
   if [ "$block_count" -eq 0 ]; then
-    record_problem "$review: no GATE: $gate block"
+    record_problem "$review: no TOPIC: $gate block"
     return
   fi
   if [ "$block_count" -gt 1 ]; then
-    record_problem "$review: $block_count GATE: $gate blocks; keep the one the gate returned last"
+    record_problem "$review: $block_count TOPIC: $gate blocks; keep the one the gate returned last"
     return
   fi
   IFS=$'\t' read -r _ _ status boxes malformed_box_count malformed_box_labels <<< "$rows"
   case "$status" in
     PASS | 'PASS (N/A)' | FAIL) ;;
-    *) record_problem "$review: GATE: $gate has no STATUS: PASS, PASS (N/A) or FAIL" ;;
+    *) record_problem "$review: TOPIC: $gate has no STATUS: PASS, PASS (N/A) or FAIL" ;;
   esac
-  [ "$boxes" -gt 0 ] || record_problem "$review: GATE: $gate has no BOXES: line with a box"
-  [ "$malformed_box_count" -eq 0 ] || record_problem "$review: GATE: $gate has $malformed_box_count box(es) with no verdict or no evidence: $malformed_box_labels"
+  [ "$boxes" -gt 0 ] || record_problem "$review: TOPIC: $gate has no BOXES: line with a box"
+  [ "$malformed_box_count" -eq 0 ] || record_problem "$review: TOPIC: $gate has $malformed_box_count box(es) with no verdict or no evidence: $malformed_box_labels"
 }
 
 check_scope_block() {
@@ -467,7 +467,7 @@ check_uses_record() {
 
 # Prints the number of findings a round's gate blocks list (bullets under FINDINGS:).
 count_round_findings() {
-  print_verdicts "$1" | awk '/^FINDINGS:/ { in_findings = 1; next } /^GATE:/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }'
+  print_verdicts "$1" | awk '/^FINDINGS:/ { in_findings = 1; next } /^TOPIC:/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }'
 }
 
 # After the last allowed round still found something, the orchestrator settles

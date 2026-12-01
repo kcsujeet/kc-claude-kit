@@ -17,7 +17,7 @@ Reviews your own change with `kc-reviewer:code-review` (its gates and its QA wal
 
 ## Round 1
 
-1. Run `kc-reviewer:code-review` on the whole diff: its gates and its QA walk (every changed behaviour, no separate QA), with fixes and mutation output as optional inputs (its Step 3). Save every block verbatim to `round-1/verdicts/<gate>.txt` (a sequential review, `review-mode.sh`, writes them itself; the record notes the mode) and your `SCOPE:` block to `verdicts/scope.txt`.
+1. Run `kc-reviewer:code-review` on the whole diff: its gates and its QA walk (every changed behaviour, no separate QA), with fixes and mutation output as optional inputs (its Step 3). Walk each changed behaviour with `kc-qa:ui`, `kc-qa:ux` and `kc-qa:e2e`. Save every block verbatim to `round-1/verdicts/<topic>.txt` (`review-mode.sh` only picks one reviewer dispatch or one per topic; the record notes the mode) and your `SCOPE:` block to `verdicts/scope.txt`. `verify-gate-blocks.sh <pass>/round-1 <repo>` is the verification record: save it to `verdicts/verification.txt`.
 2. A finding that changes the shape of the change (§G5, simplicity §P16) is the person's call; if taken, drop other edits and run round 1 once more on the new code.
 3. Write one line per kind of mistake the findings show (a do or don't); check every fix against it.
 4. Write the fixes yourself. Sort first: fix only what lets something wrong through; `(fails safe)` and pre-existing findings go on the open list with a reason. QA findings are fixed like code-review findings.
@@ -32,7 +32,7 @@ Reviews your own change with `kc-reviewer:code-review` (its gates and its QA wal
 
 ## Later rounds
 
-1. `gather-review.sh --worktree origin/<base> --since-tree <previous round's TREE> --out-dir <pass>/round-<k>`, then `kc-reviewer:code-review` on that delta with `select-gates.sh --later-round`, walking again what the fixes touched. No verification agent.
+1. `gather-review.sh --worktree origin/<base> --since-tree <previous round's TREE> --out-dir <pass>/round-<k>`, then `kc-reviewer:code-review` on that delta with `select-gates.sh --later-round`, walking again (`kc-qa:ui`, `kc-qa:ux`, `kc-qa:e2e`) what the fixes touched.
 2. `verify-gate-blocks.sh --later-round <pass>/round-<k> <repo>` is the verification record: save it to `verdicts/verification.txt`; put `<n> fixes re-checked`, `<n> rewrites checked`, `<n> rename-only lines kept` and a `Walk:` line per walk-item in `verdicts/checklist.txt`.
 3. Save `trace-uses.sh` output as `uses.txt`, a verdict per use in `uses-verdicts.txt` (`<use line><TAB><fine|breaks|changes>`); run those tests; fix as in round 1.
 4. Round 3 is the last review round, and no fix is reviewed again after it. What it still finds is fixed, dismissed or asked: settle each in `final.txt` (`fixed<TAB>finding<TAB>file`, one line per file changed; `dismissed`; or `asked` with the person's words), then tell the person the approach.

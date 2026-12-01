@@ -1,4 +1,4 @@
-GATE: naming
+TOPIC: naming
 STATUS: FAIL
 BOXES:
 - [PASS] §N1: no `data`/`result`/`temp`-shaped names on behavior-bearing values. Locals such as `changed_rule_files`, `unproven_box_ids`, `base_commit` and `head_commit` carry their role.

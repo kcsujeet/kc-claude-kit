@@ -38,7 +38,7 @@ is_tree_hash() { printf '%s' "$1" | grep -Eqx '[0-9a-f]{40}'; }
 # Prints the number of findings a round's gate blocks list (bullets under FINDINGS:), file by file,
 # so a SCOPE: block's boxes in the next file are never read as findings of the block before it.
 count_round_findings() {
-  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(GATE|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }' "$1"/verdicts/*
+  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(TOPIC|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }' "$1"/verdicts/*
 }
 
 write_record() {

@@ -25,8 +25,9 @@ sed -n '/^## Sweeps/,$p' "$skill" | grep -q 'skills/performance/scripts/boundary
 require_box_text "$security_skill" §SEC10 'Raw request input never reaches a job, log, cache or event'
 require_box_text "$security_skill" §SEC10 'boundary-payloads.sh'
 sed -n '/^## Sweeps/,$p' "$security_skill" | grep -q 'skills/performance/scripts/boundary-payloads.sh' || fail_rule_check "§SEC10: security Sweeps must list boundary-payloads.sh"
-grep -qx '  - kc-handbook:performance' "$repo_dir/plugins/kc-reviewer/agents/correctness-gate.md" \
-  || fail_rule_check "§PF1: the correctness gate must preload kc-handbook:performance, or no gate grades the box"
+# shellcheck disable=SC2016 # the pattern holds literal backticks from the Markdown it checks
+grep -qE '^- \*\*correctness\*\* also grades `kc-handbook:performance`' "$repo_dir/plugins/kc-reviewer/agents/reviewer.md" \
+  || fail_rule_check "§PF1: the reviewer must grade kc-handbook:performance in the correctness block, or no topic grades the box"
 [ -x "$sweep" ] || fail_rule_check "boundary-payloads.sh must be executable"
 
 [ "$failures" -eq 0 ] && echo "ok   performance rules"

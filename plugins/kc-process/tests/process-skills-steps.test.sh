@@ -52,12 +52,11 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
   check_skill kc-reviewer post-review $(ids §PC 12)
 }
 
-verification="$plugins_root/kc-reviewer/agents/verification-gate.md"
-for id in $(ids §V 12); do
-  grep -qE "^- \[ \] $id " "$verification" || fail "verification-gate: box $id is missing"
+verification="$plugins_root/kc-reviewer/skills/code-review/references/verification-detail.md"
+for id in $(ids §V 13); do
+  grep -qE "^- \[ \] $id " "$verification" || fail "verification record: box $id is missing"
 done
-[ "$(wc -w < "$verification")" -le 900 ] || fail "verification-gate.md is over 900 words: it keeps the judgment boxes, scripts count the rest"
-grep -q 'verify-gate-receipts.sh' "$verification" || fail "verification-gate: does not name the receipts script it relies on"
+grep -q 'verify-gate-receipts.sh' "$verification" || fail "verification record: does not name the receipts script it relies on"
 
 [ "$failures" -eq 0 ] && echo "ok   process and review skills are steps and a checklist"
 exit "$failures"

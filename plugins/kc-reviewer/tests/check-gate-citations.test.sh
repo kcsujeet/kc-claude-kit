@@ -34,7 +34,7 @@ run_citation_check() {
 expect_eq "§V12: a citation with the head's short sha and a real line is clean" clean "$(run_citation_check "- 🟠 src/cart.ts:4@$short: total skips the last item")"
 expect_eq "the L form is clean too" clean "$(run_citation_check "- src/cart.ts:L3@$short: ok")"
 expect_eq "the full head sha is clean" clean "$(run_citation_check "- src/cart.ts:1@$head_sha: ok")"
-expect_eq "text with no citation is clean" clean "$(run_citation_check "GATE: naming STATUS: PASS")"
+expect_eq "text with no citation is clean" clean "$(run_citation_check "TOPIC: naming STATUS: PASS")"
 expect_contains "a citation at an older sha is named" "src/cart.ts:3@$old_short: sha $old_short is not the head" "$(run_citation_check "- src/cart.ts:3@$old_short: stale")"
 expect_contains "a line past the end of the file at the head is named" "line 9 is not in src/cart.ts at the head (it has 4)" "$(run_citation_check "- src/cart.ts:L9@$short: no such line")"
 expect_contains "a file that is not at the head is named" "src/gone.ts does not exist at the head" "$(run_citation_check "- src/gone.ts:1@$short: gone")"
@@ -43,7 +43,7 @@ mixed=$(run_citation_check "- src/cart.ts:2@$short: ok
 - src/cart.ts:2@$old_short: stale")
 expect_contains "a bad citation among good ones is still reported" "is not the head" "$mixed"
 # No citation at all: the loop reads no empty one, so nothing is checked and nothing is printed.
-expect_eq "text with no citation prints nothing at all, on stderr too" "" "$(printf 'GATE: naming\n' > "$work_dir/none.txt"; bash "$citations_script" "$head_sha" "$repo" "$work_dir/none.txt" 2>&1)"
+expect_eq "text with no citation prints nothing at all, on stderr too" "" "$(printf 'TOPIC: naming\n' > "$work_dir/none.txt"; bash "$citations_script" "$head_sha" "$repo" "$work_dir/none.txt" 2>&1)"
 
 status=0
 printf -- '- src/cart.ts:2@%s\n' "$old_short" > "$work_dir/gate.txt"

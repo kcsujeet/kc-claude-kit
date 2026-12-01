@@ -21,10 +21,10 @@ expect_eq "with no diff --git lines, a header is read only once both line counts
   "one.txt:1: alpha -> gamma"$'\n'"two.txt:4: x -> y" "$plain"
 expect_eq "stdin works the same" "$output" "$(bash "$script" - < "$fixture")"
 
-# The verification gate runs it from an install, where only the plugin's own path reaches it.
-agent="$(dirname "$tests_dir")/agents/verification-gate.md"
-# shellcheck disable=SC2016 # the literal ${CLAUDE_PLUGIN_ROOT} the agent file holds
-expect_eq "every call in the verification gate names the script by its plugin path" \
+# The verification record's detail runs it from an install, where only the plugin's own path reaches it.
+agent="$(dirname "$tests_dir")/skills/code-review/references/verification-detail.md"
+# shellcheck disable=SC2016 # the literal ${CLAUDE_PLUGIN_ROOT} the detail file holds
+expect_eq "every call in the verification detail names the script by its plugin path" \
   "$(grep -o 'rename-only-lines\.sh' "$agent" | wc -l | tr -d ' ')" \
   "$(grep -o '"${CLAUDE_PLUGIN_ROOT}/scripts/rename-only-lines\.sh"' "$agent" | wc -l | tr -d ' ')"
 

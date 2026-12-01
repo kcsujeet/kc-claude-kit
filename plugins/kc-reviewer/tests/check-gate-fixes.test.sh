@@ -11,7 +11,7 @@ check="$(dirname "$tests_dir")/scripts/check-gate-fixes.sh"
 verdicts="$work_dir/verdicts"
 mkdir -p "$verdicts"
 cat > "$verdicts/naming.txt" <<'EOF'
-GATE: naming
+TOPIC: naming
 STATUS: FAIL
 BOXES:
 - [FAIL] §N1: src/cart.ts:4 `data`
@@ -25,7 +25,7 @@ const openOrders = orders.filter(isOpen)
 >>>>>>> END
 EOF
 cat > "$verdicts/correctness.txt" <<'EOF'
-GATE: correctness
+TOPIC: correctness
 STATUS: FAIL
 BOXES:
 - [FAIL] §B2: src/total.ts:8 empty cart
@@ -51,7 +51,7 @@ EDIT src/total.ts
 DELETE src/old.ts
 EOF
 cat > "$verdicts/structure.txt" <<'EOF'
-GATE: structure
+TOPIC: structure
 STATUS: FAIL
 FINDINGS:
 - 🟡 src/cart.ts:20: helper belongs in its own module.

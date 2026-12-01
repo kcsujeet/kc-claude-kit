@@ -21,36 +21,31 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 
 7. Tick §G1 to §G5 yourself and write them as a `SCOPE:` block in the `BOXES:` shape of Step 2.
 
-## Step 2: select and dispatch the gates
+## Step 2: select the topics and dispatch the reviewer
 
 1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-gates.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `GATES=`, a reason per gate, and `WALK=`. On a later round (the delta of the author's own fixes) add `--later-round`.
-2. When `WALK=required`, this review is also the QA: walk each `walk-item` on its surface with `kc-qa:ui`, `kc-qa:ux` and the project's QA rules, every state, every audience, and save `walk-receipt.tsv`. Keep one "after" screenshot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-gates output> <walk-receipt.tsv>` must pass before any verdict.
-3. Mode: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-mode.sh" [--mode <mode>]` prints `parallel` (default) or `sequential` (`KC_REVIEW_MODE`; `--mode` wins for this run). Append `REVIEW_MODE=<mode>` to each round's `meta.env`. Only this step differs between the modes; every step after it, and every script, is the same.
-4. Parallel, phase 1: one Agent call per listed gate, all in one message. Give each `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES` and the repo root; add `uses.txt` for correctness.
-5. Sequential: no agent. For each listed gate in turn, load its topic skill (`kc-handbook:<topic>`; project-conventions: read `${CLAUDE_PLUGIN_ROOT}/agents/project-conventions-gate.md`) and write that gate's block, in the same shape, to `verdicts/<gate>.txt` yourself.
+2. When `WALK=required`, this review is also the QA: walk each `walk-item` on its surface, every state, every audience, with the project's QA rules, and save `walk-receipt.tsv`. Keep one "after" screenshot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-gates output> <walk-receipt.tsv>` must pass before any verdict.
+3. Mode: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-mode.sh" [--mode <mode>]` prints `parallel` (default) or `sequential` (`KC_REVIEW_MODE`; `--mode` wins for this run). Append `REVIEW_MODE=<mode>` to each round's `meta.env`. It picks only how many reviewer dispatches there are; the reviewer, every step after, and every script are the same.
+4. Parallel: one `kc-reviewer:reviewer` Agent call per listed topic, all in one message, each given that one topic.
+5. Sequential: one `kc-reviewer:reviewer` Agent call given every listed topic; it grades them one after another and returns one block each.
+6. Give the reviewer `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES`, the repo root and its topic list; add `uses.txt` for correctness. This session grades no topic itself.
 
-| Gate | Agent (`subagent_type`) | Dispatch note |
-|------|-------------------------|---------------|
-| naming | `kc-reviewer:naming-gate` | always |
-| clarity | `kc-reviewer:clarity-gate` | always |
-| structure | `kc-reviewer:structure-gate` | always |
-| simplicity | `kc-reviewer:simplicity-gate` | always |
-| datetime | `kc-reviewer:datetime-gate` | an added line has date or time code |
-| react | `kc-reviewer:react-gate` | a `.jsx`/`.tsx` file changed or a changed module imports React |
-| rails | `kc-reviewer:rails-gate` | a Ruby, rake, Gemfile or `db/` file changed |
-| i18n | `kc-reviewer:i18n-gate` | a locale file changed or an added line calls a translation |
-| testing | `kc-reviewer:testing-gate` | always; PASS (N/A) when no behavior or test file changed |
-| correctness | `kc-reviewer:correctness-gate` | always |
-| security | `kc-reviewer:security-gate` | a handler, route, middleware, auth or token file changed, or an added line reads request input |
-| project-conventions | `kc-reviewer:project-conventions-gate` | the repo has `.claude/review-conventions.md` |
+| Topic | Dispatch note |
+|-------|---------------|
+| naming, clarity, structure, simplicity, correctness | always |
+| datetime | an added line has date or time code |
+| react | a `.jsx`/`.tsx` file changed or a changed module imports React |
+| rails | a Ruby, rake, Gemfile or `db/` file changed |
+| i18n | a locale file changed or an added line calls a translation |
+| testing | always; PASS (N/A) when no behavior or test file changed |
+| security | a handler, route, middleware, auth or token file changed, or an added line reads request input |
+| project-conventions | the repo has `.claude/review-conventions.md` |
 
-6. Parallel: save each returned block verbatim to `verdicts/<gate>.txt`; a block with no per-box evidence goes back to the same agent. Both modes then:
-7. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-blocks.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-receipts.sh" <round-dir>`. Fix every line they print.
-8. Parallel, phase 2, round 1: dispatch `kc-reviewer:verification-gate` with both scripts' output, `select-gates.sh`'s output, every phase-1 block verbatim, your `SCOPE:` block and your classification of carried-over findings.
-9. Sequential, or a later round: `verify-gate-blocks.sh`'s block is the verification record; no agent.
-10. A gate agent type that does not exist: dispatch `general-purpose` told to invoke `kc-handbook:<topic>` first and follow the same contract; report the fallback. A topic skill that cannot load makes the gate FAIL.
+7. Save each returned block verbatim to `verdicts/<topic>.txt`; a block with no per-box evidence goes back to the reviewer.
+8. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-blocks.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-gate-receipts.sh" <round-dir>`. Fix every line they print. The passing output of `verify-gate-blocks.sh` is the verification record, in both modes and every round: no agent.
+9. A `kc-reviewer:reviewer` agent type that does not exist: dispatch `general-purpose` told to read `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md` and follow it; report the fallback.
 
-- Every gate returns `GATE:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` for every box of the gate's checklist, the evidence saying what was checked and what was found; `verify-gate-blocks.sh` fails a skipped box) and `FINDINGS:`. Optional inputs for a caller that fixes (`FIX:` lines, `EDIT` blocks, mutation output): "### Step 3: the gate-agent contract" in detail.md.
+- The reviewer returns, per topic, `TOPIC:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` for every box of the topic's checklist; `verify-gate-blocks.sh` fails a skipped box) and `FINDINGS:`. How a topic is graded lives only in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`.
 
 ## Step 3: verify every finding
 
@@ -58,7 +53,8 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 2. Measure a behavior claim against the real module, not a mock.
 3. Drop a finding that fails any check and list it on `Dropped:` with a one-clause reason.
 4. Walk each proposed fix against every gate's checklist and its uses (`trace-uses.sh --symbols <names>`).
-5. Mark a finding that only refuses too much `(fails safe)`; it still fails its gate.
+5. Judge what the scripts cannot, from the blocks and the diff: the verification boxes §V4, §V5, §V6, §V8, §V9, §V10 and §V11 (`references/verification-detail.md`).
+6. Mark a finding that only refuses too much `(fails safe)`; it still fails its gate.
 
 ## Step 4: aggregate and report
 

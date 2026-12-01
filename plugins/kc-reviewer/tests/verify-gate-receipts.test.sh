@@ -22,56 +22,56 @@ last_status=0
 run_receipts() { last_status=0; last_output=$(bash "$receipts" "$round" 2>&1) || last_status=$?; }
 
 new_round src/a.ts 'const ok = a && b;'
-set_gate naming 'GATE: naming\nSTATUS: PASS\n'
+set_gate naming 'TOPIC: naming\nSTATUS: PASS\n'
 run_receipts
 expect_eq "boolean added, no receipt: exits 1" 1 "$last_status"
 expect_contains "boolean added, no receipt: says" 'naming.txt: boolean logic added' "$last_output"
-set_gate naming 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N4: grepped &&/||: 1 hits: src/a.ts:2 named\n'
+set_gate naming 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N4: grepped &&/||: 1 hits: src/a.ts:2 named\n'
 run_receipts
 expect_eq "boolean added with receipt: exits 0" 0 "$last_status"
 expect_contains "boolean added with receipt: says" '1 trigger group' "$last_output"
 
 new_round src/a.ts "setActive(tab !== 'home');"
-set_gate naming 'GATE: naming\nSTATUS: PASS\n'
+set_gate naming 'TOPIC: naming\nSTATUS: PASS\n'
 run_receipts
 expect_contains "constant comparison passed on as an argument (§N2): asks for the boolean receipt" 'naming.txt: boolean logic added' "$last_output"
 
 new_round src/a.ts 'const x = flag ? 1 : 2;'
-set_gate clarity 'GATE: clarity\nSTATUS: PASS\n'
+set_gate clarity 'TOPIC: clarity\nSTATUS: PASS\n'
 run_receipts
 expect_contains "ternary added: asks for the ternary receipt" 'grepped ternaries' "$last_output"
-set_gate clarity 'GATE: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C4: grepped ternaries: 1 hit: src/a.ts:2\n'
+set_gate clarity 'TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C4: grepped ternaries: 1 hit: src/a.ts:2\n'
 run_receipts
 expect_eq "ternary added with receipt: exits 0" 0 "$last_status"
 
 new_round src/a.ts 'const x = y as Widget;'
-set_gate clarity 'GATE: clarity\nSTATUS: PASS\n'
+set_gate clarity 'TOPIC: clarity\nSTATUS: PASS\n'
 run_receipts
 expect_contains "cast added: asks for the cast receipt" 'grepped as-casts' "$last_output"
 
 new_round src/a.ts 'if (a) {} else if (b) {}'
-set_gate structure 'GATE: structure\nSTATUS: PASS\n'
+set_gate structure 'TOPIC: structure\nSTATUS: PASS\n'
 run_receipts
 expect_contains "else-if added: asks for the chain receipt" 'grepped switch/else-if/IIFE' "$last_output"
 
 new_round src/a.test.ts 'expect(a).toBe(1);'
-set_gate testing 'GATE: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §T2: grepped class assertions: 0 hits\n'
+set_gate testing 'TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §T2: grepped class assertions: 0 hits\n'
 run_receipts
 expect_contains "test file changed: asks for the loose-assertion receipt" 'grepped loose assertions' "$last_output"
 
 new_round config/locales/en.json '"a": "A"'
-set_gate i18n 'GATE: i18n\nSTATUS: PASS\n'
+set_gate i18n 'TOPIC: i18n\nSTATUS: PASS\n'
 run_receipts
 expect_contains "locale file changed: asks for the per-key table" 'locale files changed' "$last_output"
-set_gate i18n 'GATE: i18n\nSTATUS: PASS\nBOXES:\n- [PASS] §I1: en.json:L2: a = "A" | namespace: ok, plural: n/a, dupe: none, naming: matches value\n'
+set_gate i18n 'TOPIC: i18n\nSTATUS: PASS\nBOXES:\n- [PASS] §I1: en.json:L2: a = "A" | namespace: ok, plural: n/a, dupe: none, naming: matches value\n'
 run_receipts
 expect_eq "locale file changed with a row: exits 0" 0 "$last_status"
 
 new_round app/c.rb 'x = 1'
-set_gate security 'GATE: security\nSTATUS: PASS\n'
+set_gate security 'TOPIC: security\nSTATUS: PASS\n'
 run_receipts
 expect_contains "security gate ran: asks for the request-surface receipt" 'grepped request surface' "$last_output"
-set_gate security 'GATE: security\nSTATUS: PASS (N/A)\n'
+set_gate security 'TOPIC: security\nSTATUS: PASS (N/A)\n'
 run_receipts
 expect_eq "security gate N/A: no receipt asked" 0 "$last_status"
 

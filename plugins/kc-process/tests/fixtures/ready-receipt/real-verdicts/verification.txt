@@ -1,5 +1,5 @@
 ```
-GATE: verification
+TOPIC: verification
 STATUS: FAIL
 BOXES:
 - [FAIL] §V1: Findings in clarity.txt (5 findings) and simplicity.txt (2 findings) cite a `file:line` but no short head SHA. Neither file contains `67d1eb0`. naming, structure, testing and correctness findings cite `@67d1eb0`. Whether each gate read the changed files at the head SHA is only stated in scope.txt (§G4) and correctness.txt's closing line (clean checkout at 67d1eb0). Nothing was posted to GitHub: no post action appears in any block.
