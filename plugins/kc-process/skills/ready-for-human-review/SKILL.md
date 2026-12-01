@@ -13,7 +13,7 @@ Answers one question: is this change ready for a human reviewer? It does not rev
 
 ## Confirm the review
 
-1. Hash the content being handed over: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tree-hash.sh" HEAD`.
+1. Hash the content being handed over: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-reviewer-script.sh" tree-hash.sh HEAD`.
 2. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" check <tree>` prints the record: rounds, open, size, pass folder. No record, or an unclean one: run `kc-process:self-correct` on the content (on the delta, when it changed since a record), then come back.
 3. Open findings in the record go to the person with the fix, as decisions.
 
@@ -43,7 +43,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> --rounds 
 
 1. Sort each comment: covered (a rule said it: fix the check that missed it), new (a lesson with a box), disagreement (settled once into `.claude/review-conventions.md`).
 2. Check a requested change like your own before writing it.
-3. Record the round: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-tally.sh" add <pr-url> <covered> <new> <disagreement>`; `review-tally.sh report` totals per month; `review-tally.sh reverts <repo-dir> [<since>]` lists reverts.
+3. Record the round: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-reviewer-script.sh" review-tally.sh add <pr-url> <covered> <new> <disagreement>`; `review-tally.sh report` totals per month; `review-tally.sh reverts <repo-dir> [<since>]` lists reverts.
 
 ## Report
 

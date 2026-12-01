@@ -9,8 +9,8 @@ Reviews your own change with `kc-reviewer:code-review` (its topics and its QA wa
 
 ## Before round 1
 
-1. `git fetch origin`, then gather the working tree against the base, untracked files included: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gather-review.sh" --worktree origin/<base> --out-dir <pass>/round-1`. Never a local base. A `BASE_STALE=` line means gather again against the ref it names.
-2. Size it: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-size.sh" <dir>/review.diff <dir>/changed-files.txt`. Follow `MUTATION=`; copy `SIZE=`, its reasons and its `risk:` lines into the report and the record (`--size`). Never override them.
+1. `git fetch origin`, then gather the working tree against the base, untracked files included: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-reviewer-script.sh" gather-review.sh --worktree origin/<base> --out-dir <pass>/round-1`. Never a local base. A `BASE_STALE=` line means gather again against the ref it names.
+2. Size it: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-reviewer-script.sh" pass-size.sh <dir>/review.diff <dir>/changed-files.txt`. Follow `MUTATION=`; copy `SIZE=`, its reasons and its `risk:` lines into the report and the record (`--size`). Never override them.
 3. The pass folder lives outside any checkout (`${TMPDIR:-/tmp}/kc-pass-<tree>`). Do not rebase or reset while rounds run.
 4. Pick the test command: the specs covering the changed files, narrowed to seconds, plus the install command when a fresh checkout needs one.
 5. When `MUTATION=run`, start `surviving-mutants.sh` on the whole diff (one run per area) with that command; give its output to the testing topic.
@@ -23,7 +23,7 @@ Reviews your own change with `kc-reviewer:code-review` (its topics and its QA wa
 4. Write the fixes yourself. Sort first: fix only what lets something wrong through; `(fails safe)` and pre-existing findings go on the open list with a reason. QA findings are fixed like code-review findings.
 5. Prove dead code dead (every input state: null, undefined, empty, zero) before removing it.
 6. Fix a duplication finding by consolidating to one copy.
-7. Apply a topic's edits only if `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-topic-fixes.sh" <pass>/round-1/verdicts` prints `apply`; each `write` is yours to write from its `FIX:` line.
+7. Apply a topic's edits only if `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-reviewer-script.sh" check-topic-fixes.sh <pass>/round-1/verdicts` prints `apply`; each `write` is yours to write from its `FIX:` line.
 8. Before each fix run `trace-uses.sh --symbols <names>` and give every use a verdict (breaks, changes, fine).
 9. Add a test per behaviour-changing fix; put the old line back, see it fail, restore.
 10. Record every finding in `<pass>/fixes.txt`: `fixed<TAB>finding<TAB>test file`, `mechanical<TAB>finding`, or `open<TAB>finding<TAB>fails safe | needs a decision | pre-existing`.

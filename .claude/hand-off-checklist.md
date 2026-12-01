@@ -14,7 +14,7 @@ Read by `kc-process:ready-for-human-review` before a pull request here is opened
 - [ ] Nothing the case brought with it narrows the rule: no single API shape, library, framework, UI element or data type in the rule itself. A stack skill (rails, react) gets a lesson only when it truly is about that stack.
 - [ ] The case appears as one example among several, labelled as an example.
 - [ ] An existing rule that should have caught it was widened instead of adding a narrower one beside it, and only where that rule's skill's purpose covers the lesson.
-- [ ] Each lesson sits in the skill whose description already covers it, or in a new skill; a role skill loads topic skills, and no topic skill points up to a role (`kc-process:look-back` §LB9).
+- [ ] Each lesson sits in the skill whose description already covers it, or in a new skill; links point one way (process -> roles -> handbook) and no role names another role (`kc-process:look-back` §LB9).
 - [ ] Every skill, agent, hook and script the PR adds or changes works in a repo with nothing added for the kit: what it runs ships in the plugin, and a repo file it reads is optional, with a default when it is missing (`CLAUDE.md`, "Plugins stand alone").
 - [ ] The PR description is short and readable (what changed and why, how to test, evidence; no process notes or word counts), and screenshots or video are in it via `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`.
 - [ ] The PR description names the class of mistake in one sentence and two or three other cases the rule catches, from areas other than the one it came from; wording the request suggested was rewritten for the class, not kept because it was given.

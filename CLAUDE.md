@@ -18,13 +18,16 @@ This repo is public. Anyone can install and read these plugins.
 - State the principle at the widest scope it holds. Keep the case as one example among several ("a list, table, picker, search or count").
 - Examples show the idea in plain code a reader of any stack can follow.
 
-## Skills compose like roles
+## Plugins compose like a team
 
 - Build a skill the way the job works in real life: ask who does this job and what they use to do it.
-- A role skill (`kc-staff-<role>`, a staff frontend engineer) is assembled from topic skills (a framework, simple code, naming, looks and usability) and loads them.
-- A topic skill stands alone and never points up to a role: the role uses the framework, never the reverse. `scripts/check-skill-composition.sh` (CI) fails a topic skill that names a role skill.
-- References point one way, with no cycle: a workflow names its steps, a role names its topics, and a step never names the workflow that runs it. Siblings never name each other; their shared parent says which runs when. A cycle is a sign of a bad design. `scripts/check-skill-composition.sh` (CI) fails one and prints each link with its file and line.
+- Five plugins make the team. `kc-handbook` is the standards (a checklist skill per topic). The roles use it: `kc-engineer` builds, `kc-reviewer` judges a diff, `kc-qa` sees it work. `kc-process` decides who acts when.
+- A role skill (`kc-engineer:staff-frontend-engineer`) is assembled from handbook topics (a framework, simple code, naming) and loads them. A topic stands alone: the role uses the framework, never the reverse.
+- Links point one way: process -> roles -> handbook. A plugin's skills and agents name only plugins below it, written `plugin:skill`; a role never names another role. `scripts/check-skill-composition.sh` (CI) fails a link that points up or across and prints its file and line.
+- A script two plugins use lives in the lower plugin; the higher one finds it through its dependency (`scripts/lib/kit-path.sh`).
+- References between skills have no cycle: a workflow names its steps, a role names its topics, and a step never names the workflow that runs it. Siblings never name each other; their shared parent says which runs when. A cycle is a sign of a bad design; the same check fails one.
 - A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-process:look-back` §LB9, "Placing a lesson by purpose").
+- The word the kit retired for a review topic's checkpoint is in no tracked file (`scripts/check-no-gate-word.sh`, CI): say topic, reviewer, check, guard or record.
 
 ## Plugins stand alone
 
@@ -40,9 +43,9 @@ This repo is public. Anyone can install and read these plugins.
 
 - A lesson comes from the maintainer's other work: a correction, a review comment or a QA finding that a habit would have caught, and that passes the bar in `kc-process:do-a-task` step 6. What this kit's own review pass finds on a kit PR is fixed in that PR or left open, never the reason for the next one. Each lesson is its own PR, written to the two sections above, and merged once its checks pass.
 
-- Installs update only with auto-update on for this marketplace. Where `DISABLE_AUTOUPDATER=1` is set (desktop app sessions have been seen with it), `FORCE_AUTOUPDATE_PLUGINS=1` in `~/.claude/settings.json` is also needed; the README's "Install" section says how. kc-reviewer also updates installs during a session, and each plugin tells Claude when the session runs an older version than is installed, so Claude asks for `/reload-plugins`. When a lesson does not show up, check `claude plugin list` before assuming it loaded.
+- Installs update only with auto-update on for this marketplace. Where `DISABLE_AUTOUPDATER=1` is set (desktop app sessions have been seen with it), `FORCE_AUTOUPDATE_PLUGINS=1` in `~/.claude/settings.json` is also needed; the README's "Install" section says how. kc-process also updates installs during a session, and each plugin tells Claude when the session runs an older version than is installed, so Claude asks for `/reload-plugins`. When a lesson does not show up, check `claude plugin list` before assuming it loaded.
 
-- Future rules are a check that blocks the mistake. A lint rule, test, script or hook is the lesson; prose alone is not accepted. `plugins/kc-reviewer/scripts/feedback-ledger.sh check` fails a lesson whose PR adds or changes no script, hook, test, eval, CI workflow or lint-rule file. Existing prose rules stay as they are.
+- Future rules are a check that blocks the mistake. A lint rule, test, script or hook is the lesson; prose alone is not accepted. `plugins/kc-process/scripts/feedback-ledger.sh check` fails a lesson whose PR adds or changes no script, hook, test, eval, CI workflow or lint-rule file. Existing prose rules stay as they are.
 
 - Before writing a lesson:
 
