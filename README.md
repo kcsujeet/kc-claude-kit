@@ -16,6 +16,7 @@ A personal [Claude Code](https://code.claude.com/docs) toolkit that works in any
 ```
 
 - `kc-gates` brings `kc-conventions` with it. On your first prompt its hook copies two small rules into `~/.claude/rules/` (a pointer rule that names the skill to load for each kind of work, and an always-on rule with reply habits), so they load in every project. Set `KC_CONVENTIONS_AUTO_INSTALL=0` to opt out. To commit a copy into one project, run `/kc-conventions:kc-init` there.
+- `KC_REVIEW_MODE` (in the environment or a settings file's `env`, a project's over your user one) picks how `kc-code-review` runs its gates: `parallel` (default, one agent per gate) or `sequential` (the session grades each gate itself, no agent dispatches, slower). `--mode` overrides it for one run.
 
 - `kc-autopilot` is a work in progress; install it only to try it: `/plugin install kc-autopilot@kc-claude-kit`.
 

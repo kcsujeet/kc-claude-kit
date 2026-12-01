@@ -278,6 +278,38 @@ expect_contains "exits: a width is not a failed save" "a failed save" "$(run_wal
 write_dimension_states 'states: save; cancel; answered 422'
 expect_eq "exits: a 4xx status on its own is a failed save" clean "$(run_walk_receipt_check)"
 
+# Entry, in flight and first use (§G8, kc-ux §UX1): a screen that reads a selection or route is walked from
+# each context it opens from, a write with the view closing or a second click, a first read with no history.
+printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: entry\n' > "$select_output"
+write_dimension_states 'states: empty cart; two items'
+expect_contains "§G8 entry: no entry context named fails" "two entry contexts the screen opens from" "$(run_walk_receipt_check)"
+write_dimension_states 'states: opened from the order list'
+expect_contains "entry: one entry context fails" "two entry contexts the screen opens from" "$(run_walk_receipt_check)"
+write_dimension_states 'states: opened from the order list; opened from a search result with another workspace selected'
+expect_eq "entry: a list and a search result with another selection pass" clean "$(run_walk_receipt_check)"
+write_dimension_states 'states: from a notification link; from the account page'
+expect_eq "entry: two entries pass for a screen in another area" clean "$(run_walk_receipt_check)"
+
+# In flight: a write is walked with the view closing before it ends, and a second click.
+printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: in-flight\n' > "$select_output"
+write_dimension_states 'states: save succeeds; save fails with 500'
+expect_contains "in-flight: no closing mid-write and no second click fails" "the view closing before the write ends, or a second click" "$(run_walk_receipt_check)"
+write_dimension_states 'states: save succeeds; dialog closed before the save ends'
+expect_eq "in-flight: closing before the save ends passes" clean "$(run_walk_receipt_check)"
+write_dimension_states 'states: upload ok; second click while uploading'
+expect_eq "in-flight: a second click while uploading passes" clean "$(run_walk_receipt_check)"
+write_dimension_states 'states: tab changed mid-upload; upload ok'
+expect_eq "in-flight: a change mid-upload passes" clean "$(run_walk_receipt_check)"
+
+# First use: a list or a read of the latest, previous or first is walked with no history yet.
+printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: first-use\n' > "$select_output"
+write_dimension_states 'states: ten items; two items'
+expect_contains "first-use: a walk of populated states only fails" "the first use, with no history yet" "$(run_walk_receipt_check)"
+write_dimension_states 'states: first message in a thread; thread of five'
+expect_eq "first-use: the first message passes" clean "$(run_walk_receipt_check)"
+write_dimension_states 'states: brand new account with no history; ten items'
+expect_eq "first-use: a brand new account passes" clean "$(run_walk_receipt_check)"
+
 printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: viewport\nwalk-dimension: src/cart/total.tsx: print\n' > "$select_output"
 write_dimension_states 'states: 1920px; 1280px; 390px'
 expect_contains "two dimensions: the one left uncovered is named" "varies along print" "$(run_walk_receipt_check)"

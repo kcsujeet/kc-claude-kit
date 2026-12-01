@@ -40,3 +40,5 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/install-rules.sh"
 - It does not touch `CLAUDE.md`. An `@import` would work, but imports expand into context at launch, which throws away the `paths:` scoping and puts every file in every session. `.claude/rules/` keeps them deferred.
 
 - The machine-wide copy is not this skill's job: the hook runs `install-rules.sh --dest ~/.claude/rules` when that copy is missing (and no project copy exists) or stale, and prints one line saying so. Set `KC_CONVENTIONS_AUTO_INSTALL=0` in the environment or in `~/.claude/settings.json` `env` to turn that off; the hook then only reports, with the command to run.
+
+- `KC_REVIEW_MODE=parallel|sequential` is the other kit setting, read the same way (environment or a settings file's `env`, a project's over the user's): `kc-code-review` dispatches one agent per gate (`parallel`, the default) or the session grades each gate itself (`sequential`). Nothing is installed for it.

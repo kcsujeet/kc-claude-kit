@@ -17,7 +17,7 @@ Reviews your own change with `kc-gates:kc-code-review` (its gates and its QA wal
 
 ## Round 1
 
-1. Run `kc-gates:kc-code-review` on the whole diff: its gates and its QA walk (every changed behaviour, no separate QA), with fixes and mutation output as optional inputs (its Step 3). Save every returned block verbatim to `round-1/verdicts/<gate>.txt` and your `SCOPE:` block to `verdicts/scope.txt`.
+1. Run `kc-gates:kc-code-review` on the whole diff: its gates and its QA walk (every changed behaviour, no separate QA), with fixes and mutation output as optional inputs (its Step 3). Save every block verbatim to `round-1/verdicts/<gate>.txt` (a sequential review, `review-mode.sh`, writes them itself; the record notes the mode) and your `SCOPE:` block to `verdicts/scope.txt`.
 2. A finding that changes the shape of the change (§G5, simplicity §P16) is the person's call; if taken, drop other edits and run round 1 once more on the new code.
 3. Write one line per kind of mistake the findings show (a do or don't); check every fix against it.
 4. Write the fixes yourself. Sort first: fix only what lets something wrong through; `(fails safe)` and pre-existing findings go on the open list with a reason. QA findings are fixed like code-review findings.

@@ -333,7 +333,7 @@ export enum SomeStatus {
 
 - **Checklist wording (moved from SKILL.md):** New code belongs where it is put: for every new member (a method on a module, a hook, a type, a constant, a validation, a rule, a key, a style, a file), the name of its home and the members already there were read, the new code acts on that same subject, and the evidence names the unit that owns the behaviour it serves (the one holding its siblings: the other rules for that field, the other cases of that formatter), found by reading that unit's code, and why the member is not there, and when a dependency is what keeps it out, the dependency changes rather than the home (no wrapper or second copy covers for it). Code that only borrows the home's inputs or helpers without acting on its subject FAILS, and so does code placed where similar code already sits, where a reviewer pointed or where the diff happens to be open instead of in its owner; the finding names where it belongs. Matching a backend route that is itself misplaced is not a pass; flag both. (N/A: no new member added)
 
-### §S15. One exported component per file
+### §S15. One exported component per file, and nothing but components
 
 - A component file that exports several components (or exports cells, hooks and style constants so another component can reuse them) is the usual result of a refactor, not of a new file. Split it by kind, the way the repo already places each kind:
 
@@ -342,7 +342,7 @@ export enum SomeStatus {
 - a subcomponent with a single consumer stays private in that consumer's file only while it is small, a few lines of markup; a bigger one (its own state, handlers or a screenful of markup; the form a drawer opens is the usual case) gets its own file beside the parent in the unit's folder, so each file reads as one component;
 - no thin file: a component that only wraps one value or element is inlined where it is used.
 
-- **Checklist wording (moved from SKILL.md):** One exported component per file: no new or changed component file exports more than one component (**enumerate**: count the exported components in every changed component file, one verdict per file with its count). Its other exports (hooks, helpers, shared style constants) move out to their own files, placed by §S2 and §S11, a private subcomponent stays in its consumer's file only while it is a few lines of markup (a bigger one FAILS until it has its own file in the unit's folder), and no new file only wraps one value or element. (N/A: no changed file exports a component)
+- **Checklist wording (moved from SKILL.md):** A component file exports only components (and their prop types), one per file: no new or changed component file exports more than one component (**enumerate**: count the exported components in every changed component file, one verdict per file with its count), and `component-file-exports.sh` lists every exported helper, hook, constant or enum in a `.tsx`/`.jsx` file, one verdict per hit; a hit moves out unless the framework dictates the export. Its other exports (hooks, helpers, shared style constants) move out to their own files, placed by §S2 and §S11, a private subcomponent stays in its consumer's file only while it is a few lines of markup (a bigger one FAILS until it has its own file in the unit's folder), and no new file only wraps one value or element. (N/A: no changed file exports a component, and `component-file-exports.sh` returns 0 hits, stated as `grepped component-file exports: 0 hits`)
 
 ### §S16. `app/` holds routes only
 

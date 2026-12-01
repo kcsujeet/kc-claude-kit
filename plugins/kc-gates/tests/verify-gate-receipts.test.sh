@@ -31,6 +31,11 @@ run_receipts
 expect_eq "boolean added with receipt: exits 0" 0 "$last_status"
 expect_contains "boolean added with receipt: says" '1 trigger group' "$last_output"
 
+new_round src/a.ts "setActive(tab !== 'home');"
+set_gate naming 'GATE: naming\nSTATUS: PASS\n'
+run_receipts
+expect_contains "constant comparison passed on as an argument (§N2): asks for the boolean receipt" 'naming.txt: boolean logic added' "$last_output"
+
 new_round src/a.ts 'const x = flag ? 1 : 2;'
 set_gate clarity 'GATE: clarity\nSTATUS: PASS\n'
 run_receipts

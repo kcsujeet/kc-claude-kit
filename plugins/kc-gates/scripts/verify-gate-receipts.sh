@@ -12,7 +12,8 @@
 # A group applies when the diff's added lines (or changed files) show its trigger. Each group names
 # the gate file that must hold the receipt:
 #   locale files changed              i18n.txt         a per-key row (`dupe:`)
-#   && or || added                    naming.txt       grepped &&/||: N hits
+#   && or ||, or a comparison with a constant, added
+#                                     naming.txt       grepped &&/||: N hits
 #   ternary, as-cast, any, non-null !, conditional spread, numeric literal added
 #                                     clarity.txt      grepped <construct>: N hits, one line each
 #   switch or else if added           structure.txt    grepped switch/else-if/IIFE: N hits
@@ -58,7 +59,7 @@ has() { printf '%s\n' "$added_code" | grep -Eq -- "$1"; }
 if printf '%s\n' "$changed" | grep -Eq '(^|/)(locales?|i18n|messages|translations)/.*\.json$'; then
   needs "locale files changed" i18n 'dupe:'
 fi
-if has '(&&|\|\|)'; then
+if has '(&&|\|\||(===|!==|[^=!<>]==|!=)[ ]*(["'"'"'0-9]|[A-Z][A-Za-z0-9_]*[.)]))'; then
   needs "boolean logic added" naming 'grepped &&/\|\|: [0-9]+ hits?'
 fi
 if printf '%s\n' "$changed" | grep -Eq '\.(tsx?|jsx?)$'; then

@@ -1,0 +1,6 @@
+src/widget-table.tsx:12: export const useWidgetSort = (key: SortKey) => key
+src/widget-table.tsx:13: export function formatPrice(cents: number) {
+src/widget-table.tsx:16: export const PAGE_SIZE = 20
+src/widget-table.tsx:17: export const sortLabels = { name: 'Name' }
+src/widget-table.tsx:18: export const Direction = { Asc: 'asc', Desc: 'desc' }
+src/widget-table.tsx:19: export enum Mode {

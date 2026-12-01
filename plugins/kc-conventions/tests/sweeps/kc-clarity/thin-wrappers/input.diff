@@ -1,0 +1,55 @@
+diff --git a/app/models/cart.rb b/app/models/cart.rb
+new file mode 100644
+index 0000000..cbaf6df
+--- /dev/null
++++ b/app/models/cart.rb
+@@ -0,0 +1,16 @@
++class Cart
++  def empty?
++    items.empty?
++  end
++  def owner_name
++    owner.name
++  end
++  def total_with_tax(rate)
++    subtotal * (1 + rate)
++  end
++  def find_item(id, scope)
++    lookup_item(id, scope)
++  end
++  def discounted? = discount > 0
++  def gift_label(name) = "Gift for #{name}"
++end
+diff --git a/src/is-active.ts b/src/is-active.ts
+new file mode 100644
+index 0000000..ea503bd
+--- /dev/null
++++ b/src/is-active.ts
+@@ -0,0 +1,2 @@
++import { Account } from './account'
++export const isActive = (account: Account) => account.state === 'active'
+diff --git a/src/orders.test.ts b/src/orders.test.ts
+new file mode 100644
+index 0000000..7c721d0
+--- /dev/null
++++ b/src/orders.test.ts
+@@ -0,0 +1 @@
++const isPaid = (order: Order) => order.status === 'paid'
+diff --git a/src/orders.ts b/src/orders.ts
+new file mode 100644
+index 0000000..819979e
+--- /dev/null
++++ b/src/orders.ts
+@@ -0,0 +1,12 @@
++export const isPaid = (order: Order) => order.status === 'paid'
++export const shopName = (shop: Shop): string => shop.profile.name
++export const loadOrder = async (id: string, opts: Opts) => {
++  return await fetchOrder(id, opts)
++}
++export function isSmall(qty: number) {
++  return qty < 3
++}
++export const orderTotal = (order: Order) => order.lines.reduce((sum, line) => sum + line.price, 0)
++export const formatPrice = (cents: number) => `$${(cents / 100).toFixed(2)}`
++export const defaultQty = (order: Order) => order.qty ?? 1
++export const loadAll = (id: string) => fetchOrder(id, { include: 'lines' })

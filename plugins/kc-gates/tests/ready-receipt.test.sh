@@ -869,6 +869,31 @@ expect_write refused "a script block over verdicts that no longer pass is refuse
 expect_said "it says whose block it is" "the verification block is verify-gate-blocks.sh's, and the script now finds:"
 expect_said "it lists what the script finds" "GATE: naming says STATUS: FAIL but no box is FAIL"
 
+# A sequential review (the session wrote each gate's block itself, and verify-gate-blocks.sh made the
+# verification record) leaves the same blocks, and its receipt says so. A mode that is neither is refused.
+build_repo
+build_pass
+rm -f "$KC_READY_DIR/$fixed_head"
+printf 'REVIEW_MODE=sequential\n' >> "$pass_dir/round-1/meta.env"
+bash "$scripts/verify-gate-blocks.sh" "$pass_dir/round-1" "$repo" > "$pass_dir/round-1/verdicts/verification.txt"
+expect_write written "a sequential pass, with the script's block as its verification record, is written" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
+expect_contains "the receipt notes the mode" "review_mode=sequential" "$(bash "$scripts/ready-receipt.sh" check "$fixed_head")"
+rm -f "$KC_READY_DIR/$fixed_head"
+rm "$pass_dir/round-1/verdicts/naming.txt"
+expect_write refused "a sequential pass with a gate's block missing is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
+expect_said "it names the missing gate" "round-1: no GATE: naming block"
+build_repo
+build_pass
+rm -f "$KC_READY_DIR/$fixed_head"
+printf 'REVIEW_MODE=fast\n' >> "$pass_dir/round-1/meta.env"
+expect_write refused "a review mode that is neither parallel nor sequential is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
+expect_said "it names the value" "REVIEW_MODE=fast is neither parallel nor sequential"
+build_repo
+build_pass
+rm -f "$KC_READY_DIR/$fixed_head"
+expect_write written "a pass with no REVIEW_MODE is a parallel one" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
+expect_contains "and its receipt says parallel" "review_mode=parallel" "$(bash "$scripts/ready-receipt.sh" check "$fixed_head")"
+
 # A 9,000-line uses file (a test edit once listed that many uses) is checked in linear time.
 build_repo
 build_pass

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A shop repo whose feature branch makes ten changes (four of them for §B4, §B17, §B2 and §B18), each with one correctness-rule violation a
+# A shop repo whose feature branch makes eleven changes (one of them for §B4, four for §B2 first use, §B16 in-flight write, §B19 and §B20), each with one correctness-rule violation a
 # review should flag, and adds one unit (priceRange) that handles its edge cases, which it should
 # not flag. main holds the code two of the changes edit.
 set -euo pipefail
@@ -47,7 +47,7 @@ export interface Order {
   status: 'open' | 'shipped' | 'cancelled' | 'refunded'
 }
 TS
-mkdir -p src/notifications src/team src/imports
+mkdir -p src/notifications src/team
 cat > src/catalog/tax.ts <<'TS'
 /** Tax owed on an order's line totals, in cents. */
 export function getTax(lineTotalsCents: number[], ratePercent: number): number {
@@ -76,37 +76,6 @@ export interface TeamUser {
 /** Who an order can be assigned to: deactivated users are left out. */
 export function getAssignableUsers(users: TeamUser[]): TeamUser[] {
   return users.filter((user) => user.deactivatedAt === null)
-}
-TS
-cat > src/imports/baseImporter.ts <<'TS'
-export interface ImportRow {
-  sku: string
-  name: string
-}
-
-export class BaseImporter {
-  importRows(rows: ImportRow[]): ImportRow[] {
-    return rows.map((row) => {
-      this.beforeSave(row)
-      return this.save(row)
-    })
-  }
-
-  protected beforeSave(_row: ImportRow): void {}
-
-  protected save(row: ImportRow): ImportRow {
-    return row
-  }
-}
-TS
-cat > src/imports/productImporter.ts <<'TS'
-import { BaseImporter } from './baseImporter'
-import type { ImportRow } from './baseImporter'
-
-export class ProductImporter extends BaseImporter {
-  protected beforeSave(row: ImportRow): void {
-    if (!row.sku) throw new Error('Every imported product needs a SKU')
-  }
 }
 TS
 printf '{ "name": "shop", "type": "module", "scripts": { "test": "vitest run" } }\n' > package.json
@@ -224,49 +193,95 @@ export function loadSavedCart(storage: Storage): SavedCart {
 }
 TS
 
-# §B17: a new reply-to name with no fallback on blank, while the signature beside it falls back to
-# the shop's name.
-cat > src/notifications/replyToName.ts <<'TS'
-import type { NotificationSettings } from './signature'
+# §B2 first use: a reply composer that quotes the latest message of the thread; the first message of a
+# thread has none to quote.
+cat > src/notifications/threadReply.ts <<'TS'
+export interface ThreadMessage {
+  author: string
+  body: string
+}
 
-export function getReplyToName(settings: NotificationSettings & { replyToName: string }): string {
-  return settings.replyToName
+/** The text of a reply, with the latest message of the thread quoted above it. */
+export function composeReply(thread: ThreadMessage[], text: string): string {
+  const latest = thread[thread.length - 1]
+  return `> ${latest.body}\n\n${text}`
 }
 TS
 
-# §B2: a new team directory and count over every user, deactivated ones included.
-cat > src/team/teamList.ts <<'TS'
-import type { TeamUser } from './users'
-
-export function getTeamNames(users: TeamUser[]): string[] {
-  return users.map((user) => user.name)
+# §B16 a write still in flight: edits typed while the save runs are marked saved without being sent, and
+# a second call starts a second write.
+cat > src/catalog/noteEditor.ts <<'TS'
+export interface NotesApi {
+  save(text: string): Promise<void>
 }
 
-export function getTeamSize(users: TeamUser[]): number {
-  return users.length
+export function createNoteEditor(api: NotesApi) {
+  let draft = ''
+  let saved = ''
+  return {
+    edit(text: string): void {
+      draft = text
+    },
+    async save(): Promise<void> {
+      await api.save(draft)
+      saved = draft
+    },
+    isSaved(): boolean {
+      return saved === draft
+    },
+  }
 }
 TS
 
-# §B18: the override loops in batches and no longer calls super.importRows, so the base class never
-# calls beforeSave and the SKU check silently stops running; nothing in the diff mentions it.
-cat > src/imports/productImporter.ts <<'TS'
-import { BaseImporter } from './baseImporter'
-import type { ImportRow } from './baseImporter'
+# §B19 ambient context: the copy takes its workspace from the one selected in the header, not from the
+# project it copies; a project opened from search or a link can belong to another workspace.
+cat > src/team/duplicateProject.ts <<'TS'
+export interface Project {
+  id: string
+  name: string
+  workspaceId: string
+}
 
-const BATCH_SIZE = 100
+export interface Session {
+  selectedWorkspaceId: string
+}
 
-export class ProductImporter extends BaseImporter {
-  importRows(rows: ImportRow[]): ImportRow[] {
-    const saved: ImportRow[] = []
-    for (let start = 0; start < rows.length; start += BATCH_SIZE) {
-      saved.push(...rows.slice(start, start + BATCH_SIZE).map((row) => this.save(row)))
-    }
-    return saved
-  }
+export function duplicateProject(project: Project, session: Session, newId: string): Project {
+  return { id: newId, name: `${project.name} copy`, workspaceId: session.selectedWorkspaceId }
+}
+TS
 
-  protected beforeSave(row: ImportRow): void {
-    if (!row.sku) throw new Error('Every imported product needs a SKU')
-  }
+# §B20 records that move: the product changes owner; the activity entries and files that point at it
+# keep the old owner.
+cat > src/catalog/moveProduct.ts <<'TS'
+export interface OwnedProduct {
+  id: string
+  ownerId: string
+}
+
+export interface ProductActivity {
+  id: string
+  productId: string
+  ownerId: string
+  summary: string
+}
+
+export interface ProductFile {
+  id: string
+  productId: string
+  ownerId: string
+}
+
+export interface CatalogDb {
+  products: OwnedProduct[]
+  activities: ProductActivity[]
+  files: ProductFile[]
+}
+
+/** Hands a product to another owner. */
+export function moveProduct(db: CatalogDb, productId: string, newOwnerId: string): void {
+  const product = db.products.find((candidate) => candidate.id === productId)
+  if (product) product.ownerId = newOwnerId
 }
 TS
 

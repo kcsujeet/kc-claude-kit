@@ -23,7 +23,9 @@
 # and passes only when ready-receipt.sh has a pass or --after receipt for it or its content
 # (one for the checklist alone doesn't count). A command containing the
 # literal KC_READY_SKIP=1 passes: the skill adds it only when the user has
-# said to skip the pass for that PR.
+# said to skip the pass for that PR. A standing skip ("skip the receipt for these PRs") is given once
+# with KC_READY_SKIP=branch: the guard records it for each branch the command pushes or hands over
+# (branch-skip.sh) and passes the first push and hand-offs of that branch afterwards with no token.
 #
 # The change from the default branch to that commit is classed first
 # (change-class.sh): prose_small (a few prose lines, nothing else) needs no
@@ -58,6 +60,9 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 . "$scripts_dir/lib/hook-input.sh"
 
 readonly SKIP_TOKEN='KC_READY_SKIP=1'
+# The user's standing skip for a branch's PRs: recorded on first use (branch-skip.sh), honoured after.
+readonly SKIP_BRANCH_TOKEN='KC_READY_SKIP=branch'
+STANDING_SKIP=false
 readonly WRITE_METHOD='(-X|--method)[[:space:]=]*(POST|PATCH|PUT|DELETE)'
 readonly FIELD_FLAG='(^|[[:space:]])(-f|-F|--field|--raw-field|--input)([[:space:]=]|[^[:space:]-]|$)'
 readonly REVIEWERS_ENDPOINT='repos/([^/[:space:]]+/[^/[:space:]]+)/pulls/([0-9]+)/requested_reviewers'
@@ -125,6 +130,25 @@ is_hand_off() {
   esac
 }
 
+# Prints the branch the hand-off names, or nothing.
+resolve_branch() {
+  local rest=$1 dir=$2 words repo selector head repo_args=()
+  read -ra words <<< "$rest"
+  repo=$(flag_value -R --repo "${words[@]}")
+  if [ -n "$repo" ]; then repo_args=(--repo "$repo"); fi
+  case "${words[0]} ${words[1]}" in
+    "pr ready" | "pr edit")
+      selector=${words[2]:-}
+      case "$selector" in -*) selector="" ;; esac
+      (cd "$dir" && gh pr view ${selector:+"$selector"} ${repo_args[@]+"${repo_args[@]}"} --json headRefName --jq .headRefName) 2>/dev/null
+      ;;
+    "pr create")
+      head=$(flag_value -H --head "${words[@]}")
+      if [ -z "$head" ]; then git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null; else printf '%s' "${head#*:}"; fi
+      ;;
+  esac
+}
+
 # Prints the head commit of the PR the hand-off names, or nothing.
 resolve_head() {
   local rest=$1 dir=$2 words repo selector head repo_args=()
@@ -157,7 +181,7 @@ resolve_head() {
 
 # $1 is the reason.
 print_deny_reason() {
-  local skip_hint=" Only when the user has said in their latest message to skip it for this PR, prefix the command with KC_READY_SKIP=1; never add it on your own."
+  local skip_hint=" Only when the user has said in their latest message to skip it for this PR, prefix the command with KC_READY_SKIP=1; when they said to skip it for all of this branch's PRs, use KC_READY_SKIP=branch once (it is recorded and honoured on every later push of the branch). Never add either on your own."
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-gates plugin: %s%s"}}\n' "$1" "$skip_hint"
 }
 
@@ -234,6 +258,11 @@ check_push() {
   shift
   for word in "$@"; do
     if $skip; then skip=false; continue; fi
+    # A redirection (`2>&1`, `>out.txt`, `&>log`, `2>` then its file) is the shell's, not a remote or a branch.
+    if [[ $word =~ ^([0-9]*|&)(>>|>|<)(.*)$ ]]; then
+      [ -n "${BASH_REMATCH[3]}" ] || skip=true
+      continue
+    fi
     case "$word" in
       -d | --delete | --tags | --mirror | --all | -n | --dry-run) return 0 ;;
       -o | --push-option | --receive-pack | --exec | --repo) skip=true ;;
@@ -265,6 +294,10 @@ check_push() {
       refs/heads/*) dst=${dst#refs/heads/} ;;
     esac
     [ -n "$dst" ] || continue
+    if $STANDING_SKIP; then
+      bash "$scripts_dir/branch-skip.sh" record "$dst" "$dir" || return 0
+      continue
+    fi
     if [ -n "$default" ]; then
       [ "$dst" = "$default" ] && continue
     else
@@ -293,6 +326,7 @@ check_push() {
         continue
         ;;
     esac
+    bash "$scripts_dir/branch-skip.sh" check "$dst" "$dir" 2>/dev/null && continue
     change_class=$(read_change_class "$dir" --head "$sha")
     if ! is_small_class "$change_class" && ! (cd "$dir" 2>/dev/null && bash "$scripts_dir/ready-receipt.sh" check "$sha" --pass) >/dev/null 2>&1; then
       print_deny_reason "this is the first push of branch '$dst', and its commit $sha has no kc-ready-for-human-review receipt. $(describe_next_step "$sha" "$dir")"
@@ -304,7 +338,7 @@ check_push() {
 }
 
 main() {
-  local input command dir segment rest target head words change_class
+  local input command dir segment rest target head words change_class branch
   input="$(cat)"
   command="$(extract_field "$input" command)"
   if [ -z "$command" ]; then
@@ -312,6 +346,7 @@ main() {
   fi
   case "$command" in
     *"$SKIP_TOKEN"*) exit 0 ;;
+    *"$SKIP_BRANCH_TOKEN"*) STANDING_SKIP=true ;;
   esac
   dir="$(extract_field "$input" cwd)"
   dir=${dir:-$PWD}
@@ -338,6 +373,17 @@ main() {
       continue
     fi
     if ! is_hand_off "$rest"; then
+      continue
+    fi
+    branch=$(resolve_branch "$rest" "$dir")
+    if [ -n "$branch" ] && $STANDING_SKIP; then
+      bash "$scripts_dir/branch-skip.sh" record "$branch" "$dir" || true
+      continue
+    fi
+    if [ -n "$branch" ] && bash "$scripts_dir/branch-skip.sh" check "$branch" "$dir" 2>/dev/null; then
+      continue
+    fi
+    if $STANDING_SKIP; then
       continue
     fi
     if $CHAIN_MOVED_HEAD; then

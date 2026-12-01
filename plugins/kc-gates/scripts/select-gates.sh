@@ -37,7 +37,8 @@
 # `walk-item: <path> surface: <browser|api|terminal|unit>` line per changed non-test source file follows (lib/qa-surface.sh; a repo overrides it in .claude/qa-surfaces.txt), so a receipt can be counted
 # against them. A walk-item whose added lines vary along a dimension a walk must cover
 # (viewport: layout styling; locale; print or PDF; data size: a list or table; exits: a form,
-# dialog, drawer or confirmation, or a save it sends) also gets a
+# dialog, drawer or confirmation, or a save it sends; entry: a value read from a selection, route or
+# context; in-flight: a write or request; first-use: a list or a read of the latest, previous or first) also gets a
 # `walk-dimension: <path>: <dimension>` line: check-walk-receipt.sh then wants the states field to
 # cover that dimension.
 #
@@ -86,7 +87,10 @@ added_source=$(kc_added_code "$diff_file" "$KC_RISK_SOURCE_PATHS")
 
 # Prints `<path><TAB><dimension>` for each dimension the added lines of a UI file vary along:
 # viewport (size, position, spacing or font style), locale, print, data-size (lists, tables) and
-# exits (a form, dialog, drawer or confirmation, or a save it sends: every way out is walked).
+# exits (a form, dialog, drawer or confirmation, or a save it sends: every way out is walked), entry (a
+# value read from a selection, route or context: every context the screen opens from), in-flight (a write
+# or request: the view closing before it ends, a second click) and first-use (a list or a read of the
+# latest, previous or first: the first time, with no history).
 list_walk_dimensions() {
   awk '
     function add_walk_dimension(dimension) { seen[path "\t" dimension] = 1 }
@@ -113,6 +117,9 @@ list_walk_dimensions() {
       has_save_outcome_handler = (line ~ /(await|onSuccess|onError|then\()/)
       has_save_call = (has_save_call_name && has_save_outcome_handler)
       if (has_form_or_dialog || has_save_call) add_walk_dimension("exits")
+      if (line ~ /(useParams|useSearchParams|usePathname|useContext|useSelector|useStore)\(|router\.query|(^|[^A-Za-z0-9_])(selected|current|active)[A-Z][A-Za-z0-9_]*/) add_walk_dimension("entry")
+      if (has_save_call_name || line ~ /(fetch|axios[A-Za-z.]*|upload[A-Za-z]*|send[A-Z][A-Za-z]*)\(/) add_walk_dimension("in-flight")
+      if (has_list_markup || line ~ /(^|[^A-Za-z0-9_])(latest|previous|prev|last|first|recent|history|existing)[A-Z][A-Za-z0-9_]*|\.at\(-1\)|length - 1|\[0\]|\.slice\(-1/) add_walk_dimension("first-use")
     }
     END { for (key in seen) print key }
   ' "$1"

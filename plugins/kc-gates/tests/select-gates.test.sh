@@ -273,21 +273,33 @@ expect_contains "dimension: a print stylesheet is print" "print" "$walk_dim_prin
 make_case "$work_dir/walk-dim-dialog" 'const onSubmit = methods.handleSubmit(saveAddress)' src/cart/AddressForm.tsx
 expect_eq "dimension: a form submit is exits" "exits" "$(get_walk_dimensions "$work_dir/walk-dim-dialog")"
 make_case "$work_dir/walk-dim-save" 'onSuccess: async () => { await saveNote() }' src/cart/useNote.ts
-expect_eq "dimension: an awaited save in a hook is exits" "exits" "$(get_walk_dimensions "$work_dir/walk-dim-save")"
+expect_eq "dimension: an awaited save in a hook is exits, and a write in flight" "exits,in-flight" "$(get_walk_dimensions "$work_dir/walk-dim-save")"
 make_case "$work_dir/walk-dim-save-no-outcome" 'const done = saveNote(note)' src/cart/useNote.ts
-expect_eq "dimension: a save call nobody awaits is no exits" "" "$(get_walk_dimensions "$work_dir/walk-dim-save-no-outcome")"
+expect_eq "dimension: a save call nobody awaits is no exits, but still a write in flight" "in-flight" "$(get_walk_dimensions "$work_dir/walk-dim-save-no-outcome")"
 make_case "$work_dir/walk-dim-await-load" 'const note = await loadNote()' src/cart/useNote.ts
 expect_eq "dimension: an awaited load is no exits" "" "$(get_walk_dimensions "$work_dir/walk-dim-await-load")"
 make_case "$work_dir/walk-dim-plain" 'const total = sum(prices)' src/cart/Total.tsx
 expect_eq "dimension: plain code is no exits" "" "$(get_walk_dimensions "$work_dir/walk-dim-plain")"
 make_case "$work_dir/walk-dim-list" '{items.map((item) => <li key={item.id}>{item.name}</li>)}' src/cart/Total.tsx
-expect_eq "dimension: a mapped list is data-size" "data-size" "$(get_walk_dimensions "$work_dir/walk-dim-list")"
+expect_eq "dimension: a mapped list is data-size, and a first use with no items" "data-size,first-use" "$(get_walk_dimensions "$work_dir/walk-dim-list")"
 make_case "$work_dir/walk-dim-export" 'const rows = toCsv(orders)' src/cart/Total.tsx
 expect_eq "dimension: an export is data-size" "data-size" "$(get_walk_dimensions "$work_dir/walk-dim-export")"
 make_case "$work_dir/walk-dim-export-call" 'exportRows(orders)' src/cart/Total.tsx
 expect_eq "dimension: exportRows( is data-size" "data-size" "$(get_walk_dimensions "$work_dir/walk-dim-export-call")"
 make_case "$work_dir/walk-dim-exports" 'module.exports = total; export const sum = 1' src/cart/Total.tsx
 expect_eq "dimension: exports and export const are not data-size" "" "$(get_walk_dimensions "$work_dir/walk-dim-exports")"
+make_case "$work_dir/walk-dim-entry" 'const workspaceId = useWorkspaceStore().selectedWorkspaceId' src/cart/Duplicate.tsx
+expect_eq "dimension: a read of the selected workspace is entry" "entry" "$(get_walk_dimensions "$work_dir/walk-dim-entry")"
+make_case "$work_dir/walk-dim-entry-route" 'const { accountId } = useParams()' src/cart/Duplicate.tsx
+expect_eq "dimension: a route parameter read is entry" "entry" "$(get_walk_dimensions "$work_dir/walk-dim-entry-route")"
+make_case "$work_dir/walk-dim-inflight" 'const done = uploadAttachment(file)' src/cart/Attach.ts
+expect_eq "dimension: an upload call is in-flight" "in-flight" "$(get_walk_dimensions "$work_dir/walk-dim-inflight")"
+make_case "$work_dir/walk-dim-inflight-fetch" 'const response = fetch(url)' src/cart/Attach.ts
+expect_eq "dimension: a fetch is in-flight" "in-flight" "$(get_walk_dimensions "$work_dir/walk-dim-inflight-fetch")"
+make_case "$work_dir/walk-dim-first" 'const quoted = thread[thread.length - 1].body' src/cart/Reply.ts
+expect_eq "dimension: a read of the last message is first-use" "first-use" "$(get_walk_dimensions "$work_dir/walk-dim-first")"
+make_case "$work_dir/walk-dim-first-latest" 'const base = latestSnapshot.total' src/cart/Reply.ts
+expect_eq "dimension: a read of the latest snapshot is first-use" "first-use" "$(get_walk_dimensions "$work_dir/walk-dim-first-latest")"
 make_case "$work_dir/walk-dim-none" 'const total = items.length' src/cart/Total.tsx
 expect_eq "dimension: plain logic varies along none" "" "$(get_walk_dimensions "$work_dir/walk-dim-none")"
 expect_eq "dimension: plain logic still has its walk-item" "walk-item: src/cart/Total.tsx surface: browser" "$(select_gates_output "$work_dir/walk-dim-none" | grep '^walk-item:')"
