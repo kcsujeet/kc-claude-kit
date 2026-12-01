@@ -1,6 +1,6 @@
 ---
 name: project-conventions-gate
-description: Grades a diff against the repo's review-conventions.md, per box. Dispatched by kc-code-review; not invoked directly.
+description: Grades a diff against the repo's review-conventions.md, per box. Dispatched by code-review; not invoked directly.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

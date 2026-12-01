@@ -22,7 +22,7 @@ const WORKERS = CFG.models.workers
 const STAFF = CFG.models.staff
 const SCRIPTS = `${A.plugin_root}/scripts`
 const CONFIG_PATH = `${A.run_dir}/config.json`
-// kc-code-review's phase-1 gates (plugins/kc-reviewer/skills/kc-code-review/SKILL.md, Step 2).
+// kc-reviewer:code-review's phase-1 gates (plugins/kc-reviewer/skills/code-review/SKILL.md, Step 2).
 // A full review runs all ten; a gate with no file it applies to (APPLIES) gets
 // its PASS (N/A) block without an agent.
 const GATE_TOPICS = ['naming', 'clarity', 'structure', 'simplicity', 'datetime', 'react', 'rails', 'i18n', 'testing', 'correctness', 'project-conventions']
@@ -397,16 +397,16 @@ function planSpecs(unit) {
     `Units that depend on this one: ${JSON.stringify(dependents)}`].join('\n')
 }
 
-// ---------- kc-reviewer gates, dispatched the way kc-code-review does ----------
-// Workflow agents cannot spawn agents, so the workflow runs kc-code-review's
-// orchestration itself (plugins/kc-reviewer/skills/kc-code-review/SKILL.md):
+// ---------- kc-reviewer gates, dispatched the way kc-reviewer:code-review does ----------
+// Workflow agents cannot spawn agents, so the workflow runs kc-reviewer:code-review's
+// orchestration itself (plugins/kc-reviewer/skills/code-review/SKILL.md):
 // Step 1 gather + SCOPE block, Step 2 phase-1 gates in parallel, then the
 // verification gate on their verbatim blocks, Step 4 aggregation.
 const CR = () => A.code_review_root
 const SEVERITY = { '🔴': 'blocker', '🟠': 'major', '🟡': 'minor' }
 
 // Parses a gate's verdict block (GATE/STATUS/BOXES/FINDINGS lines; a SCOPE:
-// header reads as BOXES); null when it does not have kc-code-review's shape.
+// header reads as BOXES); null when it does not have kc-reviewer:code-review's shape.
 function parseGateBlock(text) {
   if (typeof text !== 'string') return null
   const sections = { BOXES: [], FINDINGS: [] }
@@ -449,7 +449,7 @@ async function reviewPrep({ unit, tag, worktree, reviewBase, state, call, retryO
   if (!CR()) throw new Stop('failed', 'code_review_root missing from the workflow args')
   const outDir = `${state}/review/r${reviewRound}${partial ? '-fix' : ''}`
   const prep = await retryOnce('review prep', label => call(
-    `You are kc-code-review's orchestrator for Step 1 only (read ${CR()}/skills/kc-code-review/SKILL.md, "Step 1: gather context" and "Scope checks").\n` +
+    `You are kc-reviewer:code-review's orchestrator for Step 1 only (read ${CR()}/skills/code-review/SKILL.md, "Step 1: gather context" and "Scope checks").\n` +
     `1. Run exactly: cd ${worktree} && bash ${CR()}/scripts/gather-review.sh --branch ${reviewBase} --out-dir ${outDir}\n` +
     `2. Read the diff it saved in full (in offset/limit chunks if it is 35KB or more), and write the SCOPE: block for this local branch, one box per line in the BOXES: shape, each with evidence or its N/A reason: §G1 (N/A: local diff), §G2 against the stated purpose "${unit.title}: ${unit.scope}", §G3 (N/A: no linked issue), §G4.\n` +
     `Return exit_code (gather-review.sh's), output (its stdout and stderr), head_sha, diff_file and changed_files (HEAD_SHA, DIFF_FILE, CHANGED_FILES from its meta.env), files (the paths listed in CHANGED_FILES), and scope (the whole SCOPE: block starting with "SCOPE:").`,
@@ -462,7 +462,7 @@ async function reviewPrep({ unit, tag, worktree, reviewBase, state, call, retryO
 async function codeReviewGates({ unit, tag, worktree, reviewBase, call, note, earlier, prep, files, gateTopics, focus }) {
   const inputs = [`Head SHA: ${prep.head_sha}`, `Diff file: ${prep.diff_file}`, `Changed files: ${prep.changed_files}`, `Repo root: ${worktree}`].join('\n')
 
-  // A null or malformed block is retried once (kc-code-review sends a shapeless verdict back); twice fails closed.
+  // A null or malformed block is retried once (kc-reviewer:code-review sends a shapeless verdict back); twice fails closed.
   // A FAIL naming no FAIL box and no finding is malformed too, but a second one
   // is kept: gateFails/auditItems turn it into a "FAILED without box details" item.
   const unexplainedFail = p => p.status === 'FAIL' && !p.failBoxes.length && !p.findings.length

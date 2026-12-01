@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Writes and checks the receipts of kc-ready-for-human-review: one file per commit
+# Writes and checks the receipts of kc-process:ready-for-human-review: one file per commit
 # handed over, named by its full SHA, under
-# ${KC_READY_DIR:-$HOME/.claude/kc-ready-for-human-review}. guard-hand-off.sh lets a
+# ${KC_READY_DIR:-$HOME/.claude/ready-for-human-review}. guard-hand-off.sh lets a
 # PR go to review only when its head commit has one.
 #
 #   ready-receipt.sh write <sha> --rounds <1-3> --open <n> --pass <dir>
@@ -11,7 +11,7 @@
 #       records clean=yes only when the last round found nothing, <sha> is its
 #       head and nothing is open; guard-merge.sh merges only a clean head.
 #       Refused unless the pass folder shows the pass ran (see below) and
-#       kc-self-correct left a record for <sha>'s content (self-correct-record.sh
+#       kc-process:self-correct left a record for <sha>'s content (self-correct-record.sh
 #       check <tree of sha>): a commit's tree is the content, so a record made
 #       before the commit, on the working tree, matches the commit. The receipt
 #       names the tree (tree=), and is also kept under tree-<tree>: another commit
@@ -125,7 +125,7 @@
 set -euo pipefail
 
 preflight=false
-receipts_dir=${KC_READY_DIR:-$HOME/.claude/kc-ready-for-human-review}
+receipts_dir=${KC_READY_DIR:-$HOME/.claude/ready-for-human-review}
 scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/kit-path.sh
 . "$scripts_dir/lib/kit-path.sh"
@@ -656,7 +656,7 @@ write_pass_receipt() {
   fi
   if sha_tree=$(git -C "$repo_root" rev-parse -q --verify "$sha^{tree}" 2>/dev/null); then
     if ! bash "$scripts_dir/self-correct-record.sh" check "$sha_tree" > /dev/null 2>&1; then
-      record_problem "no kc-self-correct record for this content (tree $sha_tree): run /kc-process:kc-self-correct on it, or on what changed since its last record, then write the receipt"
+      record_problem "no kc-process:self-correct record for this content (tree $sha_tree): run /kc-process:self-correct on it, or on what changed since its last record, then write the receipt"
     fi
   fi
   if [ "$rounds" -gt 1 ]; then

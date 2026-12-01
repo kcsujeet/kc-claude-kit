@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The one request_surface_pattern: the lines that read request input, declare a route or handler,
-# or skip an authentication or CSRF filter. Sourced, never executed: by kc-security's
+# or skip an authentication or CSRF filter. Sourced, never executed: by kc-handbook:security's
 # request-surface.sh (the sweep) and by select-gates.sh (to decide when the security
 # gate runs), so both read request input by one pattern.
 # shellcheck disable=SC2034  # read by the scripts that source this file

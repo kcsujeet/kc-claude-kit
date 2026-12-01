@@ -21,12 +21,12 @@ DEFAULT_APPLIES='This gate applies to every diff. A box is N/A only under its ow
 # The text the template takes for one placeholder of one topic.
 get_extra_skill() {
   case "$1" in
-    correctness) printf '\n  - kc-handbook:kc-performance' ;;
+    correctness) printf '\n  - kc-handbook:performance' ;;
   esac
 }
 get_preload_note() {
   case "$1" in
-    correctness) printf '%s' ' `kc-handbook:kc-performance` is preloaded too: its `## Review checklist` (the §PF boxes), detail and `## Sweeps` are graded in this same block, the same way (invoke it with the Skill tool when it is not in your context).' ;;
+    correctness) printf '%s' ' `kc-handbook:performance` is preloaded too: its `## Review checklist` (the §PF boxes), detail and `## Sweeps` are graded in this same block, the same way (invoke it with the Skill tool when it is not in your context).' ;;
   esac
 }
 get_applies() {

@@ -32,24 +32,24 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
 
 # shellcheck disable=SC2046 # ids prints one word per box id
 {
-  check_skill kc-engineer kc-assess $(ids §AS 9)
-  check_skill kc-process kc-look-back $(ids §LB 8)
-  check_skill kc-process kc-clean-up $(ids §CU 7)
-  check_skill kc-engineer kc-investigate $(ids §INV 9)
-  check_skill kc-engineer kc-shape-the-change $(ids §SH 12)
-  check_skill kc-engineer kc-kaizen §KZ1 §KZ2 §KZ3 §KZ4 §KZ5 §KZ6 §KZ7
-  check_skill kc-engineer kc-staff-frontend-engineer §FE1 §FE2 §FE3 §FE4 §FE5 §FE6
-  check_skill kc-engineer kc-staff-rails-engineer §SR1 §SR2 §SR3 §SR4
-  check_skill kc-process kc-do-a-task §DT1 §DT2 §DT3 §DT4 §DT5 §DT6 §DT7 §DT8 §DT9 §DT10 §DT11 §DT12
-  check_skill kc-engineer kc-check-claims $(ids §CL 6)
-  check_skill kc-process kc-delegate $(ids §D 2)
-  check_skill kc-qa kc-ui $(ids §UI 24)
-  check_skill kc-qa kc-e2e $(ids §EE 6)
-  check_skill kc-qa kc-ux $(ids §UX 13)
-  check_skill kc-reviewer kc-code-review $(ids §G 8)
-  check_skill kc-process kc-self-correct $(ids §SC 5)
-  check_skill kc-process kc-ready-for-human-review §H5 §H7 §H9 §H10 §H11
-  check_skill kc-reviewer kc-post-review $(ids §PC 12)
+  check_skill kc-engineer assess $(ids §AS 9)
+  check_skill kc-process look-back $(ids §LB 8)
+  check_skill kc-process clean-up $(ids §CU 7)
+  check_skill kc-engineer investigate $(ids §INV 9)
+  check_skill kc-engineer shape-the-change $(ids §SH 12)
+  check_skill kc-engineer kaizen §KZ1 §KZ2 §KZ3 §KZ4 §KZ5 §KZ6 §KZ7
+  check_skill kc-engineer staff-frontend-engineer §FE1 §FE2 §FE3 §FE4 §FE5 §FE6
+  check_skill kc-engineer staff-rails-engineer §SR1 §SR2 §SR3 §SR4
+  check_skill kc-process do-a-task §DT1 §DT2 §DT3 §DT4 §DT5 §DT6 §DT7 §DT8 §DT9 §DT10 §DT11 §DT12
+  check_skill kc-engineer check-claims $(ids §CL 6)
+  check_skill kc-process delegate $(ids §D 2)
+  check_skill kc-qa ui $(ids §UI 24)
+  check_skill kc-qa e2e $(ids §EE 6)
+  check_skill kc-qa ux $(ids §UX 13)
+  check_skill kc-reviewer code-review $(ids §G 8)
+  check_skill kc-process self-correct $(ids §SC 5)
+  check_skill kc-process ready-for-human-review §H5 §H7 §H9 §H10 §H11
+  check_skill kc-reviewer post-review $(ids §PC 12)
 }
 
 verification="$plugins_root/kc-reviewer/agents/verification-gate.md"

@@ -5,7 +5,7 @@
 #   - no copy in the project or in ~/.claude/rules: installs into ~/.claude/rules with
 #     scripts/install-rules.sh and says so in one line (version, how to opt out). It never installs
 #     into a project folder: a project copy may be committed and shared, so that stays
-#     /kc-process:kc-init's job, on request.
+#     /kc-process:init's job, on request.
 #   - the home copy is stale or unstamped: refreshes it in place and says so.
 #   - the project copy is stale: reports it, never rewrites a project's files.
 #   - KC_PROCESS_AUTO_INSTALL=0 (environment, or `env` in ~/.claude/settings.json, which Claude
@@ -52,7 +52,7 @@ fi
 readonly RULE_FILE=kc-always.md
 project_rules_dir=".claude/rules"
 # From a subfolder, the copy that counts is the nearest one above it, up to the project's root
-# (the folder holding .git). The notice then names that folder, since /kc-process:kc-init
+# (the folder holding .git). The notice then names that folder, since /kc-process:init
 # installs into the folder it is run from.
 project_dir=$PWD
 while [ ! -f "$project_dir/$project_rules_dir/$RULE_FILE" ] && [ ! -e "$project_dir/.git" ] && [ "$project_dir" != / ]; do
@@ -103,12 +103,12 @@ auto_install=true
 
 if [ ! -f "$project_rules_dir/$RULE_FILE" ] && [ ! -f "$home_rules_dir/$RULE_FILE" ]; then
   if [ "$auto_install" = true ]; then
-    # The home copy serves every project, so it needs no project; a project copy is kc-init's job.
+    # The home copy serves every project, so it needs no project; a project copy is kc-process:init's job.
     notice=$(install_home_copy "Installed")
   else
     # Not a project directory: nothing to install the rules into. A worktree's .git is a file.
     [ -e .git ] || exit 0
-    notice="The portable coding conventions are not installed in this project. Run /kc-process:kc-init$from_project_dir to copy them into .claude/rules/, or say so if this project should not have them."
+    notice="The portable coding conventions are not installed in this project. Run /kc-process:init$from_project_dir to copy them into .claude/rules/, or say so if this project should not have them."
   fi
 else
   # Without a readable plugin version there is nothing to compare against.
@@ -118,7 +118,7 @@ else
   home_installed_version=""
   [ -f "$home_rules_dir/.kc-process-version" ] && home_installed_version=$(head -n 1 "$home_rules_dir/.kc-process-version" | tr -d '[:space:]')
   notice=$(
-    print_stale_notice "$project_rules_dir" "Run /kc-process:kc-init$from_project_dir to refresh them."
+    print_stale_notice "$project_rules_dir" "Run /kc-process:init$from_project_dir to refresh them."
     if [ "$auto_install" = true ] && [ -f "$home_rules_dir/$RULE_FILE" ] && [ "$home_installed_version" != "$plugin_version" ]; then
       install_home_copy "Refreshed"
     else

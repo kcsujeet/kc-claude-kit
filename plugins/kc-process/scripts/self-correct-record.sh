@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The record kc-self-correct leaves: which content it reviewed and fixed until clean, keyed on the
+# The record kc-process:self-correct leaves: which content it reviewed and fixed until clean, keyed on the
 # content's git tree hash (tree-hash.sh), never a commit, so uncommitted work can be reviewed and a
-# later commit of the same content matches it. kc-ready-for-human-review and the hand-off guard
-# read it. One file per tree under ${KC_SELF_CORRECT_DIR:-$HOME/.claude/kc-self-correct}.
+# later commit of the same content matches it. kc-process:ready-for-human-review and the hand-off guard
+# read it. One file per tree under ${KC_SELF_CORRECT_DIR:-$HOME/.claude/self-correct}.
 #
 #   self-correct-record.sh write --rounds <1-3> --open <n> --pass <dir> [--size small|full] [--tree <hash>]
 #       Records that the pass folder's rounds reviewed the content (default: the working tree as it
@@ -25,7 +25,7 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/kit-path.sh
 . "$scripts_dir/lib/kit-path.sh"
 reviewer_scripts=$(kit_plugin_root kc-reviewer || echo /nonexistent)/scripts
-records_dir=${KC_SELF_CORRECT_DIR:-$HOME/.claude/kc-self-correct}
+records_dir=${KC_SELF_CORRECT_DIR:-$HOME/.claude/self-correct}
 readonly MAX_ROUNDS=3
 
 usage() {

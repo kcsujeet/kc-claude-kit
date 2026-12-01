@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SessionStart hook: what every session should know from kc-process, printed as context.
 #
-# 1. Everyone: kc-self-correct reviews and fixes your own change; kc-ready-for-human-review gates the hand-off.
+# 1. Everyone: kc-process:self-correct reviews and fixes your own change; kc-process:ready-for-human-review gates the hand-off.
 # 2. Everyone: lessons are checks first, prose last.
 # 3. The kit's maintainer only: turn feedback worth keeping into kit lessons, shipped as merged
 #    PRs. The maintainer is the GitHub user signed in to gh when that user owns the repo this copy
@@ -12,7 +12,7 @@
 
 set -u
 
-echo 'Review your own change with /kc-process:kc-self-correct; /kc-process:kc-ready-for-human-review gates the first push, PR, ready, reviewer request and review status. Order of work: kc-do-a-task.'
+echo 'Review your own change with /kc-process:self-correct; /kc-process:ready-for-human-review gates the first push, PR, ready, reviewer request and review status. Order of work: kc-process:do-a-task.'
 
 echo "Lessons are checks first: a lint rule, test, script or hook; prose only when no check can hold it (feedback-ledger.sh check enforces it)."
 
@@ -40,5 +40,5 @@ case "$repo" in
 esac
 [ -n "$user" ] || exit 0
 
-echo "You maintain this kit ($repo). Feedback you act on that passes the look-back's bar becomes a kit lesson, unasked: kc-do-a-task step 6, skill kc-process:kc-look-back; the kit's CLAUDE.md says how to write it."
+echo "You maintain this kit ($repo). Feedback you act on that passes the look-back's bar becomes a kit lesson, unasked: kc-process:do-a-task step 6, skill kc-process:look-back; the kit's CLAUDE.md says how to write it."
 exit 0

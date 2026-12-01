@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook (Agent): no verification-gate dispatch while the review's walk receipt fails.
-# kc-code-review's walk rule says every behaviour a diff changes is seen on its QA surface (browser,
+# kc-reviewer:code-review's walk rule says every behaviour a diff changes is seen on its QA surface (browser,
 # API, terminal, unit) before the verdict; guard-github-post.sh already refuses to post or approve
 # such a review, and the verification gate is the review's phase 2, which comes right before the
 # verdict, so holding its dispatch holds the verdict at the action that leads to it. The check ran

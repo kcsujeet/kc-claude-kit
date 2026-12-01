@@ -238,8 +238,8 @@ dense_script=""
 . "$scripts_dir/lib/kit-path.sh"
 conventions_root=$(kit_plugin_root kc-handbook || true)
 [ -d "$conventions_root/skills" ] || conventions_root=""
-if [ -f "$conventions_root/skills/kc-clarity/scripts/dense-expressions.sh" ]; then
-  dense_script=$conventions_root/skills/kc-clarity/scripts/dense-expressions.sh
+if [ -f "$conventions_root/skills/clarity/scripts/dense-expressions.sh" ]; then
+  dense_script=$conventions_root/skills/clarity/scripts/dense-expressions.sh
 fi
 if [ -n "$dense_script" ]; then
   dense_hits=$(bash "$dense_script" "$round_dir/review.diff")
@@ -281,8 +281,8 @@ if [ -f "$work/awk.txt" ]; then
     if [ "$graded_gate" = project-conventions ]; then
       git -C "$repo_root" show "$head_sha:.claude/review-conventions.md" > "$checklist_file" 2>/dev/null || continue
     else
-      [ -n "$checklist_root" ] && [ -f "$checklist_root/kc-$graded_gate/SKILL.md" ] || continue
-      cp "$checklist_root/kc-$graded_gate/SKILL.md" "$checklist_file"
+      [ -n "$checklist_root" ] && [ -f "$checklist_root/$graded_gate/SKILL.md" ] || continue
+      cp "$checklist_root/$graded_gate/SKILL.md" "$checklist_file"
     fi
     list_checklist_ids "$checklist_file" > "$work/required.txt"
     required_box_count=$((required_box_count + $(grep -c . "$work/required.txt" || true)))

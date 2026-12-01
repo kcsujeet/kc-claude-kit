@@ -13,7 +13,7 @@ BOXES:
 - [FAIL] §N5: grepped bare-word declarations: 175 hits.
   - The short-scope locals (`base`, `head`, `command`, `dir`, `rest`, `words`, `target`, `output`, `status`, `reason`) are read beside their declaration and mirror guard-hand-off.sh, so they pass.
   - `gh_words`, `has_word` and `flag_value` mirror the sibling by the user's decision, so they pass.
-  - name-collisions run for `put`, `problem`, `local_commit`, `path_pattern`, `review_head`, `added_lines`, `finding_lines` and `gate_block` found no unrelated shell collision. The one exception is `added_lines` as a local in kc-structure nested-ifs.sh and in select-gates.sh:34.
+  - name-collisions run for `put`, `problem`, `local_commit`, `path_pattern`, `review_head`, `added_lines`, `finding_lines` and `gate_block` found no unrelated shell collision. The one exception is `added_lines` as a local in kc-handbook:structure nested-ifs.sh and in select-gates.sh:34.
   - FAIL: check-lesson-proof.test.sh:32 `put` is a bare verb with no subject (finding 6).
   - FAIL: ready-receipt.sh:58 `problem` is a bare noun (finding 4).
 - [FAIL] §N6: grepped unverbed functions: 29 hits.

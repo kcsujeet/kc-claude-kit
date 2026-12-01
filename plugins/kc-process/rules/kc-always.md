@@ -7,8 +7,8 @@
 - A remark about one detail changes that detail; if it changes what the piece rests on, check every line leaning on it.
 
 - Pointers:
-- Starting a task -> kc-process:kc-do-a-task
-- Before stating what code, a tool or a source does -> kc-engineer:kc-check-claims
-- Before delegating -> kc-process:kc-delegate
-- When work is handed off -> kc-process:kc-look-back
-- Task handed off or merged -> kc-process:kc-clean-up
+- Starting a task -> kc-process:do-a-task
+- Before stating what code, a tool or a source does -> kc-engineer:check-claims
+- Before delegating -> kc-process:delegate
+- When work is handed off -> kc-process:look-back
+- Task handed off or merged -> kc-process:clean-up

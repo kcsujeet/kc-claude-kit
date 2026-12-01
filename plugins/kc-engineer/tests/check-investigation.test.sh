@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Tests skills/kc-investigate/scripts/check-investigation.sh: a write-up passes only when §INV1 to
+# Tests skills/investigate/scripts/check-investigation.sh: a write-up passes only when §INV1 to
 # §INV9 are each ticked once with evidence (or a reasoned n/a where allowed) and §INV9's cause table
 # gives every row a verdict that cites a box or names a probe.
 set -u
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$tests_dir")
-checker="$plugin_dir/skills/kc-investigate/scripts/check-investigation.sh"
-skill="$plugin_dir/skills/kc-investigate/SKILL.md"
+checker="$plugin_dir/skills/investigate/scripts/check-investigation.sh"
+skill="$plugin_dir/skills/investigate/SKILL.md"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 

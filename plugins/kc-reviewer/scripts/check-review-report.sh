@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Checks a code review's report leads with whether the change works and what it can break, and
 # marks style findings non-blocking, so its reader sees effectiveness and blast radius first and
-# nits last (kc-code-review §G6).
+# nits last (kc-reviewer:code-review §G6).
 #
 # Usage: check-review-report.sh <report-file|->
 #
-#   <report-file|->  the report as kc-code-review's Output format writes it; - reads stdin.
+#   <report-file|->  the report as kc-reviewer:code-review's Output format writes it; - reads stdin.
 #
 # What it requires:
 #   - a `**Does it work / what can it break**` section, before the gate status table;

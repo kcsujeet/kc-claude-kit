@@ -2,7 +2,7 @@
 # Runs every sweep fixture and compares the output with its expected.txt.
 #
 # Layout: tests/sweeps/<topic>/<sweep>/
-#   input.diff     the unified diff fed to skills/kc-<topic>/scripts/<sweep>.sh
+#   input.diff     the unified diff fed to skills/<topic>/scripts/<sweep>.sh
 #   expected.txt   the exact output expected
 #   repo/          optional: files the sweep reads as the repo root; the runner
 #                  copies it to a temp dir and makes it a git work tree

@@ -129,7 +129,7 @@ else
   record "gh was never called" ok
 fi
 
-# A draft anchored on a real line but written against kc-post-review's format gets no payload.
+# A draft anchored on a real line but written against kc-reviewer:post-review's format gets no payload.
 jq '.[0:1] | .[0].body = "**suggestion:**\nCould we name this `widgetTotal` \u2014 it reads as a value?"' "$valid" > "$work_dir/em-dash.json"
 format_status=0
 bash "$builder" "$work_dir/em-dash.json" "$fixtures/review.diff" "$head_sha" --pr 12 --out-dir "$work_dir/out-format" 2> "$work_dir/format.err" > /dev/null || format_status=$?
@@ -153,7 +153,7 @@ expect_eq "names: a draft suggesting a near twin of an existing name fails" 1 "$
 expect_contains "names: the existing name is given" "one letter from \`widgetTotals\`" "$(cat "$work_dir/names.err")"
 expect_eq "names: nothing is written" "absent" "$([ -e "$work_dir/out-names/review.json" ] && echo present || echo absent)"
 
-# --- the code check runs from the repo (kc-post-review §PC5) -------------------------------------
+# --- the code check runs from the repo (kc-reviewer:post-review §PC5) -------------------------------------
 code_repo=$work_dir/code-repo
 git init -q "$code_repo"
 printf 'line one\nline two\n' > "$code_repo/cart.rb"

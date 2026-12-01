@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints how kc-code-review runs its gates: "parallel" (one agent per gate, the default) or
+# Prints how kc-reviewer:code-review runs its gates: "parallel" (one agent per gate, the default) or
 # "sequential" (the session grades each gate itself, one after another, and dispatches no agent).
 # The one reader of the setting; no other script or skill parses it.
 #

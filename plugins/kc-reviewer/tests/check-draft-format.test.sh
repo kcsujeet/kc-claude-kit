@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/check-draft-format.sh with drafts shaped like real review comments: the slips
-# kc-post-review's checklist exists for, and the drafts it allows.
+# kc-reviewer:post-review's checklist exists for, and the drafts it allows.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -38,7 +38,7 @@ long_body=$'**issue**:\nThis retries forever when the payment provider is down. 
 draft "$work_dir/long-ok.json" "$long_body" '{ran: "checkout spec with the provider stubbed down: two charges", walked: "provider down: retries forever before, stops after; provider up: unchanged", long: "explains a double charge the author cannot see from the diff"}'
 expect_eq "four sentences with a stated reason in \"long\" are clean" clean "$(result "$work_dir/long-ok.json")"
 
-# --- an issue is reproduced, and a screen is seen (kc-post-review §PC4) ------------------------
+# --- an issue is reproduced, and a screen is seen (kc-reviewer:post-review §PC4) ------------------------
 draft "$work_dir/issue-na.json" $'**issue**:\nAn empty cart still shows the old total.' '{ran: "n/a: asks for an outcome and its test"}'
 expect_contains "§PC4: an issue whose \"ran\" is n/a is flagged" "is an issue with \"ran\": n/a" "$(result "$work_dir/issue-na.json")"
 draft "$work_dir/suggestion-na.json" $'**suggestion**:\nThis could read `visibleItems` like the list does.' '{ran: "n/a: no behaviour change", walked: "n/a: no behaviour change"}'
@@ -89,7 +89,7 @@ expect_eq "§PC4: a capture newer than the head commit is clean" clean "$fresh_c
 unknown_head_result=$(cd "$repo" && bash "$check" "$work_dir/ui-old.json" 0000000000000000000000000000000000000000 && echo clean || true)
 expect_eq "§PC4: a head the repo doesn't know skips the age check" clean "$unknown_head_result"
 
-# --- a draft is read by a person, and every claim in it was run (kc-post-review §PC5) -----------
+# --- a draft is read by a person, and every claim in it was run (kc-reviewer:post-review §PC5) -----------
 draft "$work_dir/hard-word.json" $'**suggestion**:\nThe discount is ungated, so every caller sees it.'
 expect_contains "§PC5: a hard word is flagged" 'uses the hard word "ungated"' "$(result "$work_dir/hard-word.json")"
 for flow_word in "rerender" "re-render" "refetch" "fallbacks" "mid-edit" "early return" "short-circuits" "bails out"; do
@@ -119,7 +119,7 @@ expect_eq "a draft with no query-count claim needs no request" clean "$(result "
 draft "$work_dir/names-test.json" $'**suggestion**:\nThe test above sets the archived flag, so the total looks right by luck.' '{ran: "n/a: asks for no behaviour change", walked: "n/a: names an existing test"}'
 expect_eq "§PC5: naming an existing test is not asking for one" clean "$(result "$work_dir/names-test.json")"
 
-# --- the asked-for change is walked, not only the bug (kc-post-review §PC6) ----------------------
+# --- the asked-for change is walked, not only the bug (kc-reviewer:post-review §PC6) ----------------------
 walk_body=$'**suggestion**:\nCould the total skip archived items like the list does?'
 draft "$work_dir/no-walked.json" "$walk_body" '{ran: "cart spec: fails before, passes after"}'
 expect_contains "§PC6: a suggestion with no \"walked\" is flagged" 'asks for a change with no "walked"' "$(result "$work_dir/no-walked.json")"
@@ -134,7 +134,7 @@ expect_eq "§PC6: a real \"walked\" is clean" clean "$(result "$work_dir/walked-
 draft "$work_dir/walked-question.json" $'**question:**\nIs the total meant to skip archived items?' '{}'
 expect_eq "§PC6: a question needs no \"walked\"" clean "$(result "$work_dir/walked-question.json")"
 
-# --- a ticket or pull request is a link the reader can open (kc-post-review §PC7) -------------
+# --- a ticket or pull request is a link the reader can open (kc-reviewer:post-review §PC7) -------------
 check_link() {
   draft "$work_dir/link.json" $'**note**:\n'"$1" '{}'
   result "$work_dir/link.json"
@@ -186,7 +186,7 @@ expect_contains "four sentences with no reason are flagged" "has 4 sentences" "$
 draft "$work_dir/run-on.json" $'**suggestion**:\nSince the total is computed before the archived filter runs and the list applies that filter after loading every item from the cart service the two numbers drift apart whenever anything is archived.'
 expect_contains "a sentence over 25 words is flagged" "word sentence" "$(result "$work_dir/run-on.json")"
 
-# A comment carries at most two lines of code (kc-post-review §PC1).
+# A comment carries at most two lines of code (kc-reviewer:post-review §PC1).
 three_line_fix=$'**issue**:\nAn empty cart still shows the old total, since nothing resets it.\n```ts\nif (items.length === 0) {\n  return 0\n}\n```'
 draft "$work_dir/long-code.json" "$three_line_fix"
 expect_contains "three lines of code are flagged" "has 3 lines of code" "$(result "$work_dir/long-code.json")"
@@ -195,7 +195,7 @@ expect_eq "three lines of code with a reason in \"code\" are clean" clean "$(res
 draft "$work_dir/two-blocks.json" $'**suggestion**:\nThe two totals could share one sum.\n```ts\nconst total = sum(items)\n```\nAnd here.\n```ts\nconst shown = sum(items)\n\nconst kept = sum(items)\n```'
 expect_contains "code lines are counted across blocks, blank lines left out" "has 3 lines of code" "$(result "$work_dir/two-blocks.json")"
 
-# A change asked for in a review is run before it is asked for (kc-post-review §PC2, correctness
+# A change asked for in a review is run before it is asked for (kc-reviewer:post-review §PC2, correctness
 # §B15, verification §V8): an issue or suggestion carries a "ran" record.
 run_fix=$'**issue**:\nA stored draft opened before the storefront list loads gets the footer twice. Could the swap run only when the person picks another storefront?'
 draft "$work_dir/no-ran.json" "$run_fix" '{}'

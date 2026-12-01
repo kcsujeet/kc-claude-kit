@@ -7,7 +7,7 @@
 # method (-X/--method POST, PATCH, PUT or DELETE, or any -f/-F/--field/
 # --raw-field/--input without an explicit GET). Such a command passes only
 # when it contains the literal KC_REVIEW_POST_APPROVED=1, which the
-# kc-post-review skill adds after the user's explicit post signal.
+# kc-reviewer:post-review skill adds after the user's explicit post signal.
 #
 # With the token present, each body the command posts must also be text the user was shown
 # before their latest message (the post signal): the guard reads the transcript (the payload's
@@ -485,7 +485,7 @@ get_unwalked_review_verdict() {
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$reason"
 }
 
-# True when the text on stdin gives a review verdict, in kc-code-review's report shapes.
+# True when the text on stdin gives a review verdict, in kc-reviewer:code-review's report shapes.
 is_review_verdict() {
   grep -Eq '^#{2,4} Review:|Verdict:[^A-Za-z]*(PASSED|FAILED)'
 }
@@ -497,7 +497,7 @@ is_walk_offer() {
 }
 
 # Prints the deny JSON when a body the command posts gives a review verdict whose report leaves out
-# what kc-code-review's Step 4 requires (check-review-report.sh, and check-report-findings.sh when
+# what kc-reviewer:code-review's Step 4 requires (check-review-report.sh, and check-report-findings.sh when
 # the saved review has a verdicts/ folder), or asks whether to walk the app; nothing otherwise.
 get_report_verdict() {
   local command=$1 scripts_dir review_dir body problems="" reason
@@ -518,19 +518,19 @@ $(extract_bodies "$command")
 EOF
   problems=$(printf '%s' "$problems" | sed 's/["\\]//g; s/^ *//' | cut -c1-"$max_problem_chars")
   [ -n "$problems" ] || return 0
-  reason="Blocked by the kc-reviewer plugin: this review body is not ready to post (kc-code-review §G6, §G7). A verdict report leads with a \"Does it work / what can it break\" section (before and after numbers or not measured, and a Uses: line), marks naming and clarity findings (non-blocking), and names every finding a gate confirmed or lists it on a Dropped: line. Fix the body, show it again, then post. $problems"
+  reason="Blocked by the kc-reviewer plugin: this review body is not ready to post (kc-reviewer:code-review §G6, §G7). A verdict report leads with a \"Does it work / what can it break\" section (before and after numbers or not measured, and a Uses: line), marks naming and clarity findings (non-blocking), and names every finding a gate confirmed or lists it on a Dropped: line. Fix the body, show it again, then post. $problems"
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$reason"
 }
 
 # Prints the deny JSON when a body the command posts carries an emoji or a stock softener ("if
-# that's okay", "hope this helps"): kc-post-review's tone rules, which prose alone did not hold.
+# that's okay", "hope this helps"): kc-reviewer:post-review's tone rules, which prose alone did not hold.
 get_tone_verdict() {
   local command=$1 found reason
   command -v perl >/dev/null 2>&1 || return 0
   found=$(extract_bodies "$command" | perl -CSD -0777 -ne '
     my (@found, %seen);
     for my $body (split /\x{1e}/) {
-      # A verdict report marks severity with emoji by design (kc-code-review).
+      # A verdict report marks severity with emoji by design (kc-reviewer:code-review).
       next if $body =~ /^#{2,4} Review:|Verdict:[^A-Za-z]*(?:PASSED|FAILED)/m;
       push @found, "an emoji" if $body =~ /[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B50}\x{2705}]/;
       push @found, "a stock softener (\x{201c}$1\x{201d})"
@@ -540,13 +540,13 @@ get_tone_verdict() {
   ' 2>/dev/null)
   [ -n "$found" ] || return 0
   found=$(printf '%s' "$found" | sed 's/["\\]//g')
-  reason="Blocked by the kc-reviewer plugin: a body this posts carries $found (kc-post-review §PC13). Give the reason plainly and stop: no emoji, no softener close, whatever a repo's own example shows. Rewrite it, show the user the new text, then post."
+  reason="Blocked by the kc-reviewer plugin: a body this posts carries $found (kc-reviewer:post-review §PC13). Give the reason plainly and stop: no emoji, no softener close, whatever a repo's own example shows. Rewrite it, show the user the new text, then post."
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$reason"
 }
 
 print_deny() {
   cat <<'EOF'
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-reviewer plugin: this command writes a PR or issue comment or review to GitHub without the approval token. Do not retry and do not add the token yourself. Show the user the full draft, the head SHA it anchors to and the posting shape, then stop and wait for an explicit, fresh post signal in their latest message. Only after that signal, prefix each write command with KC_REVIEW_POST_APPROVED=1 in the same command (see /kc-reviewer:kc-post-review)."}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-reviewer plugin: this command writes a PR or issue comment or review to GitHub without the approval token. Do not retry and do not add the token yourself. Show the user the full draft, the head SHA it anchors to and the posting shape, then stop and wait for an explicit, fresh post signal in their latest message. Only after that signal, prefix each write command with KC_REVIEW_POST_APPROVED=1 in the same command (see /kc-reviewer:post-review)."}}
 EOF
 }
 

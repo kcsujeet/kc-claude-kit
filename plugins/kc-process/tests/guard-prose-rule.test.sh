@@ -54,7 +54,7 @@ run_git_in "$repo" add .
 check_verdict deny "blocked: a new SKILL.md with no check" "git commit -m 'skill'"
 reset_repo
 
-printf -- '- A rule.\n' > "$repo/.claude/rules/naming.md"
+printf -- '- A rule.\n' > "$repo/.claude/rules/kc-naming.md"
 run_git_in "$repo" add .
 check_verdict deny "blocked: a new .claude/rules file with no check" "git commit -m 'rules'"
 reset_repo
@@ -94,7 +94,7 @@ check_verdict deny "blocked: an added '++ ' line is a rule line, not a file head
 reset_repo
 
 # Every kind of instruction file.
-for instruction_file in AGENTS.md .claude/review-conventions.md .claude/hand-off-checklist.md rules/naming.md; do
+for instruction_file in AGENTS.md .claude/review-conventions.md .claude/hand-off-checklist.md rules/kc-naming.md; do
   mkdir -p "$repo/$(dirname "$instruction_file")"
   echo '- A rule.' > "$repo/$instruction_file"
   run_git_in "$repo" add .

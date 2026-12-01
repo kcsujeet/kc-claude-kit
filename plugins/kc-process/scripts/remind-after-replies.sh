@@ -63,7 +63,7 @@ main() {
   while IFS= read -r segment; do
     if is_reply_segment "$segment"; then
       cat <<'REMINDER'
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"kc-process: Replies are posted. Still owed, without being asked: wait for CI on the pull request head to pass; re-request the reviewer (`gh pr edit <n> --add-reviewer <login>`); move the tracker ticket back to the review status, assigned to that reviewer; then, once the round is handed off, the look-back (`kc-process:kc-look-back`). Put them on the task list."}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"kc-process: Replies are posted. Still owed, without being asked: wait for CI on the pull request head to pass; re-request the reviewer (`gh pr edit <n> --add-reviewer <login>`); move the tracker ticket back to the review status, assigned to that reviewer; then, once the round is handed off, the look-back (`kc-process:look-back`). Put them on the task list."}}
 REMINDER
       exit 0
     fi

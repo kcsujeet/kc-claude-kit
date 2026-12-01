@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks drafted review comments against kc-post-review's format rules, the ones a script can
+# Checks drafted review comments against kc-reviewer:post-review's format rules, the ones a script can
 # decide, so a draft that breaks them never reaches a payload. build-comment-payloads.sh runs it.
 #
 # Usage: check-draft-format.sh <drafts.json> [<head-sha>]
@@ -19,7 +19,7 @@
 #                  capture must be newer than that commit
 #
 # Each body must:
-#   - open with a label from kc-post-review's Labels table on its own line
+#   - open with a label from kc-reviewer:post-review's Labels table on its own line
 #     in either layout the skill shows (`**suggestion**:`, `**nitpick** (non-blocking):`, or the
 #     Conventional Comments `**suggestion:**`, `**nitpick (non-blocking):**`), and use no `(blocking)`;
 #   - hold no em dash, no `§` rule citation, no emoji, and not open with a praise phrase
@@ -28,7 +28,7 @@
 #     and no stretch of 14 or more words in a sentence without a comma, semicolon, colon,
 #     parenthesis or dash between them (a long unbroken run reads as one heavy block; the
 #     same "long" reason excuses it);
-#   - carry a "covered" record, empty or a bare "n/a" refused (kc-post-review's examples show why);
+#   - carry a "covered" record, empty or a bare "n/a" refused (kc-reviewer:post-review's examples show why);
 #   - hold at most 2 non-blank lines of code across its code blocks, unless "code" says why: a
 #     comment says what is wrong and what should happen, and the author, who knows the code,
 #     writes the fix;
@@ -37,11 +37,11 @@
 #     showed before and after. An "n/a" needs a reason;
 #   - when it is an `issue` or a `suggestion`, carry a "ran" record: a change asked for in a
 #     review is code the author writes on the reviewer's word, so it is run before it is asked
-#     for, not only read (kc-post-review's "Verified before suggested"). An "n/a" needs a reason;
+#     for, not only read (kc-reviewer:post-review's "Verified before suggested"). An "n/a" needs a reason;
 #   - outside code, name a ticket or pull request only as a link: a tracker id (ABC-123, two or more
 #     capitals) or a #123 / PR 123 / pull request 123 reference that is not the text of a
 #     [..](http..) link and not part of a URL is a problem, so the reader can open it; standards
-#     names (UTF-8, ISO-8601, SHA-256, RFC, HTTP, TLS, SSL) are not ids (kc-post-review's "Linked, not bare");
+#     names (UTF-8, ISO-8601, SHA-256, RFC, HTTP, TLS, SSL) are not ids (kc-reviewer:post-review's "Linked, not bare");
 #   - use none of a short list of hard words (gated, callers, derive, invariant, predicate, and the
 #     code-flow words rerender, refetch, fallback, mid-edit, early return, short-circuit, bail out): a comment is read by a person, so it says the thing in everyday words;
 #   - when it asks for a test, carry a "ran" that says the test failed with the bug put back: a
@@ -56,7 +56,7 @@
 #   - when it is on a file people see rendered (a component, template or stylesheet; not a test,
 #     spec or story) and is not a question, note, thought or praise, carry "seen": the path of a
 #     screenshot or recording of the running app showing it, taken after the head commit. Reading
-#     the code is not seeing the screen (kc-post-review's "Seen before drafted").
+#     the code is not seeing the screen (kc-reviewer:post-review's "Seen before drafted").
 #
 # Prints one line per problem (`draft <n> (<path>:<line>): <problem>`) and exits 1 when there is
 # any, 0 when every draft passes, 2 on a usage error or unreadable input.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lists every piece of feedback a session received, and checks the look-back's ledger of them, so
-# the look-back (kc-do-a-task step 6) starts from a list
+# the look-back (kc-process:do-a-task step 6) starts from a list
 # instead of from what the agent remembers. A look-back written from memory keeps the corrections
 # that were memorable and drops the rest, the same miss as a review that never lists its units.
 #
@@ -60,7 +60,7 @@
 #                                        carries no code token (backticked words, identifiers, file
 #                                        names, units) of the feedback item or the instance
 #         mechanism:<check|guard|path-rule|skill|always-on>
-#                                        the layer the lesson sits at, as kc-look-back's "Placing
+#                                        the layer the lesson sits at, as kc-process:look-back's "Placing
 #                                        a lesson by layer" ladder names them
 #         why-not-higher:<why no higher layer holds it>
 #                                        required unless the mechanism is check, the top layer
@@ -70,7 +70,7 @@
 #                                        the skill or rule file the lesson goes in
 #         purpose:<words quoted from that skill's description>
 #                                        what the home is for, so a lesson is placed by purpose and
-#                                        not by the nearest box (kc-look-back §LB9). With --repo, home
+#                                        not by the nearest box (kc-process:look-back §LB9). With --repo, home
 #                                        must name plugins/*/skills/<name>/SKILL.md, skills/<name>/SKILL.md
 #                                        or a file in the checkout, and when that file has a
 #                                        description: line, purpose must appear in it (case and

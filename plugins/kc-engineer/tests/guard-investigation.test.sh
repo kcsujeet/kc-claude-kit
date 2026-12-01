@@ -8,7 +8,7 @@ set -u
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$tests_dir")
 hook="$plugin_dir/hooks/guard-investigation.sh"
-skill="$plugin_dir/skills/kc-investigate/SKILL.md"
+skill="$plugin_dir/skills/investigate/SKILL.md"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 

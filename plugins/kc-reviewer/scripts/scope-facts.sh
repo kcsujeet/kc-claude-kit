@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The facts kc-code-review's scope checks (§G1 stacking, §G2 scope, §G3 linked
+# The facts kc-reviewer:code-review's scope checks (§G1 stacking, §G2 scope, §G3 linked
 # issues) need, gathered in one run. It makes no judgment: the orchestrator
 # decides whether a PR is stacked or out of scope.
 #

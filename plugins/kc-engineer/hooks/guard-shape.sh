@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse guard (kc-shape-the-change): denies a write to a non-test source file on a branch whose
+# PreToolUse guard (kc-engineer:shape-the-change): denies a write to a non-test source file on a branch whose
 # shape file ($(git rev-parse --git-path kc-shape)/<branch>.md) is missing or fails check-shape.sh.
 # Reads the Edit, Write and MultiEdit tools, and best effort the text of a Bash command or REPL
 # script (redirects, tee, sed -i, cp, mv, install, rsync, write( and edit( calls), never what a
@@ -8,7 +8,7 @@
 set -u
 
 hook_dir=$(cd "$(dirname "$0")" && pwd)
-checker="$hook_dir/../skills/kc-shape-the-change/scripts/check-shape.sh"
+checker="$hook_dir/../skills/shape-the-change/scripts/check-shape.sh"
 
 readonly SOURCE_EXTENSIONS='(ts|tsx|js|jsx|mjs|cjs|rb|py|swift|go|java|kt|php|cs|rs)'
 readonly TEST_PATH_PATTERN='(^|/)(tests?|specs?|__tests__|__mocks__|e2e|fixtures|testdata)/|\.(test|spec)\.[a-z]+$|_(test|spec)\.[a-z]+$|(^|/)test_[^/]*\.py$|(Test|Tests|Spec)\.(java|kt|swift|cs)$'
@@ -166,7 +166,7 @@ handle_shape_hook() {
     escaped_path=$(escape_json "$path")
     escaped_shape_file=$(escape_json "$shape_file")
     escaped_problems=$(escape_json "$problems")
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-engineer plugin: this writes source code (%s) on a branch whose shape is not written down. Write the shape file (%s) with kc-engineer:kc-shape-the-change: where each fact lives, two shapes compared, rollout, failure modes and the persons approval words; or, for a change with no new storage, no new unit and no behaviour move, make its first line one that starts with trivial: and says so. Test files are never blocked. Problems:\\n%s"}}\n' \
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-engineer plugin: this writes source code (%s) on a branch whose shape is not written down. Write the shape file (%s) with kc-engineer:shape-the-change: where each fact lives, two shapes compared, rollout, failure modes and the persons approval words; or, for a change with no new storage, no new unit and no behaviour move, make its first line one that starts with trivial: and says so. Test files are never blocked. Problems:\\n%s"}}\n' \
       "$escaped_path" "$escaped_shape_file" "$escaped_problems"
     exit 0
   done <<< "$targets"

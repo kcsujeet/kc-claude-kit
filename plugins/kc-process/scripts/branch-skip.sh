@@ -9,13 +9,13 @@
 #   <dir>  any directory of the repository the branch is in (default: the current one); a skip is
 #          kept per repository and branch, so another repository's branch of the same name is not
 #          skipped, and every worktree of one repository shares it.
-# One file per repository and branch under ${KC_READY_DIR:-$HOME/.claude/kc-ready-for-human-review},
+# One file per repository and branch under ${KC_READY_DIR:-$HOME/.claude/ready-for-human-review},
 # named skip-branch-<hash>. Exits 0 on a recorded skip (check) or a recorded one (record), 1 when
 # check finds none, 2 on a usage error or a directory that is not in a git repository.
 set -euo pipefail
 
 script_name=$(basename "$0")
-receipts_dir=${KC_READY_DIR:-$HOME/.claude/kc-ready-for-human-review}
+receipts_dir=${KC_READY_DIR:-$HOME/.claude/ready-for-human-review}
 
 usage() {
   echo "usage: $script_name record|check <branch> [<dir>]" >&2

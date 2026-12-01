@@ -2,7 +2,7 @@
 # Stop hook: notes a reply that stated something nothing in its turn checked, for the next turn's
 # reminder (remind-reply-rules.sh) to name. It never blocks: by the time a Stop hook runs, the
 # person has already seen the reply, so a block only shows them a second copy of it. It is the
-# trigger for kc-engineer:kc-check-claims, for the two kinds of
+# trigger for kc-engineer:check-claims, for the two kinds of
 # claim a script can tell from the turn's own tool calls:
 #
 #   - What instructions say (the kit, a working agreement, a checklist, CLAUDE.md, a rule or
@@ -15,7 +15,7 @@
 # A reply that lists look-back lessons when the session never ran `feedback-ledger.sh list` is
 # noted: a look-back written from memory keeps the feedback that stood out and drops the rest.
 #
-# A cause proposed with no reproduction is kc-assess's required `Reproduced:` box, not this hook's.
+# A cause proposed with no reproduction is kc-engineer:assess's required `Reproduced:` box, not this hook's.
 #
 # A turn whose latest message was only a question (is_only_question) and that made Edit or Write
 # calls is noted too: a question is not a change request.
@@ -25,7 +25,7 @@
 # API, command, plugin, library, service and the like) is noted unless its turn looked it up: a web
 # or docs lookup (WebFetch, WebSearch, a docs or search MCP tool), or a call other than an edit whose
 # command or path (not the tool's name) names a word of that sentence, on word boundaries (`shopctl export --help` for "shopctl can't export").
-# A capability claim from memory is out of date or wrong as often as not (kc-check-claims).
+# A capability claim from memory is out of date or wrong as often as not (kc-engineer:check-claims).
 #
 # And two things a reply must open with or check first:
 #
@@ -136,7 +136,7 @@ if [ -n "$capability_sentences" ]; then
     done
   fi
   if [ "$looked_up" = false ]; then
-    misses+=("It said a tool, CLI or API can't do something with no lookup that turn. That is a claim too: check the version that will run it, in its own docs, its --help or by trying it, then say what you found (kc-engineer:kc-check-claims).")
+    misses+=("It said a tool, CLI or API can't do something with no lookup that turn. That is a claim too: check the version that will run it, in its own docs, its --help or by trying it, then say what you found (kc-engineer:check-claims).")
   fi
 fi
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tests (§P19) skills/kc-simplicity/scripts/no-precedent.sh with --base: tokens are counted in the
+# Tests (§P19) skills/simplicity/scripts/no-precedent.sh with --base: tokens are counted in the
 # tree at that ref, so what the base already used is not flagged and what it never used is, even
 # when the checkout is already at the head.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
-sweep="$(dirname "$tests_dir")/skills/kc-simplicity/scripts/no-precedent.sh"
+sweep="$(dirname "$tests_dir")/skills/simplicity/scripts/no-precedent.sh"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 repo="$work_dir/repo"

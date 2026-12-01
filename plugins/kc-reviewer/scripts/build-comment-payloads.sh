@@ -23,7 +23,7 @@
 #   - a range has start_line before line (the REST docs do not say a range must
 #     stay inside one hunk, so that is not checked);
 #   - `body` is not empty.
-#   - the body passes kc-post-review's format rules (scripts/check-draft-format.sh), including
+#   - the body passes kc-reviewer:post-review's format rules (scripts/check-draft-format.sh), including
 #     a reproduced "ran" on an issue, a "walked" (the states the asked-for change reaches, or
 #     n/a with a reason) beside "ran" on an issue or suggestion, and a "seen" capture on a file
 #     people see rendered;
@@ -203,7 +203,7 @@ problems=$(jq -r --arg coverage "$coverage" '
     end
 ' "$drafts_file")
 
-# The draft checks: kc-post-review's format rules (label, length, a run behind each claim, a capture
+# The draft checks: kc-reviewer:post-review's format rules (label, length, a run behind each claim, a capture
 # of any screen); a suggested name one letter from one in the repo; code shown that appears nowhere in
 # the repo. The last two read the repo, so they check nothing when run elsewhere.
 for draft_check in check-draft-format check-draft-names check-draft-code; do

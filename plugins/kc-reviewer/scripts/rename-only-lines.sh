@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lists the lines of a diff whose only change is a rename, so a re-review keeps the verdict the
 # earlier round gave them instead of judging old code again because a rename put it back in the
-# delta (kc-code-review's re-review rules, verification §V9).
+# delta (kc-reviewer:code-review's re-review rules, verification §V9).
 #
 # Usage: rename-only-lines.sh <diff-file>     (`-` reads the diff from stdin)
 #

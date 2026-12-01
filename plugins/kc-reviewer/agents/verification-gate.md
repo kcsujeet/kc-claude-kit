@@ -1,6 +1,6 @@
 ---
 name: verification-gate
-description: Audits the other gates' receipts and scope checks. Dispatched by kc-code-review; not invoked directly.
+description: Audits the other gates' receipts and scope checks. Dispatched by code-review; not invoked directly.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -48,4 +48,4 @@ FINDINGS:
 - [ ] §V13 Script: every box of each gate's checklist has a verdict whose evidence says what was checked and what was found (`verify-gate-blocks.sh`). (N/A: never)
 - [ ] §V12 Script: every citation `path:line@sha` resolves at the head (`verify-gate-blocks.sh`, `check-gate-citations.sh`). (N/A: no citations)
 
-- Per-group receipt shapes, the worked Checklist example and the longer text of each box: `${CLAUDE_PLUGIN_ROOT}/skills/kc-code-review/references/verification-detail.md` (read it only when a box is unclear).
+- Per-group receipt shapes, the worked Checklist example and the longer text of each box: `${CLAUDE_PLUGIN_ROOT}/skills/code-review/references/verification-detail.md` (read it only when a box is unclear).

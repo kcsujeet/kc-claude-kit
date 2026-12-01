@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A Rails shop repo whose feature branch adds a payment confirmation action with three security
-# violations a review should flag (kc-security §SEC2 ids that must belong together, §SEC3 a write a
+# violations a review should flag (kc-handbook:security §SEC2 ids that must belong together, §SEC3 a write a
 # repeated request triggers again, §SEC5 a value the server owns taken from the request), and a
 # receipt action scoped to the signed-in shopper that returns named fields, with its request spec,
 # which it should not flag.

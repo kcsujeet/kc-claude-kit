@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 1 of kc-code-review: saves the diff under review, its changed-file list and
+# Step 1 of kc-reviewer:code-review: saves the diff under review, its changed-file list and
 # its metadata to one directory, so every gate reads the same files.
 #
 # Usage: gather-review.sh (<pr-number> [--since <sha> | --whole] | --branch [<base>] | --worktree [<base>] [--since-tree <tree>]) [--out-dir <dir>]

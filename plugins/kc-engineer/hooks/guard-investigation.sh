@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse guard for sharing an investigation's findings (kc-investigate). When the checkout's
+# PreToolUse guard for sharing an investigation's findings (kc-engineer:investigate). When the checkout's
 # current branch has an investigation write-up at `$(git rev-parse --git-path kc-investigation)/<branch>.md`,
 # a command that opens a pull request or writes a comment or review from that checkout
 # (`gh pr create`, `gh pr comment`, `gh pr review`, `gh issue comment`, a `gh api` call to a
@@ -14,7 +14,7 @@
 set -u
 
 hook_dir=$(cd "$(dirname "$0")" && pwd)
-checker="$hook_dir/../skills/kc-investigate/scripts/check-investigation.sh"
+checker="$hook_dir/../skills/investigate/scripts/check-investigation.sh"
 
 # Prints the value of a payload field, read with jq.
 get_field() {
@@ -70,7 +70,7 @@ handle_investigation_hook() {
   write_up=$(cd "$dir" && git rev-parse --path-format=absolute --git-path "kc-investigation/$branch.md" 2>/dev/null) || exit 0
   [ -f "$write_up" ] || exit 0
   problems=$(bash "$checker" "$write_up" 2>&1) && exit 0
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-engineer plugin: the investigation write-up for this branch (%s) does not pass check-investigation.sh, so its findings are not ready to share. Fill each box with evidence from the records that already exist (kc-engineer:kc-investigate), then try again. Problems:\\n%s"}}\n' \
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-engineer plugin: the investigation write-up for this branch (%s) does not pass check-investigation.sh, so its findings are not ready to share. Fill each box with evidence from the records that already exist (kc-engineer:investigate), then try again. Problems:\\n%s"}}\n' \
     "$(escape_json "$write_up")" "$(escape_json "$problems")"
   exit 0
 }

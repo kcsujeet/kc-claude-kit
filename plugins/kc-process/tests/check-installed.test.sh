@@ -48,8 +48,8 @@ expect_output() {
 }
 payload_for() { printf '{"session_id":"%s","cwd":"%s","prompt":"hello"}' "$1" "$2"; }
 
-not_installed="The portable coding conventions are not installed in this project. Run /kc-process:kc-init to copy them into .claude/rules/, or say so if this project should not have them."
-project_stale="The portable coding conventions in .claude/rules are from kc-process plugin 1.0.2, but 9.8.7 is installed: the older rules may lack steps the newer plugins rely on. Run /kc-process:kc-init to refresh them."
+not_installed="The portable coding conventions are not installed in this project. Run /kc-process:init to copy them into .claude/rules/, or say so if this project should not have them."
+project_stale="The portable coding conventions in .claude/rules are from kc-process plugin 1.0.2, but 9.8.7 is installed: the older rules may lack steps the newer plugins rely on. Run /kc-process:init to refresh them."
 home_stale="The portable coding conventions in $work_dir/home/.claude/rules are from kc-process plugin 1.0.2, but 9.8.7 is installed: the older rules may lack steps the newer plugins rely on. Refresh them with: bash \"$work_dir/plugin/scripts/install-rules.sh\" --dest \"$work_dir/home/.claude/rules\""
 
 # Run by hand in the project, no payload.
@@ -58,7 +58,7 @@ expect_output "missing: no rules installed" "$not_installed" "$(run_hook_from "$
 mkdir -p "$work_dir/project/.claude/rules"
 touch "$work_dir/project/.claude/rules/kc-always.md"
 expect_output "stale: rules without a version stamp" \
-  "The portable coding conventions in .claude/rules carry no version stamp, so they may predate kc-process plugin 9.8.7. Run /kc-process:kc-init to refresh them." \
+  "The portable coding conventions in .claude/rules carry no version stamp, so they may predate kc-process plugin 9.8.7. Run /kc-process:init to refresh them." \
   "$(run_hook_from "$work_dir/project" "")"
 
 echo "1.0.2" > "$work_dir/project/.claude/rules/.kc-process-version"
@@ -155,12 +155,12 @@ expect_output "no project, nothing installed: quiet" \
 git init -q "$work_dir/repo"
 mkdir -p "$work_dir/repo/src/pages"
 expect_output "subfolder of a project, nothing installed: told, naming the folder to install from" \
-  "The portable coding conventions are not installed in this project. Run /kc-process:kc-init from $work_dir/repo to copy them into .claude/rules/, or say so if this project should not have them." "$(run_hook_from "$work_dir/spare" "$(payload_for s11 "$work_dir/repo/src/pages")")"
+  "The portable coding conventions are not installed in this project. Run /kc-process:init from $work_dir/repo to copy them into .claude/rules/, or say so if this project should not have them." "$(run_hook_from "$work_dir/spare" "$(payload_for s11 "$work_dir/repo/src/pages")")"
 mkdir -p "$work_dir/repo/.claude/rules"
 touch "$work_dir/repo/.claude/rules/kc-always.md"
 echo "1.0.2" > "$work_dir/repo/.claude/rules/.kc-process-version"
 expect_output "subfolder of a project: the copy at the project's root is checked and named" \
-  "The portable coding conventions in $work_dir/repo/.claude/rules are from kc-process plugin 1.0.2, but 9.8.7 is installed: the older rules may lack steps the newer plugins rely on. Run /kc-process:kc-init from $work_dir/repo to refresh them." "$(run_hook_from "$work_dir/spare" "$(payload_for s12 "$work_dir/repo/src/pages")")"
+  "The portable coding conventions in $work_dir/repo/.claude/rules are from kc-process plugin 1.0.2, but 9.8.7 is installed: the older rules may lack steps the newer plugins rely on. Run /kc-process:init from $work_dir/repo to refresh them." "$(run_hook_from "$work_dir/spare" "$(payload_for s12 "$work_dir/repo/src/pages")")"
 mkdir -p "$work_dir/repo/src/.claude/rules"
 touch "$work_dir/repo/src/.claude/rules/kc-always.md"
 echo "9.8.7" > "$work_dir/repo/src/.claude/rules/.kc-process-version"

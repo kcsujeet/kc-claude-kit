@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse guard for Bash: blocks publishing a branch, or handing a PR to
-# review, until the head commit has a kc-ready-for-human-review receipt (which in turn needs a
-# kc-self-correct record for the same content, its git tree).
+# review, until the head commit has a kc-process:ready-for-human-review receipt (which in turn needs a
+# kc-process:self-correct record for the same content, its git tree).
 #
 # Blocked until the commit has a receipt:
 #   - the first push of a branch: a `git push` whose target branch is not on
@@ -186,14 +186,14 @@ print_deny_reason() {
 }
 
 # What to run next, by what is missing for the content of commit $1 (read in directory $2): the
-# kc-self-correct record keyed on its tree, or only the receipt.
+# kc-process:self-correct record keyed on its tree, or only the receipt.
 describe_next_step() {
   local tree=""
   if [ -n "${1:-}" ]; then tree=$(git -C "${2:-.}" rev-parse -q --verify "$1^{tree}" 2>/dev/null) || tree=""; fi
   if [ -n "$tree" ] && ! bash "$scripts_dir/self-correct-record.sh" check "$tree" > /dev/null 2>&1; then
-    printf 'Its content (tree %s) has no kc-self-correct record: run /kc-process:kc-self-correct on it (on what changed, when it changed since a record), then /kc-process:kc-ready-for-human-review, which writes a receipt for the content the PR will show.' "$tree"
+    printf 'Its content (tree %s) has no kc-process:self-correct record: run /kc-process:self-correct on it (on what changed, when it changed since a record), then /kc-process:ready-for-human-review, which writes a receipt for the content the PR will show.' "$tree"
   else
-    printf 'Run /kc-process:kc-ready-for-human-review: it confirms the self-correct record matches this content and ends in a receipt for the commit the PR will show.'
+    printf 'Run /kc-process:ready-for-human-review: it confirms the self-correct record matches this content and ends in a receipt for the commit the PR will show.'
   fi
 }
 
@@ -329,7 +329,7 @@ check_push() {
     bash "$scripts_dir/branch-skip.sh" check "$dst" "$dir" 2>/dev/null && continue
     change_class=$(read_change_class "$dir" --head "$sha")
     if ! is_small_class "$change_class" && ! (cd "$dir" 2>/dev/null && bash "$scripts_dir/ready-receipt.sh" check "$sha" --pass) >/dev/null 2>&1; then
-      print_deny_reason "this is the first push of branch '$dst', and its commit $sha has no kc-ready-for-human-review receipt. $(describe_next_step "$sha" "$dir")"
+      print_deny_reason "this is the first push of branch '$dst', and its commit $sha has no kc-process:ready-for-human-review receipt. $(describe_next_step "$sha" "$dir")"
       return 1
     fi
     check_checklist "$sha" "$dir" || return 1
@@ -397,7 +397,7 @@ main() {
     fi
     change_class=$(read_change_class "$dir" --head "$head")
     if ! is_small_class "$change_class" && ! (cd "$dir" 2>/dev/null && bash "$scripts_dir/ready-receipt.sh" check "$head" --pass) >/dev/null 2>&1; then
-      print_deny "this command opens or hands over a PR, and its head commit $head has no kc-ready-for-human-review receipt." "$head" "$dir"
+      print_deny "this command opens or hands over a PR, and its head commit $head has no kc-process:ready-for-human-review receipt." "$head" "$dir"
       exit 0
     fi
     check_checklist "$head" "$dir" || exit 0

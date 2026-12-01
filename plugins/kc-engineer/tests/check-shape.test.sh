@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests skills/kc-shape-the-change/scripts/check-shape.sh (§SH1 to §SH8): the template in the skill
+# Tests skills/shape-the-change/scripts/check-shape.sh (§SH1 to §SH8): the template in the skill
 # passes; each box removed, unticked or left short fails; fewer than two shapes, a pick that names
 # no shape or gives no reason, a flag line missing a field, a decided-by naming the agent, a yes
 # flag justified by a data or deploy gap only, a failure line with no signal and an approval with
@@ -9,8 +9,8 @@ set -u
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$tests_dir")
-checker="$plugin_dir/skills/kc-shape-the-change/scripts/check-shape.sh"
-skill="$plugin_dir/skills/kc-shape-the-change/SKILL.md"
+checker="$plugin_dir/skills/shape-the-change/scripts/check-shape.sh"
+skill="$plugin_dir/skills/shape-the-change/SKILL.md"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 

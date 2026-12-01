@@ -54,7 +54,7 @@ expect_hook remind "gh pr comment with a body file" "gh pr comment 12 --body-fil
 expect_hook remind "a reply after another command" "cd /tmp && gh api repos/shop/web/pulls/12/comments/345/replies -f body=Done"
 expect_hook remind "a reply in a loop of several" "gh api repos/shop/web/pulls/12/comments/1/replies -f body=a; gh api repos/shop/web/pulls/12/comments/2/replies -f body=b"
 expect_contains "the reminder lists CI, the reviewer, the ticket and the look-back" \
-  "wait for CI on the pull request head to pass; re-request the reviewer (\`gh pr edit <n> --add-reviewer <login>\`); move the tracker ticket back to the review status, assigned to that reviewer; then, once the round is handed off, the look-back (\`kc-process:kc-look-back\`). Put them on the task list." \
+  "wait for CI on the pull request head to pass; re-request the reviewer (\`gh pr edit <n> --add-reviewer <login>\`); move the tracker ticket back to the review status, assigned to that reviewer; then, once the round is handed off, the look-back (\`kc-process:look-back\`). Put them on the task list." \
   "$(build_payload "gh pr comment 12 --body hi" | bash "$hook")"
 
 # --- not replies ---------------------------------------------------------------------------------

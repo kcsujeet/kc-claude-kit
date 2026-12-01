@@ -11,8 +11,8 @@
 # misses it, and "answer first" alone did not stop that.
 #
 # When the prompt asks to fix or address something reported (asks_fix), it adds the trigger for
-# kc-assess step 3: reproduce each problem before proposing a cause, and name the evidence on a
-# `Reproduced:` line. The person approves the proposal before any build (kc-assess).
+# kc-engineer:assess step 3: reproduce each problem before proposing a cause, and name the evidence on a
+# `Reproduced:` line. The person approves the proposal before any build (kc-engineer:assess).
 #
 # When the prompt asks where work stands or what is left (asks_status), it adds one line: read the
 # ticket's and pull request's state with a tool before stating it. No line otherwise, so the
@@ -40,7 +40,7 @@ if is_question "$(extract_field "$input" prompt)"; then
 fi
 
 if asks_fix "$(extract_field "$input" prompt)"; then
-  echo "This prompt asks to fix reported problems: reproduce each one the way the reporter met it (their entry point, runtime and version, environment, real-shaped data) before proposing a cause, and name the evidence on a Reproduced: line per item, or say Not reproduced: <why> (kc-engineer:kc-assess step 3)."
+  echo "This prompt asks to fix reported problems: reproduce each one the way the reporter met it (their entry point, runtime and version, environment, real-shaped data) before proposing a cause, and name the evidence on a Reproduced: line per item, or say Not reproduced: <why> (kc-engineer:assess step 3)."
 fi
 
 if asks_status "$(extract_field "$input" prompt)"; then

@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 # Checks that skills compose the way roles do in real life, with references pointing one way only.
-#   - A role skill (kc-staff-<role>) is built from topic skills and loads them; a topic skill stands
-#     alone and never points up to a role. A frontend engineer uses the React skill; the React skill
-#     never uses the engineer.
 #   - No cycle: when skill A names skill B, B never names A, directly or through others. A step
 #     skill does not name the workflow that runs it, and siblings do not name each other: their
 #     shared parent says which one runs when.
 #
 # Usage: check-skill-composition.sh [<repo root>]
 #   Skills are the plugins/*/skills/<name> folders. Skill A names skill B when a Markdown file in
-#   A's folder holds B's folder name as a word. Topic skills are the ones a review gate grades: each
-#   kc-handbook:kc-<topic> that a plugins/kc-reviewer/agents/*-gate.md names. Prints one line per
-#   problem (a topic naming a role, or a cycle with the file and line of each link) and exits 1 when
-#   there is any, 0 when none, 2 on a usage error.
+#   A's folder holds B written as <plugin>:<skill>. Prints one line per problem (a cycle with the
+#   file and line of each link) and exits 1 when there is any, 0 when none, 2 on a usage error.
 set -euo pipefail
 
 script_name=$(basename "$0")
@@ -21,16 +16,6 @@ repo_root=${1:-.}
 [ -d "$repo_root/plugins" ] || { echo "$script_name: $repo_root has no plugins folder" >&2; exit 2; }
 
 problems=0
-topics=$(grep -ho 'kc-handbook:kc-[a-z0-9-]*' "$repo_root"/plugins/kc-reviewer/agents/*-gate.md 2>/dev/null | sed 's/^kc-handbook://' | sort -u || true)
-for topic in $topics; do
-  topic_dir="$repo_root/plugins/kc-handbook/skills/$topic"
-  while IFS=: read -r file line text; do
-    role=$(printf '%s' "$text" | grep -o 'kc-staff-[a-z0-9-]*' | head -n 1)
-    echo "${file#"$repo_root"/}:$line: topic skill $topic names role skill $role; a topic stands alone, so the role loads the topic, never the other way"
-    problems=$((problems + 1))
-  done < <(grep -rn 'kc-staff-[a-z0-9-]*' "$topic_dir" 2>/dev/null || true)
-done
-
 # Every link "<from> <to> <file>:<line>" between two skill folders, one per pair (its first place).
 names_file=$(mktemp)
 trap 'rm -f "$names_file"' EXIT
@@ -41,10 +26,8 @@ links=$(
     [ -f "$skill_dir/SKILL.md" ] || continue
     from_plugin=$(basename "$(dirname "$(dirname "$skill_dir")")")
     from="$from_plugin/$(basename "$skill_dir")"
-    # A name written as <plugin>:<skill> is that plugin's; a bare name is the same plugin's when it
-    # has one, else the first plugin's that does.
-    grep -rnoE '(^|[^a-z0-9-])([a-z0-9-]+:)?kc-[a-z0-9-]+' --include='*.md' "$skill_dir" 2>/dev/null \
-      | sed -E 's/^([^:]+):([0-9]+):[^a-z0-9-]*(([a-z0-9-]+:)?kc-[a-z0-9-]+)$/\1:\2 \3/' \
+    grep -rnoE '(^|[^a-z0-9:-])[a-z0-9-]+:[a-z0-9-]+' --include='*.md' "$skill_dir" 2>/dev/null \
+      | sed -E 's/^([^:]+):([0-9]+):[^a-z0-9-]*([a-z0-9-]+:[a-z0-9-]+)$/\1:\2 \3/' \
       | awk -v from="$from" -v from_plugin="$from_plugin" -v root="$repo_root/" -v names_file="$names_file" '
           BEGIN {
             while ((getline name < names_file) > 0) {

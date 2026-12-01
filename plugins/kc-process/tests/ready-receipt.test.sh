@@ -121,7 +121,7 @@ edit_scope() {
 
 # Runs a write for <sha> and checks the verdict; the output stays in $last_output.
 last_output=""
-# Leaves a clean kc-self-correct record for <sha>'s content, as the pass before the receipt does.
+# Leaves a clean kc-process:self-correct record for <sha>'s content, as the pass before the receipt does.
 seed_record() {
   local tree
   tree=$(git -C "$repo" rev-parse -q --verify "$1^{tree}" 2>/dev/null) || return 0
@@ -914,15 +914,15 @@ else
   record "9,000 uses checked in ${timing_seconds}s (limit 30s)" fail "the uses check is not linear"
 fi
 
-# kc-self-correct's record: a pass receipt needs a record for the commit's content (its tree), and the
+# kc-process:self-correct's record: a pass receipt needs a record for the commit's content (its tree), and the
 # receipt then answers for the content, whichever commit holds it.
 build_repo
 build_pass
 rm -rf "$KC_SELF_CORRECT_DIR"
 rm -f "$KC_READY_DIR"/*
 last_output=$(cd "$repo" && bash "$scripts/ready-receipt.sh" write "$fixed_head" --rounds 1 --open 0 --size full --pass "$pass_dir" 2>&1) && actual=written || actual=refused
-expect_eq "a pass with no kc-self-correct record for its content is refused" refused "$actual"
-expect_said "it names the missing record and the skill" "no kc-self-correct record for this content"
+expect_eq "a pass with no kc-process:self-correct record for its content is refused" refused "$actual"
+expect_said "it names the missing record and the skill" "no kc-process:self-correct record for this content"
 expect_said "it names the tree" "$(git -C "$repo" rev-parse "$fixed_head^{tree}")"
 expect_write written "with the record the same pass is written" "$fixed_head" --rounds 1 --open 0 --size full --pass "$pass_dir"
 expect_contains "the receipt names the tree it covers" "tree=$(git -C "$repo" rev-parse "$fixed_head^{tree}")" "$(cat "$KC_READY_DIR/$fixed_head")"
@@ -964,6 +964,6 @@ printf 'echo after\n' >> "$repo/shop/new.sh"
 later_head=$(commit_all "an edit after the review")
 last_output=$(cd "$repo" && bash "$scripts/ready-receipt.sh" write "$later_head" --rounds 1 --open 0 --size full --pass "$pass_dir" 2>&1) && actual=written || actual=refused
 expect_eq "content edited after the review has no record: refused" refused "$actual"
-expect_said "it says to review the delta" "kc-self-correct"
+expect_said "it says to review the delta" "kc-process:self-correct"
 
 finish

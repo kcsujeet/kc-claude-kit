@@ -237,7 +237,7 @@ old_install="$work_dir/old-install"
 mkdir -p "$old_install"
 cp -R "$(dirname "$scripts")" "$old_install/kc-reviewer"
 cp -R "$(dirname "$scripts")/../kc-handbook" "$old_install/kc-handbook"
-rm "$old_install/kc-handbook/skills/kc-clarity/scripts/dense-expressions.sh"
+rm "$old_install/kc-handbook/skills/clarity/scripts/dense-expressions.sh"
 build_dense_round
 set_gate clarity "GATE: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C13: no dense expression\nFINDINGS:\n- none\n"
 last_status=0
@@ -298,8 +298,8 @@ expect_eq "usage: a missing round folder exits 2" 2 "$last_status"
 
 # --- every box of a gate's checklist (§V13) ---------------------------------------
 checklists="$work_dir/checklists"
-mkdir -p "$checklists/kc-naming"
-printf '## Review checklist\n\n- [ ] §N1 Names state the role.\n- [ ] §N2 Booleans are named.\n' > "$checklists/kc-naming/SKILL.md"
+mkdir -p "$checklists/naming"
+printf '## Review checklist\n\n- [ ] §N1 Names state the role.\n- [ ] §N2 Booleans are named.\n' > "$checklists/naming/SKILL.md"
 build_round
 set_gate naming "GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read every added name, each states its role\nFINDINGS:\n- none\n"
 KC_GATE_CHECKLIST_ROOT=$checklists expect_problem "a gate that skips a box of its checklist" "GATE: naming has no verdict for N2: grade every box of its checklist"

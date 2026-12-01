@@ -5,7 +5,7 @@
 #
 # Usage: check-walk-receipt.sh <select-gates-output> <walk-receipt.tsv> [<uses.txt>]
 #
-#   <uses.txt>             trace-uses.sh's output for the same diff (kc-code-review saves it beside
+#   <uses.txt>             trace-uses.sh's output for the same diff (kc-reviewer:code-review saves it beside
 #                          review.diff). With it, a walk-item whose changed names have uses in other
 #                          non-test files also needs a fifth field naming each of those consumers
 #                          (see "Consumers" below). Without it that check is skipped.
@@ -13,7 +13,7 @@
 #   <select-gates-output>  select-gates.sh's output saved to a file; only its `walk-item: <path>`
 #                          lines are read. None means nothing to walk: the check passes.
 #   <walk-receipt.tsv>     one line per item, tab-separated: <path> <what was seen> <evidence>
-#                          (kc-code-review saves it as walk-receipt.tsv beside review.diff).
+#                          (kc-reviewer:code-review saves it as walk-receipt.tsv beside review.diff).
 #                          select-gates.sh names each item's QA surface: `walk-item: <path> surface:
 #                          browser|api|terminal|unit`, and only that surface's evidence is accepted
 #                          (a line with no surface, from an older select-gates.sh, takes any kind):

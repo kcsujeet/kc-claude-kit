@@ -10,7 +10,7 @@ set -u
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$tests_dir")
 hook="$plugin_dir/hooks/guard-shape.sh"
-skill="$plugin_dir/skills/kc-shape-the-change/SKILL.md"
+skill="$plugin_dir/skills/shape-the-change/SKILL.md"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 # The hook falls back to its own cwd when a path has no existing folder: keep that outside any checkout.

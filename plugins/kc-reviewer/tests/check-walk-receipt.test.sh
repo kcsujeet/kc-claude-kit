@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests scripts/check-walk-receipt.sh: every walk-item needs a receipt line with something seen,
 # evidence that is an existing capture or a request with its status, and the states walked (at
-# least two, or "only state:" with a reason): kc-code-review §G8.
+# least two, or "only state:" with a reason): kc-reviewer:code-review §G8.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -278,7 +278,7 @@ expect_contains "exits: a width is not a failed save" "a failed save" "$(run_wal
 write_dimension_states 'states: save; cancel; answered 422'
 expect_eq "exits: a 4xx status on its own is a failed save" clean "$(run_walk_receipt_check)"
 
-# Entry, in flight and first use (§G8, kc-ux §UX1): a screen that reads a selection or route is walked from
+# Entry, in flight and first use (§G8, kc-qa:ux §UX1): a screen that reads a selection or route is walked from
 # each context it opens from, a write with the view closing or a second click, a first read with no history.
 printf 'GATES=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: entry\n' > "$select_output"
 write_dimension_states 'states: empty cart; two items'

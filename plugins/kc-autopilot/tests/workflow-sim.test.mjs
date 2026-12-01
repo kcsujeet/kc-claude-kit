@@ -17,7 +17,7 @@ const deliver = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log
 const unitOf = label => label.split(' ')[0]
 
 const SCOPE_PASS = 'SCOPE:\n- [N/A] §G1: local diff\n- [PASS] §G2: diff matches the unit scope\n- [N/A] §G3: no linked issue\n- [PASS] §G4: diff read whole'
-// A kc-code-review verdict block; boxes and findings are lines without the "- ".
+// A kc-reviewer:code-review verdict block; boxes and findings are lines without the "- ".
 function gateBlock(gate, status, boxes = [`[${status === 'FAIL' ? 'FAIL' : 'PASS'}] §X1: a.ts:3 checked`], findings = []) {
   return [`GATE: ${gate}`, `STATUS: ${status}`, 'BOXES:', ...boxes.map(b => `- ${b}`), 'FINDINGS:', ...findings.map(f => `- ${f}`)].join('\n')
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests feedback-ledger.sh check's placement fields (kc-look-back §LB9, and §LB4 widening a rule only
+# Tests feedback-ledger.sh check's placement fields (kc-process:look-back §LB9, and §LB4 widening a rule only
 # inside its home's purpose): with --repo, a lesson's purpose: must be quoted from its home: skill's
 # description, and a home that names nothing in the checkout fails.
 set -euo pipefail

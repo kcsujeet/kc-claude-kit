@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Tests skills/kc-testing/scripts/surviving-mutants.sh against throwaway git repos: the mutants it
+# Tests skills/testing/scripts/surviving-mutants.sh against throwaway git repos: the mutants it
 # makes for each language, a mutant the tests catch, an unviable one, a timeout, the time budget,
 # a flaky or broken baseline, a diff that isn't HEAD's, the setup command, usage errors, and that
 # the repo's own working tree is never touched, even when the run is killed.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
-script="$(dirname "$tests_dir")/skills/kc-testing/scripts/surviving-mutants.sh"
+script="$(dirname "$tests_dir")/skills/testing/scripts/surviving-mutants.sh"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 

@@ -36,15 +36,15 @@ run_sweep() {
 lacks() { ! grep -q -- "$1" <<< "$2"; }
 box_names_sweep() { grep -E "^- \[ \] $1 .*$2" "$plugin_dir/skills/$3/SKILL.md"; }
 
-check "§KZ6 box names unit surface growth" box_names_sweep '§KZ6' 'unit surface growth' kc-kaizen
-output=$(run_sweep kc-kaizen unit-surface-growth)
+check "§KZ6 box names unit surface growth" box_names_sweep '§KZ6' 'unit surface growth' kaizen
+output=$(run_sweep kaizen unit-surface-growth)
 check "§KZ6 flags a member added to an existing props type" grep -q 'Button.tsx:4: .*tone' <<< "$output"
 check "§KZ6 flags a parameter added to an existing function" grep -q 'orders.rb:2: .*def total(order, currency)' <<< "$output"
 check "§KZ6 passes a member of a type that is not props or options, an object literal after a props type, and a new file" lacks 'width\|size\|CardProps\|title' "$output"
 check "§KZ6 passes a function whose signature changed without a new parameter" lacks 'def tax' "$output"
 
-check "§FE3 box names drilled props" box_names_sweep '§FE3' 'drilled props' kc-staff-frontend-engineer
-output=$(run_sweep kc-staff-frontend-engineer drilled-props)
+check "§FE3 box names drilled props" box_names_sweep '§FE3' 'drilled props' staff-frontend-engineer
+output=$(run_sweep staff-frontend-engineer drilled-props)
 check "§FE3 flags a prop handed on unchanged in two component files" grep -q 'OrderFooter.tsx:21: .*hasUnsavedNotes={hasUnsavedNotes}' <<< "$output"
 check "§FE3 passes a renamed value (even in two files), a name passed in one file only, and tests" lacks 'onClose\|onSave\|currency\|OrderPage.test' "$output"
 

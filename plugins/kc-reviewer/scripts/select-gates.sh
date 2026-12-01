@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 2 of kc-code-review: decides which phase-1 gates a diff needs, from its
+# Step 2 of kc-reviewer:code-review: decides which phase-1 gates a diff needs, from its
 # changed files and added lines, so no gate runs on a diff it has nothing to
 # grade (a React gate on a Ruby-only change) and none is left out by judgment.
 #

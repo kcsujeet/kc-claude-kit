@@ -122,7 +122,7 @@ jobs:
         run: bash scripts/tests/check-skill-composition.test.sh
 
       # The order of work (when review, commit, push and hand-off happen) is stated only in
-      # kc-do-a-task; the old name of kc-ready-for-human-review stays only in the CHANGELOG.
+      # kc-process:do-a-task; the old name of kc-process:ready-for-human-review stays only in the CHANGELOG.
       - name: Order of work is stated once
         run: bash scripts/check-single-order.sh
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests that kc-code-review's sequential wording carries no gate rule: it points at each topic skill
+# Tests that kc-reviewer:code-review's sequential wording carries no gate rule: it points at each topic skill
 # and never copies a checklist box. Reads the sequential step in SKILL.md and the "Review mode" section
 # of references/detail.md, and fails when either holds a box id (§X1) or the first words of any box
 # from a topic skill's checklist, so the topic skill stays the only home of a rule.
@@ -9,8 +9,8 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/harness.sh
 . "$tests_dir/lib/harness.sh"
 plugin_dir=$(dirname "$tests_dir")
-skill=$plugin_dir/skills/kc-code-review/SKILL.md
-detail=$plugin_dir/skills/kc-code-review/references/detail.md
+skill=$plugin_dir/skills/code-review/SKILL.md
+detail=$plugin_dir/skills/code-review/references/detail.md
 topics_dir=$plugin_dir/../kc-handbook/skills
 
 sequential_text=$(
@@ -32,7 +32,7 @@ while IFS= read -r box_line; do
     copied=$((copied + 1))
     echo "copied box text: $box_text"
   fi
-done < <(grep -hE '^- \[ \] §[A-Z]+[0-9]+ ' "$topics_dir"/kc-*/SKILL.md)
+done < <(grep -hE '^- \[ \] §[A-Z]+[0-9]+ ' "$topics_dir"/*/SKILL.md)
 expect_eq "box texts were compared (the topic skills' checklists were read)" yes "$([ "$checked" -ge 100 ] && echo yes || echo no)"
 expect_eq "none of them is copied into the sequential wording" 0 "$copied"
 

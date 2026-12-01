@@ -56,7 +56,7 @@ expect_eq "a claim about the kit after reading a rule file goes out" out "$(run_
 { write_typed_message "will these hold?"; write_tool_call Bash command "git grep -n lesson origin/main -- CLAUDE.md"; write_tool_result; } > "$transcript"
 expect_eq "a claim after a shell read of CLAUDE.md goes out" out "$(run_hook "$kit_claim")"
 
-{ write_typed_message "earlier question"; write_tool_call Read file_path "/home/me/kit/plugins/kc-process/skills/kc-code-review/SKILL.md"; write_tool_result; write_typed_message "will these hold?"; } > "$transcript"
+{ write_typed_message "earlier question"; write_tool_call Read file_path "/home/me/kit/plugins/kc-process/skills/code-review/SKILL.md"; write_tool_result; write_typed_message "will these hold?"; } > "$transcript"
 expect_eq "a read in an earlier turn doesn't count" noted "$(run_hook "$kit_claim")"
 
 { write_typed_message "will these hold?"; write_reminder; write_tool_call Grep path "/home/me/repo/.claude/review-conventions.md"; write_tool_result; } > "$transcript"

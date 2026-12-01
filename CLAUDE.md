@@ -24,7 +24,7 @@ This repo is public. Anyone can install and read these plugins.
 - A role skill (`kc-staff-<role>`, a staff frontend engineer) is assembled from topic skills (a framework, simple code, naming, looks and usability) and loads them.
 - A topic skill stands alone and never points up to a role: the role uses the framework, never the reverse. `scripts/check-skill-composition.sh` (CI) fails a topic skill that names a role skill.
 - References point one way, with no cycle: a workflow names its steps, a role names its topics, and a step never names the workflow that runs it. Siblings never name each other; their shared parent says which runs when. A cycle is a sign of a bad design. `scripts/check-skill-composition.sh` (CI) fails one and prints each link with its file and line.
-- A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-look-back` §LB9, "Placing a lesson by purpose").
+- A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-process:look-back` §LB9, "Placing a lesson by purpose").
 
 ## Plugins stand alone
 
@@ -38,7 +38,7 @@ This repo is public. Anyone can install and read these plugins.
 
 ## Lessons
 
-- A lesson comes from the maintainer's other work: a correction, a review comment or a QA finding that a habit would have caught, and that passes the bar in `kc-do-a-task` step 6. What this kit's own review pass finds on a kit PR is fixed in that PR or left open, never the reason for the next one. Each lesson is its own PR, written to the two sections above, and merged once its checks pass.
+- A lesson comes from the maintainer's other work: a correction, a review comment or a QA finding that a habit would have caught, and that passes the bar in `kc-process:do-a-task` step 6. What this kit's own review pass finds on a kit PR is fixed in that PR or left open, never the reason for the next one. Each lesson is its own PR, written to the two sections above, and merged once its checks pass.
 
 - Installs update only with auto-update on for this marketplace. Where `DISABLE_AUTOUPDATER=1` is set (desktop app sessions have been seen with it), `FORCE_AUTOUPDATE_PLUGINS=1` in `~/.claude/settings.json` is also needed; the README's "Install" section says how. kc-gates also updates installs during a session, and each plugin tells Claude when the session runs an older version than is installed, so Claude asks for `/reload-plugins`. When a lesson does not show up, check `claude plugin list` before assuming it loaded.
 
@@ -78,7 +78,7 @@ This repo is public. Anyone can install and read these plugins.
 
 ## Before a PR
 
-- [ ] Run `/kc-process:kc-self-correct` on the change, then `/kc-process:kc-ready-for-human-review`. It walks `.claude/hand-off-checklist.md`, which checks the rules above and the version bump.
+- [ ] Run `/kc-process:self-correct` on the change, then `/kc-process:ready-for-human-review`. It walks `.claude/hand-off-checklist.md`, which checks the rules above and the version bump.
 
 ## Developing
 
