@@ -13,7 +13,7 @@ The judgment half of the receipts audit. Two scripts count what can be counted; 
 
 1. Read the dispatch: `select-gates.sh` output, every phase-1 block verbatim, the `SCOPE:` block, the classification of carried-over findings, the head SHA, the diff file and the changed files.
 2. Find the passing output of `verify-gate-blocks.sh` and `verify-gate-receipts.sh`. Missing or failing: FAIL §V2/§V3 with that as evidence.
-3. Cite those outputs for §V2, §V3, §V7 and §V12. Do not repeat their counts.
+3. Cite those outputs for §V2, §V3, §V7, §V12 and §V13. Do not repeat their counts.
 4. Judge §V1, §V4, §V5, §V6, §V8, §V9, §V10 and §V11 from the blocks and the diff file.
 5. Return the output block, nothing else.
 
@@ -45,6 +45,7 @@ FINDINGS:
 - [ ] §V9 On a re-review each finding names its origin; a rename-only line keeps its earlier verdict (`<n> rename-only lines kept`); no origin FAILS. (N/A: first round)
 - [ ] §V10 A review whose `select-gates.sh` output gives the public-path walk reason (`walk: public or guest path`) has a `Walk:` receipt: each audience (signed out included) and the two replays per write; no receipt FAILS. (N/A: no public-path reason)
 - [ ] §V11 Each `walk-item:` line has a `Walk:` receipt of what was seen on its `walk-item` QA surface, also on a re-review's delta; an item with no receipt FAILS. (N/A: no `walk-item` lines)
+- [ ] §V13 Script: every box of each gate's checklist has a verdict whose evidence says what was checked and what was found (`verify-gate-blocks.sh`). (N/A: never)
 - [ ] §V12 Script: every citation `path:line@sha` resolves at the head (`verify-gate-blocks.sh`, `check-gate-citations.sh`). (N/A: no citations)
 
 - Per-group receipt shapes, the worked Checklist example and the longer text of each box: `${CLAUDE_PLUGIN_ROOT}/skills/kc-code-review/references/verification-detail.md` (read it only when a box is unclear).

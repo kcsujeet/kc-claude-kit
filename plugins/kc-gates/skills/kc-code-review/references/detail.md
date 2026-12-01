@@ -265,7 +265,7 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 
 - The **Gate status table is mandatory and follows the §G6 section**: it is the receipt that every gate was checked by its agent this round. A review without the full table (all gates listed, each with PASS / FAIL / N/A) is incomplete. The top-line **Verdict is FAILED if any gate is FAIL**, full stop; do not report PASSED with a failing gate, and do not omit a gate to make the table look clean.
 
-- **Each gate's verdict reflects every box in its checklist, not just the headline rule.** A gate agent reports `PASS` only after walking every box in its topic's `## Review checklist` and citing evidence for each. A vague "naming looks fine" from an agent is a rejected verdict; send it back for the per-box `BOXES:` breakdown.
+- **Each gate's verdict reflects every box in its checklist, not just the headline rule.** A gate agent reports `PASS` only after walking every box in its topic's `## Review checklist` and citing evidence for each. A vague "naming looks fine" from an agent is a rejected verdict; send it back for the per-box `BOXES:` breakdown. `verify-gate-blocks.sh` holds this (§V13): it lists every box of the gate's checklist (the topic skill's, or the repo's `.claude/review-conventions.md` for project-conventions) that has no verdict, and every box whose evidence is under three words. A sequential review is held the same way.
 
 - **Examples of good vs bad findings:**
 

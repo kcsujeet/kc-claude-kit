@@ -9,6 +9,9 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 . "$tests_dir/lib/harness.sh"
 scripts="$(dirname "$tests_dir")/scripts"
 verify="$scripts/verify-gate-blocks.sh"
+# The checklist cases set their own skills folder; the rest grade against an empty one.
+mkdir -p "$work_dir/no-checklists"
+export KC_GATE_CHECKLIST_ROOT="$work_dir/no-checklists"
 
 repo="$work_dir/repo"
 run_git() { git -C "$repo" -c user.name=t -c user.email=t@example.test "$@"; }
@@ -32,10 +35,10 @@ build_round() {
   printf 'HEAD_SHA=%s\nBASE=%s\n' "$head" "$base" > "$round/meta.env"
   local gate
   for gate in $(bash "$scripts/select-gates.sh" "$round/review.diff" "$round/changed-files.txt" "$repo" | sed -n 's/^GATES=//p' | tr ',' ' '); do
-    printf 'GATE: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s\nFINDINGS:\n- none\n' "$gate" "$short" > "$round/verdicts/$gate.txt"
+    printf 'GATE: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s and found nothing to fix\nFINDINGS:\n- none\n' "$gate" "$short" > "$round/verdicts/$gate.txt"
   done
   # shellcheck disable=SC2016 # the fence is part of a pasted block.
-  printf 'SCOPE:\nBOXES:\n- [N/A] §G1: local diff\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read whole\n- [PASS] §G5: weighed one script\n' > "$round/verdicts/scope.txt"
+  printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n' > "$round/verdicts/scope.txt"
 }
 
 last_output=""
@@ -142,7 +145,7 @@ printf -- '- [PASS] §G2: again\n' >> "$round/verdicts/scope.txt"
 expect_problem "§G2 marked twice" "SCOPE: marks §G2 2 time(s)"
 build_round
 # shellcheck disable=SC2016 # the fence is part of a pasted block.
-printf '```\nGATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: fine\nFINDINGS:\n- none\n```\n' > "$round/verdicts/naming.txt"
+printf '```\nGATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: every name reads as its role\nFINDINGS:\n- none\n```\n' > "$round/verdicts/naming.txt"
 expect_clean "a block pasted inside a code fence is read"
 
 # One run lists every problem, not the first.
@@ -151,7 +154,7 @@ rm "$round/verdicts/testing.txt" "$round/verdicts/scope.txt"
 set_gate naming "GATE: naming\nSTATUS: PASS\nBOXES:\n- [FAIL] §N1: PASS\nFINDINGS:\n- none\n"
 set_gate clarity "GATE: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 4 hits: shop/total.sh:6@abcdef0\nFINDINGS:\n- none\n"
 run_verify "$round" "$repo"
-expect_eq "several problems: one line each" 6 "$(printf '%s\n' "$last_output" | grep -c .)"
+expect_eq "several problems: one line each" 7 "$(printf '%s\n' "$last_output" | grep -c .)"
 expect_contains "several problems: the missing gate" "no GATE: testing block" "$last_output"
 expect_contains "several problems: the missing scope" "no SCOPE: block" "$last_output"
 expect_contains "several problems: the contradiction and the status" "says STATUS: PASS but 1 box(es) are FAIL" "$last_output"
@@ -265,7 +268,7 @@ build_later() {
   printf 'diff --git a/shop/total.sh b/shop/total.sh\n--- a/shop/total.sh\n+++ b/shop/total.sh\n@@ -6,3 +6,3 @@\n f\n g\n-h\n+h2\n' > "$round/review.diff"
   printf 'shop/total.sh\n' > "$round/changed-files.txt"
   printf 'HEAD_SHA=%s\nBASE=%s\n' "$later_head" "$head" > "$round/meta.env"
-  printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:3@%s\nFINDINGS:\n- none\n' "${later_head:0:7}" > "$round/verdicts/naming.txt"
+  printf 'GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:3@%s and every name reads true\nFINDINGS:\n- none\n' "${later_head:0:7}" > "$round/verdicts/naming.txt"
   printf '2 fixes re-checked\n0 rewrites checked\n1 rename-only lines kept\nWalk: shop/total.sh printed the same total\n' > "$round/verdicts/checklist.txt"
 }
 build_later
@@ -292,5 +295,33 @@ run_verify
 expect_eq "usage: no arguments exits 2" 2 "$last_status"
 run_verify "$work_dir/none" "$repo"
 expect_eq "usage: a missing round folder exits 2" 2 "$last_status"
+
+# --- every box of a gate's checklist (§V13) ---------------------------------------
+checklists="$work_dir/checklists"
+mkdir -p "$checklists/kc-naming"
+printf '## Review checklist\n\n- [ ] §N1 Names state the role.\n- [ ] §N2 Booleans are named.\n' > "$checklists/kc-naming/SKILL.md"
+build_round
+set_gate naming "GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read every added name, each states its role\nFINDINGS:\n- none\n"
+KC_GATE_CHECKLIST_ROOT=$checklists expect_problem "a gate that skips a box of its checklist" "GATE: naming has no verdict for N2: grade every box of its checklist"
+set_gate naming "GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read every added name, each states its role\n- [N/A] §N2: no boolean added in the diff\nFINDINGS:\n- none\n"
+KC_GATE_CHECKLIST_ROOT=$checklists run_verify "$round" "$repo"
+expect_eq "every box graded passes" 0 "$last_status"
+expect_contains "it counts the checklist boxes" "§V13: every box of each gate's checklist has a verdict with evidence (2 checklist box(es))" "$last_output"
+set_gate naming "GATE: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: fine\n- [N/A] §N2: no boolean added in the diff\nFINDINGS:\n- none\n"
+KC_GATE_CHECKLIST_ROOT=$checklists expect_problem "a box with no evidence" "naming: §N1 has no evidence: say what was checked and what was found"
+
+# project-conventions grades the repo's own review conventions at the head.
+mkdir -p "$repo/.claude"
+# Earlier cases left shop/total.sh shorter; the round's blocks cite its line 7.
+printf 'a\nb\nc\nd\ne\nf\ng\nh\n' > "$repo/shop/total.sh"
+printf '## Gate checklist\n\n- [ ] R1: settings read from the environment first.\n' > "$repo/.claude/review-conventions.md"
+run_git add -A && run_git commit -q -m conventions
+head=$(run_git rev-parse HEAD)
+short=${head:0:7}
+build_round
+printf 'GATE: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] none: nothing to grade here\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+expect_problem "project-conventions skips a rule of the repo" "GATE: project-conventions has no verdict for R1"
+printf 'GATE: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+expect_clean "project-conventions grading each rule passes"
 
 finish
