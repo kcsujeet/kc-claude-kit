@@ -5,7 +5,7 @@ description: "Before handing over work that works: measure it, find a better way
 
 # Kaizen
 
-Leave each place better than you found it. Working is the floor, not the finish, for your own work and for the code it touched: a component, function or file the change edits ends no bigger or more tangled for one caller, and the mess beside the change is tidied. `kc-handbook:simplicity`, `kc-handbook:performance`, `kc-process:delegate` and `kc-engineer:investigate` are how. Cases: `references/detail.md`.
+Leave each place better than you found it. Working is the floor, not the finish, for your own work and for the code it touched: a component, function or file the change edits ends no bigger or more tangled for one caller, and the mess beside the change is tidied. `kc-handbook:simplicity`, `kc-handbook:performance` and `kc-engineer:investigate` are how. Cases: `references/detail.md`.
 
 ## Steps
 

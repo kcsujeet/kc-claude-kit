@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests scripts/check-skill-composition.sh: skills that name each other in a cycle fail; a role that
-# loads topic skills, and a workflow that names a role, pass.
+# Tests scripts/check-skill-composition.sh: a plugin naming another plugin's skill or agent at or above
+# its own layer fails (process -> roles -> handbook only); skills that name each other in a cycle fail;
+# a role that loads topic skills, and a workflow that names a role, pass.
 set -euo pipefail
 
 script="$(cd "$(dirname "$0")/.." && pwd)/check-skill-composition.sh"
@@ -63,6 +64,47 @@ expect_eq "a bare skill name is not a link: no cycle" 0 "$status"
 printf 'kc-handbook:c again\n' > "$skills/c/SKILL.md"
 status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
 expect_eq "a skill naming itself passes" 0 "$status"
+
+# Plugins link one way: process -> roles -> handbook.
+layer_repo=$work_dir/layers
+make_skill() { mkdir -p "$layer_repo/plugins/$1/skills/$2"; printf '%s\n' "$3" > "$layer_repo/plugins/$1/skills/$2/SKILL.md"; }
+make_agent() { mkdir -p "$layer_repo/plugins/$1/agents"; printf '%s\n' "$2" > "$layer_repo/plugins/$1/agents/$3.md"; }
+reset_layers() {
+  rm -rf "$layer_repo"
+  make_skill kc-handbook naming "# Naming"
+  make_skill kc-engineer assess "Loads kc-handbook:naming."
+  make_skill kc-reviewer code-review "Grades with kc-handbook:naming."
+  make_agent kc-reviewer "Loads kc-handbook:naming." reviewer
+  make_skill kc-qa ui "# UI"
+  make_skill kc-process do-a-task "Runs kc-engineer:assess, kc-reviewer:code-review, kc-reviewer:reviewer and kc-qa:ui."
+}
+run_layers() { status=0; output=$(bash "$script" "$layer_repo" 2>&1) || status=$?; }
+
+reset_layers; run_layers
+expect_eq "process -> roles -> handbook passes" 0 "$status"
+
+reset_layers; make_skill kc-engineer assess "Loads kc-handbook:naming, then kc-qa:ui."; run_layers
+expect_eq "a role naming another role fails" 1 "$status"
+case "$output" in *"plugins/kc-engineer/skills/assess/SKILL.md:1: kc-engineer names kc-qa:ui; links point one way"*) found=yes ;; *) found=no ;; esac
+expect_eq "it names the file, line, plugin and token" yes "$found"
+
+reset_layers; make_agent kc-reviewer "Walk it with kc-qa:ui." reviewer; run_layers
+expect_eq "a role's agent naming another role's skill fails" 1 "$status"
+
+reset_layers; make_skill kc-handbook naming "Used by kc-engineer:assess."; run_layers
+expect_eq "the handbook naming a role fails" 1 "$status"
+
+reset_layers; make_skill kc-engineer assess "Hand-off is kc-process:do-a-task."; run_layers
+expect_eq "a role naming the process fails" 1 "$status"
+
+reset_layers; make_skill kc-engineer assess "See kc-engineer:assess again and https://example.test/a:b and note:this."; run_layers
+expect_eq "a plugin naming itself, a URL and a word with a colon pass" 0 "$status"
+
+reset_layers; make_skill kc-autopilot run "Runs kc-process:do-a-task and kc-reviewer:reviewer."; run_layers
+expect_eq "a plugin outside the layers may name any layer" 0 "$status"
+
+reset_layers; make_skill kc-autopilot run "# Run"; make_skill kc-process do-a-task "Hands to kc-autopilot:run."; run_layers
+expect_eq "a layered plugin naming one outside the layers fails" 1 "$status"
 
 status=0; bash "$script" "$work_dir/none" > /dev/null 2>&1 || status=$?
 expect_eq "a folder with no plugins is a usage error" 2 "$status"

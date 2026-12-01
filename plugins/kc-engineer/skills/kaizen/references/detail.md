@@ -6,7 +6,7 @@
 
 ### Kaizen
 
-- Leave each place better than you found it: your own work and every existing unit it touched. Working is the floor, not the finish. This is when to look for better and whether to take it; `kc-handbook:simplicity`, `kc-handbook:performance`, `kc-process:delegate` and `kc-engineer:investigate` are how, and are not repeated here.
+- Leave each place better than you found it: your own work and every existing unit it touched. Working is the floor, not the finish. This is when to look for better and whether to take it; `kc-handbook:simplicity`, `kc-handbook:performance` and `kc-engineer:investigate` are how, and are not repeated here.
 
 #### Procedure
 

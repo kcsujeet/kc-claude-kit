@@ -107,7 +107,7 @@ jobs:
       - name: Box length check tests
         run: bash scripts/tests/check-box-length.test.sh
 
-      # Skills compose like real roles: a role skill loads topic skills; a topic never points up to a role.
+      # Plugins link one way (process -> roles -> handbook): a role never names another role, the handbook names nothing above it.
       # A plugin's dependency ranges are met by the versions in this repo, so a major bump moves them too.
       - name: Dependency ranges are met
         run: bash scripts/check-dependency-ranges.sh
@@ -122,7 +122,7 @@ jobs:
         run: bash scripts/tests/check-skill-composition.test.sh
 
       # The order of work (when review, commit, push and hand-off happen) is stated only in
-      # kc-process:do-a-task; the old name of kc-process:ready-for-human-review stays only in the CHANGELOG.
+      # kc-process:do-a-task; the retired skill name stays only in the CHANGELOG.
       - name: Order of work is stated once
         run: bash scripts/check-single-order.sh
 

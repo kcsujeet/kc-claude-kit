@@ -6,6 +6,14 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-instructions` 3.4.1: names `kc-process`'s `guard-shell-source-reads.sh` (was `kc-conventions`)
+- `kc-autopilot` 1.0.0: dispatches `kc-reviewer:reviewer` once per topic and runs `verify-topic-blocks.sh` as the verification record (no verification agent); depends on `kc-process`, `kc-reviewer`, `kc-handbook` and `kc-qa` ^1.0.0 (was `kc-gates`, `kc-conventions`, `kc-verify`)
+- `kc-process` 1.0.0: new, from `kc-conventions` and `kc-gates`: the order of work, self-correct, hand-off, look-back, clean-up, delegate, init, the records, receipts and guards, the always-on rules
+- `kc-qa` 1.0.0: new, from `kc-verify`: `ui`, `ux`, `e2e`
+- `kc-reviewer` 1.0.0: new, from `kc-gates`: `code-review`, `post-review`, the review scripts and one `reviewer` agent that replaces the per-topic agents and the verification agent
+- `kc-engineer` 1.0.0: new, from `kc-conventions`: the staff roles, assess, shape the change, investigate, check claims, kaizen
+- `kc-handbook` 1.0.0: new, from `kc-conventions`: the 15 topic skills with their sweeps and evals
+- `kc-conventions`, `kc-gates` and `kc-verify` are removed. Skills drop the `kc-` prefix and are written `plugin:skill`; `GATE:` blocks are `TOPIC:` blocks and `select-gates.sh`, `verify-gate-blocks.sh`, `verify-gate-receipts.sh`, `check-gate-citations.sh` and `check-gate-fixes.sh` are `select-topics.sh`, `verify-topic-blocks.sh`, `verify-topic-receipts.sh`, `check-topic-citations.sh` and `check-topic-fixes.sh`
 - `kc-gates` 5.0.2: `verify-gate-blocks.sh` fails a gate block that skips a box of its checklist, and any box whose evidence is under three words (§V13); a review now grades every box, saying what was checked and what was found
 - `kc-gates` 5.0.1: depends on `kc-conventions` ^3.0.0 (5.0.0 still asked for ^2.8.0, so it failed to load beside kc-conventions 3.0.0)
 - `kc-autopilot` 0.6.1: depends on `kc-gates` ^5.0.0 and `kc-conventions` ^3.0.0; CI now fails a dependency range the repo's versions don't meet (`scripts/check-dependency-ranges.sh`)

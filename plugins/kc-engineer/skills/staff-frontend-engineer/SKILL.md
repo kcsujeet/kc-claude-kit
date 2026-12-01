@@ -15,7 +15,7 @@ A role, built from topic skills the way a person in it uses them. The design com
 4. Reuse what the app already has before building: `kc-handbook:simplicity`.
 5. Load the framework's skill for its specifics: `kc-handbook:react` for React.
 6. Leave each touched component better: `kc-engineer:kaizen`.
-7. Check how it looks and whether a person can use it: `kc-qa:ui`, then `kc-qa:ux`.
+7. Check how it looks and whether a person can use it, in the running app, before calling it done.
 
 ## Sweep
 

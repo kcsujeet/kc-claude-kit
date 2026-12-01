@@ -321,7 +321,7 @@ const COLUMNS = [{ key: 'name' }, { key: 'size' }]
 - Confirm the content still renders readably at each: text does not overflow, controls stay tappable, nothing is clipped.
 - Put the numbers in the finding ("7 columns at 375 px leave 41 px per cell after padding").
 
-- The recurring failure is removing a `min-width`/`min-height` floor without a responsive fallback (a different layout, horizontal scroll, or fewer columns below a breakpoint): the floor was what kept the narrow case readable. When a browser is available, the kc-verify plugin's `kc-qa:ui` skill drives this check against the real screen.
+- The recurring failure is removing a `min-width`/`min-height` floor without a responsive fallback (a different layout, horizontal scroll, or fewer columns below a breakpoint): the floor was what kept the narrow case readable. When a browser is available, the check is run against the real screen.
 
 - **Checklist wording (moved from SKILL.md):** A change to width, height, min/max sizing, flex/grid layout, or positioning is checked at 375, 600, 768, and 1024 px: the usable width per column or cell after padding is computed or measured at each, and the numbers appear in the finding; removing a minimum-size floor without a responsive fallback FAILS. (N/A: no CSS or layout change in diff)
 

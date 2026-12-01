@@ -63,7 +63,7 @@ Load this before drafting any PR comment or reply (replies to reviewers on your 
 - [ ] §PC1 Code in a comment only for a one- or two-line fix or to point at existing code; more needs a stated reason in `"code"` (`check-draft-format.sh`); it follows the repo conventions and defines every new name.
 - [ ] §PC2 Verified before suggested: a requested behaviour change was walked for every state reaching the line and run on a scratch copy; one that moves a state it is not for is rewritten or dropped.
 - [ ] §PC3 Shown before approved: the exact final text (real SHAs and links, no placeholder) was shown in an earlier message than the one that approves it. Held by `guard-github-post.sh`.
-- [ ] §PC4 Reproduced and seen: an `issue` has a `"ran"` naming what showed the break; a draft on a rendered file has a `"seen"` capture taken after the head commit (`kc-qa:ui`).
+- [ ] §PC4 Reproduced and seen: an `issue` has a `"ran"` naming what showed the break; a draft on a rendered file has a `"seen"` capture taken after the head commit.
 - [ ] §PC5 Proven and plain: a test ask has a `"ran"` showing it failed with the bug back; code in backticks exists or `"new"` says why not; no hard words. Held by `check-draft-format.sh`, `check-draft-code.sh`.
 - [ ] §PC6 Walked as asked: an `issue` or `suggestion` lists in `"walked"` each state the asked-for change reaches, before and after, or `n/a: <why>`. Held by `check-draft-format.sh`.
 - [ ] §PC7 Linked, not bare: a named ticket or PR is a markdown link, not a bare id or `#42`. Held by `check-draft-format.sh`.
