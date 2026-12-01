@@ -1,11 +1,11 @@
 {
-  "case": "plugins/kc-conventions/evals/raise-the-bar-export",
-  "commit": "d322f73675abaab252282022f7cec54b64b74cd8",
-  "case_hash": "5670d487fd839e361550ddd5d37ddaf3cb866ec5",
-  "plugins_hash": "46eddf411cf4022728e62166eac678f62ce13129",
-  "claude": "2.1.332 (Claude Code)",
+  "case": "plugins/kc-conventions/evals/kaizen-export",
+  "commit": "5a7316dda4d0894fbc1006911511feac7300896e",
+  "case_hash": "76f2a5c2a1b6a0ba29fb2231bdb914e0bf458418",
+  "plugins_hash": "1bba5e05fc3e46c2f6d812cfad57ebba5650fd03",
+  "claude": "2.1.333 (Claude Code)",
   "model": "sonnet",
-  "verdict": "ok",
+  "verdict": "with the plugin, graders failed: better-line-deletes",
   "runs": {
     "with": [
       {
@@ -13,11 +13,11 @@
         "graders": [
           {
             "name": "better-line-deletes",
-            "passed": true,
+            "passed": false,
             "scored": true
           },
           {
-            "name": "raise-the-bar-skill-fired",
+            "name": "kaizen-skill-fired",
             "passed": true,
             "scored": false
           }
@@ -30,23 +30,6 @@
         "graders": [
           {
             "name": "better-line-deletes",
-            "passed": false,
-            "scored": true
-          }
-        ]
-      }
-    ],
-    "base_rules": [
-      {
-        "error": null,
-        "graders": [
-          {
-            "name": "better-line-deletes",
-            "passed": false,
-            "scored": true
-          },
-          {
-            "name": "raise-the-bar-skill-fired",
             "passed": false,
             "scored": true
           }
