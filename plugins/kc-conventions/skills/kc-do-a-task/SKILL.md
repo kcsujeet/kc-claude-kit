@@ -11,7 +11,7 @@ An expensive check whose result later work will throw away runs once, on the fin
 
 1. **Assess** (`kc-conventions:kc-assess`): is the task or its code someone else's, the cause from the failing run, then cause, fix and the rules it follows.
 2. **Shape** (`kc-conventions:kc-shape-the-change`): only for code that stores something new, adds a unit or moves behaviour or data.
-3. **Build:** the change and its tests (lint, types, affected tests); no review fan-out or app walk yet.
+3. **Build** as the role for the layer you change (`kc-conventions:kc-staff-frontend-engineer` for interface code, `kc-conventions:kc-staff-rails-engineer` for Rails): the change and its tests (lint, types, affected tests); no review fan-out or app walk yet.
 4. **Self-correct** (`kc-gates:kc-self-correct`): review and QA of your own change, committed or not, with every finding fixed until clean; then the person looks at the result, and **commit locally** once they approve committing. Nothing is pushed and no pull request exists yet.
 5. **Ready for human review** (`kc-gates:kc-ready-for-human-review`): confirms the review matches the committed content, grades the hand-off and writes the receipt.
 6. **Push and open the pull request** from the body file, then hand it to the reviewer; then **look back** (`kc-conventions:kc-look-back`) and write the lessons as one batch, then **clean up** (`kc-conventions:kc-clean-up`).
@@ -22,6 +22,7 @@ An expensive check whose result later work will throw away runs once, on the fin
 
 - [ ] §DT1 Assessed first (`kc-assess` §AS1): the task and its code are not someone else's (`task-claims.sh <key> --repo <owner/name> --path <file>...`), cause and fix presented before any build.
 - [ ] §DT2 Shaped when the change stores something new, adds a unit or moves behaviour or data (`kc-shape-the-change`). (N/A: no new storage, unit or behaviour move)
+- [ ] §DT12 Built as the role for each layer the change touches (staff frontend engineer, staff Rails engineer). (N/A: no layer has a role)
 - [ ] §DT3 Build ran lint, types and affected tests only; the mistake a fix is for is named and what the fix adds is checked against it.
 - [ ] §DT4 Committed locally only after the person looked at the self-corrected change and approved committing; nothing pushed before the receipt.
 - [ ] §DT5 Self-correct ran once on the finished change, without asking, and left no finding open that the person did not decide (`kc-self-correct`).

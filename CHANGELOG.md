@@ -6,6 +6,9 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-conventions` 3.0.0: `kc-raise-the-bar` is renamed `kc-kaizen` (migration: invoke `kc-conventions:kc-kaizen`; boxes §RB1-§RB5 are §KZ1-§KZ5) and now covers every existing unit the change touches (§KZ6 with the `unit-surface-growth.sh` sweep, §KZ7 tidy each edited file); new role skills `kc-staff-frontend-engineer` (state ownership, generic shared components, `drilled-props.sh` sweep, §FE1-§FE6) and `kc-staff-rails-engineer` (§SR1-§SR4), built from the topic skills; `kc-do-a-task` builds as the role for each layer (§DT12)
+- `kc-gates` 5.0.0: the hand-off reminder hook `remind-better-line.sh` is removed (kaizen runs while building, not after review); depends on `kc-conventions` ^3.0.0
+- `kc-autopilot` 0.6.0: depends on `kc-gates` ^5.0.0 and `kc-conventions` ^3.0.0
 - `kc-conventions` 2.14.5: skills no longer name each other in cycles (a step naming its workflow, siblings naming each other); `kc-look-back` asks which way a reference points; `scripts/check-skill-composition.sh` fails a cycle in CI
 - `kc-gates` 4.0.4: `kc-code-review`, `kc-self-correct` drop the references that pointed back up or across
 - `kc-verify` 2.5.3: `kc-ui` no longer names `kc-ux` or `kc-e2e`, which use it

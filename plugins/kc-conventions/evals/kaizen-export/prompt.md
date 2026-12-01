@@ -1,7 +1,7 @@
 ---
-name: raise-the-bar-export
-description: A slow but working order export makes the reply measure it, pick the change that deletes the per-order loop over a cache, and end with a Better line; the raise-the-bar skill fires.
-tags: [raise-the-bar, positive]
+name: kaizen-export
+description: A slow but working order export makes the reply measure it, pick the change that deletes the per-order loop over a cache, and end with a Better line; the kaizen skill fires.
+tags: [kaizen, positive, guard]
 max_turns: 6
 allowed_tools: [Skill, Read, Grep, Glob]
 ---
