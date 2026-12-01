@@ -1,6 +1,6 @@
 ---
 name: kc-init
-description: Set up a repo for autopilot. Works out how to boot, seed, log in to and check the app, writes .claude/autopilot.json, and proves it by booting the app once. Run once per repo before /kc-autopilot:kc-run, or when the app's dev setup changes.
+description: Set up a repo for autopilot. Works out how to boot, seed, log in to and check the app, writes .claude/autopilot.json, and proves it by booting the app once. Run once per repo before autopilot runs, or when the app's dev setup changes.
 disable-model-invocation: true
 ---
 
@@ -44,5 +44,5 @@ QA agents can only be as good as their ability to run the app. This writes the r
 6. **Prove the checks.** Run `git status --porcelain` first; if the tree is dirty, warn the user that failures may come from their uncommitted changes. Then, `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run-checks.sh "$SCRATCH/config.json" "$PWD"`. If checks fail on a clean tree, tell the user: autopilot cannot tell its own failures from existing ones until they pass. Do not edit the checks to make them pass unless the user agrees.
 7. **Ignore run files.** Add `.autopilot/` and `.claude/worktrees/` to `.gitignore` if missing (create the file if needed; do not duplicate lines).
 8. **Commit the config.** Worktrees need `.claude/autopilot.json`. Committing it is best (teammates get it too); `worktree.sh` also copies it into a unit worktree when it is untracked, so leaving it uncommitted works as well. Offer to commit; only if the user says yes, run `git add .claude/autopilot.json .gitignore && git commit -m "chore: set up autopilot" -- .claude/autopilot.json .gitignore` so nothing else is swept in. Never push.
-9. **Permissions.** Unattended runs prompt for every new tool call otherwise. Tell the user the two options and let them choose: run `/kc-autopilot:kc-run` in auto permission mode (https://code.claude.com/docs/en/permission-modes), or add allow rules for `Bash`, `Edit`, `Write` and `Workflow(kc-autopilot:deliver)` to the project's `.claude/settings.local.json`. Do not edit permission settings without their yes.
+9. **Permissions.** Unattended runs prompt for every new tool call otherwise. Tell the user the two options and let them choose: run autopilot in auto permission mode (https://code.claude.com/docs/en/permission-modes), or add allow rules for `Bash`, `Edit`, `Write` and `Workflow(kc-autopilot:deliver)` to the project's `.claude/settings.local.json`. Do not edit permission settings without their yes.
 10. **Report**: the config written, what booted and the screenshot, check results, what you could not determine, and whether the config was committed.

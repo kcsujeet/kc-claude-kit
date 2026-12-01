@@ -1,11 +1,11 @@
 ---
 name: kc-self-correct
-description: "Review and QA your own change, committed or not, and fix every finding until clean; records the content reviewed. Use on \"self-review\", \"fix what the review finds\", or when kc-do-a-task reaches it."
+description: "Review and QA your own change, committed or not, and fix every finding until clean; records the content reviewed. Use on \"self-review\", \"fix what the review finds\"."
 ---
 
 # Self-correct
 
-Reviews your own change with `kc-gates:kc-code-review` (its gates and its QA walk) and fixes every finding, code review and QA alike, in rounds until clean. The change may be committed or still in the working tree. The reviewer after it should find nothing the project's rules already say. Round 1 reviews the whole change, each later round only the fixes since the round before plus every use of what they changed, each round's fixes smaller than the last, at most three rounds; what is left goes to the person as decisions. The record it writes is keyed on the content it reviewed (its git tree hash), so a later commit of the same content matches it. When this runs is `kc-conventions:kc-do-a-task`'s to say. Full wording of each step: `${CLAUDE_PLUGIN_ROOT}/skills/kc-self-correct/references/detail.md` (read the matching `### ` section when a line here is unclear).
+Reviews your own change with `kc-gates:kc-code-review` (its gates and its QA walk) and fixes every finding, code review and QA alike, in rounds until clean. The change may be committed or still in the working tree. The reviewer after it should find nothing the project's rules already say. Round 1 reviews the whole change, each later round only the fixes since the round before plus every use of what they changed, each round's fixes smaller than the last, at most three rounds; what is left goes to the person as decisions. The record it writes is keyed on the content it reviewed (its git tree hash), so a later commit of the same content matches it. Full wording of each step: `${CLAUDE_PLUGIN_ROOT}/skills/kc-self-correct/references/detail.md` (read the matching `### ` section when a line here is unclear).
 
 ## Before round 1
 

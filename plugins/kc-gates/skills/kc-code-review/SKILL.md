@@ -23,7 +23,7 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 
 ## Step 2: select and dispatch the gates
 
-1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-gates.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `GATES=`, a reason per gate, and `WALK=`. On a later round of `kc-self-correct` add `--later-round`.
+1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-gates.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `GATES=`, a reason per gate, and `WALK=`. On a later round (the delta of the author's own fixes) add `--later-round`.
 2. When `WALK=required`, this review is also the QA: walk each `walk-item` on its surface with `kc-verify:kc-ui`, `kc-verify:kc-ux` and the project's QA rules, every state, every audience, and save `walk-receipt.tsv`. Keep one "after" screenshot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-gates output> <walk-receipt.tsv>` must pass before any verdict.
 3. Mode: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-mode.sh" [--mode <mode>]` prints `parallel` (default) or `sequential` (`KC_REVIEW_MODE`; `--mode` wins for this run). Append `REVIEW_MODE=<mode>` to each round's `meta.env`. Only this step differs between the modes; every step after it, and every script, is the same.
 4. Parallel, phase 1: one Agent call per listed gate, all in one message. Give each `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES` and the repo root; add `uses.txt` for correctness.
@@ -66,7 +66,7 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 2. A box the project-conventions gate lists as overridden (§X3) is reported as overridden, not failed.
 3. Run `check-review-report.sh` and `check-report-findings.sh` on the report; `guard-github-post.sh` runs them again on a post.
 4. Report in chat, one line per finding, no em dash, no paragraphs; 🔴 must-fix, 🟠 should-address, 🟡 low (chat only).
-5. Post nothing to GitHub; `/kc-gates:kc-post-review` drafts and posts on the user's signal.
+5. Post nothing to GitHub: the review ends in chat.
 
 ```
 ### Review: <PR title>

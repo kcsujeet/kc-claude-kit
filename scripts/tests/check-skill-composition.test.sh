@@ -35,6 +35,42 @@ printf 'Compare kc-staff-backend-engineer.\n' > "$skills/kc-naming/references/de
 output=$(bash "$script" "$repo" 2>&1) || true
 expect_eq "a topic's reference file is checked too, each hit reported" 2 "$(printf '%s\n' "$output" | grep -c 'names role skill')"
 
+printf 'Compare nothing.\n' > "$skills/kc-naming/references/detail.md"
+printf '# React\nKeys are stable.\n' > "$skills/kc-react/SKILL.md"
+status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
+expect_eq "back to a clean tree: passes" 0 "$status"
+
+# A cycle: the workflow names its step, and the step names the workflow back.
+printf '# Assess\nStep 1 of kc-do-a-task.\n' > "$skills/kc-naming/SKILL.md"
+printf '# Do a task\nFirst kc-naming, then kc-staff-frontend-engineer.\n' > "$skills/kc-do-a-task/SKILL.md"
+status=0; output=$(bash "$script" "$repo" 2>&1) || status=$?
+expect_eq "a step that names the workflow running it fails as a cycle" 1 "$status"
+case "$output" in *"kc-conventions/kc-naming names kc-conventions/kc-do-a-task at plugins/kc-conventions/skills/kc-naming/SKILL.md:2"*) found=yes ;; *) found=no ;; esac
+expect_eq "it names each link of the cycle with its file and line" yes "$found"
+
+# A longer cycle through three siblings.
+mkdir -p "$skills/kc-a" "$skills/kc-b" "$skills/kc-c"
+printf '# Naming\n' > "$skills/kc-naming/SKILL.md"
+printf 'see kc-b\n' > "$skills/kc-a/SKILL.md"; printf 'see kc-c\n' > "$skills/kc-b/SKILL.md"; printf 'see kc-a\n' > "$skills/kc-c/SKILL.md"
+status=0; output=$(bash "$script" "$repo" 2>&1) || status=$?
+expect_eq "a cycle through three skills fails" 1 "$status"
+printf 'end\n' > "$skills/kc-c/SKILL.md"
+status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
+expect_eq "a chain with no way back passes" 0 "$status"
+
+# Two plugins may hold a skill of the same name: each is its own node, so no false cycle.
+mkdir -p "$repo/plugins/other/skills/kc-a"
+printf 'end\n' > "$skills/kc-a/SKILL.md"
+printf 'see kc-c\n' > "$repo/plugins/other/skills/kc-a/SKILL.md"
+printf 'see kc-a\n' > "$skills/kc-c/SKILL.md"
+status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
+expect_eq "a same-named skill in another plugin is not the same skill: no cycle" 0 "$status"
+printf 'see other:kc-a\n' > "$skills/kc-c/SKILL.md"
+printf 'see kc-conventions:kc-c\n' > "$repo/plugins/other/skills/kc-a/SKILL.md"
+status=0; bash "$script" "$repo" > /dev/null 2>&1 || status=$?
+expect_eq "a cycle written with plugin prefixes across plugins fails" 1 "$status"
+rm -rf "$repo/plugins/other"
+
 status=0; bash "$script" "$work_dir/none" > /dev/null 2>&1 || status=$?
 expect_eq "a folder with no plugins is a usage error" 2 "$status"
 

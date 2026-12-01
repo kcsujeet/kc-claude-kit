@@ -5,7 +5,7 @@ description: Use at the start of a task, before building a fix: claims check, re
 
 # Assess a task
 
-Step 1 of `kc-conventions:kc-do-a-task`. Do this before any code, then present the cause and the fix with the rules it follows. Examples and the full wording of each step: `references/detail.md`.
+Do this before any code, then present the cause and the fix with the rules it follows. Examples and the full wording of each step: `references/detail.md`.
 
 ## Steps
 
@@ -25,7 +25,7 @@ Step 1 of `kc-conventions:kc-do-a-task`. Do this before any code, then present t
 14. List every reader of the broken value, with what each does with the bad case and whether the fix covers it.
 15. For each reader a person reaches, state the state they are in; check the fix against what they see.
 16. When the fix changes a look people hold against a reference, open the reference and show a picture of the change beside it before building.
-17. Stop for approval when the fix makes a call that is the person's (§AS2 to §AS7) or they asked to see it first; otherwise state cause and fix in a few lines. New storage, a new unit or moved behaviour gets its shape approved first (`kc-conventions:kc-shape-the-change`).
+17. Stop for approval when the fix makes a call that is the person's (§AS2 to §AS7) or they asked to see it first; otherwise state cause and fix in a few lines. New storage, a new unit or moved behaviour gets its shape approved before any build.
 
 ## Gate checklist
 

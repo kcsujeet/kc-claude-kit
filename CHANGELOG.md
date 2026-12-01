@@ -6,6 +6,10 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-conventions` 2.14.5: skills no longer name each other in cycles (a step naming its workflow, siblings naming each other); `kc-look-back` asks which way a reference points; `scripts/check-skill-composition.sh` fails a cycle in CI
+- `kc-gates` 4.0.4: `kc-code-review`, `kc-self-correct` drop the references that pointed back up or across
+- `kc-verify` 2.5.3: `kc-ui` no longer names `kc-ux` or `kc-e2e`, which use it
+- `kc-autopilot` 0.5.2: `kc-init` no longer names `kc-run`, which uses it
 - `kc-gates` 4.0.3: `feedback-ledger.sh check` needs `home:` and `purpose:` on each lesson record, and with `--repo` the purpose must be quoted from the home skill's description, so a lesson is placed by what a skill is for (§LB9); `self-correct-record.sh` no longer counts a `SCOPE:` block's boxes as the previous file's findings, which kept every record unclean; a held-by test named by several lessons runs once
 - `kc-conventions` 2.14.4: `kc-look-back` places a lesson by purpose after its layer (new step 10, "Placing a lesson by purpose" with what not to do, new §LB9, §LB4 widens only within a rule's purpose); the kit checks that a topic skill never names a role skill (`scripts/check-skill-composition.sh`, CI)
 - `kc-verify` 2.5.2: the walk names the entry contexts a screen opens from, the view closing or a second click while a write is in flight, and first use (§UI step 4, §UX1)

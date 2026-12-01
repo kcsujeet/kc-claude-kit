@@ -1,11 +1,11 @@
 ---
 name: kc-ui
-description: "Verify a UI change visually before calling it done, across states, viewports and themes. Trigger on \"check the UI\", \"does this look right\", \"verify my UI change\", \"screenshot this page\", \"check dark mode\", \"check mobile\", or before reporting a frontend change complete. Usability is kc-ux."
+description: "Verify a UI change visually before calling it done, across states, viewports and themes. Trigger on \"check the UI\", \"does this look right\", \"verify my UI change\", \"screenshot this page\", \"check dark mode\", \"check mobile\", or before reporting a frontend change complete."
 ---
 
 # Verifying a UI change
 
-A green test suite says nothing about whether a screen looks right: tests assert values, not that a heading is clipped, an empty state never renders or the total sits under a sticky footer. So look at it, once, deliberately, before saying it is done. This skill checks that it looks right; whether a person can use it is `kc-verify:kc-ux`, and a change a person both sees and uses gets both. The full wording of every rule and step is in `references/detail.md`: read the matching `### ` section when a line here is unclear.
+A green test suite says nothing about whether a screen looks right: tests assert values, not that a heading is clipped, an empty state never renders or the total sits under a sticky footer. So look at it, once, deliberately, before saying it is done. This skill checks that it looks right. The full wording of every rule and step is in `references/detail.md`: read the matching `### ` section when a line here is unclear.
 
 ## Hard rules
 
@@ -17,7 +17,7 @@ A green test suite says nothing about whether a screen looks right: tests assert
 - State what you could not check; spot checks are not QA, QA walks every state, every time.
 - A design or reference is the test plan and the comparison is measured: per item against the reference, each total against its parts, kept as a test that fails when an item moves.
 - Trace a layout bug through the element and every ancestor in code, then reproduce it at the report's content size in the renderer that produced it (read from evidence); see the fix in that version and the current one.
-- Look at the shipped screen running the change's own code, not a story or the author's screenshots; a probe counts only after it was shown to fail (`kc-verify:kc-e2e`).
+- Look at the shipped screen running the change's own code, not a story or the author's screenshots; a probe counts only after it was shown to fail.
 
 ## Workflow
 
