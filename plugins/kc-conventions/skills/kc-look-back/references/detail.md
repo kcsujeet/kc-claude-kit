@@ -6,7 +6,6 @@
 
 ### Look back, then write the lessons
 
-- Step 6 of `kc-conventions:kc-do-a-task`.
 
 #### Procedure
 
@@ -41,9 +40,10 @@
 2. **At which stage would it have been caught?** Before code, while writing, in review, at hand-off or after: the skill that owns that stage.
 3. **How wide is it?** Any language: a generic skill. One discipline (frontend, backend, security): that discipline's skill. One framework: the framework's skill, only when it truly is about that framework.
 4. **Does the home's description cover it?** If the description would have to change to fit the lesson, it is the wrong home: find the right one, or propose a new skill.
-5. **A role or a topic?** A role skill (a staff frontend engineer) is built from topic skills (a framework, simple code, naming, looks and usability) and loads them, as a person in that role uses those skills. A topic skill stands alone and never points up to a role.
-6. **One codebase only?** It goes in that repo's files (`CLAUDE.md`, `.claude/review-conventions.md`), never in a portable skill.
-7. **Two lessons?** Two homes, each naming the other.
+5. **Which way does the reference point?** A lesson that has a skill name another (a step naming its workflow, a sibling naming a sibling) closes a cycle; put the pointer in the parent that orders them instead.
+6. **A role or a topic?** A role skill (a staff frontend engineer) is built from topic skills (a framework, simple code, naming, looks and usability) and loads them, as a person in that role uses those skills. A topic skill stands alone and never points up to a role.
+7. **One codebase only?** It goes in that repo's files (`CLAUDE.md`, `.claude/review-conventions.md`), never in a portable skill.
+8. **Two lessons?** Two homes, each naming the other.
 
 - What not to do, each from one look-back:
 
@@ -51,6 +51,7 @@
 - A "leave every touched file better" rule put in the task-assessment skill, whose purpose is understanding the task before any code.
 - Two related lessons, one about code and one about the habit behind it, merged into one rule with one home.
 - A framework skill given a pointer up to the role skill that uses it: the arrow runs from the role to the framework, never back.
+- One habit wired into a workflow, a role and a review step at once, three paths to one skill in a single flow; the role that owns it loads it, and the workflow picks the role.
 
 #### Examples
 

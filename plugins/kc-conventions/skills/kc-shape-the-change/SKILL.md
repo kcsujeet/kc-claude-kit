@@ -1,11 +1,11 @@
 ---
 name: kc-shape-the-change
-description: Use after kc-assess and before code that stores something new, adds a unit or mode, or moves behaviour or data: write the shape, compare two, get approval.
+description: Use before code that stores something new, adds a unit or mode, or moves behaviour or data: write the shape, compare two, get approval.
 ---
 
 # Shape the change
 
-Between "assess" and "build" in `kc-conventions:kc-do-a-task`. Code can be right line by line and the wrong shape. Write the design and compare it with another before any code, so the person approves a shape and not a diff. Examples and full wording: `references/detail.md`.
+Code can be right line by line and the wrong shape. Write the design and compare it with another before any code, so the person approves a shape and not a diff. Examples and full wording: `references/detail.md`.
 
 ## Steps
 

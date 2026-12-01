@@ -5,7 +5,7 @@ description: Use when a task is handed off (your pull request merged or with its
 
 # Look back, then write the lessons
 
-Step 6 of `kc-conventions:kc-do-a-task`. Full wording, layers and examples: `references/detail.md`.
+Full wording, layers and examples: `references/detail.md`.
 
 ## Steps
 

@@ -6,7 +6,7 @@
 
 ### Shape the change
 
-- Between "assess" and "build" in `kc-conventions:kc-do-a-task`. Code can be right line by line and be the wrong shape; review rounds then fix lines and the shape stays. Write the design and compare it with another one before any code, so the person approves a shape and not a diff.
+- Code can be right line by line and be the wrong shape; review rounds then fix lines and the shape stays. Write the design and compare it with another one before any code, so the person approves a shape and not a diff.
 
 #### Procedure
 

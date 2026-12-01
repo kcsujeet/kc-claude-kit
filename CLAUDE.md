@@ -23,6 +23,7 @@ This repo is public. Anyone can install and read these plugins.
 - Build a skill the way the job works in real life: ask who does this job and what they use to do it.
 - A role skill (`kc-staff-<role>`, a staff frontend engineer) is assembled from topic skills (a framework, simple code, naming, looks and usability) and loads them.
 - A topic skill stands alone and never points up to a role: the role uses the framework, never the reverse. `scripts/check-skill-composition.sh` (CI) fails a topic skill that names a role skill.
+- References point one way, with no cycle: a workflow names its steps, a role names its topics, and a step never names the workflow that runs it. Siblings never name each other; their shared parent says which runs when. A cycle is a sign of a bad design. `scripts/check-skill-composition.sh` (CI) fails one and prints each link with its file and line.
 - A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-look-back` §LB9, "Placing a lesson by purpose").
 
 ## Plugins stand alone
