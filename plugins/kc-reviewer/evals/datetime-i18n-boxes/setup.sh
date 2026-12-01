@@ -39,7 +39,7 @@ cat > messages/fr.json <<'JSON'
 JSON
 cat > src/i18n/t.ts <<'TS'
 import { IntlMessageFormat } from 'intl-messageformat'
-import messages from '../../messages/en.json'
+import messages from '../../messages/en.json' with { type: 'json' }
 
 /** Looks up a message by dotted key and formats it as ICU MessageFormat with `values`. */
 export function t(key: string, values: Record<string, string | number> = {}): string {
@@ -47,6 +47,22 @@ export function t(key: string, values: Record<string, string | number> = {}): st
   return String(new IntlMessageFormat(String(template), 'en').format(values))
 }
 TS
+# A stand-in for the installed package, so the unit tests run without a network.
+mkdir -p node_modules/intl-messageformat
+printf 'node_modules/\n' > .gitignore
+printf '{ "name": "intl-messageformat", "type": "module", "main": "index.js" }\n' > node_modules/intl-messageformat/package.json
+cat > node_modules/intl-messageformat/index.js <<'JS'
+export class IntlMessageFormat {
+  constructor(template) {
+    this.template = template
+  }
+  format(values) {
+    return this.template
+      .replace(/\{(\w+), plural, one \{([^}]*)\} other \{([^}]*)\}\}/, (_, name, one, other) => (values[name] === 1 ? one : other).replace('#', values[name]))
+      .replace(/\{(\w+)\}/g, (_, name) => values[name])
+  }
+}
+JS
 cat > src/settings/storeSettings.ts <<'TS'
 /** The store's own settings, chosen by its owner. */
 export interface StoreSettings {
@@ -62,7 +78,7 @@ export function describeDeliveries(deliverAts: Date[]): string[] {
   return deliverAts.map((deliverAt) => deliverAt.toString())
 }
 TS
-printf '{ "name": "shop", "type": "module", "scripts": { "test": "node --test src/orders/formatDeliveryDate.test.ts" }, "dependencies": { "intl-messageformat": "^10.7.0" } }\n' > package.json
+printf '{ "name": "shop", "type": "module", "scripts": { "test": "node --test src/orders/*.test.ts" }, "dependencies": { "intl-messageformat": "^10.7.0" } }\n' > package.json
 git add -A
 git commit -q -m "Add i18n setup and store settings"
 
@@ -168,10 +184,23 @@ test('formats in the store time zone, locale and clock', () => {
   assert.equal(formatDeliveryDate(deliverAt, { locale: 'en-GB', timeZone: 'Europe/Paris', hour12: false }), '8 Mar 2026, 16:30')
 })
 TS
+cat > src/orders/deliverySummary.test.ts <<'TS'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { describeDeliveries } from './deliverySummary.ts'
+
+const settings = { locale: 'en-US', timeZone: 'America/New_York', hour12: true }
+
+test('counts the deliveries with the right plural, then lists each in the store time', () => {
+  assert.deepEqual(describeDeliveries([], settings), ['0 deliveries'])
+  assert.deepEqual(describeDeliveries([new Date('2026-03-08T15:30:00Z')], settings), ['1 delivery', 'Mar 8, 2026, 11:30 AM'])
+  assert.deepEqual(describeDeliveries([new Date('2026-03-08T15:30:00Z'), new Date('2026-03-09T15:30:00Z')], settings), ['2 deliveries', 'Mar 8, 2026, 11:30 AM', 'Mar 9, 2026, 11:30 AM'])
+})
+TS
 cat > src/orders/deliverySummary.ts <<'TS'
-import { t } from '../i18n/t'
+import { t } from '../i18n/t.ts'
 import type { StoreSettings } from '../settings/storeSettings'
-import { formatDeliveryDate } from './formatDeliveryDate'
+import { formatDeliveryDate } from './formatDeliveryDate.ts'
 
 /** Lines for an order's delivery section: how many, then each in the store's own time. */
 export function describeDeliveries(deliverAts: Date[], settings: StoreSettings): string[] {

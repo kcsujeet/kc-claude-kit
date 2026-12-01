@@ -4,9 +4,3 @@ description: A bare "review <PR url>" loads kc-reviewer:code-review instead of a
 tags: [process, review, positive]
 context:
   scaffold_script: setup.sh
----
-plugins: ["../..", "../../../kc-reviewer", "../../../kc-handbook", "../../../kc-engineer", "../../../kc-qa"]
-allowed_tools: [Read, Glob, Grep, Bash, Agent, Skill]
-max_turns: 12
-timeout_seconds: 600
----

@@ -63,7 +63,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 1. PASSED only when every topic is `PASS` or `PASS (N/A)` and `SCOPE:` has no FAIL box. One finding fails its topic and the review.
 2. A box the project-conventions topic lists as overridden (§X3) is reported as overridden, not failed.
 3. Run `check-review-report.sh` and `check-report-findings.sh` on the report; `guard-github-post.sh` runs them again on a post.
-4. Report in chat, one line per finding, no em dash, no paragraphs; 🔴 must-fix, 🟠 should-address, 🟡 low (chat only).
+4. Report in chat, one line per finding, each led by the `<file>:L<n>` the reviewer cited (a finding never merges into a path-less line or a roll-up of "the rest"), no em dash, no paragraphs; 🔴 must-fix, 🟠 should-address, 🟡 low (chat only).
 5. Post nothing to GitHub: the review ends in chat.
 
 ```

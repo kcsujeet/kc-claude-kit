@@ -179,7 +179,7 @@ TS
 cat > src/orders/orderStatusLabel.ts <<'TS'
 import type { OrderStatus } from './types'
 
-/** What each order status reads as in staff-facing lists. */
+/** What each order status reads as in the order report. */
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   open: 'Open',
   shipped: 'Shipped',

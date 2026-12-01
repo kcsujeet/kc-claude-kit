@@ -12,6 +12,7 @@ cat > Gemfile <<'RUBY'
 source "https://rubygems.org"
 gem "rails", "~> 8.0"
 gem "pg"
+gem "rspec-rails", group: :test
 RUBY
 cat > app/models/application_record.rb <<'RUBY'
 class ApplicationRecord < ActiveRecord::Base
@@ -195,6 +196,29 @@ module Products
 
       @product.update!(archived_at: Time.current)
     end
+  end
+end
+RUBY
+mkdir -p spec/services/products
+cat > spec/services/products/archive_spec.rb <<'RUBY'
+require "rails_helper"
+
+RSpec.describe Products::Archive do
+  it "hides a product from the storefront" do
+    product = Product.create!(name: "Mug")
+
+    described_class.new(product).call
+
+    expect(Product.visible).not_to include(product)
+  end
+
+  it "keeps the first archive time when called again" do
+    archived_at = Time.zone.parse("2026-01-01 10:00")
+    product = Product.create!(name: "Mug", archived_at:)
+
+    described_class.new(product).call
+
+    expect(product.reload.archived_at).to eq(archived_at)
   end
 end
 RUBY

@@ -12,7 +12,9 @@ cat > package.json <<'JSON'
 {
   "name": "shop",
   "type": "module",
-  "dependencies": { "react": "^19.1.0", "react-dom": "^19.1.0", "@tanstack/react-query": "^5.59.0" }
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "react": "^19.1.0", "react-dom": "^19.1.0", "@tanstack/react-query": "^5.59.0" },
+  "devDependencies": { "vitest": "^3.2.0", "@testing-library/react": "^16.3.0", "jsdom": "^26.1.0" }
 }
 JSON
 cat > src/orders/types.ts <<'TS'
@@ -123,18 +125,35 @@ export const OrderSearchInput = forwardRef<HTMLInputElement, { placeholder: stri
 )
 TSX
 
-# Clean: a small presentational component with a named export and a typed prop.
+# Clean: a small presentational component with a named export, a typed prop and its own test.
 cat > src/orders/OrderTotal.tsx <<'TSX'
 import type { Order } from './types'
+
+const CENTS_PER_DOLLAR = 100
 
 interface OrderTotalProps {
   order: Order
 }
 
-/** Shows an order's total in dollars. */
 export function OrderTotal({ order }: OrderTotalProps) {
-  return <p>Total: ${(order.totalCents / 100).toFixed(2)}</p>
+  return <p>Total: ${(order.totalCents / CENTS_PER_DOLLAR).toFixed(2)}</p>
 }
+TSX
+cat > src/orders/OrderTotal.test.tsx <<'TSX'
+import { render } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { OrderTotal } from './OrderTotal'
+
+const renderTotal = (totalCents: number) =>
+  render(<OrderTotal order={{ id: 'o1', totalCents, lines: [] }} />).container.textContent
+
+it('shows the total in dollars', () => {
+  expect(renderTotal(1999)).toBe('Total: $19.99')
+})
+
+it('shows a zero total', () => {
+  expect(renderTotal(0)).toBe('Total: $0.00')
+})
 TSX
 git add -A
 git commit -q -m "Add order screens and order view tracking"

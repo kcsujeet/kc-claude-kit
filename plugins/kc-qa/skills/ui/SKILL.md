@@ -1,6 +1,6 @@
 ---
 name: ui
-description: "Verify a UI change visually before calling it done, across states, viewports and themes. Trigger on \"check the UI\", \"does this look right\", \"verify my UI change\", \"screenshot this page\", \"check dark mode\", \"check mobile\", or before reporting a frontend change complete."
+description: "Verify a UI change visually before calling it done, across states, viewports and themes. Trigger on \"check the UI\", \"does this look right\", \"verify my UI change\", \"screenshot this page\", \"check dark mode\", \"check mobile\", \"check this page\", or before reporting a frontend change complete."
 ---
 
 # Verifying a UI change
@@ -15,7 +15,7 @@ A green test suite says nothing about whether a screen looks right: tests assert
 - Keep the failure: a state that renders wrong is the finding; do not adjust the data until it passes.
 - Use realistic data: long names, diacritics, 400 rows.
 - State what you could not check; spot checks are not QA, QA walks every state, every time.
-- A design or reference is the test plan and the comparison is measured: per item against the reference, each total against its parts, kept as a test that fails when an item moves.
+- A design or reference is the test plan and the comparison is measured: per item against the reference, each total against its parts, kept as a test that fails when an item moves. The report lists every item with its own number, the ones that match too (`0 px`), never "matches" or "exact" alone.
 - Trace a layout bug through the element and every ancestor in code, then reproduce it at the report's content size in the renderer that produced it (read from evidence); see the fix in that version and the current one.
 - Look at the shipped screen running the change's own code, not a story or the author's screenshots; a probe counts only after it was shown to fail.
 
