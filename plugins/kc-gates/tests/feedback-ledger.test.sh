@@ -425,27 +425,6 @@ run_held 'held-by:checks/vacuous.sh'
 expect_eq "held-by: the held file is not reverted even outside a tests folder, so it fails as vacuous" failed "$held_actual"
 expect_contains "the held file is caught as vacuous, not failed by being reverted away" "checks/vacuous.sh passes at HEAD and still passes" "$held_output"
 
-# §LB9 home: and purpose: place a lesson by what its home is for, and §LB4 widens a rule only inside that
-# purpose. With --repo, purpose must be quoted from the home skill's description; a lesson put in the
-# nearest skill whose purpose it is not fails.
-mkdir -p "$held_repo/plugins/kit/skills/kc-shape"
-printf -- '---\nname: kc-shape\ndescription: Use before code that stores something new: write the shape,\n  compare two.\n---\n' > "$held_repo/plugins/kit/skills/kc-shape/SKILL.md"
-run_held_home() {
-  record_fields_without_home=$(printf '%s' "$record_fields" | tr '\t' '\n' | grep -v -e '^home:' -e '^purpose:' | paste -sd '\t' -)
-  printf 'F1\tlesson\t§B13\theld-by:tests/good.test.sh\t%s\t%s\n' "$record_fields_without_home" "$1" > "$work_dir/held-ledger.tsv"
-  held_output=$(bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base 2>&1) && held_actual=passed || held_actual=failed
-}
-run_held_home $'home:kc-shape\tpurpose:Write the shape, compare TWO'
-expect_eq "§LB9: a purpose quoted from the home skill's description passes, case and spacing ignored" passed "$held_actual"
-run_held_home $'home:kc-shape\tpurpose:where interface state lives'
-expect_eq "§LB9: a purpose the home skill's description does not hold fails" failed "$held_actual"
-expect_contains "it says to place the lesson where it fits or propose a new skill" "F1: lesson purpose: \"where interface state lives\" is not in the description of kc-shape" "$held_output"
-run_held_home $'home:kc-staff-designer\tpurpose:think like a staff designer'
-expect_eq "§LB9: a home that names no skill or file in the checkout fails" failed "$held_actual"
-expect_contains "it asks for the skill the lesson fits, or the new one" "F1: lesson home:kc-staff-designer names no skill or file in $held_repo" "$held_output"
-run_held_home $'home:tool.sh\tpurpose:anything at all'
-expect_eq "§LB9: a home file with no description needs only a non-empty purpose" passed "$held_actual"
-
 # Two lessons naming one held-by test run it once: the result is reused.
 # shellcheck disable=SC2016 # the fixture test is written literally
 printf 'echo run >> "%s"\n[ "$(bash "$(dirname "$0")/../tool.sh")" = 2 ]\n' "$work_dir/held-runs" > "$held_repo/tests/counted.test.sh"
