@@ -18,15 +18,19 @@ run_check() { status=0; output=$(bash "$script" "$work_dir" 2>&1) || status=$?; 
 
 write_plugin base 3.1.4 '[]'
 write_plugin early 0.6.1 '[]'
-write_plugin user 1.0.0 '[{ "name": "base", "version": "^3.0.0" }, { "name": "early", "version": "^0.6.0" }, { "name": "base" }, { "name": "other", "marketplace": "elsewhere" }]'
+write_plugin user 1.0.0 '[{ "name": "base", "version": "^3.0.0" }, { "name": "early", "version": "^0.6.0" }, { "name": "base" }, { "name": "base", "marketplace": "elsewhere", "version": "^9.0.0" }, { "name": "missing", "version": "^1.0.0" }]'
 run_check
-expect_eq "met caret ranges, a range-less dependency and another marketplace pass" 0 "$status"
+expect_eq "met caret ranges, a range-less dependency, another marketplace's plugin and one not in this repo pass" 0 "$status"
 
 write_plugin user 1.0.0 '[{ "name": "base", "version": "^2.8.0" }]'
 run_check
 expect_eq "a range on the old major fails" 1 "$status"
 case "$output" in *"user requires base ^2.8.0, but base is 3.1.4 here"*) found=yes ;; *) found=no ;; esac
 expect_eq "it names the plugin, the range and the version" yes "$found"
+
+write_plugin user 1.0.0 '[{ "name": "base", "version": "^2.0.0" }]'
+run_check
+expect_eq "an old major fails even when its minor is lower" 1 "$status"
 
 write_plugin user 1.0.0 '[{ "name": "early", "version": "^0.5.0" }]'
 run_check
