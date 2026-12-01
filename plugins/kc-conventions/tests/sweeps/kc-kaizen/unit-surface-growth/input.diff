@@ -1,13 +1,17 @@
 diff --git a/web/Button.tsx b/web/Button.tsx
 --- a/web/Button.tsx
 +++ b/web/Button.tsx
-@@ -1,9 +1,10 @@
+@@ -1,8 +1,14 @@
  export interface ButtonProps {
    label: string
    onClick: () => void
 +  tone?: string
  }
  
++const defaults = {
++  size: 'big',
++}
++
  export interface ButtonRow {
    id: number
 +  width: number
@@ -22,9 +26,15 @@ diff --git a/web/Card.tsx b/web/Card.tsx
 diff --git a/api/orders.rb b/api/orders.rb
 --- a/api/orders.rb
 +++ b/api/orders.rb
-@@ -1,4 +1,4 @@
+@@ -1,9 +1,9 @@
  class Orders
 -  def total(order)
 +  def total(order, currency)
      order.sum
    end
+ 
+-  def tax(order)
++  def tax(order) # rounded
+     order.tax
+   end
+ end

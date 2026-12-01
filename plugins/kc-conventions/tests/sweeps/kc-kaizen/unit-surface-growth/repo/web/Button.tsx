@@ -4,6 +4,10 @@ export interface ButtonProps {
   tone?: string
 }
 
+const defaults = {
+  size: 'big',
+}
+
 export interface ButtonRow {
   id: number
   width: number

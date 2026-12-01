@@ -1,17 +1,19 @@
 diff --git a/web/OrderDrawer.tsx b/web/OrderDrawer.tsx
 --- a/web/OrderDrawer.tsx
 +++ b/web/OrderDrawer.tsx
-@@ -10,3 +10,5 @@ export const OrderDrawer = () => {
+@@ -10,2 +10,5 @@ export const OrderDrawer = () => {
        <OrderFooter
 +        hasUnsavedNotes={hasUnsavedNotes}
 +        onClose={handleClose}
++        onSave={handleSave}
        />
 diff --git a/web/OrderFooter.tsx b/web/OrderFooter.tsx
 --- a/web/OrderFooter.tsx
 +++ b/web/OrderFooter.tsx
-@@ -20,2 +20,3 @@ export const OrderFooter = ({ hasUnsavedNotes }: OrderFooterProps) => (
+@@ -20,2 +20,4 @@ export const OrderFooter = ({ hasUnsavedNotes }: OrderFooterProps) => (
      <OrderActions
 +      hasUnsavedNotes={hasUnsavedNotes}
++      onSave={handleSave}
      />
 diff --git a/web/OrderSummary.vue b/web/OrderSummary.vue
 --- a/web/OrderSummary.vue

@@ -42,7 +42,7 @@ done
 # A parameter added to an existing function: a def or function line removed and added back, in one
 # file, with more parameters (Ruby, Python, JavaScript, TypeScript).
 awk -v new_files="$work_dir/new-files.txt" '
-  function name_of(text,    rest) {
+  function get_name(text,    rest) {
     rest = text
     sub(/^[[:space:]]*(export[[:space:]]+)?(async[[:space:]]+)?(def|function)[[:space:]]+/, "", rest)
     sub(/[^A-Za-z0-9_?!.].*$/, "", rest)
@@ -60,7 +60,11 @@ awk -v new_files="$work_dir/new-files.txt" '
     return text ~ /^[[:space:]]*(export[[:space:]]+)?(async[[:space:]]+)?(def|function)[[:space:]]+[A-Za-z_]/
   }
   BEGIN { while ((getline name < new_files) > 0) is_new[name] = 1 }
-  /^\+\+\+ / { path = substr($0, 5); sub(/^b\//, "", path); split("", removed); next }
+  /^\+\+\+ / {
+    path = substr($0, 5); sub(/^b\//, "", path)
+    split("", removed)
+    next
+  }
   /^--- / { next }
   /^@@ / {
     header = $0; sub(/^@@ -[^ ]* \+/, "", header); sub(/[, ].*$/, "", header)
@@ -68,16 +72,15 @@ awk -v new_files="$work_dir/new-files.txt" '
   }
   /^-/ {
     text = substr($0, 2)
-    if (is_definition(text)) removed[name_of(text)] = count_params(text)
+    if (is_definition(text)) removed[get_name(text)] = count_params(text)
     next
   }
   /^\+/ {
-    text = substr($0, 2)
-    if (!(path in is_new) && is_definition(text)) {
-      name = name_of(text)
-      if ((name in removed) && count_params(text) > removed[name]) printf "%s:%d: %s\n", path, new_line, text
-    }
-    new_line++; next
+    text = substr($0, 2); line_number = new_line; new_line++
+    if ((path in is_new) || !is_definition(text)) next
+    name = get_name(text)
+    if ((name in removed) && count_params(text) > removed[name]) printf "%s:%d: %s\n", path, line_number, text
+    next
   }
   /^ / { new_line++ }
 ' "$diff_copy"
