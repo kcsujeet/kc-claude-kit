@@ -18,6 +18,13 @@ This repo is public. Anyone can install and read these plugins.
 - State the principle at the widest scope it holds. Keep the case as one example among several ("a list, table, picker, search or count").
 - Examples show the idea in plain code a reader of any stack can follow.
 
+## Skills compose like roles
+
+- Build a skill the way the job works in real life: ask who does this job and what they use to do it.
+- A role skill (`kc-staff-<role>`, a staff frontend engineer) is assembled from topic skills (a framework, simple code, naming, looks and usability) and loads them.
+- A topic skill stands alone and never points up to a role: the role uses the framework, never the reverse. `scripts/check-skill-composition.sh` (CI) fails a topic skill that names a role skill.
+- A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-look-back` §LB9, "Placing a lesson by purpose").
+
 ## Plugins stand alone
 
 - A plugin works in any repo that installs it, with nothing added to that repo.

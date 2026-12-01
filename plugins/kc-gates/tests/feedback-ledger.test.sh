@@ -76,7 +76,7 @@ complete_ledger() {
 }
 ledger=$work_dir/ledger.tsv
 # The tagged fields every lesson record carries (class, examples, mechanism, proof).
-record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmechanism:check\tproof:plugin/tests/rules.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is'
+record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmechanism:check\tproof:plugin/tests/rules.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is\thome:tool.sh\tpurpose:runs the tool'
 # Appends them to each lesson line that names a rule, and to each covered line with a lesson: catch.
 add_record_fields() {
   awk -F'\t' -v OFS='\t' -v fields="$record_fields" '
@@ -271,7 +271,7 @@ add_record_fields_except_f2() {
     }
     is_not_f2 && (is_lesson_line || is_lesson_catch_line) { print $0 OFS fields; next } { print }'
 }
-for missing_field in class examples mechanism proof; do
+for missing_field in class examples mechanism proof home purpose; do
   build_ledger_with_f2_fields "$(get_record_without "$missing_field")"
   expect_check failed "a lesson with no $missing_field: field fails"
   expect_contains "it names the item and the field" "F2: lesson is missing $missing_field:" "$last_output"
@@ -425,6 +425,27 @@ run_held 'held-by:checks/vacuous.sh'
 expect_eq "held-by: the held file is not reverted even outside a tests folder, so it fails as vacuous" failed "$held_actual"
 expect_contains "the held file is caught as vacuous, not failed by being reverted away" "checks/vacuous.sh passes at HEAD and still passes" "$held_output"
 
+# §LB9 home: and purpose: place a lesson by what its home is for, and §LB4 widens a rule only inside that
+# purpose. With --repo, purpose must be quoted from the home skill's description; a lesson put in the
+# nearest skill whose purpose it is not fails.
+mkdir -p "$held_repo/plugins/kit/skills/kc-shape"
+printf -- '---\nname: kc-shape\ndescription: Use before code that stores something new: write the shape,\n  compare two.\n---\n' > "$held_repo/plugins/kit/skills/kc-shape/SKILL.md"
+run_held_home() {
+  record_fields_without_home=$(printf '%s' "$record_fields" | tr '\t' '\n' | grep -v -e '^home:' -e '^purpose:' | paste -sd '\t' -)
+  printf 'F1\tlesson\t§B13\theld-by:tests/good.test.sh\t%s\t%s\n' "$record_fields_without_home" "$1" > "$work_dir/held-ledger.tsv"
+  held_output=$(bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base 2>&1) && held_actual=passed || held_actual=failed
+}
+run_held_home $'home:kc-shape\tpurpose:Write the shape, compare TWO'
+expect_eq "§LB9: a purpose quoted from the home skill's description passes, case and spacing ignored" passed "$held_actual"
+run_held_home $'home:kc-shape\tpurpose:where interface state lives'
+expect_eq "§LB9: a purpose the home skill's description does not hold fails" failed "$held_actual"
+expect_contains "it says to place the lesson where it fits or propose a new skill" "F1: lesson purpose: \"where interface state lives\" is not in the description of kc-shape" "$held_output"
+run_held_home $'home:kc-staff-designer\tpurpose:think like a staff designer'
+expect_eq "§LB9: a home that names no skill or file in the checkout fails" failed "$held_actual"
+expect_contains "it asks for the skill the lesson fits, or the new one" "F1: lesson home:kc-staff-designer names no skill or file in $held_repo" "$held_output"
+run_held_home $'home:tool.sh\tpurpose:anything at all'
+expect_eq "§LB9: a home file with no description needs only a non-empty purpose" passed "$held_actual"
+
 # --repo and --base go together: one without the other is a usage error.
 status=0
 bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger.tsv" --repo "$held_repo" > /dev/null 2>&1 || status=$?
@@ -437,7 +458,7 @@ expect_eq "--base without --repo is a usage error" 2 "$status"
 l5_list=$work_dir/l5-list.tsv
 # shellcheck disable=SC2016  # the backticks are literal Markdown
 printf 'F1\ttyped\tThe mark slid down: `pt: '"'"'20cqw'"'"'` is on the element that sets `containerType: '"'"'size'"'"'`, so cq units measure the viewport\n' > "$l5_list"
-l5_fields=$'mechanism:check\tproof:plugin/tests/rules.test.sh'
+l5_fields=$'mechanism:check\tproof:plugin/tests/rules.test.sh\thome:tool.sh\tpurpose:runs the tool'
 run_l5() { printf 'F1\tlesson\t§B13\t%s\t%s\n' "$l5_fields" "$1" > "$work_dir/l5-ledger.tsv"; l5_status=0; l5_output=$(bash "$script" check "$l5_list" "$work_dir/l5-ledger.tsv" --diff "$diff_file" --rules "$rules_dir" 2>&1) || l5_status=$?; }
 good_examples=$'examples:a storefront slug; a webhook retry; a date range'
 run_l5 $'class:new code with no precedent in the codebase\t'"$good_examples"$'\tladder:a cq unit on the container -> a no-precedent sweep -> new code with no precedent in the codebase'
