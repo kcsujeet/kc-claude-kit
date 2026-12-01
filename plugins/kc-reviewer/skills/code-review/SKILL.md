@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Topic-based code review of a PR, branch or changes in any repo: the reviewer agent grades each topic, one PASSED/FAILED result in chat. Use on \"review this PR\", \"review my code\", \"review my changes\", \"review my branch\", \"is this clean\", \"good to merge\", \"code review please\", a bare PR URL or branch."
+description: "Topic-based code review of a PR, branch, ticket or changes in any repo: the reviewer agent grades each topic, one PASSED/FAILED result in chat. Use on \"review this PR\", \"review my branch\", \"review ABC-123\" or a ticket link, \"is this clean\", \"good to merge\", a bare PR URL or branch."
 ---
 
 
@@ -10,11 +10,13 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 
 ## Step 1: gather context
 
+- Input: a PR, a branch, or a ticket (a tracker link or a key such as `ABC-123`). For a ticket, list its open PRs with `gh search prs <key> --state open` (add `--repo <owner/name>` per repo the ticket touches) and run this whole skill for each. Report one section per PR; a ticket with no open PR says so.
+
 1. Diff: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gather-review.sh" <num>` for a PR, or `gather-review.sh --branch [<base>]` for a local branch. It saves `review.diff` and `changed-files.txt` and prints `meta.env` (`HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES`).
 2. When `meta.env` has `FETCH=`, run that command so topics can read files at the head SHA.
 3. On a PR, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scope-facts.sh" <num>`: author, other open PRs, body, linked issues.
 4. On a re-review `gather-review.sh <num>` saves only the delta (`SINCE=`). Then run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-threads.sh" <num> --mine <login>` and classify each author reply: commit SHA (verify the whole class), reasoned push-back (surface it, never re-post over it), no reply (re-raise).
-5. Uses: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/trace-uses.sh" "$DIFF_FILE" > <review-dir>/uses.txt` (`--also <dir>` for a sibling repo). Run the tests it lists.
+5. Uses: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/trace-uses.sh" "$DIFF_FILE" > <review-dir>/uses.txt` (`--also <dir>` for a sibling repo). Run the tests it lists (and the changed tests' own command): they must run. A test command that fails to load (a missing dependency, a syntax or import error) is fixed first, then run again; no finding is given while it errors. Record `tests: <command> exit 0` in the testing block (`verify-topic-blocks.sh` fails a code diff without it).
 6. Read the changed code yourself with Read, in chunks when the diff is large.
 
 ### Scope checks

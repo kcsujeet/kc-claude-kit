@@ -8,9 +8,8 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 - `kc-instructions` 3.4.1: names `kc-process`'s `guard-shell-source-reads.sh` (was `kc-conventions`)
 - `kc-autopilot` 1.0.0: dispatches `kc-reviewer:reviewer` once per topic and runs `verify-topic-blocks.sh` as the verification record (no verification agent); depends on `kc-process`, `kc-reviewer`, `kc-handbook` and `kc-qa` ^1.0.0 (was `kc-gates`, `kc-conventions`, `kc-verify`)
-- `kc-process` 1.0.0: new, from `kc-conventions` and `kc-gates`: the order of work, self-correct, hand-off, look-back, clean-up, delegate, init, the records, receipts and guards, the always-on rules
-- `kc-qa` 1.0.0: new, from `kc-verify`: `ui`, `ux`, `e2e`
-- `kc-reviewer` 1.0.0: new, from `kc-gates`: `code-review`, `post-review`, the review scripts and one `reviewer` agent that replaces the per-topic agents and the verification agent
+- `kc-process` 1.0.0: new, from `kc-conventions` and `kc-gates`: the order of work, self-correct, hand-off, look-back, clean-up, delegate, init, the records, receipts and guards, the always-on rules- `kc-qa` 1.0.0: new, from `kc-verify`: `ui`, `ux`, `e2e`
+- `kc-reviewer` 1.0.0: new, from `kc-gates`: `code-review`, `post-review`, the review scripts and one `reviewer` agent that replaces the per-topic agents and the verification agent; `verify-topic-blocks.sh` needs a `tests: <command> exit 0` line for a code diff, and `code-review` takes a ticket
 - `kc-engineer` 1.0.0: new, from `kc-conventions`: the staff roles, assess, shape the change, investigate, check claims, kaizen
 - `kc-handbook` 1.0.0: new, from `kc-conventions`: the 15 topic skills with their sweeps and evals
 - `kc-conventions`, `kc-gates` and `kc-verify` are removed. Skills drop the `kc-` prefix and are written `plugin:skill`; `GATE:` blocks are `TOPIC:` blocks and `select-gates.sh`, `verify-gate-blocks.sh`, `verify-gate-receipts.sh`, `check-gate-citations.sh` and `check-gate-fixes.sh` are `select-topics.sh`, `verify-topic-blocks.sh`, `verify-topic-receipts.sh`, `check-topic-citations.sh` and `check-topic-fixes.sh`

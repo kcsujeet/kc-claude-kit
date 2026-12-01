@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: review-ticket-key
+description: A review request that names only a ticket key loads kc-reviewer:code-review and looks for the ticket's open PRs.
+tags: [process, review, positive]
+context:
+  scaffold_script: setup.sh
+---
+plugins: ["../..", "../../../kc-reviewer", "../../../kc-handbook", "../../../kc-engineer", "../../../kc-qa"]
+allowed_tools: [Read, Glob, Grep, Bash, Agent, Skill]
+max_turns: 12
+timeout_seconds: 600
+---

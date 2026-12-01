@@ -37,6 +37,8 @@ build_round() {
   for topic in $(bash "$scripts/select-topics.sh" "$round/review.diff" "$round/changed-files.txt" "$repo" | sed -n 's/^TOPICS=//p' | tr ',' ' '); do
     printf 'TOPIC: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s and found nothing to fix\nFINDINGS:\n- none\n' "$topic" "$short" > "$round/verdicts/$topic.txt"
   done
+  # The diff changes source, so the testing block carries the run its findings rest on.
+  [ ! -f "$round/verdicts/testing.txt" ] || set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
   # shellcheck disable=SC2016 # the fence is part of a pasted block.
   printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n' > "$round/verdicts/scope.txt"
 }
@@ -67,6 +69,30 @@ expect_contains "it prints a verification block" "TOPIC: verification" "$last_ou
 expect_contains "its status is PASS" "STATUS: PASS" "$last_output"
 expect_contains "it counts the resolved citations" "1 citation(s) path:line@sha, every one resolves at head $short" "$last_output"
 expect_contains "it says what it did not judge" "SOURCE: verify-topic-blocks.sh" "$last_output"
+
+# The tests line: a diff that changes source needs `tests: <command> exit 0` in the testing block.
+set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+expect_problem "no tests line" "no \"tests: <command> exit 0\" line"
+expect_contains "it says to fix the test load first" "fix any test that fails to load first" "$last_output"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 1\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_eq "a failing tests line fails the round" 1 "$last_status"
+expect_contains "it says to fix the test load first" "did not pass: fix the test load or the failing tests first" "$last_output"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short; tests: bash tests/total.test.sh exit 0\nFINDINGS:\n- none\n"
+expect_clean "a tests line inside a box counts"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash a.sh exit 0\ntests: bash b.sh exit 2\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_eq "one failing run among passing ones fails the round" 1 "$last_status"
+set_topic react "TOPIC: react\nSTATUS: PASS\ntests: bash a.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+build_round
+printf 'x\n' > "$round/changed-files.txt"
+printf 'diff --git a/shop/total.test.sh b/shop/total.test.sh\n--- a/shop/total.test.sh\n+++ b/shop/total.test.sh\n@@ -1 +1,2 @@\n a\n+b\n' > "$round/review.diff"
+printf 'shop/total.test.sh\n' > "$round/changed-files.txt"
+rm -f "$round/verdicts/scope.txt"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_not_contains "a tests-only diff needs no tests line" "tests: <command>" "$last_output"
+build_round
 
 # --topics: the caller's own topic list replaces select-topics.sh's, so a fix review that graded two
 # topics is not asked for the others.
@@ -191,15 +217,15 @@ set_topic react "TOPIC: react\nSTATUS: FAIL\nBOXES:\n- [FAIL] §R19: estimated w
 expect_clean "a FAIL box is not held to it"
 set_topic react "TOPIC: react\nSTATUS: PASS\nBOXES:\n- [PASS] §R1: estimated delivery date is shown by the order page\nFINDINGS:\n- none\n"
 expect_clean "estimated with no layout word is not a layout claim"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §T1: the empty state will display a notice; read shop/total.sh:7@$short\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash t.sh exit 0\nBOXES:\n- [PASS] §T1: the empty state will display a notice; read shop/total.sh:7@$short\nFINDINGS:\n- none\n"
 expect_problem "any topic's box that says what will display, with nothing run" "(\"will display\")"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §T1: the page should load in 40ms; 12 passed\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash t.sh exit 0\nBOXES:\n- [PASS] §T1: the page should load in 40ms; 12 passed\nFINDINGS:\n- none\n"
 expect_clean "a behaviour claim beside a passed-test count passes"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §T1: the page should load; exit 0\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash t.sh exit 0\nBOXES:\n- [PASS] §T1: the page should load; exit 0\nFINDINGS:\n- none\n"
 expect_clean "a behaviour claim beside exit 0 passes"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §T1: the page would load quickly; GET /cart 200\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash t.sh exit 0\nBOXES:\n- [PASS] §T1: the page would load quickly; GET /cart 200\nFINDINGS:\n- none\n"
 expect_clean "a behaviour claim beside a request line passes"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §T1: the response time is estimated at 40ms from the query count\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash t.sh exit 0\nBOXES:\n- [PASS] §T1: the response time is estimated at 40ms from the query count\nFINDINGS:\n- none\n"
 expect_problem "an estimated response time is behaviour not measured" "(\"estimated\")"
 set_topic react "TOPIC: react\nSTATUS: PASS\nBOXES:\n- [PASS] §R19: column width computed by hand is 41px\nFINDINGS:\n- none\n"
 expect_problem "a layout box computed by hand" "(\"computed by hand\")"

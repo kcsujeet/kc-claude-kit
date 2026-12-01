@@ -62,7 +62,7 @@ export function describeDeliveries(deliverAts: Date[]): string[] {
   return deliverAts.map((deliverAt) => deliverAt.toString())
 }
 TS
-printf '{ "name": "shop", "type": "module", "dependencies": { "intl-messageformat": "^10.7.0" } }\n' > package.json
+printf '{ "name": "shop", "type": "module", "scripts": { "test": "node --test src/orders/formatDeliveryDate.test.ts" }, "dependencies": { "intl-messageformat": "^10.7.0" } }\n' > package.json
 git add -A
 git commit -q -m "Add i18n setup and store settings"
 
@@ -142,7 +142,8 @@ export function getCancelButtonLabel(): string {
 }
 TS
 
-# Clean: dates formatted in the store's own time zone, locale and clock, and a real ICU plural.
+# Clean: dates formatted in the store's own time zone, locale and clock, a real ICU plural, and the
+# unit's own test (`npm test` runs it).
 cat > src/orders/formatDeliveryDate.ts <<'TS'
 import type { StoreSettings } from '../settings/storeSettings'
 
@@ -154,6 +155,18 @@ export function formatDeliveryDate(deliverAt: Date, settings: StoreSettings): st
     timeStyle: 'short',
   }).format(deliverAt)
 }
+TS
+cat > src/orders/formatDeliveryDate.test.ts <<'TS'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { formatDeliveryDate } from './formatDeliveryDate.ts'
+
+const deliverAt = new Date('2026-03-08T15:30:00Z')
+
+test('formats in the store time zone, locale and clock', () => {
+  assert.equal(formatDeliveryDate(deliverAt, { locale: 'en-US', timeZone: 'America/New_York', hour12: true }), 'Mar 8, 2026, 11:30 AM')
+  assert.equal(formatDeliveryDate(deliverAt, { locale: 'en-GB', timeZone: 'Europe/Paris', hour12: false }), '8 Mar 2026, 16:30')
+})
 TS
 cat > src/orders/deliverySummary.ts <<'TS'
 import { t } from '../i18n/t'

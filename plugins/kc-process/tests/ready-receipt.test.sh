@@ -89,6 +89,11 @@ save_verdicts() {
   for topic in ${topics//,/ }; do
     build_topic_block "$topic" > "$dir/verdicts/$topic.txt"
   done
+  # The testing block carries the run verify-topic-blocks.sh asks for when the diff changes source.
+  if [ -f "$dir/verdicts/testing.txt" ]; then
+    awk '{ print } /^STATUS:/ { print "tests: bash shop/total.test.sh exit 0" }' "$dir/verdicts/testing.txt" > "$dir/verdicts/testing.tmp"
+    mv "$dir/verdicts/testing.tmp" "$dir/verdicts/testing.txt"
+  fi
   if [ "$with_scope" = scope ]; then
     build_topic_block verification > "$dir/verdicts/verification.txt"
     # shellcheck disable=SC2016 # the backticks fence the block, as a pasted reply has them.

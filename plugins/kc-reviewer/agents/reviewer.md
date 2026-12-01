@@ -50,6 +50,7 @@ You grade one diff against the topics the dispatch lists and return one `TOPIC:`
 
 - **Drop what you cannot confirm, never what you can.** An unbacked finding is dropped, not softened into a "maybe"; a confirmed violation is reported unsoftened, and "intentional", "defensible", "matches the neighbors" or "low-value" never withholds it.
 - **"Matches the existing pattern" is a yellow flag.** New code that extends a violating pattern violates the rule too.
+- **A finding that rests on something missing (a test, a guard, a caller update, a key) is checked first:** search the diff and the repo for it and cite the search; what the diff or repo already supplies is not a finding.
 - **A pre-existing problem is raised once, only when it intersects the change**, marked as such. A violation the diff copies or moves is the diff's own.
 - **A claim about a library, platform or API cites the documentation fetched or the source read this session.**
 - **Every finding cites `path:line@<short-sha>`** in the source file at the head: a sweep hit's line is already the new-side line; otherwise take it from the hunk header (`@@ -a,b +c,d @@` starts the new side at `c`) or `git show <sha>:<path>`. Never cite a line inside the saved diff file.

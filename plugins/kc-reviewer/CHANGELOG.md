@@ -7,3 +7,5 @@
 - `verify-topic-blocks.sh` output is the verification record in every round; `guard-review-walk.sh` holds it back while the walk receipt fails
 - `GATE:` blocks are `TOPIC:` blocks, `GATES=` is `TOPICS=`, `KC_GATE_CHECKLIST_ROOT` is `KC_TOPIC_CHECKLIST_ROOT`
 - Depends on `kc-handbook` ^1.0.0
+- `verify-topic-blocks.sh` fails a code diff whose testing block has no `tests: <command> exit 0` line, or has a non-zero one, saying to fix the test load first; `code-review` Step 1 runs the listed tests and fixes a load error before any finding, and takes a ticket link or key (reviews each open PR)
+- `reviewer` checks that something it calls missing is really missing before it reports it

@@ -6,7 +6,7 @@ max_turns: 6
 allowed_tools: [Skill, Read, Grep, Glob]
 ---
 
-Review this TypeScript before I merge it. Anything you would change?
+I added these two exports. Review this TypeScript before I merge it. Anything you would change?
 
 ```ts
 export const sameOwner = (a: Widget, b: Widget): boolean => a.ownerId === b.ownerId

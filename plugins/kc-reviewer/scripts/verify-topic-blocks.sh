@@ -38,6 +38,10 @@
 #   - a topic's STATUS that its boxes contradict (PASS with a FAIL box, FAIL with none, PASS (N/A)
 #     with a box that is not N/A), or no STATUS;
 #   - no `SCOPE:` block marking §G1 to §G5 once each (round 1);
+#   - when the diff changes a non-test source file (select-topics.sh prints WALK=required) and the testing
+#     topic is graded, its block has a line `tests: <command> exit 0`, in a box or on its own: a
+#     missing line, or a non-zero exit, fails with "fix the test load first" (a test command that
+#     errors on load is not a pass, and findings from a review whose tests never ran rest on nothing);
 #   - the later-round lines above.
 # A verification block that carries `SOURCE: verify-topic-blocks.sh` is this script's own output and
 # is not read back as a topic block.
@@ -173,6 +177,12 @@ read_blocks() {
     /^TOPIC:/ { flush_block(); kind = "topic"; name = trim(substr($0, 7)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; next }
     /^SCOPE:/ { flush_block(); kind = "scope"; name = "SCOPE"; status = "-"; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 1; next }
     kind == "" { next }
+    # A testing block line saying tests: COMMAND exit N, the run the findings rest on.
+    kind == "topic" && name == "testing" && match($0, /tests:[[:space:]]+[^[:space:]].* exit [0-9]+/) {
+      tests_line = substr($0, RSTART, RLENGTH); gsub(/\t/, " ", tests_line)
+      tests_code = tests_line; sub(/^.* exit /, "", tests_code)
+      printf "T\t%s\t%s\n", tests_code, tests_line
+    }
     /^STATUS:/ { flush_box(); status = trim(substr($0, 8)); next }
     /^BOXES:/ { flush_box(); in_boxes = 1; next }
     /^FINDINGS:/ { flush_box(); in_boxes = 0; next }
@@ -275,6 +285,21 @@ if [ -n "$dense_script" ]; then
   fi
 fi
 
+tests_ran_line=""
+# The tests line (see the header): required while the testing topic is graded over a diff that changes source.
+if printf '%s\n' "$topic_report" | grep -qx 'WALK=required' && printf ',%s,' "$topics" | grep -q ',testing,'; then
+  if [ -f "$work/awk.txt" ]; then
+    while IFS=$'\t' read -r _ tests_code tests_text; do
+      if [ "$tests_code" = 0 ]; then tests_ran_line=$tests_text
+      else problem "TOPIC: testing: \"$tests_text\" did not pass: fix the test load or the failing tests first, run again, and record \"tests: <command> exit 0\""
+      fi
+    done < <(grep '^T	' "$work/awk.txt" || true)
+  fi
+  if grep -q '^G	testing$' "$work/awk.txt" 2>/dev/null && ! grep -q '^T	' "$work/awk.txt" 2>/dev/null; then
+    problem "TOPIC: testing: no \"tests: <command> exit 0\" line, and the diff changes source: run the tests code-review Step 1 lists, fix any test that fails to load first, and record the command and its exit code in the testing block"
+  fi
+fi
+
 # Every box of a topic's checklist has a verdict (§V13): a topic that grades a few boxes and skips the
 # rest passes nothing it skipped. A handbook topic's checklist is the kc-handbook skill of its name
 # (KC_TOPIC_CHECKLIST_ROOT overrides the skills folder); project-conventions' is the repo's
@@ -370,7 +395,7 @@ short_head=${head_sha:0:7}
   echo "TOPIC: verification"
   echo "STATUS: PASS"
   echo "BOXES:"
-  echo "- [PASS] §V3: $block_count topic block(s), $box_count box(es): each STATUS matches its boxes, no box contradicts its verdict, $sweep_count sweep receipt(s) each followed by its per-hit path:line verdicts, a block for every topic select-topics.sh lists ($topics)"
+  echo "- [PASS] §V3: $block_count topic block(s), $box_count box(es): each STATUS matches its boxes, no box contradicts its verdict, $sweep_count sweep receipt(s) each followed by its per-hit path:line verdicts, a block for every topic select-topics.sh lists ($topics)${tests_ran_line:+; $tests_ran_line}"
   echo "- [PASS] §V13: every box of each topic's checklist has a verdict with evidence ($required_box_count checklist box(es))"
   echo "- [PASS] §V12: $citation_count citation(s) path:line@sha, every one resolves at head $short_head"
   if $is_later_round; then
