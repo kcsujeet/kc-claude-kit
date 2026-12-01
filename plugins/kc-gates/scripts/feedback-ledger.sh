@@ -233,15 +233,30 @@ run_check() {
   }
   # Runs the held-by test at HEAD, then with the lesson's non-test changes reverted.
   check_held_by_test() {
-    local item=$1 field=$2 spec test_file test_case path reverted
+    local item=$1 field=$2 spec test_file test_case held_result
     spec=${field#held-by:}
     test_file=${spec%%::*}
     test_case=""
     case "$spec" in *::*) test_case=${spec#*::} ;; esac
     [ -n "$test_file" ] || { record_problem "$item: held-by names no test file"; return; }
     grep -Fxq "$test_file" "$changed_paths" || { record_problem "$item: held-by $test_file is not a test the lesson diff adds or changes"; return; }
+    # Several lessons often name one test: run each held-by once and reuse its result.
+    held_result=$(awk -F'\t' -v spec="$spec" '$1 == spec { print $2; exit }' "$scratch_dir/held-results" 2>/dev/null || true)
+    if [ -z "$held_result" ]; then
+      held_result=$(run_held_by_test "$test_file" "$test_case")
+      printf '%s\t%s\n' "$spec" "$held_result" >> "$scratch_dir/held-results"
+    fi
+    case "$held_result" in
+      fails-at-head) record_problem "$item: held-by $test_file fails at HEAD, so it proves nothing: fix the test or the change" ;;
+      vacuous) record_problem "$item: held-by $test_file passes at HEAD and still passes with the lesson's non-test changes reverted, so it does not block the mistake: make it fail without the change" ;;
+    esac
+  }
+  # Runs a held-by test at HEAD and in a copy with the lesson's non-test changes reverted; prints
+  # holds, fails-at-head or vacuous.
+  run_held_by_test() {
+    local test_file=$1 test_case=$2 path reverted
     if ! (cd "$repo_dir" && bash "$test_file" ${test_case:+"$test_case"}) > "$scratch_dir/head-run" 2>&1; then
-      record_problem "$item: held-by $test_file fails at HEAD, so it proves nothing: fix the test or the change"
+      echo fails-at-head
       return
     fi
     reverted=$scratch_dir/reverted
@@ -258,7 +273,9 @@ run_check() {
       fi
     done < "$changed_paths"
     if (cd "$reverted" && bash "$test_file" ${test_case:+"$test_case"}) > "$scratch_dir/reverted-run" 2>&1; then
-      record_problem "$item: held-by $test_file passes at HEAD and still passes with the lesson's non-test changes reverted, so it does not block the mistake: make it fail without the change"
+      echo vacuous
+    else
+      echo holds
     fi
   }
   # Each tagged field of a lesson line, from field number $2 on, as `name:value`.

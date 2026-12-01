@@ -446,6 +446,19 @@ expect_contains "it asks for the skill the lesson fits, or the new one" "F1: les
 run_held_home $'home:tool.sh\tpurpose:anything at all'
 expect_eq "§LB9: a home file with no description needs only a non-empty purpose" passed "$held_actual"
 
+# Two lessons naming one held-by test run it once: the result is reused.
+# shellcheck disable=SC2016 # the fixture test is written literally
+printf 'echo run >> "%s"\n[ "$(bash "$(dirname "$0")/../tool.sh")" = 2 ]\n' "$work_dir/held-runs" > "$held_repo/tests/counted.test.sh"
+printf -- '--- /dev/null\n+++ b/tests/counted.test.sh\n+x\n' >> "$held_diff"
+printf 'F1\ttyped\tone\nF2\ttyped\ttwo\n' > "$work_dir/held-list-two.tsv"
+{
+  printf 'F1\tlesson\t§B13\theld-by:tests/counted.test.sh\t%s\n' "$record_fields"
+  printf 'F2\tlesson\t§B13\theld-by:tests/counted.test.sh\t%s\n' "$record_fields"
+} > "$work_dir/held-ledger-two.tsv"
+rm -f "$work_dir/held-runs"
+bash "$script" check "$work_dir/held-list-two.tsv" "$work_dir/held-ledger-two.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base > /dev/null 2>&1 || true
+expect_eq "two lessons naming one held-by test run it once at HEAD" 1 "$(wc -l < "$work_dir/held-runs" | tr -d ' ')"
+
 # --repo and --base go together: one without the other is a usage error.
 status=0
 bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger.tsv" --repo "$held_repo" > /dev/null 2>&1 || status=$?
