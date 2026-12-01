@@ -6,6 +6,7 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-gates` 5.0.2: `verify-gate-blocks.sh` fails a gate block that skips a box of its checklist, and any box whose evidence is under three words (§V13); a review now grades every box, saying what was checked and what was found
 - `kc-gates` 5.0.1: depends on `kc-conventions` ^3.0.0 (5.0.0 still asked for ^2.8.0, so it failed to load beside kc-conventions 3.0.0)
 - `kc-autopilot` 0.6.1: depends on `kc-gates` ^5.0.0 and `kc-conventions` ^3.0.0; CI now fails a dependency range the repo's versions don't meet (`scripts/check-dependency-ranges.sh`)
 - `kc-conventions` 3.0.0: `kc-raise-the-bar` is renamed `kc-kaizen` (migration: invoke `kc-conventions:kc-kaizen`; boxes §RB1-§RB5 are §KZ1-§KZ5) and now covers every existing unit the change touches (§KZ6 with the `unit-surface-growth.sh` sweep, §KZ7 tidy each edited file); new role skills `kc-staff-frontend-engineer` (state ownership, generic shared components, `drilled-props.sh` sweep, §FE1-§FE6) and `kc-staff-rails-engineer` (§SR1-§SR4), built from the topic skills; `kc-do-a-task` builds as the role for each layer (§DT12)

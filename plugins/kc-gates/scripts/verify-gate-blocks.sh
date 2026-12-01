@@ -29,6 +29,9 @@
 #     exit 0: the gate runs or measures it and cites that;
 #   - a box marked FAIL whose text opens with PASS or N/A, or marked PASS or N/A whose text opens
 #     with FAIL;
+#   - a gate block missing a verdict for a box of its checklist (kc-conventions' kc-<gate> skill, or the
+#     repo's .claude/review-conventions.md for project-conventions), or a box with no evidence (fewer
+#     than three words saying what was checked and what was found);
 #   - a gate's STATUS that its boxes contradict (PASS with a FAIL box, FAIL with none, PASS (N/A)
 #     with a box that is not N/A), or no STATUS;
 #   - no `SCOPE:` block marking §G1 to §G5 once each (round 1);
@@ -87,7 +90,8 @@ done
 read_blocks() {
   # Byte-wise: a verdict copied from a terminal can hold a byte that is not valid in the session's
   # locale, and a multibyte awk then stops on it.
-  LC_ALL=C awk -v file="$(basename "$1")" '
+  # Three words is the shortest evidence that names what was checked and what was found ("read every name").
+  LC_ALL=C awk -v file="$(basename "$1")" -v MIN_EVIDENCE_WORDS=3 '
     function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
     function say(text) { printf "P\t%s: %s\n", file, text }
     function count_locations(text,   rest, seen, total, location) {
@@ -141,6 +145,8 @@ read_blocks() {
       if (box_verdict != "FAIL" && lead ~ /^(FAIL|fails)([^A-Za-z]|$)/) say(name ": " box_id " is marked " box_verdict " but its text says " substr(lead, 1, 12))
       if (box_verdict != "FAIL" && is_unrun_behaviour_claim(box_text)) say(name ": " box_id " states behaviour it did not run or measure (\"" trim(reasoning_phrase) "\"): run or measure it (in the running app for what a person sees, a test or a request otherwise) and cite the screenshot or recording path, the passed-test count, the request line or the value (measured 412px wide at 1920)")
       if (kind == "scope") printf "B\t%s\n", box_id
+      if (kind == "gate") printf "I\t%s\t%s\n", name, box_id
+      if (split(lead, evidence_words, /[[:space:]]+/) < MIN_EVIDENCE_WORDS) say(name ": " box_id " has no evidence: say what was checked and what was found")
       check_sweeps(box_id, box_text)
     }
     function flush_block() {
@@ -232,12 +238,16 @@ is_location_named() {
 dense_script=""
 plugin_root=$(cd "$scripts_dir/.." && pwd)
 cached_root=$(find "$plugin_root/../../kc-conventions" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
-for conventions_root in "$plugin_root/../kc-conventions" "$cached_root"; do
-  if [ -f "$conventions_root/skills/kc-clarity/scripts/dense-expressions.sh" ]; then
-    dense_script=$conventions_root/skills/kc-clarity/scripts/dense-expressions.sh
+conventions_root=""
+for candidate_root in "$plugin_root/../kc-conventions" "$cached_root"; do
+  if [ -d "$candidate_root/skills" ]; then
+    conventions_root=$candidate_root
     break
   fi
 done
+if [ -f "$conventions_root/skills/kc-clarity/scripts/dense-expressions.sh" ]; then
+  dense_script=$conventions_root/skills/kc-clarity/scripts/dense-expressions.sh
+fi
 if [ -n "$dense_script" ]; then
   dense_hits=$(bash "$dense_script" "$round_dir/review.diff")
   dense_count=$(printf '%s' "$dense_hits" | grep -c . || true)
@@ -262,6 +272,31 @@ if [ -n "$dense_script" ]; then
   if [ "$has_dense_hits" -eq 1 ] && [ "$has_no_dense_receipt" -eq 1 ]; then
     problem "verdicts/: dense-expressions.sh finds $dense_count hit(s) in review.diff but no \"grepped dense expressions: $dense_count hits\" receipt with a verdict per hit (clarity §C13)"
   fi
+fi
+
+# Every box of a gate's checklist has a verdict (§V13): a gate that grades a few boxes and skips the
+# rest passes nothing it skipped. A topic gate's checklist is kc-conventions' kc-<gate> skill
+# (KC_GATE_CHECKLIST_ROOT overrides the skills folder); project-conventions' is the repo's
+# .claude/review-conventions.md at the head. A gate with no checklist found is not held to one.
+checklist_root=${KC_GATE_CHECKLIST_ROOT:-${conventions_root:+$conventions_root/skills}}
+required_box_count=0
+# Prints the box ids of a checklist file, without their §, one per line.
+list_checklist_ids() { grep -oE '^- \[ \] §?[A-Za-z]+[0-9]+[a-z]?' "$1" | sed -E 's/^- \[ \] §?//' | sort -u; }
+if [ -f "$work/awk.txt" ]; then
+  while IFS= read -r graded_gate; do
+    checklist_file=$work/checklist-$graded_gate.md
+    if [ "$graded_gate" = project-conventions ]; then
+      git -C "$repo_root" show "$head_sha:.claude/review-conventions.md" > "$checklist_file" 2>/dev/null || continue
+    else
+      [ -n "$checklist_root" ] && [ -f "$checklist_root/kc-$graded_gate/SKILL.md" ] || continue
+      cp "$checklist_root/kc-$graded_gate/SKILL.md" "$checklist_file"
+    fi
+    list_checklist_ids "$checklist_file" > "$work/required.txt"
+    required_box_count=$((required_box_count + $(grep -c . "$work/required.txt" || true)))
+    awk -F '\t' -v gate="$graded_gate" '$1 == "I" && $2 == gate { id = $3; sub(/^§/, "", id); if (match(id, /^[A-Za-z]+[0-9]+[a-z]?/)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
+    missing_ids=$(comm -23 "$work/required.txt" "$work/graded.txt" | paste -sd ' ' -)
+    [ -z "$missing_ids" ] || problem "GATE: $graded_gate has no verdict for $missing_ids: grade every box of its checklist (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
+  done < <(sed -n 's/^G\t//p' "$work/awk.txt" | sort -u)
 fi
 
 # Citations resolve at the head. A path that is only a file's name is told where the file is.
@@ -335,6 +370,7 @@ short_head=${head_sha:0:7}
   echo "STATUS: PASS"
   echo "BOXES:"
   echo "- [PASS] §V3: $block_count gate block(s), $box_count box(es): each STATUS matches its boxes, no box contradicts its verdict, $sweep_count sweep receipt(s) each followed by its per-hit path:line verdicts, a block for every gate select-gates.sh lists ($gates)"
+  echo "- [PASS] §V13: every box of each gate's checklist has a verdict with evidence ($required_box_count checklist box(es))"
   echo "- [PASS] §V12: $citation_count citation(s) path:line@sha, every one resolves at head $short_head"
   if $is_later_round; then
     echo "- [PASS] §V8: the round's \"fixes re-checked\" and \"rewrites checked\" lines are in verdicts/"

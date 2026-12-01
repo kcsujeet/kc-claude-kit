@@ -50,7 +50,7 @@ Orchestrate one gate agent per convention topic over a diff and report one PASSE
 9. Sequential, or a later round: `verify-gate-blocks.sh`'s block is the verification record; no agent.
 10. A gate agent type that does not exist: dispatch `general-purpose` told to invoke `kc-conventions:kc-<topic>` first and follow the same contract; report the fallback. A topic skill that cannot load makes the gate FAIL.
 
-- Every gate returns `GATE:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` each) and `FINDINGS:`. Optional inputs for a caller that fixes (`FIX:` lines, `EDIT` blocks, mutation output): "### Step 3: the gate-agent contract" in detail.md.
+- Every gate returns `GATE:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` for every box of the gate's checklist, the evidence saying what was checked and what was found; `verify-gate-blocks.sh` fails a skipped box) and `FINDINGS:`. Optional inputs for a caller that fixes (`FIX:` lines, `EDIT` blocks, mutation output): "### Step 3: the gate-agent contract" in detail.md.
 
 ## Step 3: verify every finding
 
