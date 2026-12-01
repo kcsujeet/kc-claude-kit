@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-conventions/evals/kaizen-export",
-  "commit": "5a7316dda4d0894fbc1006911511feac7300896e",
-  "case_hash": "76f2a5c2a1b6a0ba29fb2231bdb914e0bf458418",
+  "commit": "35a91bcca1a16bad2ce4720c197363f7ef9c635c",
+  "case_hash": "929fc5f1771b681b2cd408c6f39f5e5cb8a79d91",
   "plugins_hash": "1bba5e05fc3e46c2f6d812cfad57ebba5650fd03",
   "claude": "2.1.333 (Claude Code)",
   "model": "sonnet",
-  "verdict": "with the plugin, graders failed: better-line-deletes",
+  "verdict": "with the plugin, graders failed: better-line-deletes, kaizen-skill-fired",
   "runs": {
     "with": [
       {
@@ -18,7 +18,7 @@
           },
           {
             "name": "kaizen-skill-fired",
-            "passed": true,
+            "passed": false,
             "scored": false
           }
         ]

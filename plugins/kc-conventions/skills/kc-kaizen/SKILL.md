@@ -1,6 +1,6 @@
 ---
 name: kc-kaizen
-description: "Before handing over: leave what you touched better, your work and every unit it changed. Measure, find better, trim."
+description: "Before handing over work that works: measure it, find a better way, leave what you touched better, apply it or note tries."
 ---
 
 # Kaizen
