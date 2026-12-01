@@ -48,7 +48,7 @@ printf -- '- [x] §LB1 named without tokens\n- [x] §LB2 ladder\n- [ ] §LB3 exa
 check_verdict deny "blocked: a Gate checklist box that is not ticked" "git push -u origin lesson-branch"
 expect_contains "it names the box" "box §LB3 of the kc-look-back Gate checklist is not ticked" "$last_hook_output"
 
-printf -- '- [x] §LB1 a\n- [x] §LB2 b\n- [x] §LB3 c\n- [x] §LB4 d\n- [x] §LB5 e\n- [x] §LB6 f\n- [x] §LB7 g\n- [x] §LB8 h\n' > "$KC_LEDGER_DIR/checklist.md"
+printf -- '- [x] §LB1 a\n- [x] §LB2 b\n- [x] §LB3 c\n- [x] §LB4 d\n- [x] §LB5 e\n- [x] §LB6 f\n- [x] §LB7 g\n- [x] §LB8 h\n- [x] §LB9 i\n' > "$KC_LEDGER_DIR/checklist.md"
 printf 'F1\tone-off\tthis one is settled for one file\nF9\tone-off\tnot on the list\n' > "$KC_LEDGER_DIR/ledger.tsv"
 check_verdict deny "blocked: a ledger that fails feedback-ledger.sh check" "git push -u origin lesson-branch"
 expect_contains "it names the ledger problem" "feedback-ledger.sh check:" "$last_hook_output"

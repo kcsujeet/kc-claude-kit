@@ -35,7 +35,7 @@ check_home() {
 check_home $'home:kc-shape\tpurpose:Write the shape, compare TWO'
 expect_eq "§LB9: a purpose quoted from the home skill's description passes, case and spacing ignored" passed "$home_actual"
 check_home $'home:kc-shape\tpurpose:where interface state lives'
-expect_eq "§LB9: a purpose the home skill's description does not hold fails" failed "$home_actual"
+expect_eq "§LB9, §LB4: a purpose the home skill's description does not hold fails (a rule widens only inside its home's purpose)" failed "$home_actual"
 expect_contains "it says to place the lesson where it fits or propose a new skill" "F1: lesson purpose: \"where interface state lives\" is not in the description of kc-shape" "$home_output"
 check_home $'home:kc-staff-designer\tpurpose:think like a staff designer'
 expect_eq "§LB9: a home that names no skill or file in the checkout fails" failed "$home_actual"

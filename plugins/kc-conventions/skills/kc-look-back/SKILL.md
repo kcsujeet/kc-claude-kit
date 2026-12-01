@@ -33,5 +33,5 @@ Step 6 of `kc-conventions:kc-do-a-task`. Full wording, layers and examples: `ref
 - [ ] §LB5 The check catches the class, not only the token that bit: fixtures from unlike areas pass and fail it, and the instance's own case is one of them.
 - [ ] §LB6 A correction became one imperative line in the repo file that acts on it: `CLAUDE.md` (write, run, test), `.claude/review-conventions.md` (review flags), `.claude/hand-off-checklist.md` (PR carries).
 - [ ] §LB7 The line is specific to that repo; general advice goes in the portable rules, and a procedure goes in a skill the project file links to.
-- [ ] §LB8 Those lines were written in the look-back with the task's other lessons and mentioned in the summary; only what auto memory would not derive is written down.
 - [ ] §LB9 Each lesson sits in the skill whose description covers it (`home:`, `purpose:`), or a new one; a topic never names a role. Held by `feedback-ledger.sh check`, `check-skill-composition.sh`.
+- [ ] §LB8 Those lines were written in the look-back with the task's other lessons and mentioned in the summary; only what auto memory would not derive is written down.
