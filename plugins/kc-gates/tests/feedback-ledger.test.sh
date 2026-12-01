@@ -76,7 +76,7 @@ complete_ledger() {
 }
 ledger=$work_dir/ledger.tsv
 # The tagged fields every lesson record carries (class, examples, mechanism, proof).
-record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmechanism:check\tproof:plugin/tests/rules.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is'
+record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmechanism:check\tproof:plugin/tests/rules.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is\thome:tool.sh\tpurpose:runs the tool'
 # Appends them to each lesson line that names a rule, and to each covered line with a lesson: catch.
 add_record_fields() {
   awk -F'\t' -v OFS='\t' -v fields="$record_fields" '
@@ -271,7 +271,7 @@ add_record_fields_except_f2() {
     }
     is_not_f2 && (is_lesson_line || is_lesson_catch_line) { print $0 OFS fields; next } { print }'
 }
-for missing_field in class examples mechanism proof; do
+for missing_field in class examples mechanism proof home purpose; do
   build_ledger_with_f2_fields "$(get_record_without "$missing_field")"
   expect_check failed "a lesson with no $missing_field: field fails"
   expect_contains "it names the item and the field" "F2: lesson is missing $missing_field:" "$last_output"
@@ -425,6 +425,19 @@ run_held 'held-by:checks/vacuous.sh'
 expect_eq "held-by: the held file is not reverted even outside a tests folder, so it fails as vacuous" failed "$held_actual"
 expect_contains "the held file is caught as vacuous, not failed by being reverted away" "checks/vacuous.sh passes at HEAD and still passes" "$held_output"
 
+# Two lessons naming one held-by test run it once: the result is reused.
+# shellcheck disable=SC2016 # the fixture test is written literally
+printf 'echo run >> "%s"\n[ "$(bash "$(dirname "$0")/../tool.sh")" = 2 ]\n' "$work_dir/held-runs" > "$held_repo/tests/counted.test.sh"
+printf -- '--- /dev/null\n+++ b/tests/counted.test.sh\n+x\n' >> "$held_diff"
+printf 'F1\ttyped\tone\nF2\ttyped\ttwo\n' > "$work_dir/held-list-two.tsv"
+{
+  printf 'F1\tlesson\t§B13\theld-by:tests/counted.test.sh\t%s\n' "$record_fields"
+  printf 'F2\tlesson\t§B13\theld-by:tests/counted.test.sh\t%s\n' "$record_fields"
+} > "$work_dir/held-ledger-two.tsv"
+rm -f "$work_dir/held-runs"
+bash "$script" check "$work_dir/held-list-two.tsv" "$work_dir/held-ledger-two.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base > /dev/null 2>&1 || true
+expect_eq "two lessons naming one held-by test run it once at HEAD" 1 "$(wc -l < "$work_dir/held-runs" | tr -d ' ')"
+
 # --repo and --base go together: one without the other is a usage error.
 status=0
 bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger.tsv" --repo "$held_repo" > /dev/null 2>&1 || status=$?
@@ -437,7 +450,7 @@ expect_eq "--base without --repo is a usage error" 2 "$status"
 l5_list=$work_dir/l5-list.tsv
 # shellcheck disable=SC2016  # the backticks are literal Markdown
 printf 'F1\ttyped\tThe mark slid down: `pt: '"'"'20cqw'"'"'` is on the element that sets `containerType: '"'"'size'"'"'`, so cq units measure the viewport\n' > "$l5_list"
-l5_fields=$'mechanism:check\tproof:plugin/tests/rules.test.sh'
+l5_fields=$'mechanism:check\tproof:plugin/tests/rules.test.sh\thome:tool.sh\tpurpose:runs the tool'
 run_l5() { printf 'F1\tlesson\t§B13\t%s\t%s\n' "$l5_fields" "$1" > "$work_dir/l5-ledger.tsv"; l5_status=0; l5_output=$(bash "$script" check "$l5_list" "$work_dir/l5-ledger.tsv" --diff "$diff_file" --rules "$rules_dir" 2>&1) || l5_status=$?; }
 good_examples=$'examples:a storefront slug; a webhook retry; a date range'
 run_l5 $'class:new code with no precedent in the codebase\t'"$good_examples"$'\tladder:a cq unit on the container -> a no-precedent sweep -> new code with no precedent in the codebase'

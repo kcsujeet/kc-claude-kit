@@ -33,6 +33,25 @@
 4. **A skill:** a procedure or recipe, loaded when its description matches.
 5. **An always-on line:** only a short must or trigger that names its skill. Always-on text is paid for by every session.
 
+#### Placing a lesson by purpose
+
+- [ ] After the layer, pick the home by what each skill is for: read the candidate's description, and put the lesson only where that description already covers it. A rule in a skill whose purpose it is not dilutes the skill, and the next reader looks for it elsewhere.
+
+1. **How to work, how code should be, or how to check it?** Order of steps, asking and delegating go to the workflow skills; what code looks like goes to a topic skill; how to verify goes to the verify skills.
+2. **At which stage would it have been caught?** Before code, while writing, in review, at hand-off or after: the skill that owns that stage.
+3. **How wide is it?** Any language: a generic skill. One discipline (frontend, backend, security): that discipline's skill. One framework: the framework's skill, only when it truly is about that framework.
+4. **Does the home's description cover it?** If the description would have to change to fit the lesson, it is the wrong home: find the right one, or propose a new skill.
+5. **A role or a topic?** A role skill (a staff frontend engineer) is built from topic skills (a framework, simple code, naming, looks and usability) and loads them, as a person in that role uses those skills. A topic skill stands alone and never points up to a role.
+6. **One codebase only?** It goes in that repo's files (`CLAUDE.md`, `.claude/review-conventions.md`), never in a portable skill.
+7. **Two lessons?** Two homes, each naming the other.
+
+- What not to do, each from one look-back:
+
+- A rule about where interface state lives, proposed for the generic design-step skill, then the framework skill, then the file-placement skill: three homes whose purpose it was not, before a role skill for frontend engineering was named.
+- A "leave every touched file better" rule put in the task-assessment skill, whose purpose is understanding the task before any code.
+- Two related lessons, one about code and one about the habit behind it, merged into one rule with one home.
+- A framework skill given a pointer up to the role skill that uses it: the arrow runs from the role to the framework, never back.
+
 #### Examples
 
 - The loop: a lesson pull request whose review left fail-safe findings, fixed in a second pull request whose review found defects in those fixes, then a third built from friction met while running the second's checks.
@@ -47,8 +66,9 @@
 - [ ] §LB1 The lesson's class is named without the instance's code tokens: no backticked word, identifier, unit or file name from the feedback item or the fix. Held by `feedback-ledger.sh check`.
 - [ ] §LB2 The ledger line climbs a ladder: `ladder:<instance> -> <mechanism> -> <class>`, asking at each step what other mistakes that step would catch. Held by `feedback-ledger.sh check`.
 - [ ] §LB3 Three or more unlike examples, from different areas and none sharing a token with the instance, each held as a test fixture.
-- [ ] §LB4 An existing rule, script or box was widened before a new one was added (name it in the PR description), or the description says why none could be.
+- [ ] §LB4 An existing rule, script or box whose purpose covers the lesson was widened before a new one was added (name it in the PR description), or the description says why none could be.
 - [ ] §LB5 The check catches the class, not only the token that bit: fixtures from unlike areas pass and fail it, and the instance's own case is one of them.
 - [ ] §LB6 A correction, or something about the codebase written down nowhere, became one imperative line describing the correct behaviour, in the repo file that acts on it: how to write, run or test code there in its `CLAUDE.md` (or the instructions file it uses); what a review there should flag or accept in `.claude/review-conventions.md` (graded by kc-code-review's project-conventions gate; a rule a review can check goes here, since nothing grades `CLAUDE.md`; create it when missing); what a pull request must carry before hand-off in `.claude/hand-off-checklist.md` (graded by kc-ready-for-human-review).
 - [ ] §LB7 The line is specific to that repo: general advice belongs in the portable rules, written by their maintainer; others use `~/.claude/CLAUDE.md`. A procedure, not a rule, belongs in a skill and the project file only links to it.
+- [ ] §LB9 Each lesson sits in the skill whose description covers it (`home:`, `purpose:`), or a new one; a topic never names a role. Held by `feedback-ledger.sh check`, `check-skill-composition.sh`.
 - [ ] §LB8 Those lines were written in the look-back with the task's other lessons and mentioned in the summary; auto memory already records corrections and preferences, so only what it would not derive is written down.

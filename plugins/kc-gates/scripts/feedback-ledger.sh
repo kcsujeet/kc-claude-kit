@@ -66,6 +66,15 @@
 #                                        required unless the mechanism is check, the top layer
 #         proof:<test file, eval, script or box id>
 #                                        what fails without the lesson
+#         home:<skill name, or a file path in --repo>
+#                                        the skill or rule file the lesson goes in
+#         purpose:<words quoted from that skill's description>
+#                                        what the home is for, so a lesson is placed by purpose and
+#                                        not by the nearest box (kc-look-back §LB9). With --repo, home
+#                                        must name plugins/*/skills/<name>/SKILL.md, skills/<name>/SKILL.md
+#                                        or a file in the checkout, and when that file has a
+#                                        description: line, purpose must appear in it (case and
+#                                        spacing ignored)
 #       A --public-diff is a lesson diff like --diff (it counts for rule ids and check files)
 #       whose added lines must also name no client term: a word of --terms <file> (default
 #       ${KC_CLIENT_TERMS:-$HOME/.claude/kc-client-terms.txt}), one term per line, blank and #
@@ -224,15 +233,30 @@ run_check() {
   }
   # Runs the held-by test at HEAD, then with the lesson's non-test changes reverted.
   check_held_by_test() {
-    local item=$1 field=$2 spec test_file test_case path reverted
+    local item=$1 field=$2 spec test_file test_case held_result
     spec=${field#held-by:}
     test_file=${spec%%::*}
     test_case=""
     case "$spec" in *::*) test_case=${spec#*::} ;; esac
     [ -n "$test_file" ] || { record_problem "$item: held-by names no test file"; return; }
     grep -Fxq "$test_file" "$changed_paths" || { record_problem "$item: held-by $test_file is not a test the lesson diff adds or changes"; return; }
+    # Several lessons often name one test: run each held-by once and reuse its result.
+    held_result=$(awk -F'\t' -v spec="$spec" '$1 == spec { print $2; exit }' "$scratch_dir/held-results" 2>/dev/null || true)
+    if [ -z "$held_result" ]; then
+      held_result=$(run_held_by_test "$test_file" "$test_case")
+      printf '%s\t%s\n' "$spec" "$held_result" >> "$scratch_dir/held-results"
+    fi
+    case "$held_result" in
+      fails-at-head) record_problem "$item: held-by $test_file fails at HEAD, so it proves nothing: fix the test or the change" ;;
+      vacuous) record_problem "$item: held-by $test_file passes at HEAD and still passes with the lesson's non-test changes reverted, so it does not block the mistake: make it fail without the change" ;;
+    esac
+  }
+  # Runs a held-by test at HEAD and in a copy with the lesson's non-test changes reverted; prints
+  # holds, fails-at-head or vacuous.
+  run_held_by_test() {
+    local test_file=$1 test_case=$2 path reverted
     if ! (cd "$repo_dir" && bash "$test_file" ${test_case:+"$test_case"}) > "$scratch_dir/head-run" 2>&1; then
-      record_problem "$item: held-by $test_file fails at HEAD, so it proves nothing: fix the test or the change"
+      echo fails-at-head
       return
     fi
     reverted=$scratch_dir/reverted
@@ -249,7 +273,9 @@ run_check() {
       fi
     done < "$changed_paths"
     if (cd "$reverted" && bash "$test_file" ${test_case:+"$test_case"}) > "$scratch_dir/reverted-run" 2>&1; then
-      record_problem "$item: held-by $test_file passes at HEAD and still passes with the lesson's non-test changes reverted, so it does not block the mistake: make it fail without the change"
+      echo vacuous
+    else
+      echo holds
     fi
   }
   # Each tagged field of a lesson line, from field number $2 on, as `name:value`.
@@ -332,7 +358,7 @@ run_check() {
   check_lesson_record() {
     local item=$1 from=$2 tag field_text rest example example_count=0 empty_example=false min_lesson_examples=3
     local is_why_not_higher_tag mechanism_is_check is_optional_why_not_higher
-    for tag in class examples mechanism why-not-higher proof ladder; do
+    for tag in class examples mechanism why-not-higher proof ladder home purpose; do
       field_text=$(get_lesson_field "$tag" "$from")
       if [ -n "$field_text" ]; then continue; fi
       is_why_not_higher_tag=false
@@ -367,6 +393,35 @@ run_check() {
     case "$field_text" in
       "" | check | guard | path-rule | skill | always-on) ;;
       *) record_problem "$item: lesson mechanism:$field_text is not one of check, guard, path-rule, skill, always-on" ;;
+    esac
+    check_lesson_home "$item" "$from"
+  }
+  # Prints the file a home: field names in --repo: a path, or a skill's SKILL.md; nothing when none.
+  find_home_file() {
+    local home=$1 candidate
+    for candidate in "$repo_dir/$home" "$repo_dir"/plugins/*/skills/"$home"/SKILL.md "$repo_dir/skills/$home/SKILL.md"; do
+      if [ -f "$candidate" ]; then printf '%s' "$candidate"; return 0; fi
+    done
+  }
+  # Lowercases and squeezes spacing, so a quote matches whatever its case and line breaks.
+  normalize_text() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' ' '; }
+  # A lesson is placed by what its home is for: purpose: is quoted from the home's description (§LB9).
+  check_lesson_home() {
+    local item=$1 from=$2 home purpose home_file description
+    home=$(get_lesson_field home "$from")
+    purpose=$(get_lesson_field purpose "$from")
+    if [ -z "$repo_dir" ] || [ -z "$home" ] || [ -z "$purpose" ]; then return 0; fi
+    home_file=$(find_home_file "$home")
+    if [ -z "$home_file" ]; then
+      record_problem "$item: lesson home:$home names no skill or file in $repo_dir; name the skill whose purpose the lesson fits, or add the new skill it needs"
+      return 0
+    fi
+    # The description: line and any indented lines that continue it, up to the closing fence.
+    description=$(awk '/^---$/ { fences++; next } fences != 1 { next } /^description:/ { sub(/^description:[[:space:]]*/, ""); text = $0; reading = 1; next } reading && /^[[:space:]]/ { text = text " " $0; next } { reading = 0 } END { print text }' "$home_file")
+    [ -n "$description" ] || return 0
+    case "$(normalize_text "$description")" in
+      *"$(normalize_text "$purpose")"*) ;;
+      *) record_problem "$item: lesson purpose: \"$purpose\" is not in the description of $home; quote what it is for, and when the lesson does not fit that, place it where it does or propose a new skill" ;;
     esac
   }
   # A lesson is held by a check in the diff; a ledger field cannot stand in for one.
