@@ -75,7 +75,7 @@ print_case_files() {
 }
 
 # Prints the plugin folders <case_dir> loads: its own, and each one beside it it names
-# (`../../../kc-conventions`).
+# (`../../../kc-handbook`).
 list_case_plugins() {
   local case_dir=$1
   {

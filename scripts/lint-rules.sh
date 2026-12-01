@@ -111,7 +111,7 @@ while IFS= read -r line; do
 done < "$work_file"
 
 # 6. Citations of kc-do-a-task's steps that name a step it does not have.
-agreement=plugins/kc-conventions/skills/kc-do-a-task/SKILL.md
+agreement=plugins/kc-process/skills/kc-do-a-task/SKILL.md
 if [ -f "$agreement" ]; then
   last_step=$(awk '/^## Order of work/ { inside = 1; next } /^## / { inside = 0 } inside && /^[0-9]+\. / { n = $1 + 0; if (n > last) last = n } END { print last + 0 }' "$agreement")
   # shellcheck disable=SC2086,SC2013

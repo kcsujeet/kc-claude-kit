@@ -7,15 +7,20 @@
   },
   "dependencies": [
     {
-      "name": "kc-gates",
-      "version": "^5.0.0"
+      "name": "kc-process",
+      "version": "^1.0.0"
     },
     {
-      "name": "kc-conventions",
-      "version": "^3.0.0"
+      "name": "kc-reviewer",
+      "version": "^1.0.0"
     },
     {
-      "name": "kc-verify"
+      "name": "kc-handbook",
+      "version": "^1.0.0"
+    },
+    {
+      "name": "kc-qa",
+      "version": "^1.0.0"
     }
   ]
 }

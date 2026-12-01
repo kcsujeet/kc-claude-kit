@@ -6,8 +6,8 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 script="$root/scripts/build-gate-agents.sh"
-template="$root/plugins/kc-gates/gate-agent.template.md"
-agents="$root/plugins/kc-gates/agents"
+template="$root/plugins/kc-reviewer/gate-agent.template.md"
+agents="$root/plugins/kc-reviewer/agents"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 passes=0
@@ -35,7 +35,7 @@ bash "$script" "$template" --out-dir "$out"
 rm "$out/testing-gate.md"
 expect_exit 1 "--check fails on a missing agent" bash "$script" "$template" --check --out-dir "$out"
 expect_exit 2 "a missing template is a usage error" bash "$script" "$out/no-such-template.md"
-if grep -q 'GATE: react' "$out/react-gate.md" && grep -q 'kc-conventions:kc-performance' "$agents/correctness-gate.md"; then pass "topic and extra skill land where the template puts them"; else fail "topic or extra skill missing"; fi
+if grep -q 'GATE: react' "$out/react-gate.md" && grep -q 'kc-handbook:kc-performance' "$agents/correctness-gate.md"; then pass "topic and extra skill land where the template puts them"; else fail "topic or extra skill missing"; fi
 
 echo "$passes passed, $failures failed"
 [ "$failures" -eq 0 ]

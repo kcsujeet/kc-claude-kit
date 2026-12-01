@@ -10,7 +10,7 @@
 # Usage: check-skill-composition.sh [<repo root>]
 #   Skills are the plugins/*/skills/<name> folders. Skill A names skill B when a Markdown file in
 #   A's folder holds B's folder name as a word. Topic skills are the ones a review gate grades: each
-#   kc-conventions:kc-<topic> that a plugins/kc-gates/agents/*-gate.md names. Prints one line per
+#   kc-handbook:kc-<topic> that a plugins/kc-reviewer/agents/*-gate.md names. Prints one line per
 #   problem (a topic naming a role, or a cycle with the file and line of each link) and exits 1 when
 #   there is any, 0 when none, 2 on a usage error.
 set -euo pipefail
@@ -21,9 +21,9 @@ repo_root=${1:-.}
 [ -d "$repo_root/plugins" ] || { echo "$script_name: $repo_root has no plugins folder" >&2; exit 2; }
 
 problems=0
-topics=$(grep -ho 'kc-conventions:kc-[a-z0-9-]*' "$repo_root"/plugins/kc-gates/agents/*-gate.md 2>/dev/null | sed 's/^kc-conventions://' | sort -u || true)
+topics=$(grep -ho 'kc-handbook:kc-[a-z0-9-]*' "$repo_root"/plugins/kc-reviewer/agents/*-gate.md 2>/dev/null | sed 's/^kc-handbook://' | sort -u || true)
 for topic in $topics; do
-  topic_dir="$repo_root/plugins/kc-conventions/skills/$topic"
+  topic_dir="$repo_root/plugins/kc-handbook/skills/$topic"
   while IFS=: read -r file line text; do
     role=$(printf '%s' "$text" | grep -o 'kc-staff-[a-z0-9-]*' | head -n 1)
     echo "${file#"$repo_root"/}:$line: topic skill $topic names role skill $role; a topic stands alone, so the role loads the topic, never the other way"

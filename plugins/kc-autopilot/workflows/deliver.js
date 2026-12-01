@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Design', detail: 'engineer proposes, staff reviewer picks' },
     { title: 'Build', detail: 'engineer builds and fixes in the unit worktree' },
-    { title: 'Review', detail: 'kc-gates gates plus lens reviewers, skeptics, triage' },
+    { title: 'Review', detail: 'kc-reviewer gates plus lens reviewers, skeptics, triage' },
     { title: 'QA', detail: 'personas drive the running app; verifier confirms' },
     { title: 'Ship', detail: 'staff final gate, push, ready PR, CI' },
   ],
@@ -22,7 +22,7 @@ const WORKERS = CFG.models.workers
 const STAFF = CFG.models.staff
 const SCRIPTS = `${A.plugin_root}/scripts`
 const CONFIG_PATH = `${A.run_dir}/config.json`
-// kc-code-review's phase-1 gates (plugins/kc-gates/skills/kc-code-review/SKILL.md, Step 2).
+// kc-code-review's phase-1 gates (plugins/kc-reviewer/skills/kc-code-review/SKILL.md, Step 2).
 // A full review runs all ten; a gate with no file it applies to (APPLIES) gets
 // its PASS (N/A) block without an agent.
 const GATE_TOPICS = ['naming', 'clarity', 'structure', 'simplicity', 'datetime', 'react', 'rails', 'i18n', 'testing', 'correctness', 'project-conventions']
@@ -313,7 +313,7 @@ function contractResults(unit, checked) {
     : { id, statement, passes: false, evidence: NOT_CHECKED }))
 }
 
-// ---------- review: kc-gates gates + lenses, skeptics, triage ----------
+// ---------- review: kc-reviewer gates + lenses, skeptics, triage ----------
 // Returns {fix, dismiss, receipts, deferred}: triage's verdict on every gate FAIL and
 // surviving lens finding, the review's incomplete receipts, and minor findings deferred to the PR.
 async function reviewStage({ unit, tag, worktree, baseBranch, state, context, call, note, retryOnce, history, reviewRound, focus }) {
@@ -397,9 +397,9 @@ function planSpecs(unit) {
     `Units that depend on this one: ${JSON.stringify(dependents)}`].join('\n')
 }
 
-// ---------- kc-gates gates, dispatched the way kc-code-review does ----------
+// ---------- kc-reviewer gates, dispatched the way kc-code-review does ----------
 // Workflow agents cannot spawn agents, so the workflow runs kc-code-review's
-// orchestration itself (plugins/kc-gates/skills/kc-code-review/SKILL.md):
+// orchestration itself (plugins/kc-reviewer/skills/kc-code-review/SKILL.md):
 // Step 1 gather + SCOPE block, Step 2 phase-1 gates in parallel, then the
 // verification gate on their verbatim blocks, Step 4 aggregation.
 const CR = () => A.code_review_root
@@ -454,8 +454,8 @@ async function reviewPrep({ unit, tag, worktree, reviewBase, state, call, retryO
     `2. Read the diff it saved in full (in offset/limit chunks if it is 35KB or more), and write the SCOPE: block for this local branch, one box per line in the BOXES: shape, each with evidence or its N/A reason: §G1 (N/A: local diff), §G2 against the stated purpose "${unit.title}: ${unit.scope}", §G3 (N/A: no linked issue), §G4.\n` +
     `Return exit_code (gather-review.sh's), output (its stdout and stderr), head_sha, diff_file and changed_files (HEAD_SHA, DIFF_FILE, CHANGED_FILES from its meta.env), files (the paths listed in CHANGED_FILES), and scope (the whole SCOPE: block starting with "SCOPE:").`,
     { agentType: 'kc-autopilot:review-prep', model: WORKERS, effort: 'low', schema: PREP, label: `${tag} ${label}`, phase: 'Review' }))
-  if (!prep) throw new Stop('failed', 'kc-gates prep did not run')
-  if (prep.exit_code !== 0) throw new Stop('failed', `kc-gates gather failed: ${prep.output || ''}`)
+  if (!prep) throw new Stop('failed', 'kc-reviewer prep did not run')
+  if (prep.exit_code !== 0) throw new Stop('failed', `kc-reviewer gather failed: ${prep.output || ''}`)
   return prep
 }
 
@@ -470,13 +470,13 @@ async function codeReviewGates({ unit, tag, worktree, reviewBase, call, note, ea
     let parsed = null
     let text = null
     for (const label of [`gate ${gate}${pass}`, `gate ${gate}${pass} retry`]) {
-      text = await call(prompt, { agentType: `kc-gates:${gate}-gate`, model: WORKERS, label: `${tag} ${label}`, phase: 'Review' })
+      text = await call(prompt, { agentType: `kc-reviewer:${gate}-gate`, model: WORKERS, label: `${tag} ${label}`, phase: 'Review' })
       parsed = parseGateBlock(text)
       if (parsed && !unexplainedFail(parsed)) break
       const why = parsed ? 'STATUS: FAIL with no FAIL box or finding' : (text ? 'verdict block has no STATUS:/BOXES:' : 'returned nothing')
       note(`gate ${gate}`, parsed ? 'malformed' : 'null', `${why}; retrying once`)
     }
-    if (!parsed) throw new Stop('failed', `kc-gates ${gate} gate did not return a verdict block`)
+    if (!parsed) throw new Stop('failed', `kc-reviewer ${gate} gate did not return a verdict block`)
     return { gate, text: text.trim(), ...parsed }
   }
   // A gate with no file it applies to gets the N/A block it would return itself.
@@ -517,7 +517,7 @@ async function codeReviewGates({ unit, tag, worktree, reviewBase, call, note, ea
 }
 
 // Sorts a verification verdict's items. Its FINDINGS lead with "<gate, or
-// file:line>" (plugins/kc-gates/agents/verification-gate.md, Output): a
+// file:line>" (plugins/kc-reviewer/agents/verification-gate.md, Output): a
 // lead naming a gate or the SCOPE block is receipt-only; a lead citing a file
 // in the diff is code. A finding with neither, and every FAIL box when there
 // are no findings, is receipt-only and names the gates its text mentions.

@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# The record kc-self-correct leaves: which content it reviewed and fixed until clean, keyed on the
+# content's git tree hash (tree-hash.sh), never a commit, so uncommitted work can be reviewed and a
+# later commit of the same content matches it. kc-ready-for-human-review and the hand-off guard
+# read it. One file per tree under ${KC_SELF_CORRECT_DIR:-$HOME/.claude/kc-self-correct}.
+#
+#   self-correct-record.sh write --rounds <1-3> --open <n> --pass <dir> [--size small|full] [--tree <hash>]
+#       Records that the pass folder's rounds reviewed the content (default: the working tree as it
+#       is now). Refused unless every round has verdict blocks, rounds after the first have fixes.txt,
+#       and the last round's meta.env TREE (when it has one) is this content: content that changed
+#       after the last round needs another round on the delta, except after round 3 (the last
+#       review round): with final.txt present, every file changed since round 3's TREE must be the
+#       third field of a final.txt `fixed` line (fixed<TAB>finding<TAB>file, one line per file); the
+#       record then says settled_from=<round 3's TREE>. No further review round runs. The record says clean=yes only when
+#       nothing is open and the last round found nothing (or final.txt settles what round 3 found).
+#       The record also says review_mode=parallel|sequential, the last round's meta.env REVIEW_MODE
+#       (parallel when it has none; any other value is refused): both modes leave the same blocks.
+#   self-correct-record.sh check <tree> [--clean]
+#       Prints the record and exits 0 when one exists for that tree (with --clean, a clean one);
+#       exits 1 otherwise.
+#   self-correct-record.sh help
+set -euo pipefail
+
+scripts_dir=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=lib/kit-path.sh
+. "$scripts_dir/lib/kit-path.sh"
+reviewer_scripts=$(kit_plugin_root kc-reviewer || echo /nonexistent)/scripts
+records_dir=${KC_SELF_CORRECT_DIR:-$HOME/.claude/kc-self-correct}
+readonly MAX_ROUNDS=3
+
+usage() {
+  awk '/^#   self-correct-record.sh/ { show = 1 } show && /^#$/ { exit } show { sub(/^# ?/, ""); print }' "$0" >&2
+  exit 2
+}
+
+is_tree_hash() { printf '%s' "$1" | grep -Eqx '[0-9a-f]{40}'; }
+
+# Prints the number of findings a round's gate blocks list (bullets under FINDINGS:), file by file,
+# so a SCOPE: block's boxes in the next file are never read as findings of the block before it.
+count_round_findings() {
+  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(GATE|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }' "$1"/verdicts/*
+}
+
+write_record() {
+  local rounds="" open="" pass_dir="" size="" tree="" review_mode round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file
+  while [ "$#" -gt 0 ]; do
+    [ "$#" -ge 2 ] || usage
+    case "$1" in
+      --rounds) rounds=$2 ;;
+      --open) open=$2 ;;
+      --pass) pass_dir=$2 ;;
+      --size) size=$2 ;;
+      --tree) tree=$2 ;;
+      *) usage ;;
+    esac
+    shift 2
+  done
+  printf '%s' "$rounds" | grep -Eqx '[1-9]' || { echo "self-correct-record: --rounds is the count of rounds, 1 to $MAX_ROUNDS" >&2; exit 2; }
+  [ "$rounds" -le "$MAX_ROUNDS" ] || { echo "self-correct-record: at most $MAX_ROUNDS rounds: past that the fixes keep making findings, so stop and ask the person whether the approach is wrong" >&2; exit 2; }
+  printf '%s' "$open" | grep -Eqx '[0-9]+' || { echo "self-correct-record: --open is a count" >&2; exit 2; }
+  case "$size" in '' | small | full) ;; *) echo "self-correct-record: --size is small or full" >&2; exit 2 ;; esac
+  [ -d "$pass_dir" ] || { echo "self-correct-record: --pass <dir> is the pass folder" >&2; exit 2; }
+  [ -n "$tree" ] || tree=$(bash "$reviewer_scripts/tree-hash.sh") || exit 1
+  is_tree_hash "$tree" || { echo "self-correct-record: $tree is not a tree hash" >&2; exit 2; }
+
+  for ((round = 1; round <= rounds; round++)); do
+    dir=$pass_dir/round-$round
+    if [ -z "$(ls -A "$dir/verdicts" 2>/dev/null)" ]; then
+      problems+=("round-$round: no verdict blocks in round-$round/verdicts/")
+    fi
+  done
+  if { [ "$rounds" -gt 1 ] || [ "$open" -gt 0 ]; } && [ ! -f "$pass_dir/fixes.txt" ]; then
+    problems+=("no fixes.txt: a line per finding (fixed, mechanical or open) is the record of what the rounds fixed")
+  fi
+  review_mode=$(sed -n 's/^REVIEW_MODE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
+  [ -n "$review_mode" ] || review_mode=parallel
+  case "$review_mode" in
+    parallel | sequential) ;;
+    *) problems+=("round-$rounds/meta.env: REVIEW_MODE=$review_mode is neither parallel nor sequential (review-mode.sh prints the mode)") ;;
+  esac
+  meta_tree=$(sed -n 's/^TREE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
+  if [ -n "$meta_tree" ] && [ "$meta_tree" != "$tree" ]; then
+    if [ "$rounds" -eq "$MAX_ROUNDS" ] && [ -f "$pass_dir/final.txt" ]; then
+      settled_from=$meta_tree
+      listed=$(awk -F '\t' '$1 == "fixed" && $3 != "" { print $3 }' "$pass_dir/final.txt")
+      while IFS= read -r changed_file; do
+        [ -n "$changed_file" ] || continue
+        printf '%s\n' "$listed" | grep -qxF -- "$changed_file" || problems+=("$changed_file changed after round $rounds but no final.txt fixed line names it (fixed<TAB>finding<TAB>$changed_file): round $rounds is the last review round, so every edit since must settle a finding listed there")
+      done < <(git -c core.quotePath=false diff --name-only "$meta_tree" "$tree")
+    else
+    problems+=("the content changed after round $rounds reviewed it (its TREE is $meta_tree, the content is $tree): review the delta as another round, within the $MAX_ROUNDS-round limit; after round $MAX_ROUNDS, settle the findings in final.txt instead")
+    fi
+  fi
+  if [ "${#problems[@]}" -gt 0 ]; then
+    echo "self-correct-record: refused; the pass folder does not show the rounds ran:" >&2
+    printf '  %s\n' "${problems[@]}" >&2
+    exit 1
+  fi
+
+  findings=$(count_round_findings "$pass_dir/round-$rounds")
+  broken=$(awk -F '\t' '$2 == "breaks" { n++ } END { print n + 0 }' "$pass_dir/round-$rounds/uses-verdicts.txt" 2>/dev/null || echo 0)
+  if [ "$open" -eq 0 ] && { [ "$findings" -eq 0 ] && [ "$broken" -eq 0 ] || { [ "$rounds" -eq "$MAX_ROUNDS" ] && [ -f "$pass_dir/final.txt" ]; }; }; then
+    clean=yes
+  fi
+  mkdir -p "$records_dir"
+  {
+    printf 'tree=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\n' "$tree" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "$open" "$clean" "$pass_dir"
+    printf 'review_mode=%s\n' "$review_mode"
+    [ -z "$size" ] || printf 'size=%s\n' "$size"
+    [ -z "$settled_from" ] || printf 'settled_from=%s\n' "$settled_from"
+  } > "$records_dir/$tree"
+  echo "self-correct record written: $records_dir/$tree (clean=$clean)"
+}
+
+check_record() {
+  local tree=$1 clean_only=false
+  shift
+  case "${1:-}" in
+    '') ;;
+    --clean) clean_only=true ;;
+    *) usage ;;
+  esac
+  is_tree_hash "$tree" || usage
+  [ -f "$records_dir/$tree" ] || return 1
+  if $clean_only && ! grep -qx 'clean=yes' "$records_dir/$tree"; then
+    return 1
+  fi
+  cat "$records_dir/$tree"
+}
+
+case "${1:-}" in
+  help | --help | -h) { awk '/^#   self-correct-record.sh/ { show = 1 } show && /^#$/ { exit } show { sub(/^# ?/, ""); print }' "$0"; exit 0; } ;;
+  write) shift; write_record "$@" ;;
+  check) [ "$#" -ge 2 ] || usage; shift; check_record "$@" ;;
+  *) usage ;;
+esac

@@ -100,8 +100,8 @@ printf 'Use the repo template in `docs/pull_request_template.md`.\n' >> "$work_d
 check "lint: a docs path in plugin text names the installing repo's file and is not flagged" lint-rules.sh "$work_dir/plugin-docs-path" clean
 
 new_agreement() {
-  mkdir -p "$1/plugins/kc-conventions/skills/kc-do-a-task"
-  printf '## Order of work\n\n1. **Assess.** x\n2. **Build.** y\n3. **Look back.** z\n\n## Report honestly\n\n4. not a step\n' > "$1/plugins/kc-conventions/skills/kc-do-a-task/SKILL.md"
+  mkdir -p "$1/plugins/kc-process/skills/kc-do-a-task"
+  printf '## Order of work\n\n1. **Assess.** x\n2. **Build.** y\n3. **Look back.** z\n\n## Report honestly\n\n4. not a step\n' > "$1/plugins/kc-process/skills/kc-do-a-task/SKILL.md"
 }
 
 new_kit "$work_dir/step-ok"

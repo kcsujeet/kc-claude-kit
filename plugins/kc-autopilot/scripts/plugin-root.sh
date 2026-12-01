@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Finds a dependency plugin installed beside autopilot, so the deliver
-# workflow can run that plugin's own scripts (kc-gates's gather step).
+# workflow can run that plugin's own scripts (kc-reviewer's gather step).
 #
 # Usage: plugin-root.sh <autopilot-root> <plugin-name>
 # First, Claude Code's install record,

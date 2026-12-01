@@ -1,6 +1,6 @@
 ---
 name: review-prep
-description: Runs kc-gates's gather step, returns output verbatim. Dispatched by deliver; not invoked directly.
+description: Runs kc-reviewer's gather step, returns output verbatim. Dispatched by deliver; not invoked directly.
 tools: Bash, Read
 model: sonnet
 ---

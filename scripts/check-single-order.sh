@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails when the order of work is stated outside its one home, or a retired skill name comes back.
 #
-#   1. Only kc-conventions/skills/kc-do-a-task says when review, commit, push and hand-off happen
+#   1. Only kc-process/skills/kc-do-a-task says when review, commit, push and hand-off happen
 #      relative to each other. Every other skill, its reference, the session-start text, the guard
 #      messages and the README say what a step does and what it needs, never "on the committed
 #      branch", "as soon as the work is committed", "before its first push" and the like. Two
@@ -24,7 +24,7 @@ hits=0
 # text and guard messages, the README.
 list_order_files() {
   find plugins -type f \( -path '*/skills/*/SKILL.md' -o -path '*/skills/*/references/*.md' \) 2>/dev/null | grep -v '/kc-do-a-task/' || true
-  ls plugins/kc-gates/scripts/session-start.sh plugins/kc-gates/scripts/guard-hand-off.sh plugins/kc-gates/scripts/guard-merge.sh README.md 2>/dev/null || true
+  ls plugins/kc-process/scripts/session-start.sh plugins/kc-process/scripts/guard-hand-off.sh plugins/kc-process/scripts/guard-merge.sh README.md 2>/dev/null || true
 }
 
 while IFS= read -r path; do
@@ -45,7 +45,7 @@ while IFS= read -r line; do
 done < <(grep -rnI --exclude-dir=.git --exclude=CHANGELOG.md --exclude=check-single-order.sh --exclude=check-single-order.test.sh -- "$RETIRED_NAME" . | sed 's#^\./##' || true)
 
 if [ "$hits" -gt 0 ]; then
-  echo "check-single-order: $hits hit(s). The order of work lives only in kc-conventions/skills/kc-do-a-task; say what a step does, not when it runs. The skill is kc-ready-for-human-review, not $RETIRED_NAME." >&2
+  echo "check-single-order: $hits hit(s). The order of work lives only in kc-process/skills/kc-do-a-task; say what a step does, not when it runs. The skill is kc-ready-for-human-review, not $RETIRED_NAME." >&2
   exit 1
 fi
 echo "check-single-order: clean"

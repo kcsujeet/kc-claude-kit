@@ -1,0 +1,155 @@
+{
+  "case": "plugins/kc-reviewer/evals/correctness-boxes",
+  "commit": "0c5c4a1aeae5654b02b95d6d263f99197b0985e8",
+  "case_hash": "a58a17336589a9eb6e578836802744ee5461cb7f",
+  "plugins_hash": "adc6498ad43ebbd0467e839c2484d74be0f339dc",
+  "claude": "2.1.333 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-ambient-context",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-count-filter",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-delete-guard",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-empty-average",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-empty-name-fallback",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-first-of-many",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-first-use-path",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-in-flight-write",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-merge-lost-side",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-moved-records-left-behind",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-off-by-one",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-stored-value-states",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-unit",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": false
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-ambient-context",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-count-filter",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-delete-guard",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-empty-average",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-empty-name-fallback",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-first-of-many",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-first-use-path",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-in-flight-write",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-merge-lost-side",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-moved-records-left-behind",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-off-by-one",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-stored-value-states",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

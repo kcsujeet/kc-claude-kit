@@ -64,7 +64,7 @@ jobs:
 
       # The topic gate agents are generated from one template (scripts/build-gate-agents.sh).
       - name: Gate agents match their template
-        run: bash scripts/build-gate-agents.sh plugins/kc-gates/gate-agent.template.md --check
+        run: bash scripts/build-gate-agents.sh plugins/kc-reviewer/gate-agent.template.md --check
 
       # What the kit puts in every session's context: always-on rules, skill and agent
       # descriptions, hook-printed text. Report only; a budget is set by passing a flag
@@ -144,8 +144,14 @@ jobs:
       - name: Every plugin script has a test
         run: bash scripts/check-test-coverage.sh
 
-      - name: Convention sweep fixtures
-        run: bash plugins/kc-conventions/tests/run-sweeps.sh
+      - name: Handbook sweep fixtures
+        run: bash plugins/kc-handbook/tests/run-sweeps.sh
+
+      - name: Engineer sweep fixtures
+        run: bash plugins/kc-handbook/tests/run-sweeps.sh plugins/kc-engineer
+
+      - name: Plugin dependency lookup tests
+        run: bash scripts/tests/kit-path.test.sh
 
       # Every top-level *.sh in a plugin's tests/ is a runner; helpers and
       # fixtures live in subdirectories. Plugins with no tests are skipped.
@@ -153,7 +159,7 @@ jobs:
         run: |
           shopt -s nullglob
           for runner in plugins/*/tests/*.sh; do
-            if [ "$runner" = plugins/kc-conventions/tests/run-sweeps.sh ]; then
+            if [ "$runner" = plugins/kc-handbook/tests/run-sweeps.sh ]; then
               continue
             fi
             echo "::group::${runner}"

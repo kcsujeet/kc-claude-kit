@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016 # single-quoted text holds Markdown backticks and awk code, not shell expansions
-# Writes plugins/kc-gates/agents/<topic>-gate.md for each convention topic from one template, or with
+# Writes plugins/kc-reviewer/agents/<topic>-gate.md for each convention topic from one template, or with
 # --check fails when a file differs from what the template makes (drift).
 #
 # The topic gates are one agent with the topic filled in. An agent's `skills:` preload list is static
@@ -21,12 +21,12 @@ DEFAULT_APPLIES='This gate applies to every diff. A box is N/A only under its ow
 # The text the template takes for one placeholder of one topic.
 get_extra_skill() {
   case "$1" in
-    correctness) printf '\n  - kc-conventions:kc-performance' ;;
+    correctness) printf '\n  - kc-handbook:kc-performance' ;;
   esac
 }
 get_preload_note() {
   case "$1" in
-    correctness) printf '%s' ' `kc-conventions:kc-performance` is preloaded too: its `## Review checklist` (the §PF boxes), detail and `## Sweeps` are graded in this same block, the same way (invoke it with the Skill tool when it is not in your context).' ;;
+    correctness) printf '%s' ' `kc-handbook:kc-performance` is preloaded too: its `## Review checklist` (the §PF boxes), detail and `## Sweeps` are graded in this same block, the same way (invoke it with the Skill tool when it is not in your context).' ;;
   esac
 }
 get_applies() {

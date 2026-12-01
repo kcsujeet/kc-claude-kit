@@ -70,23 +70,23 @@ kc-claude-kit/
 
 | Topic | Has a review gate | Gate agent |
 |---|---|---|
-| naming | yes | `kc-gates:naming-gate` |
-| clarity | yes | `kc-gates:clarity-gate` |
-| structure | yes | `kc-gates:structure-gate` |
-| simplicity | yes | `kc-gates:simplicity-gate` |
-| datetime | yes | `kc-gates:datetime-gate` |
-| react | yes | `kc-gates:react-gate` |
+| naming | yes | `kc-reviewer:naming-gate` |
+| clarity | yes | `kc-reviewer:clarity-gate` |
+| structure | yes | `kc-reviewer:structure-gate` |
+| simplicity | yes | `kc-reviewer:simplicity-gate` |
+| datetime | yes | `kc-reviewer:datetime-gate` |
+| react | yes | `kc-reviewer:react-gate` |
 | i18n | yes | `kc-gates:i18n-gate` |
-| testing | yes | `kc-gates:testing-gate` |
-| correctness | yes | `kc-gates:correctness-gate` |
-| security | yes | `kc-gates:security-gate` |
+| testing | yes | `kc-reviewer:testing-gate` |
+| correctness | yes | `kc-reviewer:correctness-gate` |
+| security | yes | `kc-reviewer:security-gate` |
 | type-safety | no (rules only) | |
 | error-handling | no (rules only) | |
-| rails | yes | `kc-gates:rails-gate` |
-| performance | yes, graded inside the correctness gate (its §PF boxes) | `kc-gates:correctness-gate` |
+| rails | yes | `kc-reviewer:rails-gate` |
+| performance | yes, graded inside the correctness gate (its §PF boxes) | `kc-reviewer:correctness-gate` |
 | dependencies | no (rules only) | |
 
-- Two gate agents own no topic skill: `kc-gates:project-conventions-gate` (reads the target repo's `.claude/review-conventions.md`) and `kc-gates:verification-gate` (judges what scripts cannot: cited library claims, defended findings, renamed-is-not-fixed, walk receipts; `verify-gate-blocks.sh` and `verify-gate-receipts.sh` run first and count the rest; dispatched second).
+- Two gate agents own no topic skill: `kc-reviewer:project-conventions-gate` (reads the target repo's `.claude/review-conventions.md`) and `kc-reviewer:verification-gate` (judges what scripts cannot: cited library claims, defended findings, renamed-is-not-fixed, walk receipts; `verify-gate-blocks.sh` and `verify-gate-receipts.sh` run first and count the rest; dispatched second).
 
 - Autopilot agents, at `plugins/kc-autopilot/agents/<role>.md`, dispatched by `workflows/deliver.js` as `agentType: 'kc-autopilot:<role>'`:
 
@@ -126,9 +126,9 @@ kc-claude-kit/
 
 ### A pointer rule stays, because `paths:` skills do not auto-load
 
-- Skills accept `paths:` ([skills](https://code.claude.com/docs/en/skills)), which suggested the rule copies could go. Measured on 2.1.280: after reading a matching file, a `paths:`-scoped plugin skill's content was not in context; it loads only when the model invokes it. Rules load when a matching file is read ([memory](https://code.claude.com/docs/en/memory)), and plugins cannot ship rules, so `/kc-conventions:kc-init` still copies them into `.claude/rules/`.
+- Skills accept `paths:` ([skills](https://code.claude.com/docs/en/skills)), which suggested the rule copies could go. Measured on 2.1.280: after reading a matching file, a `paths:`-scoped plugin skill's content was not in context; it loads only when the model invokes it. Rules load when a matching file is read ([memory](https://code.claude.com/docs/en/memory)), and plugins cannot ship rules, so `/kc-process:kc-init` still copies them into `.claude/rules/`.
 
-- What changed is that the rules shrank to one pointer file, `rules/kc-conventions.md` ("doing X -> load skill Y"), so the conventions have one copy, in the skills. Earlier versions generated a copy of each skill's rules into `rules/kc-<topic>.md`; `install-rules.sh` removes those stale copies. `init` writes a version stamp that the plugin's hook compares with the installed plugin on a session's first prompt, so stale copies are reported instead of silently kept. The hook also installs the home copy (`~/.claude/rules`) when none exists and refreshes it when stale, since the kit does not work without the copy and asking is a step nobody needs to decide; it never writes a project's files, and `KC_CONVENTIONS_AUTO_INSTALL=0` turns it back to report-only.
+- What changed is that the rules shrank to one pointer file, `rules/kc-conventions.md` ("doing X -> load skill Y"), so the conventions have one copy, in the skills. Earlier versions generated a copy of each skill's rules into `rules/kc-<topic>.md`; `install-rules.sh` removes those stale copies. `init` writes a version stamp that the plugin's hook compares with the installed plugin on a session's first prompt, so stale copies are reported instead of silently kept. The hook also installs the home copy (`~/.claude/rules`) when none exists and refreshes it when stale, since the kit does not work without the copy and asking is a step nobody needs to decide; it never writes a project's files, and `KC_PROCESS_AUTO_INSTALL=0` turns it back to report-only.
 
 ### Gates are plugin agents
 
@@ -158,7 +158,7 @@ kc-claude-kit/
 
 - **Workers are plugin agents.** A workflow resolves a plugin agent by `agentType`; the hook input for such an agent carries `agent_type` as `<plugin>:<name>`, here `kc-autopilot:engineer` (spike S1, [subagents](https://code.claude.com/docs/en/sub-agents)). A worktree is chosen by the absolute path in the agent's prompt: both the agents' and the hooks' `cwd` stay at the launch repo, not the worktree (spike S1, confirmed in the e2e run). So `guard.sh` decides on `tool_input` paths and never on `cwd`.
 
-- **Workflow agents cannot spawn agents.** Measured in the e2e run: an agent dispatched from a workflow has no `Agent` tool. `kc-gates:kc-code-review` fans out its gates by dispatching agents, so inside a unit it cannot run as written; `deliver.js` runs the gate fan-out itself, using kc-gates's gather script and gate agents (found through `scripts/plugin-root.sh`) and aggregating the receipts the same way.
+- **Workflow agents cannot spawn agents.** Measured in the e2e run: an agent dispatched from a workflow has no `Agent` tool. `kc-reviewer:kc-code-review` fans out its gates by dispatching agents, so inside a unit it cannot run as written; `deliver.js` runs the gate fan-out itself, using kc-gates's gather script and gate agents (found through `scripts/plugin-root.sh`) and aggregating the receipts the same way.
 
 - **QA is a real browser, driven by Bash.** Three parallel runs of a pinned Playwright 1.64.0 script, started within 7 ms of each other, each produced its screenshot with no profile-lock errors, because `launch()` uses a temporary profile per browser (spike S2). So each persona drives its own headless browser against its unit's own app instance, whose port comes from `launch.ports` and whose data must be isolated per unit by the recipe, otherwise `init` sets `max_parallel_units` to 1.
 

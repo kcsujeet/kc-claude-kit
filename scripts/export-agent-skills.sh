@@ -32,9 +32,9 @@
 #     the scripts at `lib/`, so the exported skill is self-contained.
 #
 # Skipped on purpose:
-#   - kc-gates/kc-post-review: its safety depends on a Claude Code PreToolUse
+#   - kc-reviewer/kc-post-review: its safety depends on a Claude Code PreToolUse
 #     hook that blocks unapproved GitHub posts. No other tool runs that hook.
-#   - kc-conventions/kc-init: it copies the plugin-level rules/ directory into
+#   - kc-process/kc-init: it copies the plugin-level rules/ directory into
 #     .claude/rules/. Neither exists for another tool: rules/ is not a skill
 #     and is not exported, and .claude/rules/ is read only by Claude Code.
 #
@@ -57,8 +57,8 @@
 set -euo pipefail
 
 SKIPPED_SKILLS=(
-  "kc-gates/kc-post-review|posting to GitHub is guarded by a Claude Code hook that other tools do not run"
-  "kc-conventions/kc-init|it installs plugin rules into .claude/rules/, which only Claude Code reads"
+  "kc-reviewer/kc-post-review|posting to GitHub is guarded by a Claude Code hook that other tools do not run"
+  "kc-process/kc-init|it installs plugin rules into .claude/rules/, which only Claude Code reads"
 )
 
 usage() {

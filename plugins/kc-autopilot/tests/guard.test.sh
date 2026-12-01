@@ -84,7 +84,7 @@ check allow "34 stack list with --repo=" "$(bash_payload $E 'gh stack --repo=a/b
 check deny  "34 global -R before stack merge" "$(bash_payload $E 'gh -R a/b stack merge 3')"
 check deny  "34 -R then submit view"   "$(bash_payload $E 'gh stack -R a/b submit view')"
 check allow "8 main session"         "$(bash_payload '' 'gh pr merge 12')"
-check allow "8 other plugin agent"   "$(bash_payload kc-gates:naming-gate 'gh pr merge 12')"
+check allow "8 other plugin agent"   "$(bash_payload kc-reviewer:naming-gate 'gh pr merge 12')"
 
 # Fix round 1: rewordings of the rules above.
 S=kc-autopilot:shipper
