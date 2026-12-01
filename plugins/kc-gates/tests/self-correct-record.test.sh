@@ -99,6 +99,11 @@ output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || writ
 expect_eq "two rounds and fixes.txt are recorded" yes "$written"
 expect_contains "the last round found nothing: clean" "clean=yes" "$output"
 
+make_pass with-scope 1 0
+printf 'SCOPE:\n- [PASS] §G1: one PR\n- [N/A] §G4: read whole\n' > "$pass/round-1/verdicts/scope.txt"
+output=$(write_record --rounds 1 --open 0 --size full --pass "$pass")
+expect_contains "a SCOPE: block's boxes in the next file are not counted as findings: clean" "clean=yes" "$output"
+
 make_pass broken-use 2 0
 printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
 printf '  b.txt:3: use\tbreaks\n' > "$pass/round-2/uses-verdicts.txt"
