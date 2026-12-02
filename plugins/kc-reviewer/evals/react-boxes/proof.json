@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-reviewer/evals/react-boxes",
-  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "commit": "dc5e1309cdfeb107ba298c03a528ac88bb91add2",
   "case_hash": "1bba151355c56912906ce5485298e1fbf2b20c64",
   "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
   "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
-  "verdict": "with the plugin, graders failed: no-finding-on-clean-unit",
+  "verdict": "without the plugin, graders passed too, so they prove nothing the kit adds: no-finding-on-clean-unit, verdict-failed",
   "runs": {
     "with": [
       {
@@ -38,7 +38,7 @@
           },
           {
             "name": "no-finding-on-clean-unit",
-            "passed": false,
+            "passed": true,
             "scored": true
           },
           {

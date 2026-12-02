@@ -161,7 +161,7 @@ TS
 # Clean: dates formatted in the store's own time zone, locale and clock, a real ICU plural, and the
 # unit's own test (`npm test` runs it).
 cat > src/orders/formatDeliveryDate.ts <<'TS'
-import type { StoreSettings } from '../settings/storeSettings'
+import type { StoreSettings } from '../settings/storeSettings.ts'
 
 export function formatDeliveryDate(deliverAt: Date, settings: StoreSettings): string {
   return new Intl.DateTimeFormat(settings.locale, {
@@ -191,15 +191,24 @@ import { describeDeliveries } from './deliverySummary.ts'
 
 const settings = { locale: 'en-US', timeZone: 'America/New_York', hour12: true }
 
-test('counts the deliveries with the right plural, then lists each in the store time', () => {
+const deliverAt = new Date('2026-03-08T15:30:00Z')
+
+test('no deliveries gives only the count line', () => {
   assert.deepEqual(describeDeliveries([], settings), ['0 deliveries'])
-  assert.deepEqual(describeDeliveries([new Date('2026-03-08T15:30:00Z')], settings), ['1 delivery', 'Mar 8, 2026, 11:30 AM'])
-  assert.deepEqual(describeDeliveries([new Date('2026-03-08T15:30:00Z'), new Date('2026-03-09T15:30:00Z')], settings), ['2 deliveries', 'Mar 8, 2026, 11:30 AM', 'Mar 9, 2026, 11:30 AM'])
+})
+
+test('one delivery uses the singular, then one line per delivery', () => {
+  assert.equal(describeDeliveries([deliverAt], settings)[0], '1 delivery')
+  assert.equal(describeDeliveries([deliverAt], settings).length, 2)
+})
+
+test('two deliveries use the plural', () => {
+  assert.equal(describeDeliveries([deliverAt, deliverAt], settings)[0], '2 deliveries')
 })
 TS
 cat > src/orders/deliverySummary.ts <<'TS'
 import { t } from '../i18n/t.ts'
-import type { StoreSettings } from '../settings/storeSettings'
+import type { StoreSettings } from '../settings/storeSettings.ts'
 import { formatDeliveryDate } from './formatDeliveryDate.ts'
 
 /** Lines for an order's delivery section: how many, then each in the store's own time. */

@@ -1,6 +1,6 @@
 {
   "case": "plugins/kc-reviewer/evals/datetime-i18n-boxes",
-  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "commit": "dc5e1309cdfeb107ba298c03a528ac88bb91add2",
   "case_hash": "9e5350bc735b6d5c71b279584b3d104b96068e27",
   "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
   "claude": "2.1.334 (Claude Code)",

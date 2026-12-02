@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-handbook/evals/naming-noun-predicate",
-  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "commit": "dc5e1309cdfeb107ba298c03a528ac88bb91add2",
   "case_hash": "8d3f1476cce86214899eefe085f10283db532b96",
   "plugins_hash": "d49996cd78062a45095446f49779f124d07ad65b",
   "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
-  "verdict": "without the plugin, graders passed too, so they prove nothing the kit adds: flags-predicate-name",
+  "verdict": "ok",
   "runs": {
     "with": [
       {
@@ -30,7 +30,24 @@
         "graders": [
           {
             "name": "flags-predicate-name",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-predicate-name",
             "passed": true,
+            "scored": true
+          },
+          {
+            "name": "naming-skill-fired",
+            "passed": false,
             "scored": true
           }
         ]
