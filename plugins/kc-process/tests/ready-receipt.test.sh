@@ -956,6 +956,8 @@ pass_dir="$work_dir/pass-uncommitted"
 mkdir -p "$pass_dir/round-1/verdicts"
 save_verdicts round-1 scope
 rm -rf "$KC_SELF_CORRECT_DIR"
+printf 'grepped unit surface growth: 0 hits\n' > "$pass_dir/kaizen.txt"
+(cd "$repo" && bash "$(dirname "$scripts")/../kc-engineer/skills/kaizen/scripts/touched-units.sh" "$pass_dir/round-1/review.diff" .) | while IFS= read -r unit; do printf '%s\tfine: reviewed in this test\n' "$unit" >> "$pass_dir/kaizen.txt"; done
 (cd "$repo" && bash "$scripts/self-correct-record.sh" write --rounds 1 --open 0 --size full --pass "$pass_dir" > /dev/null 2>&1) && actual=written || actual=refused
 expect_eq "the record is written for the uncommitted content" written "$actual"
 uncommitted_head=$(commit_all "the reviewed work")

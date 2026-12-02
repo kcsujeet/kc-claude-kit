@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- `kaizen`: `touched-units.sh` lists each changed file and each file its new lines import; box §KZ8 asks a verdict for each in `<pass>/kaizen.txt`
+
 ## 1.0.0
 
 - Created from `kc-conventions`: `staff-frontend-engineer`, `staff-rails-engineer`, `assess`, `shape-the-change` (with its guard hook), `investigate` (with its guard hook), `check-claims` and `kaizen`

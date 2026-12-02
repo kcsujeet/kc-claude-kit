@@ -13,6 +13,9 @@
 #       third field of a final.txt `fixed` line (fixed<TAB>finding<TAB>file, one line per file); the
 #       record then says settled_from=<round 3's TREE>. No further review round runs. The record says clean=yes only when
 #       nothing is open and the last round found nothing (or final.txt settles what round 3 found).
+#       Also refused without <pass>/kaizen.txt: the line `grepped unit surface growth: N hits` and, for every
+#       unit touched-units.sh lists for round-1/review.diff, a line `<path><TAB>tidied: <what>` or
+#       `<path><TAB>fine: <why, three or more words>` (kc-engineer:kaizen §KZ8).
 #       The record also says review_mode=parallel|sequential, the last round's meta.env REVIEW_MODE
 #       (parallel when it has none; any other value is refused): both modes leave the same blocks.
 #   self-correct-record.sh check <tree> [--clean]
@@ -25,6 +28,7 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/kit-path.sh
 . "$scripts_dir/lib/kit-path.sh"
 reviewer_scripts=$(kit_plugin_root kc-reviewer || echo /nonexistent)/scripts
+touched_units=$(kit_plugin_root kc-engineer || echo /nonexistent)/skills/kaizen/scripts/touched-units.sh
 records_dir=${KC_SELF_CORRECT_DIR:-$HOME/.claude/self-correct}
 readonly MAX_ROUNDS=3
 
@@ -39,6 +43,28 @@ is_tree_hash() { printf '%s' "$1" | grep -Eqx '[0-9a-f]{40}'; }
 # so a SCOPE: block's boxes in the next file are never read as findings of the block before it.
 count_round_findings() {
   awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(TOPIC|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }' "$1"/verdicts/*
+}
+
+# Adds to problems a line for each part of <pass>/kaizen.txt that is missing (kc-engineer:kaizen §KZ8).
+check_kaizen() {
+  local pass_dir=$1 kaizen_file=$1/kaizen.txt unit missing=""
+  if [ ! -f "$kaizen_file" ]; then
+    problems+=("no kaizen.txt: run kc-engineer:kaizen and write <pass>/kaizen.txt, a line per unit touched-units.sh lists (<path><TAB>tidied: <what> or <path><TAB>fine: <why, three or more words>) and the line 'grepped unit surface growth: N hits'")
+    return 0
+  fi
+  grep -Eqx 'grepped unit surface growth: [0-9]+ hits' "$kaizen_file" || problems+=("kaizen.txt has no receipt line 'grepped unit surface growth: N hits' (run unit-surface-growth.sh from kc-engineer:kaizen)")
+  [ -f "$pass_dir/round-1/review.diff" ] || return 0
+  if [ ! -f "$touched_units" ]; then
+    problems+=("kc-engineer is not installed, so touched-units.sh cannot list the units that need a kaizen.txt verdict")
+    return 0
+  fi
+  while IFS= read -r unit; do
+    [ -n "$unit" ] || continue
+    awk -F '\t' -v unit="$unit" '$1 == unit && ($2 ~ /^tidied: ./ || $2 ~ /^fine: [^ ]+ [^ ]+ [^ ]+/) { found = 1 } END { exit !found }' "$kaizen_file" || missing="$missing $unit"
+  done < <(bash "$touched_units" "$pass_dir/round-1/review.diff" . 2>/dev/null || true)
+  if [ -n "$missing" ]; then
+    problems+=("kaizen.txt has no verdict for:$missing (add <path><TAB>tidied: <what> or <path><TAB>fine: <why, three or more words> for each unit touched-units.sh lists)")
+  fi
 }
 
 write_record() {
@@ -72,6 +98,7 @@ write_record() {
   if { [ "$rounds" -gt 1 ] || [ "$open" -gt 0 ]; } && [ ! -f "$pass_dir/fixes.txt" ]; then
     problems+=("no fixes.txt: a line per finding (fixed, mechanical or open) is the record of what the rounds fixed")
   fi
+  check_kaizen "$pass_dir"
   review_mode=$(sed -n 's/^REVIEW_MODE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
   [ -n "$review_mode" ] || review_mode=parallel
   case "$review_mode" in
