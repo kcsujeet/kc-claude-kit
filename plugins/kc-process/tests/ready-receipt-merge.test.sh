@@ -15,6 +15,8 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 scripts="$(dirname "$tests_dir")/scripts"
 require_jq
 export KC_READY_DIR="$work_dir/receipts"
+export KC_SELF_CORRECT_DIR="$work_dir/self-correct"
+mkdir -p "$KC_SELF_CORRECT_DIR"
 mkdir -p "$KC_READY_DIR" "$work_dir/gh"
 use_gh_fixtures "$work_dir/gh"
 
@@ -183,6 +185,8 @@ build_repo
 printf 'echo fix\n' >> "$repo/code.sh"
 run_git_in "$repo" commit -q -am "fix"
 fix_head=$(git -C "$repo" rev-parse HEAD)
+fix_tree=$(git -C "$repo" rev-parse "$fix_head^{tree}")
+printf 'tree=%s\nrounds=1\nopen=0\nclean=yes\n' "$fix_tree" > "$KC_SELF_CORRECT_DIR/$fix_tree"
 (cd "$repo" && bash "$scripts/ready-receipt.sh" write "$fix_head" --after "$clean_head") > /dev/null 2>&1
 expect_eq "--after on a non-merge fix commit is still not clean" not-clean "$(check_clean "$fix_head")"
 
