@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-reviewer/evals/datetime-i18n-boxes",
-  "commit": "ee535a545a8ce57943d8b4db2241eabe83e3d530",
-  "case_hash": "c44acc213c8aa513680d75454c699cf64a56e9b1",
+  "commit": "5047244f77505778e8fef5afdfc7ad92882ae3a4",
+  "case_hash": "8421396fac6123f124fcb540010f71f3361c2091",
   "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
   "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
-  "verdict": "with the plugin, graders failed: no-finding-on-clean-unit",
+  "verdict": "without the plugin, graders passed too, so they prove nothing the kit adds: no-finding-on-clean-unit, verdict-failed",
   "runs": {
     "with": [
       {
@@ -48,7 +48,7 @@
           },
           {
             "name": "no-finding-on-clean-unit",
-            "passed": false,
+            "passed": true,
             "scored": true
           },
           {
