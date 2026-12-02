@@ -263,34 +263,56 @@ get_commit_diff() {
   fi
 }
 
-# branch_start_time <dir>: the commit time (epoch seconds) of the oldest commit the repository in <dir>
-# has that the default branch lacks, or nothing when there is none (on the default branch itself, or
-# no default branch).
+# branch_start_time <dir>: the time (epoch seconds) the branch began: the creation of the branch or the commit
+# time of the oldest commit the repository in <dir> has that the default branch lacks, whichever is
+# earlier; nothing when it has no such commit (on the default branch itself, a new branch with no
+# commit yet, or no default branch).
 branch_start_time() {
-  local dir=$1 base
+  local dir=$1 base first created
   base=$(get_default_branch_ref "$dir")
   [ -n "$base" ] || return 0
-  git -C "$dir" log --format=%ct "$base..HEAD" 2>/dev/null | sort -n | head -1
+  first=$(git -C "$dir" log --format=%ct "$base..HEAD" 2>/dev/null | sort -n | head -1)
+  created=$(branch_created_time "$dir")
+  [ -n "$first" ] || return 0
+  # The branch began when it was created, which is before its first commit: a phrase typed in between
+  # (just before that first commit) is on the branch.
+  if [ -n "$created" ] && [ "$created" -lt "$first" ]; then printf '%s' "$created"; else printf '%s' "$first"; fi
+}
+
+# branch_created_time <dir>: the time (epoch seconds) the current branch was created, from its oldest
+# reflog entry; nothing on the default branch itself, on a detached HEAD or with no reflog.
+branch_created_time() {
+  local dir=$1 base branch
+  base=$(get_default_branch_ref "$dir")
+  branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null) || return 0
+  [ -n "$base" ] && [ "$branch" != "$base" ] && [ "$branch" != "${base#*/}" ] || return 0
+  git -C "$dir" reflog show --date=unix --format='%gd' "refs/heads/$branch" 2>/dev/null | tail -n 1 | sed -nE 's/^.*@\{([0-9]+)\}$/\1/p'
 }
 
 # user_approved <transcript> <phrase> [<dir>]: succeeds only when a message the person typed in the
 # session transcript (a JSONL file) contains <phrase>, case-insensitive, and was typed on this branch:
 # at or after the commit time of the first commit the branch has over the default branch in <dir>
 # (branch_start_time), so one typed phrase covers every later command on the branch and a phrase from
-# before the branch existed covers nothing. With no such commit (on the default branch), or when the
-# message has no timestamp, only the latest typed message counts. A typed message is read the
+# before the branch existed covers nothing. The branch begins when it was created (its oldest reflog
+# entry), so a phrase typed between that and its first commit counts. On a new branch with no commit yet,
+# every message typed since it was created counts, and the latest one. With no such commit and no
+# branch of its own (on the default branch), or when the message has no timestamp, only the latest typed
+# message counts. A typed message is read the
 # way feedback-ledger.sh reads one (kc-reviewer's lib/typed-message.jq): not a tool result, a relayed or agent
 # message, or a system note. No transcript, no jq, or no typed message (a subagent session) means
 # not approved: only the person's own words approve what a guard blocks.
 user_approved() {
-  local transcript=$1 phrase=$2 dir=${3:-.} since
+  local transcript=$1 phrase=$2 dir=${3:-.} since created=""
   [ -n "$transcript" ] && [ -r "$transcript" ] && command -v jq >/dev/null 2>&1 || return 1
   since=$(branch_start_time "$dir")
-  jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" 'include "typed-message";
+  [ -n "$since" ] || created=$(branch_created_time "$dir")
+  jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" --argjson created "${created:-null}" 'include "typed-message";
     def typed_at: (.timestamp // "") | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0;
-    if $since == null then
-      (map(is_typed_message) | rindex(true)) as $last
-      | if $last == null then empty else .[$last] | typed_texts end
+    def latest_typed: (map(is_typed_message) | rindex(true)) as $last | if $last == null then empty else .[$last] | typed_texts end;
+    if $since == null and $created == null then latest_typed
+    elif $since == null then
+      # A new branch with no commit yet: every message typed since it was created, and the latest one.
+      latest_typed, (.[] | select(is_typed_message and typed_at >= $created) | typed_texts)
     else
       .[] | select(is_typed_message and typed_at >= $since) | typed_texts
     end' "$transcript" 2>/dev/null \

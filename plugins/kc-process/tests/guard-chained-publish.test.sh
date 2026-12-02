@@ -55,9 +55,10 @@ hand_off_verdict deny "blocked: the first push alone has no receipt" "git push -
 expect_not_contains "the plain first push is refused for its receipt" "Commit in one command" "$last_hook_output"
 hand_off_verdict deny "blocked: commit then open a PR" "git commit -m x && gh pr create --fill"
 expect_contains "the PR block says to commit first" "Commit in one command" "$last_hook_output"
-# A branch the remote has needs the chain refused only when a lint would read the old commit.
+# A branch the remote has needs a clean self-correct record for the pushed content, so the chain is
+# refused there too: the guard would read the commit from before the one this command makes.
 run_git_in "$repo" push -q origin lesson
-hand_off_verdict allow "allowed: commit then push of a branch the remote has, no lint configured" "git commit -m x && git push origin lesson"
+hand_off_verdict deny "blocked: commit then push of a branch the remote has, no lint configured" "git commit -m x && git push origin lesson"
 printf 'true\n' > "$repo/.claude/lint-command"
 hand_off_verdict deny "blocked: commit then push of a branch the remote has, with a lint configured" "git commit -m x && git push origin lesson"
 rm "$repo/.claude/lint-command"

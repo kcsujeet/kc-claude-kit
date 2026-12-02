@@ -15,7 +15,7 @@
 #       its source the file's name. Listing only: nothing is judged here.
 #
 #   feedback-ledger.sh check <list> <ledger> [--diff <file>]... [--public-diff <file>]... [--terms <file>]
-#                            [--rules <dir>]... [--repo <dir> --base <ref>]
+#                            [--rules <dir>]... [--repo <dir> --base <ref> [--held-by-cache-only]]
 #       Fails unless the ledger gives every listed item one verdict, as a tab-separated line:
 #         <id> lesson <rule id>[,<rule id>]...       a --diff (the lesson PR) adds a line that
 #                                                     defines each id; a rule file with no ids (a
@@ -48,6 +48,11 @@
 #       HEAD, or one that still passes with the change reverted, holds nothing. The test is run
 #       as `bash <file> [<case>]` from the checkout's root; the case, when given, is its first
 #       argument. Without --repo a lesson is held when the diff changes any check file.
+#       A held-by run is recorded under the checkout's git dir (kc-held-by/, or $KC_HELD_BY_CACHE_DIR),
+#       keyed on HEAD's tree, the --base commit and the held-by field, when the working tree is clean: the
+#       next check of the same commit reads it instead of running the test twice again. --held-by-cache-only
+#       (the push guard, which has a hook time limit) never runs a test: a held-by with no recorded run is
+#       a problem that says to run this check once, which records it.
 #       Every lesson record (a `lesson` line, and a `covered` line whose catch is `lesson:...`)
 #       also states what it is a lesson of, as tab-separated tagged fields after the fields
 #       above, in any order (each missing or empty one is its own problem):
@@ -169,7 +174,7 @@ readonly RULE_FILE_PATH='(^|/)(rules|\.claude)/|(^|/)(CLAUDE|AGENTS|SKILL)\.md$'
 run_check() {
   # shellcheck source=/dev/null
   . "$reviewer_lib/risk-paths.sh"
-  local feedback_list=${1:-} ledger=${2:-} diffs=() public_diffs=() rules_dirs=() repo_dir="" base_ref="" terms_file=""
+  local feedback_list=${1:-} ledger=${2:-} diffs=() public_diffs=() rules_dirs=() repo_dir="" base_ref="" terms_file="" held_by_cache_only=false
   [ -n "$feedback_list" ] && [ -n "$ledger" ] || usage
   shift 2
   while [ "$#" -gt 0 ]; do
@@ -180,6 +185,7 @@ run_check() {
       --rules) [ "$#" -ge 2 ] || usage; rules_dirs+=("$2"); shift 2 ;;
       --repo) [ "$#" -ge 2 ] || usage; repo_dir=$2; shift 2 ;;
       --base) [ "$#" -ge 2 ] || usage; base_ref=$2; shift 2 ;;
+      --held-by-cache-only) held_by_cache_only=true; shift ;;
       *) usage ;;
     esac
   done
@@ -189,6 +195,7 @@ run_check() {
   if [ -z "$repo_dir" ] && [ -z "$base_ref" ]; then neither_option_given=true; fi
   if [ -n "$repo_dir" ] && [ -n "$base_ref" ]; then both_options_given=true; fi
   "$neither_option_given" || "$both_options_given" || usage
+  ! $held_by_cache_only || [ -n "$repo_dir" ] || usage
   local input_path
   [ -z "$terms_file" ] || [ -r "$terms_file" ] || { echo "$script_name: cannot read $terms_file" >&2; exit 2; }
   for input_path in "$feedback_list" "$ledger" ${diffs[@]+"${diffs[@]}"}; do
@@ -247,13 +254,42 @@ run_check() {
     # Several lessons often name one test: run each held-by once and reuse its result.
     held_result=$(awk -F'\t' -v spec="$spec" '$1 == spec { print $2; exit }' "$scratch_dir/held-results" 2>/dev/null || true)
     if [ -z "$held_result" ]; then
-      held_result=$(run_held_by_test "$test_file" "$test_case")
+      held_result=$(read_held_by_cache "$spec")
+      if [ -z "$held_result" ] && $held_by_cache_only; then
+        record_problem "$item: held-by $test_file has no recorded run for this commit: run feedback-ledger.sh check --repo $repo_dir --base $base_ref once (it runs the test and records the result; the push guard only reads it, to stay within its time limit)"
+        return
+      fi
+      if [ -z "$held_result" ]; then
+        held_result=$(run_held_by_test "$test_file" "$test_case")
+        write_held_by_cache "$spec" "$held_result"
+      fi
       printf '%s\t%s\n' "$spec" "$held_result" >> "$scratch_dir/held-results"
     fi
     case "$held_result" in
       fails-at-head) record_problem "$item: held-by $test_file fails at HEAD, so it proves nothing: fix the test or the change" ;;
       vacuous) record_problem "$item: held-by $test_file passes at HEAD and still passes with the lesson's non-test changes reverted, so it does not block the mistake: make it fail without the change" ;;
     esac
+  }
+  # The file a held-by run is recorded in: keyed on HEAD's tree, the base commit and the field, so a later
+  # commit of other content, or another base, runs the test again.
+  held_by_cache_file() {
+    local cache_dir key
+    cache_dir=${KC_HELD_BY_CACHE_DIR:-$(git -C "$repo_dir" rev-parse --absolute-git-dir 2>/dev/null)/kc-held-by}
+    key=$(printf '%s\n%s\n%s\n' "$(git -C "$repo_dir" rev-parse 'HEAD^{tree}')" "$(git -C "$repo_dir" rev-parse "$base_ref^{commit}")" "$1" | git hash-object --stdin)
+    printf '%s/%s' "$cache_dir" "$key"
+  }
+  read_held_by_cache() {
+    local cache_file
+    cache_file=$(held_by_cache_file "$1") || return 0
+    [ ! -f "$cache_file" ] || cat "$cache_file"
+  }
+  # Records only when the working tree is clean, so a result is always one of HEAD's own content.
+  write_held_by_cache() {
+    local cache_file
+    [ -z "$(git -C "$repo_dir" status --porcelain 2>/dev/null)" ] || return 0
+    cache_file=$(held_by_cache_file "$1") || return 0
+    mkdir -p "$(dirname "$cache_file")"
+    printf '%s\n' "$2" > "$cache_file"
   }
   # Runs a held-by test at HEAD and in a copy with the lesson's non-test changes reverted; prints
   # holds, fails-at-head or vacuous.

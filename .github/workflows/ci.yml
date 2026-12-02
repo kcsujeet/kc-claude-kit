@@ -129,6 +129,13 @@ jobs:
       - name: Single-order check tests
         run: bash scripts/tests/check-single-order.test.sh
 
+      # The 16 design dimensions are named the same in the shape checker, the shape skill and the reviewer's approach box.
+      - name: Shape dimensions agree
+        run: bash scripts/check-shape-dimensions.sh
+
+      - name: Shape dimension check tests
+        run: bash scripts/tests/check-shape-dimensions.test.sh
+
       - name: Paragraph check tests
         run: bash scripts/tests/check-no-paragraphs.test.sh
 
@@ -180,6 +187,24 @@ jobs:
       # reaches anyone.
       - name: Compare each changed plugin's version with the base branch
         run: bash scripts/check-version-bumps.sh "origin/$GITHUB_BASE_REF"
+
+  # The recall benchmark's committed score (a local review run's, see review-recall.sh) is checked here with no
+  # model and no key: the cases still hash to the recorded run and the recall is no lower than the base's.
+  recall-record:
+    name: Review recall record holds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the committed recall score
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base_args=()
+          if [ -n "$BASE_REF" ]; then base_args=(--base "origin/$BASE_REF"); fi
+          bash plugins/kc-reviewer/scripts/review-recall.sh check-record plugins/kc-reviewer/tests/recall/cases plugins/kc-reviewer/tests/recall/score.tsv "${base_args[@]}"
 
   lesson-proof:
     name: Rule changes carry proof

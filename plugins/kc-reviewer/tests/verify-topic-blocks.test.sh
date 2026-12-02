@@ -153,7 +153,7 @@ set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: N/A, no ne
 expect_problem "a FAIL box whose text says N/A" "§N1 is marked FAIL but its text says N/A"
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: FAIL, a name hides its role\nFINDINGS:\n- none\n"
 expect_problem "a PASS box whose text says FAIL" "§N1 is marked PASS but its text says FAIL"
-set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/total.sh:7 a name is unclear, but PASS elsewhere\nFINDINGS:\n- none\n"
+set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/total.sh:6 a name is unclear, but PASS elsewhere\nFINDINGS:\n- none\n"
 expect_clean "PASS in the middle of a FAIL box's text is not a contradiction"
 
 # --- STATUS against boxes ----------------------------------------------------
@@ -329,6 +329,16 @@ expect_problem "a walk-item with no Walk: line" "walk-item shop/total.sh has no 
 build_later
 expect_problem "round 1's rules on a later round's folder (no flag) ask for a SCOPE block" "no SCOPE: block"
 
+# --- a byte the locale can't read (UTF-8 session, Latin-1 byte in a verdict) --------------------
+build_dense_round
+set_dense_clarity_topic "grepped dense expressions: 2 hits: shop/total.sh:6 caf\351 chain kept, shop/total.sh:7 nested kept"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N\351: read shop/total.sh:7@$short, a caf\351 name and an emoji \360\237\231\202 found\nFINDINGS:\n- none\n"
+last_status=0
+last_output=$(LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 bash "$verify" "$round" "$repo" 2>&1) || last_status=$?
+expect_eq "multibyte: a verdict with a byte the locale cannot read is graded" 0 "$last_status"
+expect_not_contains "multibyte: no awk conversion error" "multibyte" "$last_output"
+expect_not_contains "multibyte: no illegal byte error" "illegal" "$last_output"
+
 # --- usage -------------------------------------------------------------------
 run_verify
 expect_eq "usage: no arguments exits 2" 2 "$last_status"
@@ -362,5 +372,64 @@ printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] none: no
 expect_problem "project-conventions skips a rule of the repo" "TOPIC: project-conventions has no verdict for R1"
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_clean "project-conventions grading each rule passes"
+
+# --- a verdict's claim about a line must hold at the base ref (§V14) --------------------------------
+# shop/total.sh lines 1-5 are at the base; the diff adds lines 6-8. The repo's review conventions come out first,
+# so these rounds need no project-conventions block.
+run_git rm -q .claude/review-conventions.md && run_git commit -q -m "drop conventions"
+head=$(run_git rev-parse HEAD)
+short=${head:0:7}
+build_round
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:2 is unchanged, read the surrounding names\nFINDINGS:\n- none\n"
+expect_clean "§V14: a line the base has, called unchanged, passes"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [N/A] §N1: shop/total.sh:3 matches main, so no new names\nFINDINGS:\n- none\n"
+expect_clean "§V14: a line the base has, called matching main, passes"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:7 is pre-existing, so no new names\nFINDINGS:\n- none\n"
+expect_problem "§V14: a line the diff adds, called pre-existing" "cites shop/total.sh:7 as \"pre-existing\", but review.diff adds that line"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:8 was moved from the old helper, nothing new\nFINDINGS:\n- none\n"
+expect_problem "§V14: a line the diff adds, called moved" "as \"moved\", but review.diff adds that line: a line the diff adds or moves is new code"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: the file was removed and re-added, shop/total.sh:8 read\nFINDINGS:\n- none\n"
+expect_clean "§V14: removed is not moved"
+set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/total.sh:6 a name moved without its docs\nFINDINGS:\n- shop/total.sh:6 name moved without its docs\n"
+expect_clean "§V14: a FAIL box and its finding may say moved"
+set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/total.sh:6 a name is unclear\nFINDINGS:\n- shop/total.sh:6 a pre-existing problem\n"
+expect_problem "§V14: a finding calling an added line pre-existing" "cites shop/total.sh:6 as \"pre-existing\", but review.diff adds that line"
+# A line the diff does not add, but the base ref does not have either: the claim fails against the base.
+empty_base=$(run_git commit-tree "$(git hash-object -t tree /dev/null)" -m empty)
+build_round
+printf 'HEAD_SHA=%s\nBASE=%s\n' "$head" "$empty_base" > "$round/meta.env"
+printf '' > "$round/review.diff"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:2 is unchanged, read the surrounding names\nFINDINGS:\n- none\n"
+expect_problem "§V14: a line the base does not have, called unchanged" "that exact line is not in shop/total.sh at the base ref: it is new code"
+printf 'HEAD_SHA=%s\n' "$head" > "$round/meta.env"
+expect_problem "§V14: no BASE to check a claim against" "meta.env names no BASE"
+
+# --- one line is not both PASS and FAIL (§V15) ------------------------------------------------------
+build_round
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:6 and every name is clear\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: FAIL\nBOXES:\n- [FAIL] §C1: shop/total.sh:6 a dense line\nFINDINGS:\n- shop/total.sh:6 a dense line\n"
+expect_problem "§V15: a line PASS in one topic and FAIL in another" "shop/total.sh:6 is PASS in TOPIC: naming and FAIL in TOPIC: clarity"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:6, names are clear (see clarity for its shape)\nFINDINGS:\n- none\n"
+expect_clean "§V15: the passing box says to see the other topic"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:6 and every name is clear\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: read shop/total.sh:5 and found nothing\nFINDINGS:\n- shop/total.sh:6 a dense line\n"
+expect_problem "§V15: a finding counts as a FAIL" "shop/total.sh:6 is PASS in TOPIC: naming and FAIL in TOPIC: clarity"
+set_topic clarity "TOPIC: clarity\nSTATUS: FAIL\nBOXES:\n- [FAIL] §C1: shop/total.sh:6 a dense line\n- [PASS] §C2: shop/total.sh:6 has no ternary\nFINDINGS:\n- none\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:5 and every name is clear\nFINDINGS:\n- none\n"
+expect_clean "§V15: PASS and FAIL boxes of the same topic on one line are not a contradiction"
+
+# --- every rule of the repo's CLAUDE.md gets a verdict (§V16) ---------------------------------------
+printf '# Rules\n\n- **Settings come from the environment first.** Read the variable, then the file.\n- **No raw SQL:** use the query builder.\n- Plain bullets are not rules.\n' > "$repo/CLAUDE.md"
+run_git add -A && run_git commit -q -m claude
+head=$(run_git rev-parse HEAD)
+short=${head:0:7}
+build_round
+printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+expect_problem "§V16: a CLAUDE.md rule with no verdict" "no verdict for the CLAUDE.md rule \"Settings come from the environment first\""
+expect_contains "§V16: each bold-led bullet is a rule" "the CLAUDE.md rule \"No raw SQL\"" "$last_output"
+expect_not_contains "§V16: a plain bullet is not" "Plain bullets" "$last_output"
+printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\n- [N/A] CLAUDE.md: Settings come from the environment first, none read\n- [N/A] CLAUDE.md: no raw sql in the diff, only shell\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+expect_clean "§V16: a box naming each rule passes"
+rm "$repo/CLAUDE.md" && run_git add -A && run_git commit -q -m "drop claude"
 
 finish

@@ -4,7 +4,10 @@
 # Reads the Edit, Write and MultiEdit tools, and best effort the text of a Bash command or REPL
 # script (redirects, tee, sed -i, cp, mv, install, rsync, write( and edit( calls), never what a
 # script it starts writes. Never denies the default branch, a detached head, a path outside a
-# checkout, a test file or a non-source file. Without jq it allows. Prints the deny JSON or nothing.
+# checkout, a test file or a file that is neither source nor design (a skill, a skill's references or scripts,
+# a hook or script, the architecture doc). With a <branch>.findings file beside the shape file (see
+# skills/shape-the-change/scripts/note-finding.sh) the checker also requires a reopened line for a unit with two
+# findings. Without jq it allows. Prints the deny JSON or nothing.
 set -u
 
 hook_dir=$(cd "$(dirname "$0")" && pwd)
@@ -12,6 +15,8 @@ checker="$hook_dir/../skills/shape-the-change/scripts/check-shape.sh"
 
 readonly SOURCE_EXTENSIONS='(ts|tsx|js|jsx|mjs|cjs|rb|py|swift|go|java|kt|php|cs|rs)'
 readonly TEST_PATH_PATTERN='(^|/)(tests?|specs?|__tests__|__mocks__|e2e|fixtures|testdata)/|\.(test|spec)\.[a-z]+$|_(test|spec)\.[a-z]+$|(^|/)test_[^/]*\.py$|(Test|Tests|Spec)\.(java|kt|swift|cs)$'
+# Design files: a change to one is a design change, so it needs its shape too.
+readonly DESIGN_PATH_PATTERN='(^|/)skills/.+/SKILL\.md$|(^|/)skills/[^/]+/(references|scripts)/|(^|/)hooks/[^/]+\.(sh|json)$|(^|/)scripts/.+\.sh$|(^|/)docs/architecture'
 readonly DEFAULT_BRANCHES='^(main|master|develop|trunk)$'
 # Options of sed and perl that may come before an in-place flag (-i, -pi, -ni).
 readonly BEFORE_IN_PLACE_FLAG='[nEeprlsaWu0]*'
@@ -122,6 +127,14 @@ get_required_shape_file() {
   (cd "$folder" && git rev-parse --path-format=absolute --git-path "kc-shape/$branch.md" 2>/dev/null)
 }
 
+# Runs the checker on the shape file from the top of the path's checkout, with the findings file when one exists.
+run_checker() {
+  local top findings_args=()
+  top=$(git -C "$(get_existing_folder "$1")" rev-parse --show-toplevel 2>/dev/null) || top=$PWD
+  [ ! -f "${2%.md}.findings" ] || findings_args=(--findings "${2%.md}.findings")
+  (cd "$top" && bash "$checker" "$2" --root "$top" "${findings_args[@]+"${findings_args[@]}"}" 2>&1)
+}
+
 # Reads the payload, collects the files it writes and prints the deny JSON for the first source,
 # non-test path whose branch has no valid shape file.
 handle_shape_hook() {
@@ -153,20 +166,20 @@ handle_shape_hook() {
   esac
   while IFS= read -r path; do
     [ -n "$path" ] || continue
-    [[ "$path" =~ \.${SOURCE_EXTENSIONS}$ ]] || continue
+    [[ "$path" =~ \.${SOURCE_EXTENSIONS}$ ]] || printf '%s' "$path" | grep -Eq "$DESIGN_PATH_PATTERN" || continue
     printf '%s' "$path" | grep -Eq "$TEST_PATH_PATTERN" && continue
     case "$path" in /*) ;; \~/*) path=$HOME/${path#\~/} ;; *) path=$dir/$path ;; esac
     shape_file=$(get_required_shape_file "$path")
     [ -n "$shape_file" ] || continue
     if [ -f "$shape_file" ]; then
-      problems=$(bash "$checker" "$shape_file" 2>&1) && continue
+      problems=$(run_checker "$path" "$shape_file") && continue
     else
       problems="no shape file at $shape_file"
     fi
     escaped_path=$(escape_json "$path")
     escaped_shape_file=$(escape_json "$shape_file")
     escaped_problems=$(escape_json "$problems")
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-engineer plugin: this writes source code (%s) on a branch whose shape is not written down. Write the shape file (%s) with kc-engineer:shape-the-change: where each fact lives, two shapes compared, rollout, failure modes and the persons approval words; or, for a change with no new storage, no new unit and no behaviour move, make its first line one that starts with trivial: and says so. Test files are never blocked. Problems:\\n%s"}}\n' \
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-engineer plugin: this writes source or design code (%s) on a branch whose shape is not written down. Write the shape file (%s) with kc-engineer:shape-the-change: where each fact lives, two shapes compared, rollout, failure modes and the persons approval words; or, for a change with no new storage, no new unit and no behaviour move, make its first line one that starts with trivial: and says so. Test files are never blocked. Problems:\\n%s"}}\n' \
       "$escaped_path" "$escaped_shape_file" "$escaped_problems"
     exit 0
   done <<< "$targets"

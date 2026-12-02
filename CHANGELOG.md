@@ -6,6 +6,9 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 1.0.2: `guard-hand-off.sh` needs a clean self-correct record on every push; `self-correct-record.sh` refuses a round judged by its own writer and takes `--rounds-limited`; `ready-receipt.sh --after` needs the record and grades only a changed body; approvals typed before a branch's first commit count; `feedback-ledger.sh` caches held-by runs
+- `kc-reviewer` 1.0.1: `verify-topic-blocks.sh` checks "pre-existing" claims against the base, contradictory verdicts and project-rule coverage (§V14-§V16) and survives multibyte text; `gather-review.sh --since-tree` skips what a main merge brought; new `review-recall.sh` recall benchmark; §G5 grades 16 design dimensions
+- `kc-engineer` 1.0.2: `shape-the-change` grades 16 dimensions with evidence a script re-checks (§SH1-§SH17), its guard also covers design files and stacked review findings (`note-finding.sh`)
 - `kc-process` 1.0.1: `self-correct-record.sh write` refuses without `<pass>/kaizen.txt`: the receipt line and a verdict for each unit `touched-units.sh` lists
 - `kc-engineer` 1.0.1: `kaizen` gets `touched-units.sh` (changed files and what their new lines import) and box §KZ8
 

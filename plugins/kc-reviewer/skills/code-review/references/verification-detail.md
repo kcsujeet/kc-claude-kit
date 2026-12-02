@@ -21,7 +21,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 - on a re-review, the orchestrator's classification of each carried-over finding (fixed, declined-with-reason, still open);
 - the head SHA, the saved diff file and the changed-file list, so the trigger groups the diff hits can be told.
 
-- `verify-topic-blocks.sh`'s passing output already checks the §V3 counts, §V7, §V12 and §V13: cite them and judge the rest. Read the diff file only to decide which trigger groups apply. Do not re-grade the diff against another topic's rules; judge whether that topic's receipt is present and enumerated.
+- `verify-topic-blocks.sh`'s passing output already checks the §V3 counts, §V7, §V12 to §V16: cite them and judge the rest. Read the diff file only to decide which trigger groups apply. Do not re-grade the diff against another topic's rules; judge whether that topic's receipt is present and enumerated.
 
 
 ### Checklist (full wording)
@@ -52,6 +52,9 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 - [ ] §V11 Each `walk-item:` line has a `Walk:` receipt of what was seen on its `walk-item` QA surface, also for a change made for another reviewer's or a bot's comment; a re-review walks the delta's items, not only its own findings; an item with no receipt FAILS. (N/A: no `walk-item` lines)
 - [ ] §V12 Every citation `path:line@sha` passes `check-topic-citations.sh <head-sha> <repo-root> <topic-output-file>...` (receipt: exit 0, or verify-topic-blocks.sh's §V12 line). (N/A: no citations)
 - [ ] §V13 Script: every box of each topic's checklist has a verdict whose evidence says what was checked and what was found (`verify-topic-blocks.sh`). (N/A: never)
+- [ ] §V14 Script: a "pre-existing", "moved", "unchanged" or "matches main" claim cites path:line, and that exact line is at the base and not added by the diff (`verify-topic-blocks.sh`). (N/A: no such claim)
+- [ ] §V15 Script: one path:line is not PASS in one topic and FAIL or a finding in another, unless the passing box says "see <topic>" (`verify-topic-blocks.sh`). (N/A: never)
+- [ ] §V16 Script: the project-conventions block has a verdict naming each bold-led rule of the project's CLAUDE.md (`verify-topic-blocks.sh`). (N/A: no project-conventions block)
 
 - ---
 

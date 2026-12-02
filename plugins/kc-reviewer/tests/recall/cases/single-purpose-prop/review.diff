@@ -1,0 +1,19 @@
+diff --git a/src/components/Card.tsx b/src/components/Card.tsx
+index 1111111..2222222 100644
+--- a/src/components/Card.tsx
++++ b/src/components/Card.tsx
+@@ -1,8 +1,12 @@
+ type CardProps = {
+   title: string
+   children: React.ReactNode
++  // Only the refund screen sets this.
++  showRefundBadge?: boolean
+ }
+ 
+-export function Card({ title, children }: CardProps) {
+-  return <section><h2>{title}</h2>{children}</section>
++export function Card({ title, children, showRefundBadge }: CardProps) {
++  return (
++    <section><h2>{title}</h2>{showRefundBadge && <span>Refund</span>}{children}</section>
++  )
+ }

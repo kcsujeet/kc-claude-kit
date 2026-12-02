@@ -437,6 +437,26 @@ printf 'F1\ttyped\tone\nF2\ttyped\ttwo\n' > "$work_dir/held-list-two.tsv"
 rm -f "$work_dir/held-runs"
 bash "$script" check "$work_dir/held-list-two.tsv" "$work_dir/held-ledger-two.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base > /dev/null 2>&1 || true
 expect_eq "two lessons naming one held-by test run it once at HEAD" 1 "$(wc -l < "$work_dir/held-runs" | tr -d ' ')"
+# --held-by-cache-only (the push guard's mode, inside a hook's time limit) never runs a held-by test.
+# shellcheck disable=SC2016 # the fixture test is written literally
+printf 'echo run >> "%s"\n[ "$(bash "$(dirname "$0")/../tool.sh")" = 2 ]\n' "$work_dir/held-runs-cold" > "$held_repo/tests/cold.test.sh"
+run_git_in_held_repo add -A && run_git_in_held_repo commit -q -m "a new held test"
+printf -- '--- /dev/null\n+++ b/tests/cold.test.sh\n+x\n' >> "$held_diff"
+printf 'F1\tlesson\t§B13\theld-by:tests/cold.test.sh\t%s\n' "$record_fields" > "$work_dir/held-ledger-cold.tsv"
+rm -f "$work_dir/held-runs-cold"
+cache_only_status=0
+cache_only_output=$(bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger-cold.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base --held-by-cache-only 2>&1) || cache_only_status=$?
+expect_eq "--held-by-cache-only: a held-by with no recorded run fails" 1 "$cache_only_status"
+expect_contains "it says to run the check once, which records it" "tests/cold.test.sh has no recorded run for this commit: run feedback-ledger.sh check" "$cache_only_output"
+expect_eq "--held-by-cache-only: and the test was not run" absent "$([ -e "$work_dir/held-runs-cold" ] && echo present || echo absent)"
+bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger-cold.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base > /dev/null 2>&1 || true
+expect_eq "a normal check runs it twice, at HEAD and with the change reverted" 2 "$(wc -l < "$work_dir/held-runs-cold" | tr -d ' ')"
+bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger-cold.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base > /dev/null 2>&1 || true
+expect_eq "a second check of the same commit reads the recorded run instead of running the test again" 2 "$(wc -l < "$work_dir/held-runs-cold" | tr -d ' ')"
+cache_only_status=0
+bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger-cold.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base --held-by-cache-only > /dev/null 2>&1 || cache_only_status=$?
+expect_eq "--held-by-cache-only: once a check recorded the run, it passes" 0 "$cache_only_status"
+expect_eq "--held-by-cache-only: reading the record ran nothing" 2 "$(wc -l < "$work_dir/held-runs-cold" | tr -d ' ')"
 
 # --repo and --base go together: one without the other is a usage error.
 status=0

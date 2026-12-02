@@ -1,0 +1,19 @@
+diff --git a/src/orders.ts b/src/orders.ts
+index 3333333..4444444 100644
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -1,4 +1,14 @@
+ export function createOrder(user: User, cart: Cart) {
+   if (!user.canOrder) throw new Error("not allowed")
+   return save({ userId: user.id, items: cart.items })
+ }
++
++export function duplicateOrder(user: User, orderId: string) {
++  const original = load(orderId)
++  return save({ userId: user.id, items: original.items })
++}
++
++export function cancelOrder(user: User, orderId: string) {
++  if (!user.canOrder) throw new Error("not allowed")
++  return remove(orderId)
++}

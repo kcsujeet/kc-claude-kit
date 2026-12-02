@@ -52,6 +52,9 @@
 # cited, was a finding defended with a run) is in the block's SOURCE line.
 set -euo pipefail
 
+# Byte-wise for the whole script, sed and awk alike: a verdict copied from a terminal can hold a byte that
+# is not valid in the session's locale, and a multibyte sed or awk then stops on it ("illegal byte sequence").
+export LC_ALL=C
 script_name=$(basename "$0")
 scripts_dir=$(cd "$(dirname "$0")" && pwd)
 usage() {
@@ -144,10 +147,22 @@ read_blocks() {
       if (match(lower, /(should|will|would|shouldn.t|wouldn.t) (still )?(render|fit|look|display|show|appear|wrap|align|overflow|not overflow|not clip|load|behave)|by (my )?calculation|calculated by hand|computed by hand|on paper|in theory|presumably|(^|[^a-z])(estimated|estimate|estimating)([^a-z]|$)/)) { reasoning_phrase = substr(lower, RSTART, RLENGTH); return 1 }
       return 0
     }
+    # One U line per box or finding bullet of a topic block: file, topic, kind, verdict, flattened text.
+    function emit_unit(unit_kind, unit_verdict, unit_id, unit_text,   flat) {
+      if (kind != "topic") return
+      flat = unit_id " " unit_text; gsub(/[\t\n]/, " ", flat)
+      printf "U\t%s\t%s\t%s\t%s\t%s\n", file, name, unit_kind, unit_verdict, flat
+    }
+    function flush_finding() {
+      if (!in_finding) return
+      in_finding = 0
+      if (finding_text !~ /^[[:space:]]*(none|None)/) emit_unit("finding", "FAIL", "", finding_text)
+    }
     function flush_box(   lead) {
       if (!in_box) return
       in_box = 0
       printf "K\tbox\n"
+      emit_unit("box", box_verdict, box_id, box_text)
       lead = trim(box_text)
       if (box_verdict == "FAIL") { fails++; fail_ids = fail_ids (fail_ids == "" ? "" : ", ") box_id }
       if (box_verdict == "PASS") passes++
@@ -162,6 +177,8 @@ read_blocks() {
     }
     function flush_block() {
       flush_box()
+      flush_finding()
+      in_findings = 0
       if (kind == "") return
       if (kind == "topic") {
         printf "G\t%s\n", name
@@ -174,7 +191,7 @@ read_blocks() {
       kind = ""
     }
     /^[[:space:]]*```/ { next }
-    /^TOPIC:/ { flush_block(); kind = "topic"; name = trim(substr($0, 7)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; next }
+    /^TOPIC:/ { flush_block(); kind = "topic"; name = trim(substr($0, 7)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; in_findings = 0; in_finding = 0; next }
     /^SCOPE:/ { flush_block(); kind = "scope"; name = "SCOPE"; status = "-"; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 1; next }
     kind == "" { next }
     # A testing block line saying tests: COMMAND exit N, the run the findings rest on.
@@ -183,9 +200,11 @@ read_blocks() {
       tests_code = tests_line; sub(/^.* exit /, "", tests_code)
       printf "T\t%s\t%s\n", tests_code, tests_line
     }
-    /^STATUS:/ { flush_box(); status = trim(substr($0, 8)); next }
-    /^BOXES:/ { flush_box(); in_boxes = 1; next }
-    /^FINDINGS:/ { flush_box(); in_boxes = 0; next }
+    /^STATUS:/ { flush_box(); flush_finding(); in_findings = 0; status = trim(substr($0, 8)); next }
+    /^BOXES:/ { flush_box(); flush_finding(); in_findings = 0; in_boxes = 1; next }
+    /^FINDINGS:/ { flush_box(); in_boxes = 0; in_findings = 1; next }
+    in_findings && /^[[:space:]]*- / { flush_finding(); in_finding = 1; finding_text = $0; sub(/^[[:space:]]*- /, "", finding_text); next }
+    in_findings && in_finding && /^[[:space:]]+[^[:space:]]/ { finding_text = finding_text " " trim($0); next }
     in_boxes && /^[[:space:]]*- \[(PASS|FAIL|N\/A)\]/ {
       flush_box()
       line = $0
@@ -307,7 +326,7 @@ fi
 checklist_root=${KC_TOPIC_CHECKLIST_ROOT:-${conventions_root:+$conventions_root/skills}}
 required_box_count=0
 # Prints the box ids of a checklist file, without their §, one per line.
-list_checklist_ids() { grep -oE '^- \[ \] §?[A-Za-z]+[0-9]+[a-z]?' "$1" | sed -E 's/^- \[ \] §?//' | sort -u; }
+list_checklist_ids() { grep -oE '^- \[ \] (§)?[A-Za-z]+[0-9]+[a-z]?' "$1" | sed -E 's/^- \[ \] (§)?//' | sort -u; }
 if [ -f "$work/awk.txt" ]; then
   while IFS= read -r graded_topic; do
     checklist_file=$work/checklist-$graded_topic.md
@@ -323,6 +342,89 @@ if [ -f "$work/awk.txt" ]; then
     missing_ids=$(comm -23 "$work/required.txt" "$work/graded.txt" | paste -sd ' ' -)
     [ -z "$missing_ids" ] || problem "TOPIC: $graded_topic has no verdict for $missing_ids: grade every box of its checklist (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
   done < <(sed -n 's/^G\t//p' "$work/awk.txt" | sort -u)
+fi
+
+# What a verdict says about a line must hold at the base ref, and one line cannot be both clean and
+# failing. Both read the U lines (a box or finding bullet of a topic block, with the locations it cites).
+location_pattern='([A-Za-z0-9_./-]+\.[A-Za-z0-9]+|[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+):L?[0-9]+'
+base_ref=$(sed -nE "s/^BASE='?([^' ]+)'?$/\1/p" "$round_dir/meta.env" | head -n 1)
+git -C "$repo_root" cat-file -e "$base_ref^{commit}" 2>/dev/null || base_ref=""
+# Every added line of review.diff as path:line (new-file numbering): the diff's own lines are new code.
+awk '
+  /^\+\+\+ / { path = $0; sub(/^\+\+\+ (b\/)?/, "", path); next }
+  /^--- / { next }
+  /^@@/ { if (match($0, /\+[0-9]+/)) n = substr($0, RSTART + 1, RLENGTH - 1) + 0; next }
+  /^\+/ { print path ":" n; n++; next }
+  /^-/ || /^\\/ { next }
+  /^ / { n++ }
+' "$round_dir/review.diff" > "$work/added-lines.txt"
+: > "$work/locations.txt"
+if [ -f "$work/awk.txt" ]; then
+  while IFS=$'\t' read -r _ unit_file unit_topic unit_kind unit_verdict unit_text; do
+    unit_locations=$(printf '%s\n' "$unit_text" | grep -Eo "$location_pattern" | sort -u || true)
+    [ -n "$unit_locations" ] || continue
+    while IFS= read -r unit_location; do
+      printf '%s\t%s\t%s\t%s\n' "${unit_location/:L/:}" "$unit_topic" "$unit_verdict" "$unit_text" >> "$work/locations.txt"
+    done <<< "$unit_locations"
+    # (a) A line called pre-existing, moved, unchanged or like main: it must be there, unchanged, at the base.
+    claim_words='pre-?existing|moved|unchanged|matches main'
+    [ "$unit_kind" = box ] && [ "$unit_verdict" = FAIL ] && continue
+    [ "$unit_kind" = finding ] && claim_words='pre-?existing|unchanged|matches main'
+    claim=$(printf '%s' "$unit_text" | grep -Eio "(^|[^A-Za-z])($claim_words)([^A-Za-z]|$)" | head -n 1 | sed -E 's/^[^A-Za-z]+//; s/[^A-Za-z]+$//' || true)
+    [ -n "$claim" ] || continue
+    while IFS= read -r unit_location; do
+      claimed_path=${unit_location%:*}
+      claimed_line=${unit_location##*:}
+      claimed_line=${claimed_line#L}
+      if grep -qxF -- "$claimed_path:$claimed_line" "$work/added-lines.txt"; then
+        problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but review.diff adds that line: a line the diff adds or moves is new code"
+        continue
+      fi
+      if [ -z "$base_ref" ]; then
+        problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but meta.env names no BASE to check it against"
+        continue
+      fi
+      claimed_text=$(git -C "$repo_root" show "$head_sha:$claimed_path" 2>/dev/null | sed -n "${claimed_line}p" || true)
+      if ! git -C "$repo_root" show "$base_ref:$claimed_path" 2>/dev/null | grep -qxF -- "$claimed_text"; then
+        problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but that exact line is not in $claimed_path at the base ref: it is new code"
+      fi
+    done <<< "$unit_locations"
+  done < <(grep '^U	' "$work/awk.txt" || true)
+fi
+# (b) One path:line passed in one topic block and failed (a FAIL box or a finding) in another, unless the
+# passing box says "see <that topic>".
+awk -F '\t' '
+  { loc = $1; topic = $2; verdict = $3; text = tolower($4)
+    if (verdict == "FAIL") { fail_topics[loc] = fail_topics[loc] " " topic; next }
+    pass_topics[loc] = pass_topics[loc] " " topic; pass_text[loc, topic] = text
+  }
+  END {
+    for (loc in fail_topics) {
+      n = split(pass_topics[loc], passers, " ")
+      for (i = 1; i <= n; i++) {
+        m = split(fail_topics[loc], failers, " ")
+        for (j = 1; j <= m; j++) {
+          if (passers[i] == failers[j] || (loc SUBSEP passers[i] SUBSEP failers[j]) in reported) continue
+          if (index(pass_text[loc, passers[i]], "see " tolower(failers[j])) > 0) continue
+          reported[loc, passers[i], failers[j]] = 1
+          printf "verdicts/: %s is PASS in TOPIC: %s and FAIL in TOPIC: %s: a line is not both; settle it (fix the verdict, or write \"see %s\" in the passing box when they judge different things)\n", loc, passers[i], failers[j], failers[j]
+        }
+      }
+    }
+  }' "$work/locations.txt" | sort -u >> "$problems"
+
+# The rules of the repo's own CLAUDE.md (bold-led bullets) each get a verdict in the project-conventions
+# block: a box that names the rule's bold lead-in.
+if grep -q '^G	project-conventions$' "$work/awk.txt" 2>/dev/null && git -C "$repo_root" cat-file -e "$head_sha:CLAUDE.md" 2>/dev/null; then
+  git -C "$repo_root" show "$head_sha:CLAUDE.md" | grep -oE '^[[:space:]]*[-*] \*\*[^*]+\*\*' | sed -E 's/^[[:space:]]*[-*] \*\*//; s/\*\*$//; s/[:.[:space:]]+$//' | sort -u > "$work/claude-rules.txt" || true
+  required_box_count=$((required_box_count + $(grep -c . "$work/claude-rules.txt" || true)))
+  awk -F '\t' '$1 == "U" && $3 == "project-conventions" && $4 == "box" { print tolower($6) }' "$work/awk.txt" > "$work/conventions-boxes.txt"
+  while IFS= read -r claude_rule; do
+    [ -n "$claude_rule" ] || continue
+    lowered_rule=$(printf '%s' "$claude_rule" | tr '[:upper:]' '[:lower:]')
+    grep -qF -- "$lowered_rule" "$work/conventions-boxes.txt" \
+      || problem "TOPIC: project-conventions has no verdict for the CLAUDE.md rule \"$claude_rule\": grade it in a box that names it (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
+  done < "$work/claude-rules.txt"
 fi
 
 # Citations resolve at the head. A path that is only a file's name is told where the file is.

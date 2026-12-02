@@ -36,7 +36,7 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
   check_skill kc-process look-back $(ids §LB 8)
   check_skill kc-process clean-up $(ids §CU 7)
   check_skill kc-engineer investigate $(ids §INV 9)
-  check_skill kc-engineer shape-the-change $(ids §SH 12)
+  check_skill kc-engineer shape-the-change $(ids §SH 21)
   check_skill kc-engineer kaizen §KZ1 §KZ2 §KZ3 §KZ4 §KZ5 §KZ6 §KZ7 §KZ8
   check_skill kc-engineer staff-frontend-engineer §FE1 §FE2 §FE3 §FE4 §FE5 §FE6
   check_skill kc-engineer staff-rails-engineer §SR1 §SR2 §SR3 §SR4

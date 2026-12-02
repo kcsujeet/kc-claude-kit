@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Tests skills/shape-the-change/scripts/check-shape.sh (§SH1 to §SH8): the template in the skill
-# passes; each box removed, unticked or left short fails; fewer than two shapes, a pick that names
+# Tests skills/shape-the-change/scripts/check-shape.sh (§SH1 to §SH17): the template in the skill
+# passes; each dimension line needs evidence (a search whose hit count is run again for Existing, a path:line
+# that exists, a number, or n/a with a reason) and its own label; a trivial declaration still answers Existing
+# and Scope; a unit with two review findings needs a reopened line; each box removed, unticked or left short fails; fewer than two shapes, a pick that names
 # no shape or gives no reason, a flag line missing a field, a decided-by naming the agent, a yes
 # flag justified by a data or deploy gap only, a failure line with no signal and an approval with
 # no quoted words each fail; a flag that also names a product rollout passes; the one-line trivial
@@ -13,16 +15,20 @@ checker="$plugin_dir/skills/shape-the-change/scripts/check-shape.sh"
 skill="$plugin_dir/skills/shape-the-change/SKILL.md"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+root_dir="$work_dir/repo"
+mkdir -p "$root_dir"
 
 failures=0
 passes=0
 
 awk '/^```markdown$/ { inside = 1; next } inside && /^```$/ { exit } inside' "$skill" > "$work_dir/passing.md"
 
-# expect_verdict <pass|fail> <label> <file> [problem text the output must contain]
+# expect_verdict <pass|fail> <label> <file> [problem text the output must contain]; extra checker arguments in
+# the array checker_args, the repo root in root_dir.
+checker_args=()
 expect_verdict() {
   local expectation=$1 label=$2 file=$3 needle=${4:-} output status verdict
-  output=$(bash "$checker" "$file" 2>&1); status=$?
+  output=$(bash "$checker" "$file" --root "$root_dir" ${checker_args[@]+"${checker_args[@]}"} 2>&1); status=$?
   verdict=pass
   [ "$status" -eq 0 ] || verdict=fail
   if [ "$verdict" = "$expectation" ] && { [ -z "$needle" ] || printf '%s' "$output" | grep -qF -- "$needle"; }; then
@@ -35,23 +41,23 @@ expect_verdict() {
 # make_variant <name> <sed expression>: the passing file with one edit.
 make_variant() { sed -E "$2" "$work_dir/passing.md" > "$work_dir/$1.md"; }
 
-expect_verdict pass "§SH1-§SH8 filled: the skill's template passes" "$work_dir/passing.md"
+expect_verdict pass "§SH1-§SH17 filled: the skill's template passes" "$work_dir/passing.md"
 
-for n in 1 2 3 4 5 6 7 8; do
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17; do
   grep -v "§SH$n " "$work_dir/passing.md" > "$work_dir/missing$n.md"
   expect_verdict fail "§SH$n removed is reported" "$work_dir/missing$n.md" "§SH$n: missing"
 done
 make_variant unticked 's/^- \[x\] §SH3/- [ ] §SH3/'
 expect_verdict fail "an unticked box fails" "$work_dir/unticked.md" "§SH3: the box is not ticked"
-make_variant short 's/^(- \[x\] §SH1 requirement:).*/\1 reports./'
+make_variant short 's/^(- \[x\] §SH1 need:).*/\1 reports. | evidence: 3 readers/'
 expect_verdict fail "a one-word answer fails" "$work_dir/short.md" "§SH1: the answer is under 4 words"
-make_variant short-facts 's/^(- \[x\] §SH2 facts:).*/\1 stored./'
-expect_verdict fail "§SH2 with a one-word answer fails" "$work_dir/short-facts.md" "§SH2: the answer is under 4 words"
-make_variant fill-in 's/^(- \[x\] §SH5 .*)$/\1 fill in later/'
+make_variant short-facts 's/^(- \[x\] §SH7 data:).*/\1 stored. | evidence: 1 column/'
+expect_verdict fail "§SH7 with a one-word answer fails" "$work_dir/short-facts.md" "§SH7: the answer is under 4 words"
+make_variant fill-in 's/^(- \[x\] §SH5 .*) \| evidence/\1 fill in later | evidence/'
 expect_verdict fail "a fill in fails" "$work_dir/fill-in.md" "§SH5: unfinished"
-awk '{ print } /§SH3 owners/ { print }' "$work_dir/passing.md" > "$work_dir/twice.md"
+awk '{ print } /§SH3 ownership/ { print }' "$work_dir/passing.md" > "$work_dir/twice.md"
 expect_verdict fail "a box listed twice fails" "$work_dir/twice.md" "§SH3: listed 2 times"
-make_variant tbd 's/^(- \[x\] §SH5 .*)$/\1 TBD/'
+make_variant tbd 's/^(- \[x\] §SH5 .*) \| evidence/\1 TBD | evidence/'
 expect_verdict fail "a TBD fails" "$work_dir/tbd.md" "§SH5: unfinished"
 
 grep -v 'shape B:' "$work_dir/passing.md" > "$work_dir/one-shape.md"
@@ -64,7 +70,7 @@ make_variant no-reason 's/- pick: B,.*/- pick: B/'
 expect_verdict fail "a pick with no reason fails" "$work_dir/no-reason.md" "the pick needs its reason"
 
 grep -v '  - flag:' "$work_dir/passing.md" > "$work_dir/no-flag.md"
-expect_verdict fail "§SH6 with no flag line fails" "$work_dir/no-flag.md" "no flag line"
+expect_verdict fail "§SH8 with no flag line fails" "$work_dir/no-flag.md" "no flag line"
 make_variant flag-fields 's/ \| decided-by: shop owner$//'
 expect_verdict fail "a flag line missing decided-by fails" "$work_dir/flag-fields.md" "flag line must read"
 make_variant flag-agent 's/decided-by: shop owner/decided-by: claude/'
@@ -87,26 +93,106 @@ make_variant flag-no-gap 's/\| no \| reason: readers tolerate empty rows, so the
 expect_verdict pass "a no flag naming a backfill passes" "$work_dir/flag-no-gap.md"
 
 grep -v '  - failure:' "$work_dir/passing.md" > "$work_dir/no-failure.md"
-expect_verdict fail "§SH7 with no failure line fails" "$work_dir/no-failure.md" "no failure line"
+expect_verdict fail "§SH11 with no failure line fails" "$work_dir/no-failure.md" "no failure line"
 make_variant no-signal 's/ \| noticed-by: .*$//'
 expect_verdict fail "a failure with no signal fails" "$work_dir/no-signal.md" "failure line must read"
-make_variant no-quote 's/^(- \[x\] §SH8 approval:).*/\1 the owner agreed in chat/'
+make_variant no-quote 's/^(- \[x\] §SH17 approval:).*/\1 the owner agreed in chat/'
 expect_verdict fail "an approval without quoted words fails" "$work_dir/no-quote.md" "quote the approval words"
-make_variant one-word-quote 's/^(- \[x\] §SH8 approval:).*/\1 "ok" said the shop owner in chat/'
+make_variant one-word-quote 's/^(- \[x\] §SH17 approval:).*/\1 "ok" said the shop owner in chat/'
 expect_verdict fail "a one-word quote fails" "$work_dir/one-word-quote.md" "at least 2 words"
 
-printf 'trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total\n' > "$work_dir/trivial.md"
-expect_verdict pass "the one-line trivial declaration passes" "$work_dir/trivial.md"
-printf 'trivial: no new unit, no behaviour move: fixes the rounding of one displayed total\n' > "$work_dir/trivial-storage.md"
+# A trivial declaration: its first line, then Existing and Scope.
+trivial_tail='existing: search: grep -rn "roundTotal" src => 0 hits
+scope: 1 file, the total formatter'
+write_trivial() { printf '%s\n%s\n' "$2" "$trivial_tail" > "$work_dir/$1.md"; }
+write_trivial trivial 'trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total'
+expect_verdict pass "the trivial declaration with Existing and Scope passes" "$work_dir/trivial.md"
+write_trivial trivial-storage 'trivial: no new unit, no behaviour move: fixes the rounding of one displayed total'
 expect_verdict fail "trivial without \"no new storage\" fails" "$work_dir/trivial-storage.md" "no new storage"
-printf 'trivial: no new storage, no behaviour move: fixes the rounding of one displayed total\n' > "$work_dir/trivial-unit.md"
+write_trivial trivial-unit 'trivial: no new storage, no behaviour move: fixes the rounding of one displayed total'
 expect_verdict fail "trivial without \"no new unit\" fails" "$work_dir/trivial-unit.md" "no new unit"
-printf 'trivial: no new storage, no new unit: fixes the rounding of one displayed total\n' > "$work_dir/trivial-move.md"
+write_trivial trivial-move 'trivial: no new storage, no new unit: fixes the rounding of one displayed total'
 expect_verdict fail "trivial without \"no behaviour move\" fails" "$work_dir/trivial-move.md" "no behaviour move"
-printf 'trivial: no new storage, no new unit, no behaviour move: typo\n' > "$work_dir/trivial-reason.md"
+write_trivial trivial-reason 'trivial: no new storage, no new unit, no behaviour move: typo'
 expect_verdict fail "trivial with no reason fails" "$work_dir/trivial-reason.md" "give the reason"
-printf 'a note first\ntrivial: no new storage, no new unit, no behaviour move: fixes a total\n' > "$work_dir/trivial-late.md"
+printf 'a note first\ntrivial: no new storage, no new unit, no behaviour move: fixes a total\n%s\n' "$trivial_tail" > "$work_dir/trivial-late.md"
 expect_verdict fail "a trivial line that is not first fails" "$work_dir/trivial-late.md" "§SH1: missing"
+printf 'trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total\n' > "$work_dir/trivial-bare.md"
+expect_verdict fail "trivial with no Existing line fails" "$work_dir/trivial-bare.md" "also answer \"existing:"
+expect_verdict fail "trivial with no Scope line fails" "$work_dir/trivial-bare.md" "also answer \"scope:"
+sed 's/ => 0 hits/ => 3 hits/' "$work_dir/trivial.md" > "$work_dir/trivial-lie.md"
+expect_verdict fail "trivial whose Existing search gives another count fails" "$work_dir/trivial-lie.md" "gives 0 hits, not the 3 claimed"
+sed 's/^scope:.*/scope: n\/a/' "$work_dir/trivial.md" > "$work_dir/trivial-na.md"
+expect_verdict fail "trivial with a bare n/a for Scope fails" "$work_dir/trivial-na.md" "a bare n/a is not evidence"
+
+# Evidence on each dimension line.
+make_variant no-evidence '/§SH6 /s/ \| evidence: .*$//'
+expect_verdict fail "a dimension line with no evidence fails" "$work_dir/no-evidence.md" "§SH6: no \"| evidence:"
+make_variant wrong-label 's/§SH3 ownership:/§SH3 owners:/'
+expect_verdict fail "a changed dimension label fails" "$work_dir/wrong-label.md" "§SH3: the box is \"owners\", it grades \"ownership\""
+make_variant bare-na '/§SH9 /s/n\/a: no new query or loop/n\/a/'
+expect_verdict fail "a bare n/a fails" "$work_dir/bare-na.md" "§SH9: a bare n/a is not evidence"
+make_variant short-na '/§SH9 /s/n\/a: no new query or loop/n\/a: none/'
+expect_verdict fail "an n/a with a one-word reason fails" "$work_dir/short-na.md" "§SH9: n/a needs a reason of 3 or more words"
+make_variant no-number '/§SH12 /s/evidence: .*/evidence: plenty/'
+expect_verdict fail "evidence that is no search, location or number fails" "$work_dir/no-number.md" "§SH12: evidence is a search"
+make_variant bad-search '/§SH2 /s/evidence: .*/evidence: search: grep -rn fulfilment_mode app/'
+expect_verdict fail "a search with no hit count fails" "$work_dir/bad-search.md" "§SH2: a search reads"
+
+# The Existing search is run again from the root.
+make_variant lying-count 's/ => 0 hits/ => 4 hits/'
+expect_verdict fail "an Existing search claiming 4 hits where there are 0 fails" "$work_dir/lying-count.md" "run again from the repo root, the search gives 0 hits, not the 4 claimed"
+mkdir -p "$work_dir/repo-with-hits/app"
+printf 'fulfilment_mode = :pickup\n' > "$work_dir/repo-with-hits/app/order.rb"
+saved_root=$root_dir
+root_dir="$work_dir/repo-with-hits"
+expect_verdict fail "an Existing search claiming 0 hits where the repo has 1 fails" "$work_dir/passing.md" "the search gives 1 hits, not the 0 claimed"
+make_variant true-count 's/ => 0 hits/ => 1 hits/'
+expect_verdict pass "an Existing search whose count matches passes" "$work_dir/true-count.md"
+root_dir=$saved_root
+make_variant writing-search 's/grep -rn "fulfilment_mode" app => 0 hits/rm -rf app => 0 hits/'
+expect_verdict fail "an Existing search that is not read-only fails" "$work_dir/writing-search.md" "the search is not read-only"
+make_variant chained-search 's/grep -rn "fulfilment_mode" app => 0 hits/grep -rn x app; touch created => 0 hits/'
+expect_verdict fail "an Existing search chained with ; fails" "$work_dir/chained-search.md" "the search is not read-only"
+make_variant redirect-search 's/grep -rn "fulfilment_mode" app => 0 hits/grep -rn x app > created => 0 hits/'
+expect_verdict fail "an Existing search with a redirect fails" "$work_dir/redirect-search.md" "the search is not read-only"
+make_variant piped-search 's/grep -rn "fulfilment_mode" app => 0 hits/grep -rn x app | wc -l => 1 hits/'
+expect_verdict pass "an Existing search piped through read-only programs passes" "$work_dir/piped-search.md"
+if [ ! -e "$root_dir/created" ] && [ ! -e "$work_dir/created" ]; then echo "ok   no search wrote a file"; passes=$((passes + 1)); else echo "FAIL a search wrote a file"; failures=$((failures + 1)); fi
+
+# A cited path:line must exist.
+make_variant missing-location '/§SH7 /s/evidence: .*/evidence: app\/models\/order.rb:12/'
+expect_verdict fail "a cited file that does not exist fails" "$work_dir/missing-location.md" "§SH7: app/models/order.rb:12 cites a file that does not exist"
+mkdir -p "$root_dir/app/models"
+printf 'class Order\nend\n' > "$root_dir/app/models/order.rb"
+expect_verdict fail "a cited line the file does not have fails" "$work_dir/missing-location.md" "cites a line the file does not have"
+make_variant real-location '/§SH7 /s/evidence: .*/evidence: app\/models\/order.rb:2/'
+expect_verdict pass "a cited path:line that exists passes" "$work_dir/real-location.md"
+rm -rf "$root_dir/app"
+
+# The 16 dimension names.
+names=$(bash "$checker" --dimensions)
+expect_count=$(printf '%s\n' "$names" | wc -l | tr -d ' ')
+if [ "$expect_count" = 16 ] && [ "$(printf '%s\n' "$names" | head -n 1)" = need ] && [ "$(printf '%s\n' "$names" | tail -n 1)" = scope ]; then
+  echo "ok   --dimensions prints the 16 names, need first and scope last"; passes=$((passes + 1))
+else
+  echo "FAIL --dimensions printed: $names"; failures=$((failures + 1))
+fi
+
+# Review findings (step 9): two for one unit reopen the shape.
+printf 'checkout form\tlabel missing\ncheckout form\ttotal wrong\nreport\tone only\n' > "$work_dir/findings.tsv"
+checker_args=(--findings "$work_dir/findings.tsv")
+expect_verdict fail "two findings for one unit with no reopened line fail" "$work_dir/passing.md" "1 unit(s) have two or more review findings"
+{ cat "$work_dir/passing.md"; printf -- '- reopened: label missing and total wrong | the form no longer computes the total, the order model does | approval: "yes, move the total to the model"\n'; } > "$work_dir/reopened.md"
+expect_verdict pass "a reopened line with the person's words passes" "$work_dir/reopened.md"
+{ cat "$work_dir/passing.md"; printf -- '- reopened: label missing and total wrong | the order model computes the total | approval: ok\n'; } > "$work_dir/reopened-bad.md"
+expect_verdict fail "a reopened line with no quoted approval fails" "$work_dir/reopened-bad.md" "1 unit(s) have two or more review findings"
+expect_verdict fail "a trivial declaration with stacked findings fails" "$work_dir/trivial.md" "so the change is not trivial"
+printf 'checkout form\tlabel missing\nreport\tone only\n' > "$work_dir/findings-one.tsv"
+checker_args=(--findings "$work_dir/findings-one.tsv")
+expect_verdict pass "one finding per unit needs no reopened line" "$work_dir/passing.md"
+expect_verdict pass "one finding per unit leaves a trivial declaration alone" "$work_dir/trivial.md"
+checker_args=()
 
 bash "$checker" >/dev/null 2>&1
 if [ $? -eq 2 ]; then echo "ok   no argument is a usage error"; passes=$((passes + 1)); else echo "FAIL no argument should exit 2"; failures=$((failures + 1)); fi
