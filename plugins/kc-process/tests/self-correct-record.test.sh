@@ -3,6 +3,7 @@
 # commit), is refused without verdict blocks, without fixes.txt after round 1 or with an open finding,
 # and when the last round read other content; it says clean=yes only when nothing is open and the last
 # round found nothing; a later commit of the same content still finds it, changed content does not.
+# §SC7: a later round is judged by someone other than the writer of its fixes; --rounds-limited settles the content.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)

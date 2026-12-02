@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests scripts/check-shape-dimensions.sh: the repo as it is passes; a renamed dimension in the shape skill, a
 # dropped one in the reviewer's list, or a changed name in the checker each fail and the output names the file.
+# Holds the reviewer's approach box §G5, which lists the same dimensions as §SH1 to §SH16.
 set -u
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)

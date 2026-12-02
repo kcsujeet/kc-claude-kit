@@ -7,6 +7,7 @@
 # words; and only for the history round 1 reviewed. Each case builds a
 # throwaway repo: round 1 changes shop/total.sh and adds shop/tax.sh, and its
 # fixes append a line to each and add shop/total.test.sh.
+# §H13: a later-round --after receipt needs the record, and grades the body only with --body-changed.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)

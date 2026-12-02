@@ -5,6 +5,7 @@
 # answering from fixtures/guard-hand-off/ (PR 12 and the --head branch
 # `feature` are at the reviewed commit, PR 13 is not). Each guard case
 # runs twice, once with jq and once through the sed fallback.
+# §H11: a clean self-correct record is needed on every push, the first and the later ones.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)

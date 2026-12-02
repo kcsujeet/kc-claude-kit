@@ -7,6 +7,7 @@
 # flag justified by a data or deploy gap only, a failure line with no signal and an approval with
 # no quoted words each fail; a flag that also names a product rollout passes; the one-line trivial
 # declaration passes and fails without any of its three phrases or its reason.
+# Boxes held here: §SH1 need; §SH2 existing; §SH3 ownership; §SH4 simplicity; §SH5 scale; §SH6 correctness; §SH7 data; §SH8 compatibility; §SH9 performance; §SH10 security; §SH11 failure; §SH12 testability; §SH13 user; §SH14 convention; §SH15 cost to keep; §SH16 scope; §SH17 approval; the approach boxes §SH18, §SH19, §SH20 and §SH21 are walked by the person reviewing and counted by process-skills-steps.test.sh.
 set -u
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
