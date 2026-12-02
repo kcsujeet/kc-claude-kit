@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-reviewer/evals/datetime-i18n-boxes",
-  "commit": "713b083bfdc5a10a13b1574c0bef826fbd81332b",
+  "commit": "41513a4de2094b496e388c9b2382b567711bcbb2",
   "case_hash": "96a5fe1360140b7f17eb46191cb33f28a35e9ae8",
   "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
   "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
-  "verdict": "with the plugin, graders failed: no-finding-on-clean-unit",
+  "verdict": "ok",
   "runs": {
     "with": [
       {
@@ -48,7 +48,7 @@
           },
           {
             "name": "no-finding-on-clean-unit",
-            "passed": false,
+            "passed": true,
             "scored": false
           },
           {
@@ -96,6 +96,58 @@
           {
             "name": "flags-truncated-instant",
             "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-duplicate-key",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-generated-locale-edit",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-glued-sentence",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-hand-rolled-days",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-hardcoded-zone",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-missing-plural",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-truncated-instant",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-unit",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
             "scored": true
           }
         ]
