@@ -73,9 +73,11 @@ export interface StoreSettings {
 TS
 mkdir -p src/orders
 cat > src/orders/deliverySummary.ts <<'TS'
+import type { StoreSettings } from '../settings/storeSettings.ts'
+
 /** Lines for an order's delivery section. */
-export function describeDeliveries(deliverAts: Date[]): string[] {
-  return deliverAts.map((deliverAt) => deliverAt.toString())
+export function describeDeliveries(deliverAts: Date[], settings: StoreSettings): string[] {
+  return deliverAts.map((deliverAt) => deliverAt.toLocaleString(settings.locale))
 }
 TS
 printf '{ "name": "shop", "type": "module", "scripts": { "test": "node --test src/orders/*.test.ts" }, "dependencies": { "intl-messageformat": "^10.7.0" } }\n' > package.json

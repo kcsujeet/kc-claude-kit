@@ -1,7 +1,7 @@
 {
   "case": "plugins/kc-reviewer/evals/datetime-i18n-boxes",
-  "commit": "dc5e1309cdfeb107ba298c03a528ac88bb91add2",
-  "case_hash": "9e5350bc735b6d5c71b279584b3d104b96068e27",
+  "commit": "ee535a545a8ce57943d8b4db2241eabe83e3d530",
+  "case_hash": "c44acc213c8aa513680d75454c699cf64a56e9b1",
   "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
   "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",

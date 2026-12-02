@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-reviewer/evals/react-boxes",
-  "commit": "dc5e1309cdfeb107ba298c03a528ac88bb91add2",
-  "case_hash": "1bba151355c56912906ce5485298e1fbf2b20c64",
+  "commit": "ee535a545a8ce57943d8b4db2241eabe83e3d530",
+  "case_hash": "c5b7cd45a3e550c1557b1b1a528be5e1dea696a8",
   "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
   "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
-  "verdict": "without the plugin, graders passed too, so they prove nothing the kit adds: no-finding-on-clean-unit, verdict-failed",
+  "verdict": "ok",
   "runs": {
     "with": [
       {
@@ -39,17 +39,49 @@
           {
             "name": "no-finding-on-clean-unit",
             "passed": true,
-            "scored": true
+            "scored": false
           },
           {
             "name": "verdict-failed",
             "passed": true,
-            "scored": true
+            "scored": false
           }
         ]
       }
     ],
     "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-effect-only-component",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-forward-ref",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-index-key",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-pointless-memo",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-raw-fetch",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
       {
         "error": null,
         "graders": [
