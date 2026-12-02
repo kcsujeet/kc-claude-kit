@@ -136,6 +136,10 @@ jobs:
       - name: Shape dimension check tests
         run: bash scripts/tests/check-shape-dimensions.test.sh
 
+      # Every example on a lesson's ledger line has a failing case and a passing twin.
+      - name: Lesson examples are backed by case pairs
+        run: bash scripts/tests/lesson-examples.test.sh
+
       - name: Paragraph check tests
         run: bash scripts/tests/check-no-paragraphs.test.sh
 
