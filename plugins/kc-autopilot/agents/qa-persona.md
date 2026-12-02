@@ -4,9 +4,9 @@ description: QA of one unit as one user persona, headless browser. Dispatched by
 tools: Read, Write, Bash
 model: sonnet
 skills:
-  - kc-verify:kc-ui
-  - kc-verify:kc-ux
-  - kc-verify:kc-e2e
+  - kc-qa:ui
+  - kc-qa:ux
+  - kc-qa:e2e
 ---
 
 # autopilot QA persona

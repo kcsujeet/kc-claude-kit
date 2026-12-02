@@ -22,7 +22,7 @@
 #     share one flat namespace in which bare names like `naming` collide;
 #   - in SKILL.md, rewrites `${CLAUDE_PLUGIN_ROOT}/skills/<s>/` to the absolute
 #     path of the exported <plugin>-<s>/, so a bundled script referenced as
-#     `${CLAUDE_PLUGIN_ROOT}/skills/kc-<topic>/scripts/x.sh` resolves to
+#     `${CLAUDE_PLUGIN_ROOT}/skills/<topic>/scripts/x.sh` resolves to
 #     `<new skill dir>/scripts/x.sh`;
 #   - rewrites `<plugin>:<skill>` references to exported skills into their
 #     <plugin>-<skill-without-kc> names;
@@ -32,9 +32,9 @@
 #     the scripts at `lib/`, so the exported skill is self-contained.
 #
 # Skipped on purpose:
-#   - kc-gates/kc-post-review: its safety depends on a Claude Code PreToolUse
+#   - kc-reviewer/post-review: its safety depends on a Claude Code PreToolUse
 #     hook that blocks unapproved GitHub posts. No other tool runs that hook.
-#   - kc-conventions/kc-init: it copies the plugin-level rules/ directory into
+#   - kc-process/init: it copies the plugin-level rules/ directory into
 #     .claude/rules/. Neither exists for another tool: rules/ is not a skill
 #     and is not exported, and .claude/rules/ is read only by Claude Code.
 #
@@ -52,13 +52,13 @@
 #     them. Re-run the export instead of moving it.
 #   - Claude Code-only frontmatter (disable-model-invocation, paths,
 #     allowed-tools) is kept; other tools ignore what they do not know.
-#   - Gate agents and hooks are Claude Code features and are not exported.
+#   - Topic agents and hooks are Claude Code features and are not exported.
 
 set -euo pipefail
 
 SKIPPED_SKILLS=(
-  "kc-gates/kc-post-review|posting to GitHub is guarded by a Claude Code hook that other tools do not run"
-  "kc-conventions/kc-init|it installs plugin rules into .claude/rules/, which only Claude Code reads"
+  "kc-reviewer/post-review|posting to GitHub is guarded by a Claude Code hook that other tools do not run"
+  "kc-process/init|it installs plugin rules into .claude/rules/, which only Claude Code reads"
 )
 
 usage() {

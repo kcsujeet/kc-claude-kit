@@ -1,0 +1,127 @@
+{
+  "case": "plugins/kc-reviewer/evals/react-boxes",
+  "commit": "ee535a545a8ce57943d8b4db2241eabe83e3d530",
+  "case_hash": "c5b7cd45a3e550c1557b1b1a528be5e1dea696a8",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-effect-only-component",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-forward-ref",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-index-key",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-pointless-memo",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-raw-fetch",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-unit",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": false
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-effect-only-component",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-forward-ref",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-index-key",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-pointless-memo",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-raw-fetch",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-effect-only-component",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-forward-ref",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-index-key",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-pointless-memo",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-raw-fetch",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-unit",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

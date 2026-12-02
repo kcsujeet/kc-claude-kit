@@ -1,0 +1,7 @@
+# Changelog
+
+## 1.0.0
+
+- Created from `kc-conventions`: `staff-frontend-engineer`, `staff-rails-engineer`, `assess`, `shape-the-change` (with its guard hook), `investigate` (with its guard hook), `check-claims` and `kaizen`
+- Skills lose the `kc-` prefix: `kc-conventions:kc-assess` is now `kc-engineer:assess`
+- Depends on `kc-handbook` ^1.0.0

@@ -1,0 +1,45 @@
+{
+  "case": "plugins/kc-reviewer/evals/clean-diff",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "23adf47b50a246da07b5d3852e699d41891fc69b",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "no-failed-verdict",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "verdict-passed",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "no-failed-verdict",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "verdict-passed",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

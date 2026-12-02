@@ -1,0 +1,410 @@
+#!/usr/bin/env bash
+# The mechanical half of the verification record, as a script: reads one review round's saved verdict
+# blocks and fails with one line per problem, so a round is not sent back to an agent, three
+# times, for things a script counts. It does not re-grade the diff or judge a finding.
+#
+# Usage: verify-topic-blocks.sh [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>
+#
+#   --topics      The topics the caller dispatched, instead of the list select-topics.sh prints: a
+#                 caller that reviews a fix grades only the topics its findings touched.
+#
+#   <round-dir>   A round folder of a pass: verdicts/ (one file per topic block, the `SCOPE:` block,
+#                 and for a later round `checklist.txt`), review.diff, changed-files.txt, meta.env.
+#   <repo-root>   The repo the round reviewed; its history holds the head the blocks cite.
+#   --later-round The round reviews only the fixes since the round before: no `SCOPE:` block is
+#                 needed, and the lines `<n> fixes re-checked`, `<n> rewrites checked` and
+#                 `<n> rename-only lines kept` (the last equal to what rename-only-lines.sh lists
+#                 for review.diff) must be in verdicts/ (`checklist.txt`), and each `walk-item:`
+#                 path select-topics.sh prints must be on a `Walk:` line there.
+#
+# What it checks, each problem one line `<file>: <problem>`:
+#   - a topic select-topics.sh lists for the round has no `TOPIC:` block;
+#   - every citation `path:line@sha` resolves at the head (check-topic-citations.sh; a path that is
+#     only a file's name is told where the file is);
+#   - a sweep receipt `grepped <what>: <n> hits` is followed, in its box, by at least n distinct
+#     `path:line` verdicts;
+#   - `grepped dense expressions: <n> hits` (clarity §C13): n must equal what kc-handbook's
+#     dense-expressions.sh finds in review.diff, each of those hits must be named `path:line` in the
+#     box, and a diff with a hit must carry the receipt;
+#   - a PASS or N/A box that states runtime or visual behaviour (how something renders, loads, fits or
+#     behaves) by reasoning ("estimated", "by calculation", "should render", "would fit", "in theory")
+#     with no screenshot or recording path, `measured <number>`, passed-test count, request line or
+#     exit 0: the topic runs or measures it and cites that;
+#   - a box marked FAIL whose text opens with PASS or N/A, or marked PASS or N/A whose text opens
+#     with FAIL;
+#   - a topic block missing a verdict for a box of its checklist (the kc-handbook skill of its name, or the
+#     repo's .claude/review-conventions.md for project-conventions), or a box with no evidence (fewer
+#     than three words saying what was checked and what was found);
+#   - a topic's STATUS that its boxes contradict (PASS with a FAIL box, FAIL with none, PASS (N/A)
+#     with a box that is not N/A), or no STATUS;
+#   - no `SCOPE:` block marking §G1 to §G5 once each (round 1);
+#   - when the diff changes a non-test source file (select-topics.sh prints WALK=required) and the testing
+#     topic is graded, its block has a line `tests: <command> exit 0`, in a box or on its own: a
+#     missing line, or a non-zero exit, fails with "fix the test load first" (a test command that
+#     errors on load is not a pass, and findings from a review whose tests never ran rest on nothing);
+#   - the later-round lines above.
+# A verification block that carries `SOURCE: verify-topic-blocks.sh` is this script's own output and
+# is not read back as a topic block.
+#
+# Prints the problems and exits 1; when there are none, prints a `TOPIC: verification` block in the
+# shape ready-receipt.sh reads, with what it checked as evidence, and exits 0. Exits 2 on a usage
+# error. What it leaves to a reader (is each trigger group's receipt there, is a library claim
+# cited, was a finding defended with a run) is in the block's SOURCE line.
+set -euo pipefail
+
+script_name=$(basename "$0")
+scripts_dir=$(cd "$(dirname "$0")" && pwd)
+usage() {
+  echo "usage: $script_name [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>" >&2
+  exit 2
+}
+
+is_later_round=false
+topics_override=""
+while [ "$#" -gt 2 ]; do
+  case "$1" in
+    --later-round) is_later_round=true; shift ;;
+    --topics) [ "$#" -gt 3 ] || usage; topics_override=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[ "$#" -eq 2 ] || usage
+round_dir=$1
+repo_root=$2
+[ -d "$round_dir/verdicts" ] || { echo "$script_name: no $round_dir/verdicts" >&2; exit 2; }
+for required in review.diff changed-files.txt meta.env; do
+  [ -f "$round_dir/$required" ] || { echo "$script_name: no $round_dir/$required" >&2; exit 2; }
+done
+head_sha=$(sed -nE "s/^HEAD_SHA='?([0-9a-f]{40})'?$/\1/p" "$round_dir/meta.env" | head -n 1)
+[ -n "$head_sha" ] || { echo "$script_name: $round_dir/meta.env names no HEAD_SHA" >&2; exit 2; }
+git -C "$repo_root" cat-file -e "$head_sha^{commit}" 2>/dev/null || { echo "$script_name: $head_sha is not a commit in $repo_root" >&2; exit 2; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+problems=$work/problems.txt
+facts=$work/facts.txt
+: > "$problems"
+: > "$facts"
+problem() { printf '%s\n' "$1" >> "$problems"; }
+
+# The files to read: every verdict file but this script's own earlier output.
+files=()
+for verdict_file in "$round_dir"/verdicts/*; do
+  [ -f "$verdict_file" ] || continue
+  grep -q '^SOURCE: verify-topic-blocks.sh' "$verdict_file" && continue
+  files+=("$verdict_file")
+done
+[ "${#files[@]}" -gt 0 ] || { problem "verdicts/: no verdict blocks"; }
+
+# Per file: block, box and sweep checks. Prints `P<TAB>problem`, `G<TAB>topic` (a block seen),
+# `B<TAB>id` (a SCOPE box), `K<TAB>kind` (SCOPE block seen, a box, a sweep, a topic block checked).
+read_blocks() {
+  # Byte-wise: a verdict copied from a terminal can hold a byte that is not valid in the session's
+  # locale, and a multibyte awk then stops on it.
+  # Three words is the shortest evidence that names what was checked and what was found ("read every name").
+  LC_ALL=C awk -v file="$(basename "$1")" -v MIN_EVIDENCE_WORDS=3 '
+    function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+    function say(text) { printf "P\t%s: %s\n", file, text }
+    function count_locations(text,   rest, seen, total, location) {
+      rest = text; total = 0
+      while (match(rest, "([A-Za-z0-9_./-]+\\.[A-Za-z0-9]+|[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+):L?[0-9]+")) {
+        location = substr(rest, RSTART, RLENGTH)
+        rest = substr(rest, RSTART + RLENGTH)
+        if (!(location in seen)) { seen[location] = 1; total++ }
+      }
+      return total
+    }
+    function check_sweeps(id, text,   rest, hit, count, after, next_sweep, segment, shown) {
+      rest = text
+      while (match(rest, "grepped [^:]+:[[:space:]]*[0-9]+ hits?")) {
+        hit = substr(rest, RSTART, RLENGTH)
+        after = substr(rest, RSTART + RLENGTH)
+        count = hit; sub(/^.*:[[:space:]]*/, "", count); count = count + 0
+        next_sweep = match(after, "grepped ") ? RSTART : length(after) + 1
+        segment = substr(after, 1, next_sweep - 1)
+        printf "K\tsweep\n"
+        if (hit ~ /^grepped dense expressions:/) { flat = segment; gsub(/[\t\n]/, " ", flat); printf "D\t%s\t%d\t%s\n", file, count, flat }
+        if (count > 0) {
+          shown = count_locations(segment)
+          if (shown < count) say(name ": " id ": \"" hit "\" has " shown " per-hit verdict(s) with a path:line; every hit gets its own, in the box")
+        }
+        rest = substr(after, next_sweep)
+      }
+    }
+    # True when text states how something renders, loads, looks or behaves from reasoning, with no
+    # capture path, no "measured <number>", no passed-test count, no request line and no exit 0
+    # beside it. The phrase found is left in reasoning_phrase.
+    function is_unrun_behaviour_claim(text,   lower, mentions_behaviour_term) {
+      lower = tolower(text)
+      mentions_behaviour_term = (lower ~ /(layout|width|height|viewport|[0-9]px|overflow|clip|align|spacing|margin|padding|breakpoint|column|screen|responsive|visual|pixel|wrap|fit|wide|narrow|scroll|render|display|load|latency|response time|behave|appears?|looks?)/)
+      if (!mentions_behaviour_term) return 0
+      if (lower ~ /[A-Za-z0-9_\/-]+\.(png|jpe?g|gif|webp|mp4|mov|webm)([^A-Za-z0-9]|$)/) return 0
+      if (lower ~ /measured[^0-9]{0,30}[0-9]/) return 0
+      if (lower ~ /[0-9]+ passed|exit(ed)?( code)? 0|(get|post|put|patch|delete) [^ ]+ [1-5][0-9][0-9]/) return 0
+      if (match(lower, /(should|will|would|shouldn.t|wouldn.t) (still )?(render|fit|look|display|show|appear|wrap|align|overflow|not overflow|not clip|load|behave)|by (my )?calculation|calculated by hand|computed by hand|on paper|in theory|presumably|(^|[^a-z])(estimated|estimate|estimating)([^a-z]|$)/)) { reasoning_phrase = substr(lower, RSTART, RLENGTH); return 1 }
+      return 0
+    }
+    function flush_box(   lead) {
+      if (!in_box) return
+      in_box = 0
+      printf "K\tbox\n"
+      lead = trim(box_text)
+      if (box_verdict == "FAIL") { fails++; fail_ids = fail_ids (fail_ids == "" ? "" : ", ") box_id }
+      if (box_verdict == "PASS") passes++
+      if (box_verdict == "N/A") nas++
+      if (box_verdict == "FAIL" && lead ~ /^(PASS|passes|N\/A)([^A-Za-z]|$)/) say(name ": " box_id " is marked FAIL but its text says " substr(lead, 1, 12))
+      if (box_verdict != "FAIL" && lead ~ /^(FAIL|fails)([^A-Za-z]|$)/) say(name ": " box_id " is marked " box_verdict " but its text says " substr(lead, 1, 12))
+      if (box_verdict != "FAIL" && is_unrun_behaviour_claim(box_text)) say(name ": " box_id " states behaviour it did not run or measure (\"" trim(reasoning_phrase) "\"): run or measure it (in the running app for what a person sees, a test or a request otherwise) and cite the screenshot or recording path, the passed-test count, the request line or the value (measured 412px wide at 1920)")
+      if (kind == "scope") printf "B\t%s\n", box_id
+      if (kind == "topic") printf "I\t%s\t%s\n", name, box_id
+      if (split(lead, evidence_words, /[[:space:]]+/) < MIN_EVIDENCE_WORDS) say(name ": " box_id " has no evidence: say what was checked and what was found")
+      check_sweeps(box_id, box_text)
+    }
+    function flush_block() {
+      flush_box()
+      if (kind == "") return
+      if (kind == "topic") {
+        printf "G\t%s\n", name
+        printf "K\tblock\n"
+        if (status == "") say("TOPIC: " name " has no STATUS: line")
+        else if (status == "PASS" && fails > 0) say("TOPIC: " name " says STATUS: PASS but " fails " box(es) are FAIL (" fail_ids ")")
+        else if (status == "FAIL" && fails == 0) say("TOPIC: " name " says STATUS: FAIL but no box is FAIL")
+        else if (status == "PASS (N/A)" && passes + fails > 0) say("TOPIC: " name " says STATUS: PASS (N/A) but a box is not N/A")
+      } else printf "K\tscope\n"
+      kind = ""
+    }
+    /^[[:space:]]*```/ { next }
+    /^TOPIC:/ { flush_block(); kind = "topic"; name = trim(substr($0, 7)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; next }
+    /^SCOPE:/ { flush_block(); kind = "scope"; name = "SCOPE"; status = "-"; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 1; next }
+    kind == "" { next }
+    # A testing block line saying tests: COMMAND exit N, the run the findings rest on.
+    kind == "topic" && name == "testing" && match($0, /tests:[[:space:]]+[^[:space:]].* exit [0-9]+/) {
+      tests_line = substr($0, RSTART, RLENGTH); gsub(/\t/, " ", tests_line)
+      tests_code = tests_line; sub(/^.* exit /, "", tests_code)
+      printf "T\t%s\t%s\n", tests_code, tests_line
+    }
+    /^STATUS:/ { flush_box(); status = trim(substr($0, 8)); next }
+    /^BOXES:/ { flush_box(); in_boxes = 1; next }
+    /^FINDINGS:/ { flush_box(); in_boxes = 0; next }
+    in_boxes && /^[[:space:]]*- \[(PASS|FAIL|N\/A)\]/ {
+      flush_box()
+      line = $0
+      sub(/^[[:space:]]*- \[/, "", line)
+      box_verdict = substr(line, 1, index(line, "]") - 1)
+      rest = substr(line, index(line, "]") + 1)
+      colon = index(rest, ":")
+      if (colon) { box_id = trim(substr(rest, 1, colon - 1)); box_text = trim(substr(rest, colon + 1)) }
+      else { box_id = trim(rest); box_text = "" }
+      in_box = 1
+      next
+    }
+    in_box && (/^[[:space:]]+[^[:space:]]/ || /^\|/) { box_text = box_text " " trim($0); next }
+    END { flush_block() }
+  ' "$1"
+}
+
+for verdict_file in "${files[@]+"${files[@]}"}"; do
+  read_blocks "$verdict_file" >> "$work/awk.txt"
+done
+[ ! -f "$work/awk.txt" ] || sed -n 's/^P\t//p' "$work/awk.txt" >> "$problems"
+count_kind() { { grep -c "^K	$1$" "$work/awk.txt" 2>/dev/null || true; } | head -n 1; }
+block_count=$(count_kind block)
+box_count=$(count_kind box)
+sweep_count=$(count_kind sweep)
+: "${block_count:=0}" "${box_count:=0}" "${sweep_count:=0}"
+
+# The topics select-topics.sh lists for this round each have a block.
+select_args=()
+$is_later_round && select_args+=(--later-round)
+topic_report=$(bash "$scripts_dir/select-topics.sh" "${select_args[@]+"${select_args[@]}"}" "$round_dir/review.diff" "$round_dir/changed-files.txt" "$repo_root")
+topics=$(printf '%s\n' "$topic_report" | sed -n 's/^TOPICS=//p')
+git -C "$repo_root" cat-file -e "$head_sha:.claude/review-conventions.md" 2>/dev/null || topics=${topics/,project-conventions/}
+[ -z "$topics_override" ] || topics=$topics_override
+for topic in ${topics//,/ }; do
+  if ! { [ -f "$work/awk.txt" ] && grep -q "^G	$topic$" "$work/awk.txt"; }; then
+    problem "verdicts/: no TOPIC: $topic block"
+  fi
+done
+
+# True when <text> names <path>:<line> or <path>:L<line> as a whole token: no name character
+# before the path and no digit after the line, and every character of the path taken literally.
+is_location_named() {
+  KC_TEXT=$1 awk -v path="$2" -v line="$3" '
+    BEGIN {
+      text = ENVIRON["KC_TEXT"]
+      for (use_marker = 0; use_marker <= 1; use_marker++) {
+        needle = path ":" (use_marker ? "L" : "") line
+        offset = 0
+        while ((at = index(substr(text, offset + 1), needle)) > 0) {
+          start = offset + at
+          before = (start > 1) ? substr(text, start - 1, 1) : " "
+          after = substr(text, start + length(needle), 1)
+          if (before !~ /[A-Za-z0-9_.\/-]/ && after !~ /[0-9]/) exit 0
+          offset = start
+        }
+      }
+      exit 1
+    }'
+}
+
+# The dense-expressions sweep (clarity §C13): the receipt's count is what dense-expressions.sh finds
+# in review.diff, and every hit it lists is named, as path:line, in the receipt's box. A receipt
+# is required once the script finds a hit; a repo whose kc-handbook has no such script is not
+# held to it.
+dense_script=""
+# shellcheck source=lib/kit-path.sh
+. "$scripts_dir/lib/kit-path.sh"
+conventions_root=$(kit_plugin_root kc-handbook || true)
+[ -d "$conventions_root/skills" ] || conventions_root=""
+if [ -f "$conventions_root/skills/clarity/scripts/dense-expressions.sh" ]; then
+  dense_script=$conventions_root/skills/clarity/scripts/dense-expressions.sh
+fi
+if [ -n "$dense_script" ]; then
+  dense_hits=$(bash "$dense_script" "$round_dir/review.diff")
+  dense_count=$(printf '%s' "$dense_hits" | grep -c . || true)
+  dense_receipts=0
+  if [ -f "$work/awk.txt" ]; then
+    while IFS=$'\t' read -r _ receipt_file receipt_count receipt_text; do
+      dense_receipts=$((dense_receipts + 1))
+      if [ "$receipt_count" -ne "$dense_count" ]; then
+        problem "$receipt_file: \"grepped dense expressions: $receipt_count hits\" but dense-expressions.sh finds $dense_count in review.diff; every hit gets its own verdict"
+        continue
+      fi
+      while IFS= read -r hit_line; do
+        [ -n "$hit_line" ] || continue
+        hit_location=$(printf '%s' "$hit_line" | sed -E 's/^([^:]+:[0-9]+): .*$/\1/')
+        is_location_named "$receipt_text" "${hit_location%:*}" "${hit_location##*:}" \
+          || problem "$receipt_file: dense expression $hit_location has no verdict of its own (path:line) in the receipt's box"
+      done <<< "$dense_hits"
+    done < <(grep '^D	' "$work/awk.txt" || true)
+  fi
+  has_dense_hits=$((dense_count > 0))
+  has_no_dense_receipt=$((dense_receipts == 0))
+  if [ "$has_dense_hits" -eq 1 ] && [ "$has_no_dense_receipt" -eq 1 ]; then
+    problem "verdicts/: dense-expressions.sh finds $dense_count hit(s) in review.diff but no \"grepped dense expressions: $dense_count hits\" receipt with a verdict per hit (clarity §C13)"
+  fi
+fi
+
+tests_ran_line=""
+# The tests line (see the header): required while the testing topic is graded over a diff that changes source.
+if printf '%s\n' "$topic_report" | grep -qx 'WALK=required' && printf ',%s,' "$topics" | grep -q ',testing,'; then
+  if [ -f "$work/awk.txt" ]; then
+    while IFS=$'\t' read -r _ tests_code tests_text; do
+      if [ "$tests_code" = 0 ]; then tests_ran_line=$tests_text
+      else problem "TOPIC: testing: \"$tests_text\" did not pass: fix the test load or the failing tests first, run again, and record \"tests: <command> exit 0\""
+      fi
+    done < <(grep '^T	' "$work/awk.txt" || true)
+  fi
+  if grep -q '^G	testing$' "$work/awk.txt" 2>/dev/null && ! grep -q '^T	' "$work/awk.txt" 2>/dev/null; then
+    problem "TOPIC: testing: no \"tests: <command> exit 0\" line, and the diff changes source: run the tests code-review Step 1 lists, fix any test that fails to load first, and record the command and its exit code in the testing block"
+  fi
+fi
+
+# Every box of a topic's checklist has a verdict (§V13): a topic that grades a few boxes and skips the
+# rest passes nothing it skipped. A handbook topic's checklist is the kc-handbook skill of its name
+# (KC_TOPIC_CHECKLIST_ROOT overrides the skills folder); project-conventions' is the repo's
+# .claude/review-conventions.md at the head. A topic with no checklist found is not held to one.
+checklist_root=${KC_TOPIC_CHECKLIST_ROOT:-${conventions_root:+$conventions_root/skills}}
+required_box_count=0
+# Prints the box ids of a checklist file, without their §, one per line.
+list_checklist_ids() { grep -oE '^- \[ \] §?[A-Za-z]+[0-9]+[a-z]?' "$1" | sed -E 's/^- \[ \] §?//' | sort -u; }
+if [ -f "$work/awk.txt" ]; then
+  while IFS= read -r graded_topic; do
+    checklist_file=$work/checklist-$graded_topic.md
+    if [ "$graded_topic" = project-conventions ]; then
+      git -C "$repo_root" show "$head_sha:.claude/review-conventions.md" > "$checklist_file" 2>/dev/null || continue
+    else
+      [ -n "$checklist_root" ] && [ -f "$checklist_root/$graded_topic/SKILL.md" ] || continue
+      cp "$checklist_root/$graded_topic/SKILL.md" "$checklist_file"
+    fi
+    list_checklist_ids "$checklist_file" > "$work/required.txt"
+    required_box_count=$((required_box_count + $(grep -c . "$work/required.txt" || true)))
+    awk -F '\t' -v topic="$graded_topic" '$1 == "I" && $2 == topic { id = $3; sub(/^§/, "", id); if (match(id, /^[A-Za-z]+[0-9]+[a-z]?/)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
+    missing_ids=$(comm -23 "$work/required.txt" "$work/graded.txt" | paste -sd ' ' -)
+    [ -z "$missing_ids" ] || problem "TOPIC: $graded_topic has no verdict for $missing_ids: grade every box of its checklist (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
+  done < <(sed -n 's/^G\t//p' "$work/awk.txt" | sort -u)
+fi
+
+# Citations resolve at the head. A path that is only a file's name is told where the file is.
+citation_count=0
+if [ "${#files[@]}" -gt 0 ]; then
+  citation_count=$(grep -hEo '[A-Za-z0-9_./-]+:L?[0-9]+@[0-9a-fA-F]{4,40}' "${files[@]}" | sort -u | grep -c . || true)
+  citation_out=$work/citations.txt
+  if ! bash "$scripts_dir/check-topic-citations.sh" "$head_sha" "$repo_root" "${files[@]}" > "$citation_out" 2>"$work/citations.err"; then
+    if [ -s "$citation_out" ]; then
+      while IFS= read -r citation_line; do
+        cited=$(printf '%s' "$citation_line" | sed -E 's/^[^:]*: ([^:]+):L?[0-9]+@.*$/\1/')
+        hint=""
+        case "$cited" in
+          */*) ;;
+          *) match=$(git -C "$repo_root" ls-tree -r --name-only "$head_sha" | awk -v base="$cited" '{ n = split($0, p, "/") } p[n] == base' | head -n 3 | paste -sd ' ' -)
+             [ -z "$match" ] || hint=" (cite the repo path: $match)" ;;
+        esac
+        problem "$citation_line$hint"
+      done < "$citation_out"
+    else
+      problem "check-topic-citations.sh failed: $(head -n 1 "$work/citations.err")"
+    fi
+  fi
+fi
+
+# Round 1 has a SCOPE: block marking each of §G1 to §G5 once.
+if ! $is_later_round; then
+  if [ ! -f "$work/awk.txt" ] || ! grep -q '^K	scope$' "$work/awk.txt"; then
+    problem "verdicts/: no SCOPE: block"
+  else
+    for scope_box in §G1 §G2 §G3 §G4 §G5; do
+      scope_hits=$(awk -F '\t' -v id="$scope_box" '$1 == "B" && ($2 == id || index($2, id " ") == 1) { n++ } END { print n + 0 }' "$work/awk.txt")
+      [ "$scope_hits" -eq 1 ] || problem "verdicts/: SCOPE: marks $scope_box $scope_hits time(s); one verdict per box"
+    done
+  fi
+fi
+
+# A later round's receipt lines, and its walk-items.
+rename_count=0
+if $is_later_round; then
+  receipt_text=""
+  [ "${#files[@]}" -eq 0 ] || receipt_text=$(cat "${files[@]}")
+  for receipt_line in "fixes re-checked" "rewrites checked" "rename-only lines kept"; do
+    # A here-string, not printf into grep -q: grep -q stops at the first match and, under pipefail, a
+    # large receipt makes printf fail on the closed pipe, so a line that is there reads as missing.
+    grep -Eq "(^|[^0-9])[0-9]+ $receipt_line" <<<"$receipt_text" \
+      || problem "verdicts/: no \"<n> $receipt_line\" line (write it in verdicts/checklist.txt, 0 when none)"
+  done
+  rename_count=$(bash "$scripts_dir/rename-only-lines.sh" "$round_dir/review.diff" | grep -c . || true)
+  claimed=$(printf '%s\n' "$receipt_text" | sed -nE 's/.*(^|[^0-9])([0-9]+) rename-only lines kept.*/\2/p' | head -n 1)
+  if [ -n "$claimed" ] && [ "$claimed" -ne "$rename_count" ]; then
+    problem "verdicts/: \"$claimed rename-only lines kept\" but rename-only-lines.sh lists $rename_count for this round's diff"
+  fi
+  walk_count=0
+  while IFS= read -r walk_path; do
+    [ -n "$walk_path" ] || continue
+    walk_count=$((walk_count + 1))
+    grep -F "$walk_path" <<<"$receipt_text" | grep 'Walk:' >/dev/null \
+      || problem "verdicts/: walk-item $walk_path has no \"Walk:\" line naming it"
+  done < <(printf '%s\n' "$topic_report" | sed -n 's/^walk-item: //p' | sed -E 's/ surface: [a-z]+$//')
+fi
+
+if [ -s "$problems" ]; then
+  cat "$problems"
+  exit 1
+fi
+
+short_head=${head_sha:0:7}
+{
+  echo "TOPIC: verification"
+  echo "STATUS: PASS"
+  echo "BOXES:"
+  echo "- [PASS] §V3: $block_count topic block(s), $box_count box(es): each STATUS matches its boxes, no box contradicts its verdict, $sweep_count sweep receipt(s) each followed by its per-hit path:line verdicts, a block for every topic select-topics.sh lists ($topics)${tests_ran_line:+; $tests_ran_line}"
+  echo "- [PASS] §V13: every box of each topic's checklist has a verdict with evidence ($required_box_count checklist box(es))"
+  echo "- [PASS] §V12: $citation_count citation(s) path:line@sha, every one resolves at head $short_head"
+  if $is_later_round; then
+    echo "- [PASS] §V8: the round's \"fixes re-checked\" and \"rewrites checked\" lines are in verdicts/"
+    echo "- [PASS] §V9: $rename_count rename-only lines kept, as rename-only-lines.sh lists for the round's diff; $walk_count walk-item(s) each on a Walk: line"
+  else
+    echo "- [PASS] §V7: SCOPE: block marks §G1 to §G5 once each, each with evidence"
+  fi
+  echo "FINDINGS:"
+  echo "- none"
+  echo "SOURCE: verify-topic-blocks.sh (mechanical receipts only; whether each trigger group's receipt is there, §V4 cited library claims, §V5 renamed-is-not-fixed and §V6 defended findings are not judged by a script)"
+}

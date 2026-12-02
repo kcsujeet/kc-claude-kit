@@ -441,7 +441,7 @@ read_commands() {
 }
 
 # One shell segment per line; literal newlines in the replacement work in
-# both GNU and BSD sed (same as kc-gates/scripts/guard-github-post.sh).
+# both GNU and BSD sed (same as kc-reviewer/scripts/guard-github-post.sh).
 split_segments() {
   printf '%s\n' "$1" | sed -e 's/&&/\
 /g' -e 's/||/\

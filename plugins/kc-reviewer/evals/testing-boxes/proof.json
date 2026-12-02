@@ -1,0 +1,172 @@
+{
+  "case": "plugins/kc-reviewer/evals/testing-boxes",
+  "commit": "dc5e1309cdfeb107ba298c03a528ac88bb91add2",
+  "case_hash": "cf72a982dbcf5bd031853a2aaaf04a8a3a3ea471",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-bound-assertion",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-callers-test-owns-cases",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-class-assertion",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-misplaced-test",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-one-sided-guard",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-removed-test",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-unfrozen-clock",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-untested-branch",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-pair",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": false
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-bound-assertion",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-callers-test-owns-cases",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-class-assertion",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-misplaced-test",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-one-sided-guard",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-removed-test",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-unfrozen-clock",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-untested-branch",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-bound-assertion",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-callers-test-owns-cases",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-class-assertion",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-misplaced-test",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-one-sided-guard",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-removed-test",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-unfrozen-clock",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-untested-branch",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-pair",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

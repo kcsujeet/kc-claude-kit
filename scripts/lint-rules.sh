@@ -6,14 +6,14 @@
 #   1. A checklist box id (`- [ ] §T1`) is used once per file. A reference file's sub-boxes may
 #      repeat their parent's id (references/ files are skipped).
 #   2. A rule's detail heading (`### §T1.`) has a box in its plugin, with that id or a lettered
-#      sub-id (`§RL3a` for `§RL3`): a rule with no box gets skipped by the gates.
+#      sub-id (`§RL3a` for `§RL3`): a rule with no box gets skipped by the topics.
 #   3. Every `§` reference resolves to a box or heading id, or to a lettered sub-id of one.
-#   4. Every script named in backticks (`select-gates.sh`) exists in the repo.
+#   4. Every script named in backticks (`select-topics.sh`) exists in the repo.
 #   5. Every relative Markdown link `](path)` and backticked `docs/....md` path in README.md,
 #      CLAUDE.md, docs/*.md and plugins/**/*.md resolves to a file (anchors after `#` are ignored,
 #      http and mailto links and `<placeholder>` targets skipped; plugin text may name docs paths
 #      of the repos that install it, so the backticked form is checked outside plugins/ only).
-#   6. A citation of kc-do-a-task's step ("kc-do-a-task step 6", "working agreement's step 6",
+#   6. A citation of kc-process:do-a-task's step ("kc-process:do-a-task step 6", "working agreement's step 6",
 #      "Order of work on a task, step 6") names a step in that skill's "Order of work" numbered list.
 #
 # Prints one line per problem and exits 1 when there is any, 0 otherwise.
@@ -110,16 +110,16 @@ while IFS= read -r line; do
   [ -n "$line" ] && report "$line"
 done < "$work_file"
 
-# 6. Citations of kc-do-a-task's steps that name a step it does not have.
-agreement=plugins/kc-conventions/skills/kc-do-a-task/SKILL.md
+# 6. Citations of kc-process:do-a-task's steps that name a step it does not have.
+agreement=plugins/kc-process/skills/do-a-task/SKILL.md
 if [ -f "$agreement" ]; then
   last_step=$(awk '/^## Order of work/ { inside = 1; next } /^## / { inside = 0 } inside && /^[0-9]+\. / { n = $1 + 0; if (n > last) last = n } END { print last + 0 }' "$agreement")
   # shellcheck disable=SC2086,SC2013
-  for citation in $(grep -ohE "(Order of work on a task\"?[^A-Za-z0-9]{1,4}|working agreement('s)? |kc-do-a-task('s)? )step [0-9]+" $markdown_files 2>/dev/null | grep -oE 'step [0-9]+$' | sort -u | tr ' ' '_'); do
+  for citation in $(grep -ohE "(Order of work on a task\"?[^A-Za-z0-9]{1,4}|working agreement('s)? |kc-process:do-a-task('s)? )step [0-9]+" $markdown_files 2>/dev/null | grep -oE 'step [0-9]+$' | sort -u | tr ' ' '_'); do
     step_number=${citation#step_}
     if [ "$step_number" -lt 1 ] || [ "$step_number" -gt "$last_step" ]; then
-      first_use=$(grep -lE "(Order of work on a task\"?[^A-Za-z0-9]{1,4}|working agreement('s)? |kc-do-a-task('s)? )step ${step_number}([^0-9]|$)" $markdown_files | head -n 1)
-      report "$first_use: cites kc-do-a-task's step $step_number, but its Order of work has $last_step steps"
+      first_use=$(grep -lE "(Order of work on a task\"?[^A-Za-z0-9]{1,4}|working agreement('s)? |kc-process:do-a-task('s)? )step ${step_number}([^0-9]|$)" $markdown_files | head -n 1)
+      report "$first_use: cites kc-process:do-a-task's step $step_number, but its Order of work has $last_step steps"
     fi
   done
 fi

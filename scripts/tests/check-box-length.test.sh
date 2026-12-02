@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests scripts/check-box-length.sh in a throwaway repo: a checklist box over 220 characters fails,
 # one at the limit passes, a long line outside a checklist section (`## Review checklist`,
-# `## Gate checklist`, `## Checklist`, `## Investigation checklist`, `## Approach checklist`) is left alone, and
+# `## Checklist`, `## Checklist`, `## Investigation checklist`, `## Approach checklist`) is left alone, and
 # a long box in any skill of any plugin is found.
 set -euo pipefail
 
@@ -38,7 +38,7 @@ expect_verdict pass "the long line under ## Notes is left alone"
 write_skill kc-b kc-two "$(box_of_length 300)"
 expect_verdict fail "a long box in another plugin's skill is found"
 rm -rf "$repo/plugins/kc-b"
-for heading in "Gate checklist" "Checklist" "Investigation checklist" "Approach checklist"; do
+for heading in "Checklist" "Checklist" "Investigation checklist" "Approach checklist"; do
   write_skill kc-a kc-one "$(box_of_length 221)" "$heading"
   expect_verdict fail "a box of 221 characters under ## $heading fails"
   write_skill kc-a kc-one "$(box_of_length 220)" "$heading"

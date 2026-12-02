@@ -1,5 +1,5 @@
 // Runs workflows/deliver.js against scripted agents to exercise its control
-// flow (design gate, fix rounds, QA, budget, dependency stacking) without
+// flow (design check, fix rounds, QA, budget, dependency stacking) without
 // spawning anything. Stubs mirror the runtime API documented at
 // https://code.claude.com/docs/en/workflows: parallel() resolves a throwing
 // thunk to null; agent() resolves to the schema object.
@@ -17,11 +17,11 @@ const deliver = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log
 const unitOf = label => label.split(' ')[0]
 
 const SCOPE_PASS = 'SCOPE:\n- [N/A] §G1: local diff\n- [PASS] §G2: diff matches the unit scope\n- [N/A] §G3: no linked issue\n- [PASS] §G4: diff read whole'
-// A kc-code-review verdict block; boxes and findings are lines without the "- ".
-function gateBlock(gate, status, boxes = [`[${status === 'FAIL' ? 'FAIL' : 'PASS'}] §X1: a.ts:3 checked`], findings = []) {
-  return [`GATE: ${gate}`, `STATUS: ${status}`, 'BOXES:', ...boxes.map(b => `- ${b}`), 'FINDINGS:', ...findings.map(f => `- ${f}`)].join('\n')
+// A kc-reviewer:code-review verdict block; boxes and findings are lines without the "- ".
+function topicBlock(topic, status, boxes = [`[${status === 'FAIL' ? 'FAIL' : 'PASS'}] §X1: a.ts:3 checked`], findings = []) {
+  return [`TOPIC: ${topic}`, `STATUS: ${status}`, 'BOXES:', ...boxes.map(b => `- ${b}`), 'FINDINGS:', ...findings.map(f => `- ${f}`)].join('\n')
 }
-const GATE_TOPICS = ['naming', 'clarity', 'structure', 'simplicity', 'datetime', 'react', 'rails', 'i18n', 'testing', 'correctness', 'project-conventions']
+const REVIEW_TOPICS = ['naming', 'clarity', 'structure', 'simplicity', 'datetime', 'react', 'rails', 'i18n', 'testing', 'correctness', 'project-conventions']
 
 // Answers every agent with a clean, passing result; a scenario overrides by
 // returning something other than undefined.
@@ -38,7 +38,7 @@ function defaultAnswer(prompt, { agentType, label }) {
       : { status: 'done', summary: 'built', commits: ['abc123'] }
   }
   if (agentType === 'kc-autopilot:staff-reviewer') {
-    return label.includes('design gate')
+    return label.includes('design check')
       ? { verdict: 'pick', approach_index: 0, rationale: 'fits', direction: 'reuse it' }
       : { verdict: 'approve', rationale: 'proportionate' }
   }
@@ -47,7 +47,7 @@ function defaultAnswer(prompt, { agentType, label }) {
   if (agentType === 'kc-autopilot:qa-persona') return { bugs: [], covered: ['AC1'], not_covered: [], ran: ['qa/0/probe.sh'] }
   if (agentType === 'kc-autopilot:verifier') return { criteria: [{ id: 'AC1', passes: true, evidence: 'test ok' }], confirmed: [], dropped: [] }
   if (agentType === 'kc-autopilot:shipper') return { pr_url: `https://github.com/o/r/pull/${unit}`, body: `/s/${unit}/pr-body.md`, stack: 'none', ci: 'pass', failures: '', notes: '' }
-  if (agentType && agentType.startsWith('kc-gates:')) return gateBlock(agentType.slice(9, -5), 'PASS')
+  if (agentType === 'kc-reviewer:reviewer') return topicBlock(prompt.match(/^Topics: (\S+)/m)[1], 'PASS')
   if (agentType === 'kc-autopilot:review-prep') return { exit_code: 0, output: 'HEAD_SHA=abc', head_sha: 'abc', diff_file: '/s/review.diff', changed_files: '/s/changed-files.txt', files: ['counter.js', 'a.ts'], scope: SCOPE_PASS }
   if (agentType === 'kc-autopilot:skeptic') return { verdicts: [] }
   throw new Error(`no scripted answer for ${label}`)
@@ -69,11 +69,11 @@ const passing = ids => ({ criteria: ids.map(id => ({ id, passes: true, evidence:
 // called, so it can throw), then falls back to the defaults.
 function firstCalls(match, value, times = 1) {
   let seen = 0
-  return (prompt, opts) => (match(opts) && seen++ < times ? (typeof value === 'function' ? value() : value) : undefined)
+  return (prompt, opts) => (match(opts, prompt) && seen++ < times ? (typeof value === 'function' ? value() : value) : undefined)
 }
 const isType = type => opts => opts.agentType === `kc-autopilot:${type}`
 const hasLabel = text => opts => opts.label.includes(text)
-const isTypeGate = gate => opts => opts.agentType === `kc-gates:${gate}-gate`
+const isTopic = topic => (opts, prompt) => opts.agentType === 'kc-reviewer:reviewer' && prompt.startsWith(`Topics: ${topic}\n`)
 
 async function simulate({ units = [unit('U1', 0)], limits = {}, answer = () => undefined, dryRun = false, base = {}, config = {} } = {}) {
   const calls = []
@@ -101,7 +101,7 @@ async function simulate({ units = [unit('U1', 0)], limits = {}, answer = () => u
 const tests = {
   'happy path ships with zero rounds': async () => {
     const { byId } = await simulate()
-    assert.equal(byId.U1.status, 'done')
+    assert.equal(byId.U1.status, 'done', byId.U1.reason)
     assert.equal(byId.U1.pr_url, 'https://github.com/o/r/pull/U1')
     assert.equal(byId.U1.rounds, 0)
     assert.equal(byId.U1.result.rounds, 0)
@@ -157,7 +157,7 @@ const tests = {
     assert.equal(byId.U1.status, 'blocked:no-converge')
     assert.equal(byId.U1.rounds, 3, 'max_fix_rounds 2: the third failure stops the unit')
     assert.equal(calls.filter(c => c.label === 'U1 engineer fix').length, 2)
-    assert.ok(byId.U1.decisions.some(d => d.step === 'design gate'))
+    assert.ok(byId.U1.decisions.some(d => d.step === 'design check'))
     assert.equal(byId.U1.decisions.filter(d => d.step.startsWith('round')).length, 3)
   },
 
@@ -174,7 +174,7 @@ const tests = {
 
   'two rejected proposals block the unit as blocked:no-approach': async () => {
     const { byId, calls } = await simulate({
-      answer: (p, { label }) => (label.includes('design gate') ? { verdict: 'rework', rationale: 'too big', direction: 'change less' } : undefined),
+      answer: (p, { label }) => (label.includes('design check') ? { verdict: 'rework', rationale: 'too big', direction: 'change less' } : undefined),
     })
     assert.equal(byId.U1.status, 'blocked:no-approach')
     assert.equal(calls.filter(c => c.label === 'U1 engineer propose').length, 2)
@@ -302,191 +302,111 @@ const tests = {
     assert.equal(labelled(calls, 'U1 stop app').length, 1)
   },
 
-  // ---- kc-gates gates ----
-  'review dispatches every kc-gates gate agent, then verification on their blocks': async () => {
+  // ---- kc-reviewer topics ----
+  'review dispatches one kc-reviewer:reviewer per topic, then runs the verification script on their blocks': async () => {
     const { byId, calls } = await simulate()
     assert.equal(byId.U1.status, 'done')
     const prep = labelled(calls, 'U1 review prep')[0]
     assert.match(prep.prompt, /cd \/wt\/U1 && bash \/cr\/scripts\/gather-review\.sh --branch main --out-dir \/repo\/\.autopilot\/runs\/r1\/U1\/review\/r1$/m)
-    const gateCalls = calls.filter(c => c.agentType && c.agentType.startsWith('kc-gates:'))
+    const reviewerCalls = calls.filter(c => c.agentType && c.agentType.startsWith('kc-reviewer:'))
+    assert.ok(reviewerCalls.every(c => c.agentType === 'kc-reviewer:reviewer'), 'one agent type, and no verification agent')
     // react and rails have no .jsx/.tsx or Ruby file in the diff, so they get their N/A block without an agent.
-    assert.deepEqual(gateCalls.map(c => c.agentType), [...GATE_TOPICS.filter(g => g !== 'react' && g !== 'rails'), 'verification'].map(g => `kc-gates:${g}-gate`))
-    for (const c of gateCalls) {
+    const graded = REVIEW_TOPICS.filter(t => t !== 'react' && t !== 'rails')
+    assert.deepEqual(reviewerCalls.map(c => c.prompt.match(/^Topics: (\S+)/m)[1]), graded)
+    for (const c of reviewerCalls) {
       for (const input of ['Head SHA: abc', 'Diff file: /s/review.diff', 'Changed files: /s/changed-files.txt', 'Repo root: /wt/U1']) assert.ok(c.prompt.includes(input), `${c.label} lacks ${input}`)
     }
-    const verification = gateCalls.at(-1)
-    assert.ok(calls.indexOf(verification) > Math.max(...gateCalls.slice(0, -1).map(c => calls.indexOf(c))), 'verification runs after phase 1')
-    for (const g of GATE_TOPICS) assert.ok(verification.prompt.includes(`GATE: ${g}\nSTATUS: PASS`), `verification lacks ${g}'s block`)
-    assert.ok(verification.prompt.includes(SCOPE_PASS))
+    const verify = labelled(calls, 'U1 verify')[0]
+    assert.equal(verify.agentType, 'kc-autopilot:ops')
+    assert.ok(calls.indexOf(verify) > Math.max(...reviewerCalls.map(c => calls.indexOf(c))), 'verification runs after every topic returned')
+    assert.match(verify.prompt, new RegExp(`bash /cr/scripts/verify-topic-blocks\\.sh --topics ${graded.join(',')} /repo/\\.autopilot/runs/r1/U1/review/r1 /wt/U1$`, 'm'))
+    for (const t of graded) assert.ok(verify.prompt.includes(`cat > /repo/.autopilot/runs/r1/U1/review/r1/verdicts/${t}.txt <<'KC_BLOCK_`) && verify.prompt.includes(`TOPIC: ${t}\nSTATUS: PASS`), `the verification run lacks ${t}'s block`)
+    assert.ok(verify.prompt.includes(SCOPE_PASS))
+    assert.equal(labelled(calls, 'U1 verify recheck').length, 0)
   },
 
-  'a FAIL box becomes a gate finding for triage': async () => {
+  'a FAIL box becomes a topic finding for triage': async () => {
     let failed = false
     const { byId, calls } = await simulate({
-      answer: (p, { agentType }) => {
-        if (agentType !== 'kc-gates:naming-gate' || failed) return undefined
+      answer: (p, o) => {
+        if (!isTopic('naming')(o, p) || failed) return undefined
         failed = true
-        return gateBlock('naming', 'FAIL', ['[FAIL] §N2: counter.js:4 `x` is opaque'], ['🟠 counter.js:4: `x` is opaque. Rename `nextCount`'])
+        return topicBlock('naming', 'FAIL', ['[FAIL] §N2: counter.js:4 `x` is opaque'], ['🟠 counter.js:4: `x` is opaque. Rename `nextCount`'])
       },
     })
     assert.equal(byId.U1.status, 'done')
     const triage = labelled(calls, 'U1 triage')[0].prompt
-    const fails = JSON.parse(triage.match(/^Gate FAILs: (.*)$/m)[1])
+    const fails = JSON.parse(triage.match(/^Topic FAILs: (.*)$/m)[1])
     assert.deepEqual(fails, [{ location: 'counter.js:4', scenario: 'naming: 🟠 counter.js:4: `x` is opaque. Rename `nextCount`', severity: 'major', lens: 'naming' }])
   },
 
-  'a verification finding citing code in the diff goes to triage, which may not dismiss it as format': async () => {
-    const { calls } = await simulate({
-      answer: firstCalls(opts => opts.agentType === 'kc-gates:verification-gate',
-        gateBlock('verification', 'FAIL', ['[FAIL] §V1: counter.js:4 not read at head'], ['🟠 counter.js:4: reset writes the literal 0 that no gate covered. Show the zero check'])),
-    })
-    const triage = labelled(calls, 'U1 triage')[0].prompt
-    const fails = JSON.parse(triage.match(/^Gate FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails.map(f => [f.location, f.lens, f.severity]), [['counter.js:4', 'verification', 'major']])
-    assert.match(triage, /never dismiss one as a format or citation issue/)
-    assert.equal(labelled(calls, 'U1 gate verification recheck').length, 0)
-  },
-
-  'a receipt-only verification finding re-runs only the gate it names, then verification once more': async () => {
+  'a verification problem about one topic re-runs only that topic, then the script once more': async () => {
     const { byId, calls } = await simulate({
-      answer: firstCalls(opts => opts.agentType === 'kc-gates:verification-gate',
-        gateBlock('verification', 'FAIL', ['[FAIL] §V1: naming finding lacks the short SHA'], ['🟡 naming (counter.js:3, `reset`): the finding cites no short head SHA. Cite counter.js:3@abc'])),
+      answer: firstCalls(hasLabel('verify'), { exit_code: 1, output: 'verdicts/naming.txt: §N1 has no evidence: say what was checked and what was found' }),
     })
     assert.equal(byId.U1.status, 'done')
     assert.equal(byId.U1.rounds, 0, 'receipt-only items never cost an engineer round')
     assert.equal(labelled(calls, 'U1 triage').length, 0)
     const rechecks = calls.filter(c => c.label.endsWith(' recheck'))
-    assert.deepEqual(rechecks.map(c => c.label), ['U1 gate naming recheck', 'U1 gate verification recheck'])
-    assert.match(rechecks[0].prompt, /The verification gate failed your last verdict's receipts:\n- verification: 🟡 naming \(counter\.js:3/)
+    assert.deepEqual(rechecks.map(c => c.label), ['U1 topic naming recheck', 'U1 verify recheck'])
+    assert.match(rechecks[0].prompt, /failed your last block's receipts:\n- verdicts\/naming\.txt: §N1 has no evidence/)
     assert.deepEqual(byId.U1.result.review_receipts_incomplete, [])
   },
 
-  'code items from the first verification pass survive a clean recheck': async () => {
-    const mixed = gateBlock('verification', 'FAIL', ['[FAIL] §V1: see findings'],
-      ['🟠 counter.js:4: reset writes the literal 0 twice. Show one write', '🟡 naming (counter.js:3): the finding cites no short head SHA. Cite counter.js:3@abc'])
-    const { calls } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:verification-gate', mixed) })
-    assert.deepEqual(calls.filter(c => c.label.endsWith(' recheck')).map(c => c.label), ['U1 gate naming recheck', 'U1 gate verification recheck'])
-    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Gate FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails.map(f => f.location), ['counter.js:4'])
-  },
-
-  'receipt-only FAILs left after the recheck are recorded and do not block the unit': async () => {
-    const stillFailing = gateBlock('verification', 'FAIL', ['[FAIL] §V3: testing §T6 gives a count, not per-hit verdicts'])
-    const { byId, calls } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:verification-gate', stillFailing, 2) })
+  'problems left after the recheck are recorded and do not block the unit': async () => {
+    const stillFailing = { exit_code: 1, output: 'verdicts/testing.txt: §T6 gives a count, not per-hit verdicts' }
+    const { byId, calls } = await simulate({ answer: firstCalls(hasLabel('verify'), stillFailing, 2) })
     assert.equal(byId.U1.status, 'done')
     assert.equal(byId.U1.rounds, 0)
-    assert.equal(labelled(calls, 'U1 gate testing recheck').length, 1)
-    assert.deepEqual(byId.U1.result.review_receipts_incomplete, ['verification §V3: testing §T6 gives a count, not per-hit verdicts'])
+    assert.equal(labelled(calls, 'U1 topic testing recheck').length, 1)
+    assert.deepEqual(byId.U1.result.review_receipts_incomplete, ['verification: verdicts/testing.txt: §T6 gives a count, not per-hit verdicts'])
   },
 
-  'SCOPE and verification-self items are receipts even when they cite diff code and name no gate': async () => {
-    const aboutReview = gateBlock('verification', 'FAIL', ['[FAIL] §V7: SCOPE §G1 has no evidence', '[FAIL] §V8: no fixes-re-checked line'],
-      ['🟠 SCOPE §G1/§G3: the stack position has no scope-facts.sh output for src/counter.js:4. Quote it',
-        '🟠 verification §V8: no `<n> fixes re-checked` line for the fix at src/counter.js:12. State it',
-        '🟠 §V1: the finding at src/counter.js:12 lacks the short head SHA. Re-cite it',
-        '🟠 orchestrator re-review (§V5): the round 1 fix at src/counter.js:12 is not listed at head. List it'])
-    const { byId, calls } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:verification-gate', aboutReview, 2) })
+  'a problem that names no topic has nothing to re-run and is recorded': async () => {
+    const aboutScope = { exit_code: 1, output: 'verdicts/: no SCOPE: block marking §G1 to §G5 once each' }
+    const { byId, calls } = await simulate({ answer: firstCalls(hasLabel('verify'), aboutScope, 2) })
     assert.equal(byId.U1.status, 'done')
     assert.equal(byId.U1.rounds, 0, 'review write-up items never cost an engineer round')
     assert.equal(labelled(calls, 'U1 triage').length, 0)
-    assert.deepEqual(byId.U1.result.review_receipts_incomplete, [
-      'verification: 🟠 SCOPE §G1/§G3: the stack position has no scope-facts.sh output for src/counter.js:4. Quote it',
-      'verification: 🟠 verification §V8: no `<n> fixes re-checked` line for the fix at src/counter.js:12. State it',
-      'verification: 🟠 §V1: the finding at src/counter.js:12 lacks the short head SHA. Re-cite it',
-      'verification: 🟠 orchestrator re-review (§V5): the round 1 fix at src/counter.js:12 is not listed at head. List it',
-    ])
+    assert.equal(calls.filter(c => c.label.endsWith(' recheck') && c.agentType === 'kc-reviewer:reviewer').length, 0)
+    assert.deepEqual(byId.U1.result.review_receipts_incomplete, ['verification: verdicts/: no SCOPE: block marking §G1 to §G5 once each'])
   },
 
-  'a verification FAIL with no boxes or findings, twice, names no gate, so triage gets it': async () => {
-    const bare = gateBlock('verification', 'FAIL', ['[PASS] §V1: ok'])
-    const { byId, calls } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:verification-gate', bare, 2) })
-    assert.equal(byId.U1.status, 'done')
-    assert.equal(labelled(calls, 'U1 gate verification retry').length, 1)
-    assert.equal(labelled(calls, 'U1 gate verification recheck').length, 0)
-    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Gate FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails.map(f => [f.location, f.scenario]), [['verification', 'verification FAILED without box details']])
-    assert.deepEqual(byId.U1.result.review_receipts_incomplete, [])
-  },
-
-  'verification findings citing diff code in any common form go to triage': async () => {
-    const forms = [
-      ['🟠 src/counter.js:L12: zero written twice. Show one write', 'src/counter.js:12'],
-      ['🟠 counter.js:12: basename only. Fix', 'src/counter.js:12'],
-      ['🟠 ./src/counter.js:12: dot prefix. Fix', 'src/counter.js:12'],
-      ['🟠 b/src/counter.js:7: diff prefix. Fix', 'src/counter.js:7'],
-      ['🟠 /wt/U1/src/counter.js:9: worktree prefix. Fix', 'src/counter.js:9'],
-      ['🟠 src/counter.js line 12: prose form. Fix', 'src/counter.js:12'],
-    ]
-    const { calls } = await simulate({
-      answer: (p, { agentType, label }, seen) => {
-        if (label.endsWith('review prep')) return { exit_code: 0, output: '', head_sha: 'abc', diff_file: '/d', changed_files: '/c', files: ['src/counter.js', 'test/counter.test.js'], scope: SCOPE_PASS }
-        if (agentType === 'kc-gates:verification-gate' && !label.includes('recheck') && labelled(seen, 'U1 triage').length === 0) {
-          return gateBlock('verification', 'FAIL', ['[FAIL] §V1: see findings'], forms.map(f => f[0]))
-        }
-        return undefined
-      },
-    })
-    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Gate FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails.map(f => f.location), forms.map(f => f[1]))
-    assert.ok(fails.every(f => f.lens === 'verification'))
-  },
-
-  'a verification finding citing file#L<line> is code even when it names a gate': async () => {
-    const { calls } = await simulate({
-      answer: (p, { agentType, label }, seen) => {
-        if (label.endsWith('review prep')) return { exit_code: 0, output: '', head_sha: 'abc', diff_file: '/d', changed_files: '/c', files: ['src/counter.js'], scope: SCOPE_PASS }
-        if (agentType === 'kc-gates:verification-gate' && labelled(seen, 'U1 triage').length === 0) {
-          return gateBlock('verification', 'FAIL', ['[FAIL] §V1: see findings'], ['🟠 src/counter.js#L12: the naming gate missed that reset writes zero twice. Show one write'])
-        }
-        return undefined
-      },
-    })
-    assert.equal(calls.filter(c => c.label.endsWith(' recheck')).length, 0, 'a code item re-runs no gate')
-    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Gate FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails.map(f => [f.location, f.lens]), [['src/counter.js:12', 'verification']])
-  },
-
-  'a basename shared by two changed files is not guessed': async () => {
-    const { calls } = await simulate({
-      answer: (p, { agentType, label }, seen) => {
-        if (label.endsWith('review prep')) return { exit_code: 0, output: '', head_sha: 'abc', diff_file: '/d', changed_files: '/c', files: ['a/index.js', 'b/index.js'], scope: SCOPE_PASS }
-        if (agentType === 'kc-gates:verification-gate' && !label.includes('recheck') && labelled(seen, 'U1 triage').length === 0) return gateBlock('verification', 'FAIL', ['[FAIL] §V1: x'], ['🟠 index.js:3: ambiguous. Fix'])
-        return undefined
-      },
-    })
-    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Gate FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails.map(f => f.location), ['verification'], 'no gate named and no unique file: still triaged, never dropped')
-  },
-
-  'a gate that returns nothing once is retried': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:clarity-gate', null) })
-    assert.equal(byId.U1.status, 'done')
-    assert.equal(labelled(calls, 'U1 gate clarity retry').length, 1)
-    assert.ok(byId.U1.decisions.some(d => d.step === 'gate clarity' && d.outcome === 'null'))
-  },
-
-  'a gate that returns nothing twice fails the unit closed': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:clarity-gate', null, 2) })
+  'a verification script that cannot run fails the unit': async () => {
+    const { byId } = await simulate({ answer: firstCalls(hasLabel('verify'), { exit_code: 2, output: 'verify-topic-blocks.sh: no review.diff' }) })
     assert.equal(byId.U1.status, 'failed')
-    assert.equal(byId.U1.reason, 'kc-gates clarity gate did not return a verdict block')
+    assert.match(byId.U1.reason, /verify-topic-blocks\.sh failed: verify-topic-blocks\.sh: no review\.diff/)
+  },
+
+  'a topic that returns nothing once is retried': async () => {
+    const { byId, calls } = await simulate({ answer: firstCalls(isTopic('clarity'), null) })
+    assert.equal(byId.U1.status, 'done')
+    assert.equal(labelled(calls, 'U1 topic clarity retry').length, 1)
+    assert.ok(byId.U1.decisions.some(d => d.step === 'topic clarity' && d.outcome === 'null'))
+  },
+
+  'a topic that returns nothing twice fails the unit closed': async () => {
+    const { byId, calls } = await simulate({ answer: firstCalls(isTopic('clarity'), null, 2) })
+    assert.equal(byId.U1.status, 'failed')
+    assert.equal(byId.U1.reason, 'kc-reviewer clarity topic did not return a block')
     assert.equal(labelled(calls, 'U1 triage').length, 0)
   },
 
-  'a gate block without STATUS or BOXES is rejected like a null': async () => {
-    const { byId } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:naming-gate', 'naming looks fine', 2) })
+  'a topic block without STATUS or BOXES is rejected like a null': async () => {
+    const { byId } = await simulate({ answer: firstCalls(isTopic('naming'), 'naming looks fine', 2) })
     assert.equal(byId.U1.status, 'failed')
   },
 
   'a PASS that lists a finding fails the review': async () => {
     let done = false
     const { calls } = await simulate({
-      answer: (p, { agentType }) => {
-        if (agentType !== 'kc-gates:testing-gate' || done) return undefined
+      answer: (p, o) => {
+        if (!isTopic('testing')(o, p) || done) return undefined
         done = true
-        return gateBlock('testing', 'PASS', ['[PASS] §T1: ok'], ['🟠 a.test.js:9: loose toBeTruthy. Use toBe(1)'])
+        return topicBlock('testing', 'PASS', ['[PASS] §T1: ok'], ['🟠 a.test.js:9: loose toBeTruthy. Use toBe(1)'])
       },
     })
-    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Gate FAILs: (.*)$/m)[1])
+    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Topic FAILs: (.*)$/m)[1])
     assert.deepEqual(fails.map(f => [f.location, f.severity]), [['a.test.js:9', 'major']])
   },
 
@@ -501,24 +421,23 @@ const tests = {
   'a failed gather fails the unit': async () => {
     const { byId } = await simulate({ answer: firstCalls(hasLabel('review prep'), { exit_code: 2, output: 'base not found', head_sha: '', diff_file: '', changed_files: '', scope: '' }) })
     assert.equal(byId.U1.status, 'failed')
-    assert.match(byId.U1.reason, /kc-gates gather failed: base not found/)
+    assert.match(byId.U1.reason, /kc-reviewer gather failed: base not found/)
   },
 
-  'a FAILED gate without FAIL boxes or findings is retried once like a malformed block': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:naming-gate', gateBlock('naming', 'FAIL', ['PASS §N1: ok, not in [FAIL] form'])) })
+  'a FAILED topic without FAIL boxes or findings is retried once like a malformed block': async () => {
+    const { byId, calls } = await simulate({ answer: firstCalls(isTopic('naming'), topicBlock('naming', 'FAIL', ['PASS §N1: ok, not in [FAIL] form'])) })
     assert.equal(byId.U1.status, 'done')
-    assert.equal(labelled(calls, 'U1 gate naming retry').length, 1)
-    assert.ok(byId.U1.decisions.some(d => d.step === 'gate naming' && d.outcome === 'malformed'))
+    assert.equal(labelled(calls, 'U1 topic naming retry').length, 1)
+    assert.ok(byId.U1.decisions.some(d => d.step === 'topic naming' && d.outcome === 'malformed'))
     assert.equal(labelled(calls, 'U1 triage').length, 0, 'the retry passed, so nothing reaches triage')
   },
 
-  'a FAILED gate without FAIL boxes or findings twice still reaches triage': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(opts => opts.agentType === 'kc-gates:naming-gate', gateBlock('naming', 'FAIL', ['PASS §N1: ok, not in [FAIL] form']), 2) })
+  'a FAILED topic without FAIL boxes or findings twice still reaches triage': async () => {
+    const { byId, calls } = await simulate({ answer: firstCalls(isTopic('naming'), topicBlock('naming', 'FAIL', ['PASS §N1: ok, not in [FAIL] form']), 2) })
     assert.equal(byId.U1.status, 'done')
-    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Gate FAILs: (.*)$/m)[1])
+    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Topic FAILs: (.*)$/m)[1])
     assert.deepEqual(fails.map(f => f.scenario), ['naming: FAILED without box details'])
   },
-
 
   'triage sees what the plan and dependent units specify, and dismisses a rename of it': async () => {
     let failed = false
@@ -528,11 +447,12 @@ const tests = {
     units[1].scope = 'The button wired to reset.'
     const { byId, calls } = await simulate({
       units,
-      answer: (p, { agentType }) => {
+      answer: (p, o) => {
+        const { agentType } = o
         if (agentType === 'kc-autopilot:verifier') return passing(['AC1', 'AC2'])
-        if (agentType === 'kc-gates:naming-gate' && !failed) {
+        if (isTopic('naming')(o, p) && !failed) {
           failed = true
-          return gateBlock('naming', 'FAIL', ['[FAIL] §N5: counter.js:3 bare verb'], ['🟠 counter.js:3: `reset` is a bare verb. Rename `resetCount`'])
+          return topicBlock('naming', 'FAIL', ['[FAIL] §N5: counter.js:3 bare verb'], ['🟠 counter.js:3: `reset` is a bare verb. Rename `resetCount`'])
         }
         if (agentType === 'kc-autopilot:triage') {
           assert.match(p, /^Plan specifies .*"specified by plan"/m)
@@ -550,12 +470,12 @@ const tests = {
   },
 
   'a review with only minor findings lists them in the PR and costs no round': async () => {
-    const nit = gateBlock('clarity', 'FAIL', ['[FAIL] §C3: counter.js:3 comment restates code'], ['🟡 counter.js:3: the comment restates the code. Delete it'])
+    const nit = topicBlock('clarity', 'FAIL', ['[FAIL] §C3: counter.js:3 comment restates code'], ['🟡 counter.js:3: the comment restates the code. Delete it'])
     const { byId, calls } = await simulate({
       limits: { max_fix_rounds: 4 },
-      answer: (p, { agentType }) => {
-        if (agentType === 'kc-gates:clarity-gate') return nit
-        if (agentType === 'kc-autopilot:triage') return { fix: [{ finding: 'counter.js:3 comment restates code', reason: 'gate FAIL in this diff' }], dismiss: [] }
+      answer: (p, o) => {
+        if (isTopic('clarity')(o, p)) return nit
+        if (o.agentType === 'kc-autopilot:triage') return { fix: [{ finding: 'counter.js:3 comment restates code', reason: 'topic FAIL in this diff' }], dismiss: [] }
         return undefined
       },
     })
@@ -565,13 +485,13 @@ const tests = {
     assert.deepEqual(byId.U1.result.review.deferred_minor, ['counter.js:3 clarity: 🟡 counter.js:3: the comment restates the code. Delete it'])
   },
 
-  'a major gate finding still costs a fix round after two rounds': async () => {
-    const bug = gateBlock('correctness', 'FAIL', ['[FAIL] §K1: counter.js:4 off by one'], ['🟠 counter.js:4: reset writes 1 instead of 0. Write 0'])
+  'a major topic finding still costs a fix round after two rounds': async () => {
+    const bug = topicBlock('correctness', 'FAIL', ['[FAIL] §K1: counter.js:4 off by one'], ['🟠 counter.js:4: reset writes 1 instead of 0. Write 0'])
     const { byId } = await simulate({
       limits: { max_fix_rounds: 3 },
-      answer: (p, { agentType }) => {
-        if (agentType === 'kc-gates:correctness-gate') return bug
-        if (agentType === 'kc-autopilot:triage') return { fix: [{ finding: 'counter.js:4 off by one', reason: 'real bug' }], dismiss: [] }
+      answer: (p, o) => {
+        if (isTopic('correctness')(o, p)) return bug
+        if (o.agentType === 'kc-autopilot:triage') return { fix: [{ finding: 'counter.js:4 off by one', reason: 'real bug' }], dismiss: [] }
         return undefined
       },
     })
@@ -607,9 +527,6 @@ const tests = {
     const [first, second] = labelled(calls, 'U1 lens plan-fit r1')
     assert.ok(!/Earlier review decisions/.test(first.prompt), 'round 1 has no history')
     assert.match(second.prompt, /Earlier review decisions .*'count' literal repeated three times/)
-    const verification = calls.filter(c => c.agentType === 'kc-gates:verification-gate')
-    assert.ok(!/Re-review/.test(verification[0].prompt))
-    assert.match(verification[1].prompt, /Re-review\. Earlier review decisions/)
   },
 
   'a QA-driven fix enters the history later review rounds see': async () => {
@@ -625,7 +542,6 @@ const tests = {
     const secondLens = labelled(calls, 'U1 lens plan-fit r1')[1].prompt
     const history = JSON.parse(secondLens.match(/^Earlier review decisions .*?: (\[.*\])$/m)[1])
     assert.deepEqual(history, [{ round: 1, decision: 'fixed', finding: 'QA: corrupt count shows NaN', reason: 'confirmed by the verifier (newbie): set count=abc → reload' }])
-    assert.match(calls.filter(c => c.agentType === 'kc-gates:verification-gate')[1].prompt, /QA: corrupt count shows NaN/)
   },
 
   // ---- lenses and personas ----
@@ -714,7 +630,7 @@ const tests = {
 
   'after review fixes only the fix is re-reviewed, by the checks that found something, then once in full': async () => {
     const lens = firstCalls(hasLabel('lens data r1'), { findings: [{ location: 'a.ts:1', scenario: 's', severity: 'major' }] })
-    const naming = firstCalls(isTypeGate('naming'), gateBlock('naming', 'FAIL', ['[FAIL] §N2: a.ts:1 opaque'], ['🟠 a.ts:1: opaque name']))
+    const naming = firstCalls(isTopic('naming'), topicBlock('naming', 'FAIL', ['[FAIL] §N2: a.ts:1 opaque'], ['🟠 a.ts:1: opaque name']))
     let triaged = false
     const { byId, calls } = await simulate({
       limits: { max_fix_rounds: 4 },
@@ -728,23 +644,24 @@ const tests = {
     assert.deepEqual(preps, ['main', 'abc', 'main'], 'full, fix only, full')
     const prepIndex = labelled(calls, 'U1 review prep').map(c => calls.indexOf(c))
     const between = calls.slice(prepIndex[1], prepIndex[2])
-    const gates = between.filter(c => c.agentType && c.agentType.startsWith('kc-gates:') && !c.label.includes('verification')).map(c => c.agentType)
-    assert.deepEqual(gates.sort(), ['kc-gates:correctness-gate', 'kc-gates:naming-gate', 'kc-gates:testing-gate'])
+    const topics = between.filter(c => c.agentType === 'kc-reviewer:reviewer').map(c => c.prompt.match(/^Topics: (\S+)/m)[1])
+    assert.deepEqual(topics.sort(), ['correctness', 'naming', 'testing'])
     const lenses = between.filter(c => c.agentType === 'kc-autopilot:lens-reviewer').map(c => c.label)
     assert.deepEqual(lenses.sort(), ['U1 lens data r1', 'U1 lens security r1'], 'each lens asked once on the fix')
   },
 
-  'a lens or gate with no file it applies to starts no agent': async () => {
+  'a lens or topic with no file it applies to starts no agent': async () => {
     const { byId, calls } = await simulate({ answer: (p, o) => (o.agentType === 'kc-autopilot:review-prep' ? { ...defaultAnswer(p, o), files: ['app/models/a.rb'] } : undefined) })
     assert.equal(byId.U1.status, 'done')
     for (const lens of ['accessibility', 'type-safety', 'dependencies']) {
       assert.equal(calls.filter(c => c.label.startsWith(`U1 lens ${lens} `)).length, 0, lens)
       assert.ok(byId.U1.decisions.some(d => d.step === `lens ${lens}` && d.outcome === 'skipped'), lens)
     }
-    assert.equal(calls.filter(c => c.agentType === 'kc-gates:react-gate').length, 0)
-    assert.equal(calls.filter(c => c.agentType === 'kc-gates:rails-gate').length, 1, 'a Ruby diff gets the rails gate')
-    const verification = calls.find(c => c.agentType === 'kc-gates:verification-gate')
-    assert.ok(verification.prompt.includes('GATE: react\nSTATUS: PASS (N/A)'))
+    const reviewed = topic => calls.filter(c => c.agentType === 'kc-reviewer:reviewer' && c.prompt.startsWith(`Topics: ${topic}\n`)).length
+    assert.equal(reviewed('react'), 0)
+    assert.equal(reviewed('rails'), 1, 'a Ruby diff gets the rails topic')
+    const verify = labelled(calls, 'U1 verify')[0].prompt
+    assert.ok(!verify.includes('verdicts/react.txt') && /--topics [a-z,-]*rails/.test(verify) && !/--topics [a-z,-]*react/.test(verify), 'the N/A block is not sent to the verification script')
   },
 
   'launch.unit_env prefixes the checks and reaches every agent with its port and index': async () => {
@@ -770,7 +687,7 @@ const tests = {
 
   // ---- app cleanup ----
   'a spent budget still stops the app': async () => {
-    // 30 calls reach boot: worktree, propose, design, build, checks, review prep, 10 gates, verification, 13 lenses, boot.
+    // 30 calls reach boot: worktree, propose, design, build, checks, review prep, 9 topics, verify, 13 lenses, boot.
     const { byId, calls } = await simulate({ limits: { max_agents_per_unit: 30 } })
     assert.equal(byId.U1.status, 'blocked:budget')
     assert.equal(labelled(calls, 'U1 stop app').length, 1)
@@ -796,9 +713,9 @@ const tests = {
     assert.ok(byId.U1.decisions.some(d => d.step === 'stop app' && d.outcome === 'exit 1'))
   },
 
-  // ---- design gate ----
+  // ---- design check ----
   'a pick of an approach that was not proposed is a rework': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(hasLabel('design gate'), { verdict: 'pick', approach_index: 4, rationale: 'r', direction: 'd' }) })
+    const { byId, calls } = await simulate({ answer: firstCalls(hasLabel('design check'), { verdict: 'pick', approach_index: 4, rationale: 'r', direction: 'd' }) })
     assert.equal(byId.U1.status, 'done')
     assert.equal(labelled(calls, 'U1 engineer propose').length, 2)
     assert.match(labelled(calls, 'U1 engineer propose')[1].prompt, /approach 4, which was not proposed/)
@@ -807,8 +724,8 @@ const tests = {
   'a proposal with no approaches is a rework without asking staff': async () => {
     const { byId, calls } = await simulate({ answer: firstCalls(hasLabel('engineer propose'), { status: 'proposal', approaches: [], summary: 's' }) })
     assert.equal(byId.U1.status, 'done')
-    assert.equal(labelled(calls, 'U1 design gate 1').length, 0)
-    assert.equal(labelled(calls, 'U1 design gate 2').length, 1)
+    assert.equal(labelled(calls, 'U1 design check 1').length, 0)
+    assert.equal(labelled(calls, 'U1 design check 2').length, 1)
   },
 
   // ---- shipping ----

@@ -18,13 +18,16 @@ This repo is public. Anyone can install and read these plugins.
 - State the principle at the widest scope it holds. Keep the case as one example among several ("a list, table, picker, search or count").
 - Examples show the idea in plain code a reader of any stack can follow.
 
-## Skills compose like roles
+## Plugins compose like a team
 
 - Build a skill the way the job works in real life: ask who does this job and what they use to do it.
-- A role skill (`kc-staff-<role>`, a staff frontend engineer) is assembled from topic skills (a framework, simple code, naming, looks and usability) and loads them.
-- A topic skill stands alone and never points up to a role: the role uses the framework, never the reverse. `scripts/check-skill-composition.sh` (CI) fails a topic skill that names a role skill.
-- References point one way, with no cycle: a workflow names its steps, a role names its topics, and a step never names the workflow that runs it. Siblings never name each other; their shared parent says which runs when. A cycle is a sign of a bad design. `scripts/check-skill-composition.sh` (CI) fails one and prints each link with its file and line.
-- A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-look-back` §LB9, "Placing a lesson by purpose").
+- Five plugins make the team. `kc-handbook` is the standards (a checklist skill per topic). The roles use it: `kc-engineer` builds, `kc-reviewer` judges a diff, `kc-qa` sees it work. `kc-process` decides who acts when.
+- A role skill (`kc-engineer:staff-frontend-engineer`) is assembled from handbook topics (a framework, simple code, naming) and loads them. A topic stands alone: the role uses the framework, never the reverse.
+- Links point one way: process -> roles -> handbook. A plugin's skills and agents name only plugins below it, written `plugin:skill`; a role never names another role. `scripts/check-skill-composition.sh` (CI) fails a link that points up or across and prints its file and line.
+- A script two plugins use lives in the lower plugin; the higher one finds it through its dependency (`scripts/lib/kit-path.sh`).
+- References between skills have no cycle: a workflow names its steps, a role names its topics, and a step never names the workflow that runs it. Siblings never name each other; their shared parent says which runs when. A cycle is a sign of a bad design; the same check fails one.
+- A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-process:look-back` §LB9, "Placing a lesson by purpose").
+- The word the kit retired for a review topic's checkpoint is in no tracked file (`scripts/check-no-gate-word.sh`, CI): say topic, reviewer, check, guard or record.
 
 ## Plugins stand alone
 
@@ -38,11 +41,11 @@ This repo is public. Anyone can install and read these plugins.
 
 ## Lessons
 
-- A lesson comes from the maintainer's other work: a correction, a review comment or a QA finding that a habit would have caught, and that passes the bar in `kc-do-a-task` step 6. What this kit's own review pass finds on a kit PR is fixed in that PR or left open, never the reason for the next one. Each lesson is its own PR, written to the two sections above, and merged once its checks pass.
+- A lesson comes from the maintainer's other work: a correction, a review comment or a QA finding that a habit would have caught, and that passes the bar in `kc-process:do-a-task` step 6. What this kit's own review pass finds on a kit PR is fixed in that PR or left open, never the reason for the next one. Each lesson is its own PR, written to the two sections above, and merged once its checks pass.
 
-- Installs update only with auto-update on for this marketplace. Where `DISABLE_AUTOUPDATER=1` is set (desktop app sessions have been seen with it), `FORCE_AUTOUPDATE_PLUGINS=1` in `~/.claude/settings.json` is also needed; the README's "Install" section says how. kc-gates also updates installs during a session, and each plugin tells Claude when the session runs an older version than is installed, so Claude asks for `/reload-plugins`. When a lesson does not show up, check `claude plugin list` before assuming it loaded.
+- Installs update only with auto-update on for this marketplace. Where `DISABLE_AUTOUPDATER=1` is set (desktop app sessions have been seen with it), `FORCE_AUTOUPDATE_PLUGINS=1` in `~/.claude/settings.json` is also needed; the README's "Install" section says how. kc-process also updates installs during a session, and each plugin tells Claude when the session runs an older version than is installed, so Claude asks for `/reload-plugins`. When a lesson does not show up, check `claude plugin list` before assuming it loaded.
 
-- Future rules are a check that blocks the mistake. A lint rule, test, script or hook is the lesson; prose alone is not accepted. `plugins/kc-gates/scripts/feedback-ledger.sh check` fails a lesson whose PR adds or changes no script, hook, test, eval, CI workflow or lint-rule file. Existing prose rules stay as they are.
+- Future rules are a check that blocks the mistake. A lint rule, test, script or hook is the lesson; prose alone is not accepted. `plugins/kc-process/scripts/feedback-ledger.sh check` fails a lesson whose PR adds or changes no script, hook, test, eval, CI workflow or lint-rule file. Existing prose rules stay as they are.
 
 - Before writing a lesson:
 
@@ -53,15 +56,15 @@ This repo is public. Anyone can install and read these plugins.
    - No kit change may add a token cost CI does not measure. If it adds a kind of cost the script cannot see, extend the script in the same PR.
    - Raising or removing a budget flag in `ci.yml` needs a `budget-raised: <why>` line in the description (`scripts/check-budget-change.sh`).
 4. Grade the draft against `.claude/hand-off-checklist.md` before the first commit, not at hand-off. The PR description states the class and the other cases.
-5. Prove it. When the lesson changes what a review gate catches, prove it in that gate's fixture under `plugins/kc-gates/evals/<gate>-boxes/` (`general-boxes` holds naming, clarity, structure and simplicity; `datetime-i18n-boxes` holds both). A lesson for a QA skill adds its own case under that plugin's `evals/`.
+5. Prove it. When the lesson changes what a review topic catches, prove it in that topic's fixture under `plugins/kc-reviewer/evals/<topic>-boxes/` (`general-boxes` holds naming, clarity, structure and simplicity; `datetime-i18n-boxes` holds both). A lesson for a QA skill adds its own case under that plugin's `evals/`.
    - Add one file to the fixture's `setup.sh` showing the case (realistic, neutral domain) and one grader for the finding. A grader matches a finding bullet (`- 🔴|🟠|🟡`) naming that file plus a keyword, never a § id or a line format. Keep each fixture's clean unit clean.
-   - Run every case the change adds or changes with `bash scripts/run-changed-evals.sh main` once the change is committed, on your own login: once with the kit and once without it, about $2 to $4 a gate case. A case passes when it passes every grader with the kit and fails every scored grader without it (a case tagged `negative` needs only the first).
+   - Run every case the change adds or changes with `bash scripts/run-changed-evals.sh main` once the change is committed, on your own login: once with the kit and once without it, about $2 to $4 a topic case. A case passes when it passes every grader with the kit and fails every scored grader without it (a case tagged `negative` needs only the first).
    - When the change also edits a rule in a plugin the case loads, the case runs a third time with those edits taken out and must fail there. A case that only holds existing behaviour is tagged `guard`, skips that run, and cannot prove a box.
    - Commit the case's `proof.json`. CI runs no model and holds no key. Its `changed-evals` job fails a PR whose changed case has no `proof.json`, a failed run, or a run made from other files, so an edit after the run means running it again.
-   - When a grader misses, rerun with `--keep-temp` (`claude plugin eval . --eval-dir plugins/kc-gates/evals --case <gate>-boxes --runs 1 --ablation none --trust-plugin --scaffold --allow-tools Bash Agent --keep-temp`) and read the review in `out/trace.jsonl` before touching either.
+   - When a grader misses, rerun with `--keep-temp` (`claude plugin eval . --eval-dir plugins/kc-reviewer/evals --case <topic>-boxes --runs 1 --ablation none --trust-plugin --scaffold --allow-tools Bash Agent --keep-temp`) and read the review in `out/trace.jsonl` before touching either.
    - A wording-only change adds no case. `scripts/check-lesson-proof.sh` fails a PR that edits a skill, a skill reference, an agent or `kc-always.md` with no eval case or script test changed beside it, or that adds or rewrites a box (`§X1`) whose id no changed eval or test names, unless the description has a line `wording-only: <why>`.
    - That line alone covers a reword or a removal. When the rule files gain more lines than they lose, the description also names `held-by: <path>`, a test script or eval file the change adds lines to.
-   - Name each box's id in the case or test that proves it. A rule file that gains lines with no box added or rewritten gained prose no gate walks, and needs the `held-by:` line too. An agent or `kc-always.md` has no boxes, so a change that adds to one always does.
+   - Name each box's id in the case or test that proves it. A rule file that gains lines with no box added or rewritten gained prose no topic walks, and needs the `held-by:` line too. An agent or `kc-always.md` has no boxes, so a change that adds to one always does.
    - Before calling a lesson wording-only, look for the check a script could make (a draft check, a sweep, a mutant, a hook) and make it.
 
 - The checklist applies to draft PRs too (`drafts: true` in its front matter). The hand-off guard will not open even a draft PR here until its head commit has a checklist receipt (`ready-receipt.sh write <sha> --checklist`).
@@ -78,7 +81,7 @@ This repo is public. Anyone can install and read these plugins.
 
 ## Before a PR
 
-- [ ] Run `/kc-gates:kc-self-correct` on the change, then `/kc-gates:kc-ready-for-human-review`. It walks `.claude/hand-off-checklist.md`, which checks the rules above and the version bump.
+- [ ] Run `/kc-process:self-correct` on the change, then `/kc-process:ready-for-human-review`. It walks `.claude/hand-off-checklist.md`, which checks the rules above and the version bump.
 
 ## Developing
 

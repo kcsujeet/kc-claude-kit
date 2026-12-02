@@ -75,7 +75,7 @@ print_case_files() {
 }
 
 # Prints the plugin folders <case_dir> loads: its own, and each one beside it it names
-# (`../../../kc-conventions`).
+# (`../../../kc-handbook`).
 list_case_plugins() {
   local case_dir=$1
   {
@@ -108,20 +108,29 @@ has_tag() {
   print_case_files "$1" | grep -E '^tags:' | tr -c 'a-z-' '\n' | grep -qx "$2"
 }
 
+# Prints what keeps <record> (a proof.json's text) from standing for <case_dir> at HEAD, or nothing
+# when it was made from the case and plugin code at HEAD and its run passed.
+record_problem() {
+  local case_dir=$1 record=$2 plugin_dir
+  local loaded=()
+  while IFS= read -r plugin_dir; do loaded+=("$plugin_dir"); done < <(list_case_plugins "$case_dir")
+  if [ -z "$record" ] || ! printf '%s' "$record" | jq -e 'type == "object"' >/dev/null 2>&1; then
+    echo "no local run recorded"
+  elif [ "$(printf '%s' "$record" | jq -r '.case_hash')" != "$(hash_case "$case_dir")" ]; then
+    echo "its record was made from other case files"
+  elif [ "$(printf '%s' "$record" | jq -r '.plugins_hash')" != "$(hash_plugins "${loaded[@]}")" ]; then
+    echo "its record was made from other code in ${loaded[*]}"
+  elif [ "$(printf '%s' "$record" | jq -r '.verdict')" != ok ]; then
+    echo "its recorded run failed: $(printf '%s' "$record" | jq -r '.verdict')"
+  fi
+}
+
 if $check_only; then
   failures=0
   while IFS= read -r case_dir; do
-    plugin_dirs=()
-    while IFS= read -r plugin_dir; do plugin_dirs+=("$plugin_dir"); done < <(list_case_plugins "$case_dir")
-    if ! record=$(git show "HEAD:$case_dir/$PROOF_FILE" 2>/dev/null) || ! printf '%s' "$record" | jq -e 'type == "object"' >/dev/null 2>&1; then
-      problem="no local run recorded"
-    elif [ "$(printf '%s' "$record" | jq -r '.case_hash')" != "$(hash_case "$case_dir")" ]; then
-      problem="its record was made from other case files"
-    elif [ "$(printf '%s' "$record" | jq -r '.plugins_hash')" != "$(hash_plugins "${plugin_dirs[@]}")" ]; then
-      problem="its record was made from other code in ${plugin_dirs[*]}"
-    elif [ "$(printf '%s' "$record" | jq -r '.verdict')" != ok ]; then
-      problem="its recorded run failed: $(printf '%s' "$record" | jq -r '.verdict')"
-    else
+    record=$(git show "HEAD:$case_dir/$PROOF_FILE" 2>/dev/null || true)
+    problem=$(record_problem "$case_dir" "$record")
+    if [ -z "$problem" ]; then
       echo "ok   $case_dir: its recorded run passed ($(printf '%s' "$record" | jq -r '.commit[0:7]'))"
       continue
     fi
@@ -148,6 +157,12 @@ failures=0
 claude_version=$(claude --version 2>/dev/null | head -n 1 || true)
 
 while IFS= read -r case_dir; do
+  # A rerun pays only for what changed or failed: a proof.json on disk made from the case and plugin
+  # code at HEAD whose run passed stands, so the case is not run again.
+  if [ -f "$case_dir/$PROOF_FILE" ] && [ -z "$(record_problem "$case_dir" "$(cat "$case_dir/$PROOF_FILE")")" ]; then
+    echo "ok   $case_dir: its record still stands, not run again"
+    continue
+  fi
   plugin_dir=${case_dir%/evals/*}
   case_name=${case_dir##*/}
   name_field=$(print_case_files "$case_dir" | sed -nE "s/^name:[[:space:]]*['\"]?([^'\"]+)['\"]?[[:space:]]*$/\\1/p" | head -n 1)

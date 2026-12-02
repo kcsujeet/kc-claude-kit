@@ -1,0 +1,57 @@
+{
+  "case": "plugins/kc-handbook/evals/datetime-ms-arithmetic",
+  "commit": "dc5e1309cdfeb107ba298c03a528ac88bb91add2",
+  "case_hash": "cac9040b2b6d148d2bd4bc241182fb73bd0f570e",
+  "plugins_hash": "d49996cd78062a45095446f49779f124d07ad65b",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "datetime-skill-fired",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "flags-ms-arithmetic",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-ms-arithmetic",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "datetime-skill-fired",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-ms-arithmetic",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

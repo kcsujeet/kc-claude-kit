@@ -1,5 +1,9 @@
 # Scripts with no test of their own: `<path> <reason>`. check-test-coverage.sh reads this.
-plugins/kc-conventions/scripts/lib/diff-lines.sh sourced by every sweep; tests/run-sweeps.sh runs it through each sweep's fixtures
-plugins/kc-gates/scripts/lib/hook-input.sh sourced by the hook scripts; their tests feed it real hook payloads
-plugins/kc-conventions/scripts/lib/request-surface-pattern.sh sourced by request-surface.sh and select-gates.sh; their tests run it
-plugins/kc-gates/scripts/lib/capture-paths.sh sourced by check-walk-receipt.sh and check-draft-format.sh; their tests run it
+plugins/kc-handbook/scripts/lib/diff-lines.sh sourced by every sweep; tests/run-sweeps.sh runs it through each sweep's fixtures
+plugins/kc-process/scripts/lib/hook-input.sh sourced by the hook scripts; their tests feed it real hook payloads
+plugins/kc-reviewer/scripts/lib/hook-payload.sh sourced by hook-input.sh and guard-github-post.sh; their tests feed it real hook payloads
+plugins/kc-handbook/scripts/lib/request-surface-pattern.sh sourced by request-surface.sh and select-topics.sh; their tests run it
+plugins/kc-reviewer/scripts/lib/capture-paths.sh sourced by check-walk-receipt.sh and check-draft-format.sh; their tests run it
+plugins/kc-engineer/scripts/lib/kit-path.sh sourced by the sweeps that read kc-handbook's diff-lines.sh; scripts/tests/kit-path.test.sh runs every copy
+plugins/kc-process/scripts/lib/kit-path.sh sourced by the scripts that run reviewer files; scripts/tests/kit-path.test.sh runs every copy
+plugins/kc-reviewer/scripts/lib/kit-path.sh sourced by select-topics.sh and verify-topic-blocks.sh; scripts/tests/kit-path.test.sh runs every copy

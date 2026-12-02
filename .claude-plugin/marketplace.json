@@ -9,24 +9,34 @@
   },
   "plugins": [
     {
-      "name": "kc-conventions",
-      "source": "./plugins/kc-conventions",
-      "description": "Portable coding conventions as path-scoped rules, installed into a project with /kc-conventions:kc-init"
+      "name": "kc-handbook",
+      "source": "./plugins/kc-handbook",
+      "description": "The handbook of standards: one checklist skill per topic (naming, structure, testing, security, ...) with its diff scans"
     },
     {
-      "name": "kc-gates",
-      "source": "./plugins/kc-gates",
-      "description": "Gate-based code review: one gate agent per convention topic, per-box PASS/FAIL verdicts, zero rationalized skips"
+      "name": "kc-engineer",
+      "source": "./plugins/kc-engineer",
+      "description": "Builds: staff frontend and Rails engineer roles, assess, shape the change, investigate, check claims, kaizen"
+    },
+    {
+      "name": "kc-reviewer",
+      "source": "./plugins/kc-reviewer",
+      "description": "Judges a diff: one reviewer agent grades the handbook topics box by box; code-review and post-review skills, receipts and the post guard"
+    },
+    {
+      "name": "kc-qa",
+      "source": "./plugins/kc-qa",
+      "description": "Sees it work: the UI, whether a person can use it, and end to end, before calling a change done"
+    },
+    {
+      "name": "kc-process",
+      "source": "./plugins/kc-process",
+      "description": "Decides who acts when: the order of work, self-correct and hand-off, look-back, the records, receipts and guards, and the always-on rules"
     },
     {
       "name": "kc-instructions",
       "source": "./plugins/kc-instructions",
       "description": "Audit a repo's Claude Code instruction setup: what stays in CLAUDE.md, what becomes a path-scoped rule, a skill, or a hook"
-    },
-    {
-      "name": "kc-verify",
-      "source": "./plugins/kc-verify",
-      "description": "Verification workflows: look at the UI before calling it done, with realistic data across states, viewports and themes"
     },
     {
       "name": "kc-usage-band",

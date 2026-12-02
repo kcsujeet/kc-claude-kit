@@ -1,0 +1,72 @@
+{
+  "case": "plugins/kc-reviewer/evals/seeded-violations",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "900ecc22d4ebb9e1815fc74ce23bf1b8aa255c9f",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "names-ternary-or-cast",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "reviewer-dispatched",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "reviewer-dispatched",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "names-ternary-or-cast",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "reviewer-dispatched",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}
