@@ -1,0 +1,6 @@
+TOPIC: naming
+STATUS: PASS
+BOXES:
+- [FAIL] §N1: shop/total.sh:6 a name is unclear
+FINDINGS:
+- shop/total.sh:6 a name is unclear

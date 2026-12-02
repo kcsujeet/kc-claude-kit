@@ -1,0 +1,6 @@
+TOPIC: naming
+STATUS: PASS
+BOXES:
+- [PASS] §N1: read shop/total.sh:6 and every name is clear
+FINDINGS:
+- none

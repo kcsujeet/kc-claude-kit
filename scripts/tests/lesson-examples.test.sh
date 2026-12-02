@@ -1,25 +1,41 @@
 #!/usr/bin/env bash
-# Tests that every example on a lesson's ledger line is backed by a pair of cases: one the lesson's check fails
-# and one it passes (its fixed twin). scripts/tests/lesson-examples.tsv lists each example with the test file and
-# case label of the failing case and of the passing one (and the fixture folder, when it has one). A lesson
-# needs three or more unlike examples; each case label must still be written in its test file, so a renamed or
-# deleted case breaks the pairing. The cases themselves run in their own test files in CI.
+# Runs every example of a lesson's ledger line through the lesson's own check, twice. scripts/tests/lesson-examples.tsv
+# lists each example with its scenario (scripts/tests/lesson-examples/scenarios.sh) and the message the failing run
+# must print. The failing input must make the check exit non-zero with that message, and its fixed twin must make the
+# check exit 0. A lesson needs three or more distinct examples. Fixtures: lesson-examples/verify/ (verdict files) and
+# the plugin test folders the scenarios name (shape designs, recall cases).
 set -u
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
-repo_root=$(dirname "$(dirname "$tests_dir")")
+KIT=$(dirname "$(dirname "$tests_dir")")
+EXAMPLES="$tests_dir/lesson-examples"
 table="$tests_dir/lesson-examples.tsv"
+TMPDIR=$(mktemp -d)
+export TMPDIR
+trap 'rm -rf "$TMPDIR"' EXIT
+command -v jq >/dev/null 2>&1 || { echo "jq is needed"; exit 1; }
+# shellcheck source=lesson-examples/scenarios.sh
+. "$EXAMPLES/scenarios.sh"
 
 failures=0
 passes=0
+rows=0
 report() { if [ "$1" = ok ]; then echo "ok   $2"; passes=$((passes + 1)); else echo "FAIL $2"; failures=$((failures + 1)); fi; }
 
-while IFS=$'\t' read -r lesson example fail_file fail_label pass_file pass_label fixture; do
+while IFS=$'\t' read -r lesson example scenario expected; do
   [ -n "$lesson" ] || continue
-  if grep -qF -- "$fail_label" "$repo_root/$fail_file" 2>/dev/null; then report ok "$lesson: $example: a failing case exists"; else report FAIL "$lesson: $example: no case \"$fail_label\" in $fail_file"; fi
-  if grep -qF -- "$pass_label" "$repo_root/$pass_file" 2>/dev/null; then report ok "$lesson: $example: a passing twin exists"; else report FAIL "$lesson: $example: no case \"$pass_label\" in $pass_file"; fi
-  if [ -n "$fixture" ]; then
-    if [ -d "$repo_root/$fixture" ]; then report ok "$lesson: $example: fixture $fixture exists"; else report FAIL "$lesson: $example: no fixture folder $fixture"; fi
+  rows=$((rows + 1))
+  failing_output=$( (sc_"$scenario" fail) 2>&1 ) && failing_status=0 || failing_status=$?
+  if [ "$failing_status" -ne 0 ] && printf '%s' "$failing_output" | grep -qF -- "$expected"; then
+    report ok "$lesson: $example: the failing input fails with \"$expected\""
+  else
+    report FAIL "$lesson: $example: the failing input exited $failing_status without \"$expected\": $failing_output"
+  fi
+  passing_output=$( (sc_"$scenario" pass) 2>&1 ) && passing_status=0 || passing_status=$?
+  if [ "$passing_status" -eq 0 ]; then
+    report ok "$lesson: $example: the fixed twin passes"
+  else
+    report FAIL "$lesson: $example: the fixed twin exited $passing_status: $passing_output"
   fi
 done < "$table"
 
@@ -29,5 +45,5 @@ for lesson in L1 L2 L2b L4a L4b; do
   if [ "$count" -ge 3 ] && [ "$unlike" -eq "$count" ]; then report ok "$lesson has $count distinct examples"; else report FAIL "$lesson needs 3 or more distinct examples, has $count"; fi
 done
 
-echo "$passes passed, $failures failed"
+echo "$rows rows run, $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
