@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-reviewer/evals/datetime-i18n-boxes",
-  "commit": "5047244f77505778e8fef5afdfc7ad92882ae3a4",
-  "case_hash": "8421396fac6123f124fcb540010f71f3361c2091",
+  "commit": "713b083bfdc5a10a13b1574c0bef826fbd81332b",
+  "case_hash": "96a5fe1360140b7f17eb46191cb33f28a35e9ae8",
   "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
   "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
-  "verdict": "without the plugin, graders passed too, so they prove nothing the kit adds: no-finding-on-clean-unit, verdict-failed",
+  "verdict": "with the plugin, graders failed: no-finding-on-clean-unit",
   "runs": {
     "with": [
       {
@@ -48,13 +48,13 @@
           },
           {
             "name": "no-finding-on-clean-unit",
-            "passed": true,
-            "scored": true
+            "passed": false,
+            "scored": false
           },
           {
             "name": "verdict-failed",
             "passed": true,
-            "scored": true
+            "scored": false
           }
         ]
       }
@@ -96,16 +96,6 @@
           {
             "name": "flags-truncated-instant",
             "passed": false,
-            "scored": true
-          },
-          {
-            "name": "no-finding-on-clean-unit",
-            "passed": true,
-            "scored": true
-          },
-          {
-            "name": "verdict-failed",
-            "passed": true,
             "scored": true
           }
         ]
