@@ -6,6 +6,9 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 1.0.1: `self-correct-record.sh write` refuses without `<pass>/kaizen.txt`: the receipt line and a verdict for each unit `touched-units.sh` lists
+- `kc-engineer` 1.0.1: `kaizen` gets `touched-units.sh` (changed files and what their new lines import) and box §KZ8
+
 - `kc-instructions` 3.4.1: names `kc-process`'s `guard-shell-source-reads.sh` (was `kc-conventions`)
 - `kc-autopilot` 1.0.0: dispatches `kc-reviewer:reviewer` once per topic and runs `verify-topic-blocks.sh` as the verification record (no verification agent); depends on `kc-process`, `kc-reviewer`, `kc-handbook` and `kc-qa` ^1.0.0 (was `kc-gates`, `kc-conventions`, `kc-verify`)
 - `kc-process` 1.0.0: new, from `kc-conventions` and `kc-gates`: the order of work, self-correct, hand-off, look-back, clean-up, delegate, init, the records, receipts and guards, the always-on rules- `kc-qa` 1.0.0: new, from `kc-verify`: `ui`, `ux`, `e2e`

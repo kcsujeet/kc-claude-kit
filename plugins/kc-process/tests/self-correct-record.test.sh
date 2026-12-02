@@ -30,6 +30,7 @@ make_pass() {
     printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-$round/verdicts/naming.txt"
     printf 'HEAD_SHA=%s\nTREE=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$tree" > "$pass/round-$round/meta.env"
   done
+  printf 'grepped unit surface growth: 0 hits\n' > "$pass/kaizen.txt"
   if [ "$findings" -gt 0 ]; then
     printf -- '- b.txt:1 a finding\n' >> "$pass/round-$rounds/verdicts/naming.txt"
   fi
@@ -110,6 +111,26 @@ printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
 printf '  b.txt:3: use\tbreaks\n' > "$pass/round-2/uses-verdicts.txt"
 output=$(write_record --rounds 2 --open 0 --pass "$pass")
 expect_contains "a use marked breaks keeps the record unclean" "clean=no" "$output"
+
+# The kaizen record (kc-engineer:kaizen §KZ8): a receipt line and a verdict for each unit touched-units.sh lists.
+make_pass kaizen 1 0
+printf 'diff --git a/b.txt b/b.txt\nnew file mode 100644\n--- /dev/null\n+++ b/b.txt\n@@ -0,0 +1 @@\n+new\ndiff --git a/shop.rb b/shop.rb\nnew file mode 100644\n--- /dev/null\n+++ b/shop.rb\n@@ -0,0 +1 @@\n+require_relative "./helper"\n' > "$pass/round-1/review.diff"
+rm "$pass/kaizen.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§KZ8 a pass with no kaizen.txt is refused" no "$written"
+expect_contains "it says how to fix it" "no kaizen.txt" "$output"
+printf 'shop.rb\tfine: new caller, nothing grew\n./helper\ttidied: removed dead branch\n' > "$pass/kaizen.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§KZ8 a kaizen.txt without the receipt line is refused" no "$written"
+expect_contains "it names the receipt line" "grepped unit surface growth: N hits" "$output"
+printf 'grepped unit surface growth: 2 hits\nshop.rb\tfine: new caller, nothing grew\n./helper\tfine: ok\n' > "$pass/kaizen.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§KZ8 a fine verdict under three words does not count" no "$written"
+expect_contains "it names the unit with no verdict, an import of a file outside the diff" "./helper" "$output"
+printf 'grepped unit surface growth: 2 hits\nshop.rb\tfine: new caller, nothing grew\n./helper\ttidied: removed dead branch\n' > "$pass/kaizen.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§KZ8 a complete kaizen.txt is accepted" yes "$written"
+rm -f "$KC_SELF_CORRECT_DIR/$tree"
 
 make_pass four 3 0
 output=$(write_record --rounds 4 --open 0 --pass "$pass") && written=yes || written=no

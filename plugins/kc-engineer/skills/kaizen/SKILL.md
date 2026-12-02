@@ -13,7 +13,7 @@ Leave each place better than you found it. Working is the floor, not the finish,
 2. Assume a better way exists. List two or three alternatives, the ones that do less first: delete a step, a loop or a branch; reuse what exists; only then add something.
 3. Try the most promising and measure again the same way.
 4. Apply it or record what was tried. Keep it only when it is better on the measure and no worse on clarity, correctness and simplicity. A gain that adds code, a cache, a flag or a special case names its cost and goes through the same topics.
-5. Leave every touched unit better. Run `unit-surface-growth.sh` on the diff: each existing type or function that grew gets a verdict, its own job or reshape it (the caller passes an override, the state moves to its owner). In each file you edited, delete dead code and trim repetition near the change, and list what you trimmed.
+5. Leave every touched unit better. Run `unit-surface-growth.sh` on the diff: each existing type or function that grew gets a verdict, its own job or reshape it (the caller passes an override, the state moves to its owner). Then run `touched-units.sh` on the diff: every unit it lists (each changed file and each file a new line imports) gets one line in `<pass>/kaizen.txt`, `<path><TAB>tidied: <what>` or `<path><TAB>fine: <why, three or more words>`, plus the line `grepped unit surface growth: N hits`. In each file you edited, delete dead code and trim repetition near the change, and list what you trimmed.
 6. Keep it out of the reply: nothing about this check goes to the person. When nothing better exists, move on.
 
 - Faster or cheaper and simpler go together; a speedup that makes the code harder to read or trust is a trade, and a trade is the person's call.
@@ -26,6 +26,12 @@ Leave each place better than you found it. Working is the floor, not the finish,
   bash "${CLAUDE_PLUGIN_ROOT}/skills/kaizen/scripts/unit-surface-growth.sh" <diff-file> [repo-root]
   `~
 
+- `touched-units.sh` (§KZ8): the changed non-test source files plus every repo file their added lines import, so a new caller of a messy existing helper lists the helper. `self-correct-record.sh write` refuses without a verdict per listed unit.
+
+  `~bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/kaizen/scripts/touched-units.sh" <diff-file> [repo-root]
+  `~
+
 ## Checklist
 
 - [ ] §KZ1 Measured with a number from a run, not an estimate.
@@ -35,3 +41,4 @@ Leave each place better than you found it. Working is the floor, not the finish,
 - [ ] §KZ5 Nothing about this check went into the reply to the person.
 - [ ] §KZ6 Every existing unit that grew got a verdict (its own job, or reshaped); grepped unit surface growth: N hits, one verdict each.
 - [ ] §KZ7 Each edited file was left tidier: dead code deleted and repetition trimmed near the change, listed per file.
+- [ ] §KZ8 Every unit touched-units.sh lists has a line in <pass>/kaizen.txt (tidied: <what> or fine: <why>), plus the receipt grepped unit surface growth: N hits; self-correct-record.sh write refuses without them.

@@ -1,0 +1,19 @@
+diff --git a/web/components/OrderList.tsx b/web/components/OrderList.tsx
+new file mode 100644
+--- /dev/null
++++ b/web/components/OrderList.tsx
+@@ -0,0 +1,7 @@
++import { useOrders } from '../hooks/useOrders'
++import { format } from '@/lib/format'
++import { missing } from '@/lib/missing'
++import React from 'react'
++export function OrderList() {
++  return null
++}
+diff --git a/web/components/OrderList.test.tsx b/web/components/OrderList.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/web/components/OrderList.test.tsx
+@@ -0,0 +1,2 @@
++import { helper } from '../test-helpers'
++it('renders', () => {})
