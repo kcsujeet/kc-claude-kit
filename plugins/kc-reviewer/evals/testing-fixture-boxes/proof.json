@@ -1,9 +1,9 @@
 {
   "case": "plugins/kc-reviewer/evals/testing-fixture-boxes",
-  "commit": "9db19baff4ca1ee35fb98e71978a875711fa8947",
-  "case_hash": "2f07c8bdaf3cbb29c1bdc31b9e5897bf5a4395e6",
-  "plugins_hash": "d21b1517d85c2a308603d83059c569e7a5dd52d1",
-  "claude": "2.1.323 (Claude Code)",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "69555dba5a91afc789517533475b8c084db7f81e",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
   "verdict": "ok",
   "runs": {
@@ -82,7 +82,7 @@
         "graders": [
           {
             "name": "flags-lookup-dereference",
-            "passed": true,
+            "passed": false,
             "scored": true
           },
           {
@@ -107,7 +107,7 @@
           },
           {
             "name": "verdict-failed",
-            "passed": true,
+            "passed": false,
             "scored": true
           }
         ]

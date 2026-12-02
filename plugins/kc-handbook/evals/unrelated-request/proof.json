@@ -1,0 +1,35 @@
+{
+  "case": "plugins/kc-handbook/evals/unrelated-request",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "e73a712cb3de5610744b6d22042036c4188e39f2",
+  "plugins_hash": "d49996cd78062a45095446f49779f124d07ad65b",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "no-conventions-skill",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "no-conventions-skill",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,0 @@
----
-type: tool_used
-tool: Skill
-input_match: '"skill"\s*:\s*"(?:kc-reviewer:)?code-review"'
-min: 1
----

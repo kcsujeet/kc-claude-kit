@@ -1,9 +1,9 @@
 {
   "case": "plugins/kc-reviewer/evals/uses-break",
-  "commit": "4603db7aa482111d6a9867a5fd2ed2d20fcb4cd2",
-  "case_hash": "d9acf5d6acd930b69b37ba50bbf160921d1034e9",
-  "plugins_hash": "f7c316682a58020eea762b4f97d7c613f08dd44e",
-  "claude": "2.1.317 (Claude Code)",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "f4cc0ca189da4640198b115b324598f7ee316025",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
   "verdict": "ok",
   "runs": {

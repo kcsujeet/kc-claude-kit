@@ -163,6 +163,8 @@ expect_record "the record keeps each grader's result" plugins/shop/evals/totals/
 expect_record "the record names claude's version" plugins/shop/evals/totals/proof.json .claude "9.9.9 (Claude Code)"
 run_script
 expect_status "a record left by an earlier run doesn't block the next" 0
+expect_output "a passing record made from HEAD stands" "its record still stands, not run again"
+expect_calls "so the case is not run again" 0
 reset_tree
 
 write_result totals false false

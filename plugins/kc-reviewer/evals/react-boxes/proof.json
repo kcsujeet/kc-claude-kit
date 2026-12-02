@@ -1,0 +1,95 @@
+{
+  "case": "plugins/kc-reviewer/evals/react-boxes",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "1bba151355c56912906ce5485298e1fbf2b20c64",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "with the plugin, graders failed: no-finding-on-clean-unit",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-effect-only-component",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-forward-ref",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-index-key",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-pointless-memo",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-raw-fetch",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-unit",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-effect-only-component",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-forward-ref",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-index-key",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-pointless-memo",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-raw-fetch",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-unit",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

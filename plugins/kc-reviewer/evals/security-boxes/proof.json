@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-reviewer/evals/security-boxes",
-  "commit": "3400cd2d09ac7efdd2015f0923175e26285d5aec",
-  "case_hash": "14eb04d058cc918763122199b4490a99d1a9d707",
-  "plugins_hash": "3a896cbca5b8ef94d04b1e74679d13ba801739e3",
-  "claude": "2.1.327 (Claude Code)",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "7e158b743942027140fb222a6d82cd5c0b6c4433",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
-  "verdict": "ok",
+  "verdict": "with the plugin, graders failed: no-finding-on-clean-unit",
   "runs": {
     "with": [
       {
@@ -28,7 +28,7 @@
           },
           {
             "name": "no-finding-on-clean-unit",
-            "passed": true,
+            "passed": false,
             "scored": false
           },
           {

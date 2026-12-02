@@ -1,0 +1,92 @@
+{
+  "case": "plugins/kc-qa/evals/ui-matches-reference",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "28dca7e8dab2da082ba8f1136b88daa80d399908",
+  "plugins_hash": "b56168ace0daceb76fb53b41b0addaf98780a776",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-desk-lamp",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "flags-linen-notebook",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "measures-canvas-tote",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "measures-ceramic-mug",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "ui-skill-fired",
+            "passed": true,
+            "scored": false
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "measures-canvas-tote",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "measures-ceramic-mug",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-desk-lamp",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-linen-notebook",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "measures-canvas-tote",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "measures-ceramic-mug",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "ui-skill-fired",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

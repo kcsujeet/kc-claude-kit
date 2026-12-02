@@ -1,11 +1,11 @@
 {
   "case": "plugins/kc-reviewer/evals/correctness-boxes",
-  "commit": "0c5c4a1aeae5654b02b95d6d263f99197b0985e8",
-  "case_hash": "a58a17336589a9eb6e578836802744ee5461cb7f",
-  "plugins_hash": "adc6498ad43ebbd0467e839c2484d74be0f339dc",
-  "claude": "2.1.333 (Claude Code)",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "86e2f2c204f1ac8c9f896b468d84c212d4f8f7bd",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
-  "verdict": "ok",
+  "verdict": "with the plugin, graders failed: no-finding-on-clean-unit",
   "runs": {
     "with": [
       {
@@ -73,7 +73,7 @@
           },
           {
             "name": "no-finding-on-clean-unit",
-            "passed": true,
+            "passed": false,
             "scored": false
           },
           {

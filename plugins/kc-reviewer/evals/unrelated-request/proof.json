@@ -1,0 +1,35 @@
+{
+  "case": "plugins/kc-reviewer/evals/unrelated-request",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "64dafa875a7b83db1d08dca89cfcac58cca54974",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "no-review-skill",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "no-review-skill",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

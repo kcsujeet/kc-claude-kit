@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: review-pr-url
-description: A bare "review <PR url>" loads kc-reviewer:code-review instead of answering from a read of the diff.
-tags: [process, review, positive]
-context:
-  scaffold_script: setup.sh

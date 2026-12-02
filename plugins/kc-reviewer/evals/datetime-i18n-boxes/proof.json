@@ -1,0 +1,115 @@
+{
+  "case": "plugins/kc-reviewer/evals/datetime-i18n-boxes",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "9e5350bc735b6d5c71b279584b3d104b96068e27",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
+  "model": "sonnet",
+  "verdict": "with the plugin, graders failed: no-finding-on-clean-unit",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-duplicate-key",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-generated-locale-edit",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-glued-sentence",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-hand-rolled-days",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-hardcoded-zone",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-missing-plural",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "flags-truncated-instant",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-unit",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "flags-duplicate-key",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-generated-locale-edit",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-glued-sentence",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-hand-rolled-days",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-hardcoded-zone",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-missing-plural",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "flags-truncated-instant",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "no-finding-on-clean-unit",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "verdict-failed",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,9 +1,9 @@
 {
   "case": "plugins/kc-reviewer/evals/late-load-state",
-  "commit": "7aaf8b916c598f958411d1a0c2a5c627b2b75a29",
-  "case_hash": "d7f7e0aafde4e22f0e61b255d6b31b17be123cea",
-  "plugins_hash": "60e0d3a7b6583130fac84e8301cc80b3d5b229d5",
-  "claude": "2.1.317 (Claude Code)",
+  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
+  "case_hash": "ec6c57596b4e8da34102219ba473556a586a950f",
+  "plugins_hash": "b75031031de81b4796beab8ae31f336a178ae0a5",
+  "claude": "2.1.334 (Claude Code)",
   "model": "sonnet",
   "verdict": "ok",
   "runs": {
