@@ -1,6 +1,6 @@
 # kc-claude-kit
 
-Claude Code plugins that make Claude work like a careful engineering team, in any codebase. Install the ones you want; nothing is added to your project.
+- Claude Code plugins that make Claude work like a careful engineering team, in any codebase. Install the ones you want; nothing is added to your project.
 
 ## The idea in one picture
 
@@ -54,11 +54,11 @@ flowchart LR
 
 ## Every skill
 
-Most load on their own when the topic comes up. You can also type any as `/plugin:skill`.
+- Most load on their own when the topic comes up. You can also type any as `/plugin:skill`.
 
 ### kc-handbook: the standards
 
-[`naming`](plugins/kc-handbook/skills/naming/SKILL.md) · [`structure`](plugins/kc-handbook/skills/structure/SKILL.md) · [`simplicity`](plugins/kc-handbook/skills/simplicity/SKILL.md) · [`clarity`](plugins/kc-handbook/skills/clarity/SKILL.md) · [`correctness`](plugins/kc-handbook/skills/correctness/SKILL.md) · [`testing`](plugins/kc-handbook/skills/testing/SKILL.md) · [`security`](plugins/kc-handbook/skills/security/SKILL.md) · [`performance`](plugins/kc-handbook/skills/performance/SKILL.md) · [`i18n`](plugins/kc-handbook/skills/i18n/SKILL.md) · [`datetime`](plugins/kc-handbook/skills/datetime/SKILL.md) · [`react`](plugins/kc-handbook/skills/react/SKILL.md) · [`rails`](plugins/kc-handbook/skills/rails/SKILL.md) · [`type-safety`](plugins/kc-handbook/skills/type-safety/SKILL.md) · [`error-handling`](plugins/kc-handbook/skills/error-handling/SKILL.md) · [`dependencies`](plugins/kc-handbook/skills/dependencies/SKILL.md)
+- [`naming`](plugins/kc-handbook/skills/naming/SKILL.md) · [`structure`](plugins/kc-handbook/skills/structure/SKILL.md) · [`simplicity`](plugins/kc-handbook/skills/simplicity/SKILL.md) · [`clarity`](plugins/kc-handbook/skills/clarity/SKILL.md) · [`correctness`](plugins/kc-handbook/skills/correctness/SKILL.md) · [`testing`](plugins/kc-handbook/skills/testing/SKILL.md) · [`security`](plugins/kc-handbook/skills/security/SKILL.md) · [`performance`](plugins/kc-handbook/skills/performance/SKILL.md) · [`i18n`](plugins/kc-handbook/skills/i18n/SKILL.md) · [`datetime`](plugins/kc-handbook/skills/datetime/SKILL.md) · [`react`](plugins/kc-handbook/skills/react/SKILL.md) · [`rails`](plugins/kc-handbook/skills/rails/SKILL.md) · [`type-safety`](plugins/kc-handbook/skills/type-safety/SKILL.md) · [`error-handling`](plugins/kc-handbook/skills/error-handling/SKILL.md) · [`dependencies`](plugins/kc-handbook/skills/dependencies/SKILL.md)
 
 ### kc-engineer: builds
 
@@ -78,7 +78,7 @@ Most load on their own when the topic comes up. You can also type any as `/plugi
 | [`code-review`](plugins/kc-reviewer/skills/code-review/SKILL.md) | Review a PR, branch or local change; one PASSED or FAILED |
 | [`post-review`](plugins/kc-reviewer/skills/post-review/SKILL.md) | Draft PR comments and replies; post only on your word |
 
-The [`reviewer`](plugins/kc-reviewer/agents/reviewer.md) agent grades each topic. By default one runs per topic at once; set `KC_REVIEW_MODE=sequential` for one agent doing all topics (cheaper, slower).
+- The [`reviewer`](plugins/kc-reviewer/agents/reviewer.md) agent grades each topic. By default one runs per topic at once; set `KC_REVIEW_MODE=sequential` for one agent doing all topics (cheaper, slower).
 
 ### kc-qa: tries it out
 
@@ -116,13 +116,26 @@ The [`reviewer`](plugins/kc-reviewer/agents/reviewer.md) agent grades each topic
 
 ## Which model does what
 
-The strongest model decides; a cheaper one does the hands-on work. See [`kc-process:delegate`](plugins/kc-process/skills/delegate/SKILL.md).
+- The strongest model decides; a cheaper one does the hands-on work. See [`kc-process:delegate`](plugins/kc-process/skills/delegate/SKILL.md).
 
-| Who | Model | Does |
-|---|---|---|
-| Main session | Opus or Fable, high | Plans and routes work |
-| Task and review sessions | Opus, medium | Assesses, judges, decides |
-| Hands-on and reviewer agents | Sonnet | Code, tests, walks, grading |
+```mermaid
+flowchart TD
+  M["Main session<br/>Opus or Fable · high<br/>plans and routes work"]
+  T["Task and review sessions<br/>Opus · medium<br/>assess, judge, decide"]
+  X["Mechanical sessions<br/>Sonnet · medium<br/>exact steps, e.g. cleanup"]
+  H["Hands-on agents<br/>Sonnet<br/>code, tests, walks"]
+  G["Reviewer agent<br/>Sonnet<br/>grades topics box by box"]
+  U["Unnamed agents<br/>Opus (default)<br/>no model named"]
+  M --> T
+  M --> X
+  T --> H
+  T --> G
+  T --> U
+  classDef decide fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  classDef execute fill:#f3f4f6,stroke:#6b7280,color:#111827
+  class M,T,U decide
+  class X,H,G execute
+```
 
 ## For contributors
 
