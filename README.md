@@ -2,20 +2,15 @@
 
 - Claude Code plugins that make Claude work like a careful engineering team, in any codebase. Install the ones you want; nothing is added to your project.
 
-## The idea in one picture
+## How it fits together
 
-```mermaid
-flowchart LR
-  P["kc-process<br/>when each step happens"] --> E["kc-engineer<br/>builds"]
-  P --> R["kc-reviewer<br/>reviews"]
-  P --> Q["kc-qa<br/>tries it out"]
-  E --> H["kc-handbook<br/>the standards"]
-  R --> H
-```
+| Layer | Plugins | What they do |
+|---|---|---|
+| When | `kc-process` | Decides when each step happens and stops a skipped one |
+| Who | `kc-engineer` · `kc-reviewer` · `kc-qa` | Build · review · try it out, side by side |
+| Rules | `kc-handbook` | The checklists everyone works from |
 
-- **kc-handbook** is the rulebook: one checklist per topic (naming, testing, security...).
-- **kc-engineer**, **kc-reviewer** and **kc-qa** are the people who use it.
-- **kc-process** says when each of them acts, and its guards stop a step that was skipped.
+- Each layer uses only the one below it.
 
 ## Install
 
