@@ -36,7 +36,7 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
   check_skill kc-process look-back $(ids §LB 8)
   check_skill kc-process clean-up $(ids §CU 7)
   check_skill kc-engineer investigate $(ids §INV 9)
-  check_skill kc-engineer shape-the-change $(ids §SH 21)
+  check_skill kc-engineer shape-the-change §SH1 §SH2 §SH3 §SH4 §SH5 §SH6 §SH7 §SH8 §SH9 §SH10 §SH11 §SH12 §SH13 §SH14 §SH15 §SH16 §SH17 §SH18 §SH19 §SH20 §SH21
   check_skill kc-engineer kaizen §KZ1 §KZ2 §KZ3 §KZ4 §KZ5 §KZ6 §KZ7 §KZ8
   check_skill kc-engineer staff-frontend-engineer §FE1 §FE2 §FE3 §FE4 §FE5 §FE6
   check_skill kc-engineer staff-rails-engineer §SR1 §SR2 §SR3 §SR4
@@ -46,14 +46,14 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
   check_skill kc-qa ui $(ids §UI 24)
   check_skill kc-qa e2e $(ids §EE 6)
   check_skill kc-qa ux $(ids §UX 13)
-  check_skill kc-reviewer code-review $(ids §G 8)
-  check_skill kc-process self-correct $(ids §SC 5)
-  check_skill kc-process ready-for-human-review §H5 §H7 §H9 §H10 §H11
+  check_skill kc-reviewer code-review $(ids §G 4) §G5 §G6 §G7 §G8
+  check_skill kc-process self-correct $(ids §SC 5) §SC6 §SC7
+  check_skill kc-process ready-for-human-review §H5 §H7 §H9 §H10 §H11 §H12 §H13
   check_skill kc-reviewer post-review $(ids §PC 12)
 }
 
 verification="$plugins_root/kc-reviewer/skills/code-review/references/verification-detail.md"
-for id in $(ids §V 13); do
+for id in $(ids §V 13) §V14 §V15 §V16; do
   grep -qE "^- \[ \] $id " "$verification" || fail "verification record: box $id is missing"
 done
 grep -q 'verify-topic-receipts.sh' "$verification" || fail "verification record: does not name the receipts script it relies on"
