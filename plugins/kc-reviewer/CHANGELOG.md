@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- `guard-review-walk.sh` also holds a reviewer dispatch (`kc-reviewer:reviewer`, or the fallback agent told to read `agents/reviewer.md`) while a required walk has no passing receipt, so the walk comes before any topic is graded; a diff with nothing to walk is never held. It finds the review from the folder the command or prompt names, so a session started outside the repo is held too
+
 ## 1.0.0
 
 - Created from `kc-gates`: `code-review` and `post-review`, the review scripts (`gather-review`, `select-topics`, `trace-uses`, `verify-topic-blocks`, `verify-topic-receipts`, `check-topic-citations`, `check-topic-fixes`, the report and draft checks, `review-mode`, `review-threads`, `scope-facts`, `pass-size`, the comment payload builder) and the guard on GitHub posts

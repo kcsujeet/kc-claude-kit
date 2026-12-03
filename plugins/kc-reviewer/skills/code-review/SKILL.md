@@ -26,7 +26,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 ## Step 2: select the topics and dispatch the reviewer
 
 1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-topics.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `TOPICS=`, a reason per topic, and `WALK=`. On a later round (the delta of the author's own fixes) add `--later-round`.
-2. When `WALK=required`, this review is also the QA: walk each `walk-item` on its surface, every state, every audience, with the project's QA rules, and save `walk-receipt.tsv`. Keep one "after" screenshot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-topics output> <walk-receipt.tsv>` must pass before any verdict.
+2. When `WALK=required`, this review is also the QA: walk each `walk-item` on its surface, every state, every audience, with the project's QA rules, and save `walk-receipt.tsv`. Keep one "after" screenshot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-topics output> <walk-receipt.tsv>` must pass before the reviewer is dispatched and before any verdict.
 3. Mode: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-mode.sh" [--mode <mode>]` prints `parallel` (default) or `sequential` (`KC_REVIEW_MODE`; `--mode` wins for this run). Append `REVIEW_MODE=<mode>` to each round's `meta.env`. It picks only how many reviewer dispatches there are; the reviewer, every step after, and every script are the same.
 4. Parallel: one `kc-reviewer:reviewer` Agent call per listed topic, all in one message, each given that one topic.
 5. Sequential: one `kc-reviewer:reviewer` Agent call given every listed topic; it grades them one after another and returns one block each.
@@ -118,7 +118,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 - [ ] §G5 Approach questioned first: goal in one line, one other way compared, the 16 design dimensions graded on the diff (detail.md §G5); a materially simpler way leads. (N/A: never)
 - [ ] §G6 Under the title, `**Does it work / what can it break**` has before and after numbers (or `not measured: <why>`) and the `Uses:` line. Held by `check-review-report.sh`. (N/A: never)
 - [ ] §G7 Every `path:line` finding in `verdicts/*.txt` is in the report or on a `Dropped:` line. Held by `check-report-findings.sh`. (N/A: never)
-- [ ] §G8 QA walked once, here: every state, audience, entry context, mid-write close and first use the diff touches; one "after" shot per flow. Held by `check-walk-receipt.sh`. (N/A: `WALK=not-required`)
+- [ ] §G8 QA walked once, before the reviewer is dispatched: every state, audience, entry and first use the diff touches; one "after" shot per flow. Held by `guard-review-walk.sh`. (N/A: `WALK=not-required`)
 - [ ] §G9 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
 - [ ] §G11 The topic blocks came from `kc-reviewer:reviewer` dispatches in the shape `review-mode.sh` printed (one per topic, or one for all); this session graded none. Held by `review-mode.sh`. (N/A: never)
 - [ ] §G10 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)
