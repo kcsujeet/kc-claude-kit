@@ -1,0 +1,6 @@
+TOPIC: project-conventions
+STATUS: PASS (N/A)
+BOXES:
+- [N/A] R1: the diff reads no setting
+FINDINGS:
+- none

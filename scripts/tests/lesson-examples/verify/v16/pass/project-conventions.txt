@@ -1,0 +1,8 @@
+TOPIC: project-conventions
+STATUS: PASS (N/A)
+BOXES:
+- [N/A] R1: the diff reads no setting
+- [N/A] CLAUDE.md: Settings come from the environment first, none read
+- [N/A] CLAUDE.md: no raw sql in the diff, only shell
+FINDINGS:
+- none

@@ -180,6 +180,33 @@ expect_token_phrase_scoped_to_branch() {
   { typed_entry_at 2099-01-01T00:00:00.000Z "keep going"; jq -nc --arg text "$phrase" '{type: "user", message: {role: "user", content: $text}}'; } > "$transcript"
   expect_hook_verdict "$hook_script" deny "$token with the phrase in a message that has no timestamp" "$token $command" "$branch_repo" "$transcript"
   expect_hook_verdict "$hook_script" deny "no token on this branch: still blocked" "$command" "$branch_repo" "$transcript"
+  expect_token_phrase_before_first_commit "$@"
+}
+
+# expect_token_phrase_before_first_commit <the same arguments>: on a new branch (created after the default
+# branch's tip, at a known time) a phrase typed after the branch was created counts before the branch's
+# first commit and after it, even when that commit is later than the phrase; one typed before the branch was
+# created never does.
+expect_token_phrase_before_first_commit() {
+  local hook_script=$1 token=$2 phrase=$3 command=$4 cwd=$5 transcript="$work_dir/approval-transcript.jsonl" new_repo="$work_dir/approval-new-branch-repo"
+  rm -rf "$new_repo"
+  cp -R "$cwd" "$new_repo"
+  if ! git -C "$new_repo" rev-parse -q --verify HEAD > /dev/null 2>&1; then
+    git -C "$new_repo" init -q -b main
+    run_git_in "$new_repo" commit -q --allow-empty -m base
+  fi
+  git -C "$new_repo" update-ref refs/remotes/origin/main HEAD
+  git -C "$new_repo" symbolic-ref -q --delete refs/remotes/origin/HEAD 2> /dev/null || true
+  GIT_COMMITTER_DATE="2099-01-01T00:00:00Z" git -C "$new_repo" checkout -q -b lesson-first-commit-branch
+  { typed_entry_at 2099-01-01T00:00:05.000Z "$phrase"; assistant_entry "done"; typed_entry_at 2099-01-01T00:00:06.000Z "thanks"; typed_entry_at 2099-01-01T00:00:07.000Z "keep going"; } > "$transcript"
+  expect_hook_verdict "$hook_script" allow "$token with the phrase typed on a new branch that has no commit yet" "$token $command" "$new_repo" "$transcript"
+  { typed_entry_at 2000-01-01T00:00:00.000Z "$phrase"; typed_entry_at 2099-01-01T00:00:07.000Z "keep going"; } > "$transcript"
+  expect_hook_verdict "$hook_script" deny "$token with the phrase typed before the new branch was created" "$token $command" "$new_repo" "$transcript"
+  { typed_entry_at 2099-01-01T00:00:05.000Z "$phrase"; assistant_entry "done"; typed_entry_at 2099-01-01T00:00:12.000Z "thanks"; typed_entry_at 2099-01-01T00:00:13.000Z "keep going"; } > "$transcript"
+  GIT_COMMITTER_DATE="2099-01-01T00:00:10Z" git -C "$new_repo" update-ref HEAD "$(GIT_COMMITTER_DATE="2099-01-01T00:00:10Z" run_git_in "$new_repo" commit-tree 'HEAD^{tree}' -p HEAD -m "first commit on the branch")"
+  expect_hook_verdict "$hook_script" allow "$token with the phrase typed just before the branch's first commit" "$token $command" "$new_repo" "$transcript"
+  { typed_entry_at 2000-01-01T00:00:00.000Z "$phrase"; typed_entry_at 2099-01-01T00:00:13.000Z "keep going"; } > "$transcript"
+  expect_hook_verdict "$hook_script" deny "$token with the phrase typed before the branch was created, first commit made" "$token $command" "$new_repo" "$transcript"
 }
 
 finish() {

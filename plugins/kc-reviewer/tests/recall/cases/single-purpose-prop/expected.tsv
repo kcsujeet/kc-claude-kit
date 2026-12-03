@@ -1,0 +1,1 @@
+src/components/Card.tsx:5	a shared component given a single-purpose prop where a slot or composition fits

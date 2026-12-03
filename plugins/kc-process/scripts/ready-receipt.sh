@@ -17,12 +17,19 @@
 #       names the tree (tree=), and is also kept under tree-<tree>: another commit
 #       of the same content (an amend, a rebase, a squash) finds it, so check
 #       answers for content, not only for the one SHA.
-#   ready-receipt.sh write <sha> --after <pass-sha>
+#   ready-receipt.sh write <sha> --after <pass-sha> [--body-changed]
 #       After commits that only hold fixes to that pass: the ones the user
 #       picked from its open list, or a reviewer asked for. It lets the PR
 #       stay in review but never makes the head clean: to merge, review those
 #       fixes as the pass's next round and write --rounds <k> for the new
-#       head. Refused unless <pass-sha> has a pass or --after receipt and
+#       head. A PR already with a human reviewer needs only two things for
+#       the new content: a clean self-correct record for its tree (the fixes
+#       were reviewed and fixed until clean), and a reply on every comment
+#       (below). The hand-off checklist and the PR body are not graded
+#       again: the pass's verdicts are copied. --body-changed says the PR
+#       body or its scope changed since the pass: the write is then refused
+#       unless --verdicts <graded checklist> grades the checklist again, and
+#       nothing is copied. Refused unless <pass-sha> has a pass or --after receipt and
 #       <sha> descends from it. Run it from the repo root. A <sha> that is a
 #       merge of the default branch into a clean head, adding nothing the
 #       default branch did not have (only a plugin manifest's version field or
@@ -584,7 +591,7 @@ check_fixes_record() {
         elif ! printf '%s\n' "$fix_files" | grep -qxF "$detail"; then
           record_problem "fixes.txt line $line_number: the fix commits don't add or change $detail"
         fi ;;
-      mechanical) ;;
+      mechanical | writer) ;;
       open)
         open_lines=$((open_lines + 1))
         case "$detail" in
@@ -1026,7 +1033,7 @@ check_task_verdicts() {
 }
 
 write_receipt() {
-  local rounds="" open="" after="" size="" scope_approved="" checklist=false ledger_dir="" verdicts="" task=""
+  local rounds="" open="" after="" size="" scope_approved="" checklist=false ledger_dir="" verdicts="" task="" body_changed=false after_tree
   shift
   pass_dir=""
   preflight=false
@@ -1038,6 +1045,7 @@ write_receipt() {
       --open) open=$2; shift 2 ;;
       --size) size=$2; shift 2 ;;
       --after) after=$2; shift 2 ;;
+      --body-changed) body_changed=true; shift ;;
       --pass) pass_dir=$2; shift 2 ;;
       --scope-approved) scope_approved=$2; shift 2 ;;
       --verdicts) [ "$#" -ge 2 ] || usage; verdicts=$2; shift 2 ;;
@@ -1048,6 +1056,10 @@ write_receipt() {
   done
   if [ -n "$ledger_dir" ] && ! $checklist; then
     echo "ready-receipt: --ledger goes with --checklist" >&2
+    exit 2
+  fi
+  if $body_changed && [ -z "$after" ]; then
+    echo "ready-receipt: --body-changed goes with --after" >&2
     exit 2
   fi
   if $preflight && { $checklist || [ -n "$after$verdicts$task" ] || [ -z "$pass_dir" ]; }; then
@@ -1072,10 +1084,21 @@ write_receipt() {
       echo "ready-receipt: $sha does not descend from $after, so it holds more than fixes to that pass; run the pass on it" >&2
       exit 1
     fi
+    if $body_changed && [ -z "$verdicts" ]; then
+      echo "ready-receipt: the PR body or scope changed since the pass, so its hand-off checklist is graded again: pass --verdicts <graded checklist>" >&2
+      exit 1
+    fi
+    after_tree=$(git rev-parse -q --verify "$sha^{tree}" 2>/dev/null) || after_tree=""
+    has_clean_record=false
+    if [ -n "$after_tree" ] && bash "$scripts_dir/self-correct-record.sh" check "$after_tree" --clean > /dev/null 2>&1; then has_clean_record=true; fi
+    if ! is_clean_default_merge "$sha" && ! $has_clean_record; then
+      echo "ready-receipt: $sha has no clean kc-process:self-correct record for its content (tree ${after_tree:-unknown}): review and fix the new content until clean, then write the receipt" >&2
+      exit 1
+    fi
     refuse_unanswered_comments
     ! is_clean_default_merge "$sha" || echo "ready-receipt: $sha only merges the default branch into a clean head, so it counts as clean: guard-merge.sh merges it with no new pass"
     printf 'sha=%s\ndate=%s\nafter=%s\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$after" > "$receipts_dir/$sha"
-    [ -n "$verdicts$task" ] || inherit_verdicts "$after" "$sha"
+    [ -n "$verdicts$task" ] || $body_changed || inherit_verdicts "$after" "$sha"
   else
     write_pass_receipt "$rounds" "$open" "$size" "$scope_approved"
   fi

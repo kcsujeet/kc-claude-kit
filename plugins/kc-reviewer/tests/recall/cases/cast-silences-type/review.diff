@@ -1,0 +1,13 @@
+diff --git a/src/api.ts b/src/api.ts
+index 7777777..8888888 100644
+--- a/src/api.ts
++++ b/src/api.ts
+@@ -1,6 +1,6 @@
+ import { fetchJson } from "./http"
+ 
+ export async function loadTotal(id: string): Promise<number> {
+-  const body = await fetchJson<{ total: number }>(`/orders/${id}`)
+-  return body.total
++  const body = await fetchJson(`/orders/${id}`)
++  return (body as any).total as number
+ }

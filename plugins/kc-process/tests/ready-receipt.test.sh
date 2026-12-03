@@ -7,6 +7,7 @@
 # words; and only for the history round 1 reviewed. Each case builds a
 # throwaway repo: round 1 changes shop/total.sh and adds shop/tax.sh, and its
 # fixes append a line to each and add shop/total.test.sh.
+# §H13: a later-round --after receipt needs the record, and grades the body only with --body-changed.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -136,7 +137,7 @@ seed_record() {
 expect_write() {
   local expectation=$1 label=$2 sha=$3 actual=written
   shift 3
-  seed_record "$sha"
+  [ "${NO_SEED:-}" = 1 ] || seed_record "$sha"
   last_output=$(cd "$repo" && bash "$scripts/ready-receipt.sh" write "$sha" "$@" 2>&1) || actual=refused
   expect_eq "$label" "$expectation" "$actual"
 }
@@ -199,6 +200,9 @@ expect_said "it names the line" "fixes.txt line 1: no finding"
 
 write_fixes 'mechanical\tshop/tax.sh:2 unclear name\nopen\tshop/tax.sh:3 refuses a blank rate\tfails safe\n'
 expect_write written "an open finding with its reason is written" "$fixed_head" --rounds 1 --open 1 --pass "$pass_dir"
+write_fixes 'mechanical\tshop/tax.sh:2 unclear name\nwriter\t2\twriter-2\n'
+expect_write written "a writer line from a later round is not an unknown status" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
+write_fixes 'mechanical\tshop/tax.sh:2 unclear name\nopen\tshop/tax.sh:3 refuses a blank rate\tfails safe\n'
 expect_write refused "an --open that differs from the open lines is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 expect_said "it gives both counts" "fixes.txt has 1 open line(s), --open says 0"
 
@@ -448,7 +452,14 @@ pass_head=$fixed_head
 printf 'echo picked\n' >> "$repo/shop/total.sh"
 picked_fix=$(commit_all "a fix the user picked")
 expect_write refused "--after refuses a pass with no receipt" "$picked_fix" --after "$(make_fake_sha c)"
-expect_write written "--after follows a pass with a receipt" "$picked_fix" --after "$pass_head"
+rm -f "$KC_SELF_CORRECT_DIR/$(git -C "$repo" rev-parse "$picked_fix^{tree}")"
+NO_SEED=1 expect_write refused "--after with no clean self-correct record for the new content is refused" "$picked_fix" --after "$pass_head"
+expect_said "it says the new content needs a clean record" "has no clean kc-process:self-correct record for its content"
+expect_eq "no receipt is written without the record" absent "$([ -e "$KC_READY_DIR/$picked_fix" ] && echo present || echo absent)"
+expect_write written "--after follows a pass with a receipt, given a clean record and a reply on every comment" "$picked_fix" --after "$pass_head"
+expect_write refused "--body-changed grades the checklist again: refused without --verdicts" "$picked_fix" --after "$pass_head" --body-changed
+expect_said "it asks for fresh verdicts" "graded again: pass --verdicts"
+expect_write refused "--body-changed goes with --after" "$picked_fix" --body-changed
 expect_write refused "--after refuses a commit that does not descend from the pass" "$base" --after "$pass_head"
 expect_said "it says why" "does not descend from $pass_head"
 expect_write refused "an unknown size is refused" "$fixed_head" --rounds 1 --open 0 --size tiny --pass "$pass_dir"
@@ -631,6 +642,13 @@ fix4_head=$(commit_all "the checklist changed in a fix")
 expect_write written "--after when the checklist changed since the pass" "$fix4_head" --after "$changed_checklist"
 verdict_check "$fix4_head"
 expect_eq "--after copies nothing when the checklist changed since the pass" 1 "$verdict_status"
+# --body-changed: the checklist is graded again, so the pass's verdicts are not copied and --verdicts is required.
+printf 'echo fix5\n' >> "$repo/shop/total.sh"
+fix5_head=$(commit_all "a fix that changes the PR body")
+printf -- '- [PASS] The shop total is documented in the README for readers.\n- [PASS] Screenshots are attached to the description.\n- [PASS] A new box.\n- [PASS] changed again\n' > "$work_dir/graded-fresh.md"
+expect_write written "--after --body-changed with fresh verdicts" "$fix5_head" --after "$changed_checklist" --body-changed --verdicts "$work_dir/graded-fresh.md"
+verdict_check "$fix5_head"
+expect_eq "the fresh verdicts are the ones recorded" 0 "$verdict_status"
 # --checklist with --verdicts writes both.
 expect_write written "--checklist with --verdicts" "$with_checklist" --checklist --verdicts "$graded"
 expect_contains "the receipt records the walk" "checklist=walked" "$(bash "$scripts/ready-receipt.sh" check "$with_checklist")"

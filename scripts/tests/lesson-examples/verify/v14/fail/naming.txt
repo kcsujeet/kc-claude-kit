@@ -1,0 +1,6 @@
+TOPIC: naming
+STATUS: PASS
+BOXES:
+- [PASS] §N1: pre-existing: shop/total.sh:7, so no new names
+FINDINGS:
+- none

@@ -3,6 +3,7 @@
 # commit), is refused without verdict blocks, without fixes.txt after round 1 or with an open finding,
 # and when the last round read other content; it says clean=yes only when nothing is open and the last
 # round found nothing; a later commit of the same content still finds it, changed content does not.
+# §SC7: a later round is judged by someone other than the writer of its fixes; --rounds-limited settles the content.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -27,7 +28,7 @@ make_pass() {
   pass="$work_dir/$name"
   for ((round = 1; round <= rounds; round++)); do
     mkdir -p "$pass/round-$round/verdicts"
-    printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-$round/verdicts/naming.txt"
+    printf 'REVIEWER: reviewer-%s\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' "$round" > "$pass/round-$round/verdicts/naming.txt"
     printf 'HEAD_SHA=%s\nTREE=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$tree" > "$pass/round-$round/meta.env"
   done
   printf 'grepped unit surface growth: 0 hits\n' > "$pass/kaizen.txt"
@@ -35,6 +36,8 @@ make_pass() {
     printf -- '- b.txt:1 a finding\n' >> "$pass/round-$rounds/verdicts/naming.txt"
   fi
 }
+# Appends to fixes.txt the writer line of each round after the first: the agent that wrote the fixes it reviews.
+add_writers() { local round; for ((round = 2; round <= $2; round++)); do printf 'writer\t%s\twriter-%s\n' "$round" "$round" >> "$1/fixes.txt"; done; }
 write_record() { (cd "$repo" && bash "$scripts/self-correct-record.sh" write "$@" 2>&1); }
 record_status() { (cd "$repo" && bash "$scripts/self-correct-record.sh" "$@" > /dev/null 2>&1) && echo yes || echo no; }
 
@@ -98,8 +101,25 @@ output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || writ
 expect_eq "rounds after the first need fixes.txt" no "$written"
 printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
 output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "a later round with no writer line in fixes.txt is refused" no "$written"
+expect_contains "it names the missing writer line" "fixes.txt has no line 'writer<TAB>2<TAB><id>'" "$output"
+add_writers "$pass" 2
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
 expect_eq "two rounds and fixes.txt are recorded" yes "$written"
 expect_contains "the last round found nothing: clean" "clean=yes" "$output"
+# A fresh judge: the agent that wrote round 2's fixes does not grade them.
+printf 'REVIEWER: writer-2\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-2/verdicts/naming.txt"
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "a round graded by the agent that wrote its fixes is refused" no "$written"
+expect_contains "it says to dispatch a fresh reviewer" "graded by writer-2, the agent that wrote this round's fixes: dispatch a fresh reviewer" "$output"
+printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-2/verdicts/naming.txt"
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "a later round's verdict file with no REVIEWER stamp is refused" no "$written"
+expect_contains "it names the file" "naming.txt has no 'REVIEWER: <dispatch id>' line" "$output"
+printf 'REVIEWER: reviewer-2\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-2/verdicts/naming.txt"
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "a round graded by a fresh reviewer is written" yes "$written"
+rm -f "$KC_SELF_CORRECT_DIR/$tree"
 
 make_pass with-scope 1 0
 printf 'SCOPE:\n- [PASS] §G1: one PR\n- [N/A] §G4: read whole\n' > "$pass/round-1/verdicts/scope.txt"
@@ -108,6 +128,7 @@ expect_contains "a SCOPE: block's boxes in the next file are not counted as find
 
 make_pass broken-use 2 0
 printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
+add_writers "$pass" 2
 printf '  b.txt:3: use\tbreaks\n' > "$pass/round-2/uses-verdicts.txt"
 output=$(write_record --rounds 2 --open 0 --pass "$pass")
 expect_contains "a use marked breaks keeps the record unclean" "clean=no" "$output"
@@ -147,6 +168,7 @@ expect_eq "check with no record for a tree" no "$(record_status check "$(printf 
 tree3=$tree
 make_pass settle 3 1
 printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
+add_writers "$pass" 3
 printf 'fixed\tb.txt:1 a finding\tb.txt\n' > "$pass/final.txt"
 printf 'edited\n' >> "$repo/b.txt"
 settle_tree=$(cd "$repo" && bash "$reviewer_scripts/tree-hash.sh")
@@ -162,6 +184,52 @@ output=$(write_record --rounds 3 --open 0 --pass "$pass") && written=yes || writ
 expect_eq "with no final.txt the changed content is refused" no "$written"
 expect_contains "as before: it asks for a delta round" "review the delta" "$output"
 git -C "$repo" checkout -q a.txt
+# The person limited the rounds: --rounds-limited records their words and lets the fixes made after the
+# last round settle through final.txt, as after round 3.
+make_pass limited 1 1
+printf 'open\tb.txt:1 a finding\tfixed after the person said stop\n' > "$pass/fixes.txt"
+printf 'fixed\tb.txt:1 a finding\tb.txt\n' > "$pass/final.txt"
+printf 'edited\n' >> "$repo/b.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "without the person's limit a round 1 pass with later edits is refused" no "$written"
+expect_contains "it asks for a delta round" "review the delta" "$output"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds, just fix it") && written=yes || written=no
+expect_eq "with --rounds-limited the edits settled in final.txt are recorded" yes "$written"
+expect_contains "and the record is clean: final.txt settles the one open finding" "(clean=yes)" "$output"
+expect_contains "the record says what the person said" "rounds_limited=no more rounds, just fix it" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$(cd "$repo" && bash "$reviewer_scripts/tree-hash.sh")")"
+printf 'edited\n' >> "$repo/a.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "--rounds-limited still needs final.txt to name each changed file" no "$written"
+expect_contains "it names the file" "a.txt changed after round 1" "$output"
+git -C "$repo" checkout -q a.txt b.txt
+# --rounds-limited with a final.txt that settles fewer findings than the last round left is not clean.
+make_pass unsettled 1 1
+printf 'open\tb.txt:1 a finding\tnot fixed\n' > "$pass/fixes.txt"
+printf 'open\tb.txt:1 a finding\tleft for the person\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "--rounds-limited with a settled-less final.txt still writes a record" yes "$written"
+expect_contains "but it is not clean" "(clean=no)" "$output"
+# A fixed line settles only a finding it names: an unrelated fixed line leaves the finding open.
+make_pass unrelated 1 1
+printf 'fixed\tsomething unrelated\tb.txt\n' > "$pass/final.txt"
+printf 'edited\n' >> "$repo/b.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "a fixed line for an unrelated finding still writes a record" yes "$written"
+expect_contains "but it is not clean: the round's finding is not settled" "(clean=no)" "$output"
+printf 'fixed\tb.txt:1 reworded, same spot\tb.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_contains "a fixed line naming the finding's path:line settles it" "(clean=yes)" "$output"
+git -C "$repo" checkout -q b.txt
+# One finding fixed across two files has two final.txt lines; it settles one finding, not two.
+make_pass duplicated 1 1
+printf -- '- a.txt:1 another finding\n' >> "$pass/round-1/verdicts/naming.txt"
+printf 'fixed\tb.txt:1 a finding\tb.txt\nfixed\tb.txt:1 a finding\ta.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "two final.txt lines for one finding still write a record" yes "$written"
+expect_contains "but two findings left and one settled is not clean" "(clean=no)" "$output"
+printf 'fixed\tb.txt:1 a finding\tb.txt\nfixed\tb.txt:1 a finding\ta.txt\nfixed\ta.txt:1 another finding\ta.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_contains "two findings each settled, one across two files, is clean" "(clean=yes)" "$output"
 expect_eq "check needs a tree hash" no "$(record_status check not-a-hash)"
 expect_contains "help prints the usage" "self-correct-record.sh write" "$(bash "$scripts/self-correct-record.sh" help)"
 

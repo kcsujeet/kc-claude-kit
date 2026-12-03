@@ -11,6 +11,9 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 . "$tests_dir/../../kc-reviewer/tests/lib/harness.sh"
 scripts="$(dirname "$tests_dir")/scripts"
 export KC_READY_DIR="$work_dir/receipts"
+# The pushes here are of a branch the remote has, which also needs a clean self-correct record for its
+# content; `check` writes one for the repo's HEAD so these cases are about the lint alone.
+export KC_SELF_CORRECT_DIR="$work_dir/self-correct"
 
 # A stub npx: `npx biome check <files>` fails on a file holding BAD, and logs its call.
 mkdir -p "$work_dir/bin"
@@ -59,7 +62,10 @@ build_payload() {
 }
 LAST_OUTPUT=""
 check() {
-  local expectation=$1 label=$2 repo=$3 verdict
+  local expectation=$1 label=$2 repo=$3 verdict tree
+  tree=$(git -C "$work_dir/$repo" rev-parse 'HEAD^{tree}')
+  mkdir -p "$KC_SELF_CORRECT_DIR"
+  printf 'tree=%s\nrounds=1\nopen=0\nclean=yes\n' "$tree" > "$KC_SELF_CORRECT_DIR/$tree"
   LAST_OUTPUT=$(build_payload "$push_command" "$work_dir/$repo" | bash "$scripts/guard-hand-off.sh" 2>/dev/null)
   if [ -z "$LAST_OUTPUT" ]; then verdict=allow
   elif printf '%s' "$LAST_OUTPUT" | grep -q '"permissionDecision":"deny"'; then verdict=deny

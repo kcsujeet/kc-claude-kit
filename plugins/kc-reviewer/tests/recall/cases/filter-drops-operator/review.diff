@@ -1,0 +1,13 @@
+diff --git a/src/report.ts b/src/report.ts
+index 5555555..6666666 100644
+--- a/src/report.ts
++++ b/src/report.ts
+@@ -2,7 +2,7 @@
+ 
+ // Orders that still need work from the shop.
+ export function openOrders(orders: Order[]) {
+-  return orders.filter((o) => o.status === "open" || o.status === "pending")
++  return orders.filter((o) => o.status === "open")
+ }
+ 
+ export function count(orders: Order[]) {

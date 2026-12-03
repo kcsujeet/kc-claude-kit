@@ -5,6 +5,7 @@
 # answering from fixtures/guard-hand-off/ (PR 12 and the --head branch
 # `feature` are at the reviewed commit, PR 13 is not). Each guard case
 # runs twice, once with jq and once through the sed fallback.
+# §H11: a clean self-correct record is needed on every push, the first and the later ones.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -14,6 +15,7 @@ scripts="$(dirname "$tests_dir")/scripts"
 require_jq
 use_gh_fixtures "$tests_dir/fixtures/guard-hand-off"
 export KC_READY_DIR="$work_dir/receipts"
+export KC_SELF_CORRECT_DIR="$work_dir/self-correct"
 
 reviewed=$(printf 'a%.0s' {1..40})
 # Two local repos for `gh pr create` without --head: one whose HEAD has a
@@ -83,6 +85,12 @@ printf 'rounds=2\n' > "$KC_READY_DIR/$(git -C "$work_dir/ready-repo" rev-parse H
 build_payload() {
   printf '{"session_id":"s","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s","description":"test"},"tool_use_id":"t"}' "$2" "$1"
 }
+
+# Every repo here holds only empty commits, so they share the empty tree: its record is switched on and
+# off around the pushes of a branch the remote has, which need a clean one (check_self_correct_record).
+empty_tree=$(git hash-object -t tree /dev/null)
+record_on() { mkdir -p "$KC_SELF_CORRECT_DIR"; printf 'tree=%s\nrounds=1\nopen=0\nclean=%s\n' "$empty_tree" "${1:-yes}" > "$KC_SELF_CORRECT_DIR/$empty_tree"; }
+record_off() { rm -f "$KC_SELF_CORRECT_DIR/$empty_tree"; }
 
 check() {
   local expectation=$1 label=$2 command=$3 cwd=${4:-$work_dir/ready-repo} mode output verdict
@@ -182,9 +190,26 @@ check deny  "blocked: cd into the repo, then push" \
   "cd $work_dir/draft-repo && git push -u origin feature-new" "$work_dir/not-a-repo"
 check allow "allowed: first push of a reviewed HEAD" \
   "git push -u origin feature-new" "$work_dir/ready-repo"
-check allow "allowed: push to a branch the remote has (HEAD:existing)" \
+# Every push, not only the first, needs a clean self-correct record for its content.
+record_off
+check deny  "blocked: a later push to a branch the remote has, no self-correct record" \
   "git push origin HEAD:existing" "$work_dir/draft-repo"
-check allow "allowed: force push to a branch the remote has" \
+check deny  "blocked: a later force push, no self-correct record" \
+  "git push --force-with-lease origin existing" "$work_dir/draft-repo"
+expect_contains "the block says every push needs the record" "every push needs one" "$(build_payload 'git push origin HEAD:existing' "$work_dir/draft-repo" | bash "$scripts/guard-hand-off.sh" 2>/dev/null)"
+record_on no
+check deny  "blocked: a later push whose record is not clean" \
+  "git push origin HEAD:existing" "$work_dir/draft-repo"
+record_on
+check allow "allowed: a later push whose record is clean" \
+  "git push origin HEAD:existing" "$work_dir/draft-repo"
+record_off
+check allow "allowed: a later push with the person's skip" \
+  "KC_READY_SKIP=1 git push origin HEAD:existing" "$work_dir/draft-repo"
+record_on
+check allow "allowed: push to a branch the remote has (HEAD:existing), clean record" \
+  "git push origin HEAD:existing" "$work_dir/draft-repo"
+check allow "allowed: force push to a branch the remote has, clean record" \
   "git push --force-with-lease origin existing" "$work_dir/draft-repo"
 check allow "allowed: push to the default branch" \
   "git push origin HEAD:main" "$work_dir/draft-repo"
@@ -331,6 +356,7 @@ check allow "allowed: a small code branch with every checklist box PASS, no pass
   "git push -u origin small-tool" "$small_checklist_repo"
 
 # A redirection on the push command is the shell's: `2>&1` is neither the remote nor a branch.
+record_on
 check allow "§H12 allowed: push to a branch the remote has, with 2>&1 piped to tail" \
   "git push origin HEAD:existing 2>&1 | tail -5" "$work_dir/draft-repo"
 check allow "allowed: bare push of a branch the remote has, with 2>&1 (the remote is not 2>&1)" \
@@ -345,6 +371,7 @@ redirect_reason=$(build_payload 'git push -u origin feature-new 2>&1 | tail -5' 
 expect_contains "the block names the branch, not the redirection" "first push of branch 'feature-new'" "$redirect_reason"
 expect_not_contains "and does not read 2>&1 as a branch" "branch '2>&1'" "$redirect_reason"
 
+record_off
 # A standing skip is given once for a branch (KC_READY_SKIP=branch, only after the user said to skip the
 # pass for that branch's PRs) and honoured on its later pushes and hand-offs; other branches and other
 # repositories are not skipped.
@@ -377,7 +404,6 @@ check allow "allowed: a later hand-off of that PR needs no token" \
 
 # Content, not a commit (kc-process:self-correct's tree-keyed record): the block names what is missing, and a
 # receipt kept for a tree answers for another commit of the same content.
-export KC_SELF_CORRECT_DIR="$work_dir/self-correct"
 tree_repo="$work_dir/tree-repo"
 make_repo "$tree_repo" first
 git -C "$tree_repo" checkout -q -b feature-tree

@@ -4,6 +4,11 @@
 # `gh pr merge` on a branch other than the default are denied until the branch's ledger folder
 # passes `feedback-ledger.sh check` and ticks every box of kc-process:look-back's "## Checklist".
 #
+# The check runs with --held-by-cache-only: a held-by test is never run here (it runs twice, at HEAD and with
+# the change reverted, which can pass the hook's time limit); its result is read from the run
+# `feedback-ledger.sh check --repo <checkout> --base <ref>` recorded, and a held-by with none is a problem
+# that says to run that check once.
+#
 # The ledger folder is $KC_LEDGER_DIR, or <git dir>/kc-ledger/<branch, with / as ->/ and holds
 # feedback.tsv (`feedback-ledger.sh list`), ledger.tsv (a verdict per item) and checklist.md (the
 # checklist with each box ticked, `- [x] §LB1 ...`). The boxes are read from the kc-process
@@ -90,7 +95,8 @@ get_ledger_problems() {
   if [ -n "$base_ref" ]; then
     merge_base=$(git -C "$dir" merge-base "$base_ref" HEAD 2>/dev/null || echo "$base_ref")
     git -C "$dir" diff "$merge_base" HEAD > "$diff_file"
-    check_args+=(--repo "$dir" --base "$merge_base")
+    # --held-by-cache-only: see the header.
+    check_args+=(--repo "$dir" --base "$merge_base" --held-by-cache-only)
   fi
   if ! check_output=$(cd "$dir" && bash "$scripts_dir/feedback-ledger.sh" check "$ledger_dir/feedback.tsv" "$ledger_dir/ledger.tsv" --diff "$diff_file" ${check_args[@]+"${check_args[@]}"} 2>&1); then
     check_summary=$(printf '%s' "$check_output" | tr '\n' ' ' | cut -c1-500)

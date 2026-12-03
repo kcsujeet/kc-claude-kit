@@ -4,7 +4,8 @@
 # a REPL write( or edit( call) is denied with the problems; a passing shape file, a trivial
 # declaration, a test file, a file that is not source code, a read, the default branch, a detached
 # head, a path outside any checkout, another branch's shape file, or a machine with no jq is
-# allowed silently.
+# allowed silently. A design file (a skill, its references or scripts, a hook or script, the architecture
+# doc) is guarded like source; two review findings for one unit deny until the shape has a reopened line.
 set -u
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -27,7 +28,7 @@ shape_dir="$repo/.git/kc-shape/feature"
 mkdir -p "$shape_dir"
 awk '/^```markdown$/ { inside = 1; next } inside && /^```$/ { exit } inside' "$skill" > "$work_dir/passing.md"
 grep -v '§SH5' "$work_dir/passing.md" > "$work_dir/failing.md"
-printf 'trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total\n' > "$work_dir/trivial.md"
+printf 'trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total\nexisting: search: grep -rn "roundTotal" src => 0 hits\nscope: 1 file, the total formatter\n' > "$work_dir/trivial.md"
 
 build_tool_payload() { jq -n --arg tool "$1" --arg path "$2" --arg cwd "$repo" '{tool_name: $tool, cwd: $cwd, tool_input: {file_path: $path}}'; }
 build_bash_payload() { jq -n --arg command "$1" --arg cwd "${2:-$repo}" '{tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}'; }
@@ -136,11 +137,46 @@ git -C "$repo" checkout -q feature/fulfilment-mode
 
 # A passing shape file and a trivial declaration.
 cp "$work_dir/passing.md" "$shape_dir/fulfilment-mode.md"
-expect_hook_verdict allow "§SH1-§SH8 filled: Edit passes" "$(build_tool_payload Edit "$source_file")"
-expect_hook_verdict allow "§SH1-§SH8 filled: a redirect passes" "$(build_bash_payload 'echo x > app/orders/fulfilment.ts')"
-expect_hook_verdict allow "§SH1-§SH8 filled: a REPL write passes" "$(build_repl_payload "await write('app/orders/fulfilment.ts', 'x')")"
+expect_hook_verdict allow "§SH1-§SH17 filled: Edit passes" "$(build_tool_payload Edit "$source_file")"
+expect_hook_verdict allow "§SH1-§SH17 filled: a redirect passes" "$(build_bash_payload 'echo x > app/orders/fulfilment.ts')"
+expect_hook_verdict allow "§SH1-§SH17 filled: a REPL write passes" "$(build_repl_payload "await write('app/orders/fulfilment.ts', 'x')")"
 cp "$work_dir/trivial.md" "$shape_dir/fulfilment-mode.md"
 expect_hook_verdict allow "a trivial declaration lets Edit pass" "$(build_tool_payload Edit "$source_file")"
+
+# Design files are guarded like source; tests and other files are not.
+rm -f "$shape_dir/fulfilment-mode.md"
+for design_path in plugins/shop/skills/pricing/SKILL.md plugins/shop/skills/pricing/references/detail.md plugins/shop/skills/pricing/scripts/check.sh plugins/shop/hooks/guard.sh plugins/shop/hooks/hooks.json plugins/shop/scripts/lib/helper.sh docs/architecture.md; do
+  expect_hook_verdict deny "no shape file: Edit of the design file $design_path is denied" "$(build_tool_payload Edit "$repo/$design_path")"
+done
+expect_hook_verdict deny "no shape file: a redirect into a skill is denied" "$(build_bash_payload 'echo x > plugins/shop/skills/pricing/SKILL.md')"
+expect_hook_verdict allow "no shape file: a skill's test script is not a design file" "$(build_tool_payload Edit "$repo/plugins/shop/tests/pricing.test.sh")"
+expect_hook_verdict allow "no shape file: a script in a tests folder under scripts passes" "$(build_tool_payload Edit "$repo/scripts/tests/check.test.sh")"
+expect_hook_verdict allow "no shape file: another docs file passes" "$(build_tool_payload Edit "$repo/docs/guide.md")"
+expect_hook_verdict allow "no shape file: a README inside a skill folder passes" "$(build_tool_payload Edit "$repo/plugins/shop/skills/pricing/README.md")"
+expect_hook_verdict allow "no shape file: a script outside a scripts or hooks folder passes" "$(build_tool_payload Edit "$repo/bin/run.sh")"
+cp "$work_dir/passing.md" "$shape_dir/fulfilment-mode.md"
+expect_hook_verdict allow "a passing shape lets a design file through" "$(build_tool_payload Edit "$repo/plugins/shop/skills/pricing/SKILL.md")"
+
+# A fix after a review finding: two findings for one unit deny until the shape has a reopened line.
+findings_file="$shape_dir/fulfilment-mode.findings"
+printf 'checkout form\tlabel missing\nreport\tone only\n' > "$findings_file"
+expect_hook_verdict allow "one finding per unit does not fire" "$(build_tool_payload Edit "$source_file")"
+printf 'checkout form\ttotal wrong\n' >> "$findings_file"
+expect_hook_verdict deny "two findings for one unit deny the next edit" "$(build_tool_payload Edit "$source_file")"
+if printf '%s' "$last_output" | jq -r '.hookSpecificOutput.permissionDecisionReason' | grep -qF 'two or more review findings'; then
+  echo "ok   the reason names the stacked findings"; passes=$((passes + 1))
+else
+  echo "FAIL the reason does not name the stacked findings: $last_output"; failures=$((failures + 1))
+fi
+expect_hook_verdict deny "two findings deny a design file too" "$(build_tool_payload Edit "$repo/plugins/shop/skills/pricing/SKILL.md")"
+expect_hook_verdict allow "two findings still let a test file through" "$(build_tool_payload Edit "$repo/app/orders/fulfilment.test.ts")"
+printf -- '- reopened: label missing and total wrong | the order model computes the total | approval: "yes, move the total to the model"\n' >> "$shape_dir/fulfilment-mode.md"
+expect_hook_verdict allow "a reopened line with the person's words lets the edit through" "$(build_tool_payload Edit "$source_file")"
+cp "$work_dir/trivial.md" "$shape_dir/fulfilment-mode.md"
+expect_hook_verdict deny "stacked findings reject a trivial declaration" "$(build_tool_payload Edit "$source_file")"
+rm -f "$findings_file"
+expect_hook_verdict allow "with no findings file the trivial declaration passes" "$(build_tool_payload Edit "$source_file")"
+rm -f "$shape_dir/fulfilment-mode.md"
 
 # Never denied: default branch, detached head.
 rm -f "$shape_dir/fulfilment-mode.md"

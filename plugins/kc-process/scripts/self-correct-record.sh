@@ -4,7 +4,7 @@
 # later commit of the same content matches it. kc-process:ready-for-human-review and the hand-off guard
 # read it. One file per tree under ${KC_SELF_CORRECT_DIR:-$HOME/.claude/self-correct}.
 #
-#   self-correct-record.sh write --rounds <1-3> --open <n> --pass <dir> [--size small|full] [--tree <hash>]
+#   self-correct-record.sh write --rounds <1-3> --open <n> --pass <dir> [--size small|full] [--tree <hash>] [--rounds-limited "<the person's words>"]
 #       Records that the pass folder's rounds reviewed the content (default: the working tree as it
 #       is now). Refused unless every round has verdict blocks, rounds after the first have fixes.txt,
 #       and the last round's meta.env TREE (when it has one) is this content: content that changed
@@ -16,6 +16,13 @@
 #       Also refused without <pass>/kaizen.txt: the line `grepped unit surface growth: N hits` and, for every
 #       unit touched-units.sh lists for round-1/review.diff, a line `<path><TAB>tidied: <what>` or
 #       `<path><TAB>fine: <why, three or more words>` (kc-engineer:kaizen §KZ8).
+#       A fresh judge: every round after the first is refused unless each of its verdict files carries a
+#       line `REVIEWER: <dispatch id>`, fixes.txt carries a line `writer<TAB><round><TAB><id>` for that
+#       round (the agent that wrote the fixes the round reviews), and no REVIEWER id of the round is that
+#       writer's: an author does not grade its own fixes.
+#       --rounds-limited "<the person's words>": the person said to stop reviewing before the round limit.
+#       The words are recorded (rounds_limited=); content changed after the last round is then settled as
+#       after round 3 (final.txt names every file changed since), with no further review round.
 #       The record also says review_mode=parallel|sequential, the last round's meta.env REVIEW_MODE
 #       (parallel when it has none; any other value is refused): both modes leave the same blocks.
 #   self-correct-record.sh check <tree> [--clean]
@@ -41,8 +48,23 @@ is_tree_hash() { printf '%s' "$1" | grep -Eqx '[0-9a-f]{40}'; }
 
 # Prints the number of findings a round's topic blocks list (bullets under FINDINGS:), file by file,
 # so a SCOPE: block's boxes in the next file are never read as findings of the block before it.
-count_round_findings() {
-  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(TOPIC|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }' "$1"/verdicts/*
+list_round_findings() {
+  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(TOPIC|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { print substr($0, 3) }' "$1"/verdicts/*
+}
+count_round_findings() { list_round_findings "$1" | wc -l | tr -d ' '; }
+# Prints how many of the last round's findings and broken uses (the lines of <items file>) a final.txt fixed line
+# names: its text holds, or is held by, the item's text, or both cite the same path:line.
+count_settled_items() {
+  awk -F '\t' '
+    function location(text) { return match(text, /[A-Za-z0-9_.\/-]+\.[A-Za-z0-9]+:[0-9]+/) ? substr(text, RSTART, RLENGTH) : "" }
+    FNR == NR { items[++item_count] = tolower($0); next }
+    $1 == "fixed" && $2 != "" {
+      fixed = tolower($2); fixed_location = location(fixed)
+      for (i = 1; i <= item_count; i++) {
+        if (index(items[i], fixed) > 0 || index(fixed, items[i]) > 0 || (fixed_location != "" && fixed_location == location(items[i]))) settled[i] = 1
+      }
+    }
+    END { print length(settled) + 0 }' "$1" "$2" 2>/dev/null || echo 0
 }
 
 # Adds to problems a line for each part of <pass>/kaizen.txt that is missing (kc-engineer:kaizen §KZ8).
@@ -67,8 +89,29 @@ check_kaizen() {
   fi
 }
 
+# Adds to problems a line for each part of round $2's fresh-judge stamps that is missing or shows the round's
+# fixes graded by the agent that wrote them: the REVIEWER: line of every verdict file, the writer line of
+# fixes.txt for the round.
+check_fresh_judge() {
+  local pass_dir=$1 round=$2 writer verdict_file reviewer
+  writer=$(awk -F '\t' -v round="$round" '$1 == "writer" && $2 == round { print $3; exit }' "$pass_dir/fixes.txt" 2>/dev/null || true)
+  if [ -z "$writer" ]; then
+    problems+=("round-$round: fixes.txt has no line 'writer<TAB>$round<TAB><id>' naming the agent that wrote the fixes this round reviews: a round graded by the agent that wrote the fixes is not a fresh judge")
+    return 0
+  fi
+  for verdict_file in "$pass_dir/round-$round"/verdicts/*; do
+    [ -f "$verdict_file" ] || continue
+    reviewer=$(sed -n 's/^REVIEWER:[[:space:]]*//p' "$verdict_file" | head -n 1 | tr -d '[:space:]')
+    if [ -z "$reviewer" ]; then
+      problems+=("round-$round: $(basename "$verdict_file") has no 'REVIEWER: <dispatch id>' line: stamp each verdict file with the id of the reviewer dispatch that wrote it")
+    elif [ "$reviewer" = "$writer" ]; then
+      problems+=("round-$round: $(basename "$verdict_file") was graded by $reviewer, the agent that wrote this round's fixes: dispatch a fresh reviewer for it")
+    fi
+  done
+}
+
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" review_mode round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file
+  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" review_mode round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -77,6 +120,7 @@ write_record() {
       --pass) pass_dir=$2 ;;
       --size) size=$2 ;;
       --tree) tree=$2 ;;
+      --rounds-limited) rounds_limited=$(printf '%s' "$2" | tr '\t\n' '  ') ;;
       *) usage ;;
     esac
     shift 2
@@ -89,6 +133,10 @@ write_record() {
   [ -n "$tree" ] || tree=$(bash "$reviewer_scripts/tree-hash.sh") || exit 1
   is_tree_hash "$tree" || { echo "self-correct-record: $tree is not a tree hash" >&2; exit 2; }
 
+  # The last review round is the limit (MAX_ROUNDS) or the round the person said to stop at: after it, final.txt settles the findings.
+  rounds_exhausted=false
+  if [ "$rounds" -eq "$MAX_ROUNDS" ] || [ -n "$rounds_limited" ]; then rounds_exhausted=true; fi
+
   for ((round = 1; round <= rounds; round++)); do
     dir=$pass_dir/round-$round
     if [ -z "$(ls -A "$dir/verdicts" 2>/dev/null)" ]; then
@@ -99,6 +147,7 @@ write_record() {
     problems+=("no fixes.txt: a line per finding (fixed, mechanical or open) is the record of what the rounds fixed")
   fi
   check_kaizen "$pass_dir"
+  for ((round = 2; round <= rounds; round++)); do check_fresh_judge "$pass_dir" "$round"; done
   review_mode=$(sed -n 's/^REVIEW_MODE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
   [ -n "$review_mode" ] || review_mode=parallel
   case "$review_mode" in
@@ -107,7 +156,7 @@ write_record() {
   esac
   meta_tree=$(sed -n 's/^TREE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
   if [ -n "$meta_tree" ] && [ "$meta_tree" != "$tree" ]; then
-    if [ "$rounds" -eq "$MAX_ROUNDS" ] && [ -f "$pass_dir/final.txt" ]; then
+    if $rounds_exhausted && [ -f "$pass_dir/final.txt" ]; then
       settled_from=$meta_tree
       listed=$(awk -F '\t' '$1 == "fixed" && $3 != "" { print $3 }' "$pass_dir/final.txt")
       while IFS= read -r changed_file; do
@@ -126,7 +175,20 @@ write_record() {
 
   findings=$(count_round_findings "$pass_dir/round-$rounds")
   broken=$(awk -F '\t' '$2 == "breaks" { n++ } END { print n + 0 }' "$pass_dir/round-$rounds/uses-verdicts.txt" 2>/dev/null || echo 0)
-  if [ "$open" -eq 0 ] && { [ "$findings" -eq 0 ] && [ "$broken" -eq 0 ] || { [ "$rounds" -eq "$MAX_ROUNDS" ] && [ -f "$pass_dir/final.txt" ]; }; }; then
+  # With the rounds used up, final.txt must settle each finding left (one fixed line per finding or broken use).
+  # A finding fixed across files has one line per file, so count the distinct findings (field 2), not the lines.
+  # A fixed line settles a finding only when it names it (count_settled_items), so an unrelated line settles nothing.
+  open_items_file=$(mktemp)
+  { list_round_findings "$pass_dir/round-$rounds"; awk -F '\t' '$2 == "breaks" { gsub(/^[ \t]+/, "", $1); print $1 }' "$pass_dir/round-$rounds/uses-verdicts.txt" 2>/dev/null || true; } > "$open_items_file"
+  settled_count=$(count_settled_items "$open_items_file" "$pass_dir/final.txt")
+  rm -f "$open_items_file"
+  has_no_open_finding=false
+  [ "$open" -ne 0 ] || has_no_open_finding=true
+  has_no_findings=false
+  [ "$findings" -ne 0 ] || [ "$broken" -ne 0 ] || has_no_findings=true
+  has_all_findings_settled=false
+  ! $rounds_exhausted || [ "$settled_count" -lt $((findings + broken)) ] || has_all_findings_settled=true
+  if $has_no_open_finding && { $has_no_findings || $has_all_findings_settled; }; then
     clean=yes
   fi
   mkdir -p "$records_dir"
@@ -135,6 +197,7 @@ write_record() {
     printf 'review_mode=%s\n' "$review_mode"
     [ -z "$size" ] || printf 'size=%s\n' "$size"
     [ -z "$settled_from" ] || printf 'settled_from=%s\n' "$settled_from"
+    [ -z "$rounds_limited" ] || printf 'rounds_limited=%s\n' "$rounds_limited"
   } > "$records_dir/$tree"
   echo "self-correct record written: $records_dir/$tree (clean=$clean)"
 }

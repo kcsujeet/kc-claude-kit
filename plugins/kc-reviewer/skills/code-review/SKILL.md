@@ -115,7 +115,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 - [ ] §G2 The diff does only what its title and description say; out-of-scope work is one finding asking to split the PR. (N/A: never)
 - [ ] §G3 Every linked issue was read and every linked design walked through each state the diff changes; each stated constraint is checked. (N/A: no linked issue)
 - [ ] §G4 A diff of 35KB or more was read from the saved file in offset/limit chunks, every chunk. (N/A: read whole)
-- [ ] §G5 The approach was questioned first: goal in one line, one other way compared; a materially simpler one leads the report. (N/A: never)
+- [ ] §G5 Approach questioned first: goal in one line, one other way compared, the 16 design dimensions graded on the diff (detail.md §G5); a materially simpler way leads. (N/A: never)
 - [ ] §G6 Under the title, `**Does it work / what can it break**` has before and after numbers (or `not measured: <why>`) and the `Uses:` line. Held by `check-review-report.sh`. (N/A: never)
 - [ ] §G7 Every `path:line` finding in `verdicts/*.txt` is in the report or on a `Dropped:` line. Held by `check-report-findings.sh`. (N/A: never)
 - [ ] §G8 QA walked once, here: every state, audience, entry context, mid-write close and first use the diff touches; one "after" shot per flow. Held by `check-walk-receipt.sh`. (N/A: `WALK=not-required`)

@@ -9,10 +9,12 @@
 #     being pushed. Read forms: `git push`, `git push -u origin <branch>`,
 #     `git push origin <branch>`, `git push --set-upstream origin HEAD`,
 #     `git push origin HEAD:<branch>`; any other form checks HEAD and the
-#     current branch. Never blocked: a push to a branch the remote has (fix
-#     rounds, rebases), to its default branch, `--delete`, tags, `--all`,
+#     current branch. Never blocked: a push to its default branch, `--delete`, tags, `--all`,
 #     `--mirror`, `--dry-run`, a push outside a git repo (no commit to check), or one where
 #     ls-remote fails (network: allowed, with a note on stderr).
+#   - every other push of a branch the remote has (fix rounds, rebases) is blocked until the pushed
+#     commit's content (git tree) has a clean kc-process:self-correct record (self-correct-record.sh
+#     check <tree> --clean). KC_READY_SKIP=1, or a recorded KC_READY_SKIP=branch, still passes.
 #   - `gh pr create`, draft or not: the pass receipt precedes the PR.
 #   - a hand-off: `gh pr ready` (not --undo), `gh pr edit` with
 #     --add-reviewer, or a `gh api` write to a PR's requested_reviewers.
@@ -232,11 +234,22 @@ check_lint() {
   return 1
 }
 
+# Denies a push of commit $1 (read in directory $2) to branch $3 when its content (git tree) has no clean
+# kc-process:self-correct record: every push, not only the first, so a fix round is checked as well as the
+# first version. Prints the deny JSON and returns 1 when it blocks.
+check_self_correct_record() {
+  local sha=$1 dir=$2 dst=$3 tree
+  tree=$(git -C "$dir" rev-parse -q --verify "$sha^{tree}" 2>/dev/null) || return 0
+  bash "$scripts_dir/self-correct-record.sh" check "$tree" --clean > /dev/null 2>&1 && return 0
+  print_deny_reason "branch '$dst' is already on the remote, but this push's content (tree $tree) has no clean kc-process:self-correct record: every push needs one, not only the first. Run /kc-process:self-correct on the content (on the delta when it changed since a record) until it is clean."
+  return 1
+}
+
 # Denies a `git push` that publishes a branch the remote doesn't have yet, from
 # a commit with no pass or --after receipt. $1 is the directory, the rest the
 # words after `git`. Prints the deny JSON and returns 1 when it blocks.
 check_push() {
-  local dir=$1 word skip=false remote="" refs=() positional=() spec src dst sha cur default status change_class
+  local dir=$1 word skip=false remote="" refs=() positional=() spec src dst sha cur default status change_class branch_skipped
   shift
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -311,22 +324,33 @@ check_push() {
       || sha=$(git -C "$dir" rev-parse -q --verify HEAD 2>/dev/null) || continue
     status=0
     GIT_TERMINAL_PROMPT=0 git -C "$dir" ls-remote --exit-code --heads "$remote" "refs/heads/$dst" >/dev/null 2>&1 || status=$?
-    # This command commits before it pushes, so the lint (a lint config) and the receipt (a new branch)
-    # below would read the old commit.
-    if $CHAIN_MOVED_HEAD && { [ "$status" = 2 ] || bash "$scripts_dir/lint-changed-files.sh" --configured "$dir"; }; then
+    # This command commits before it pushes, so the lint (a lint config), the receipt (a new branch) and
+    # the self-correct record (a branch the remote has) below would read the old commit.
+    branch_skipped=false
+    bash "$scripts_dir/branch-skip.sh" check "$dst" "$dir" 2>/dev/null && branch_skipped=true
+    remote_lacks_branch=false
+    [ "$status" != 2 ] || remote_lacks_branch=true
+    remote_has_unskipped_branch=false
+    [ "$status" != 0 ] || $branch_skipped || remote_has_unskipped_branch=true
+    has_lint_config=false
+    ! $CHAIN_MOVED_HEAD || ! bash "$scripts_dir/lint-changed-files.sh" --configured "$dir" || has_lint_config=true
+    if $CHAIN_MOVED_HEAD && { $remote_lacks_branch || $remote_has_unskipped_branch || $has_lint_config; }; then
       print_deny_reason "$MOVED_HEAD_REASON"
       return 1
     fi
     check_lint "$dir" "$remote" "$dst" "${default:-main}" "$sha" || return 1
+    ! $branch_skipped || continue
     case "$status" in
-      0) continue ;;
+      0)
+        check_self_correct_record "$sha" "$dir" "$dst" || return 1
+        continue
+        ;;
       2) ;;
       *)
         echo "kc-process: could not reach remote '$remote' to see whether '$dst' exists; not checking for a review receipt." >&2
         continue
         ;;
     esac
-    bash "$scripts_dir/branch-skip.sh" check "$dst" "$dir" 2>/dev/null && continue
     change_class=$(read_change_class "$dir" --head "$sha")
     if ! is_small_class "$change_class" && ! (cd "$dir" 2>/dev/null && bash "$scripts_dir/ready-receipt.sh" check "$sha" --pass) >/dev/null 2>&1; then
       print_deny_reason "this is the first push of branch '$dst', and its commit $sha has no kc-process:ready-for-human-review receipt. $(describe_next_step "$sha" "$dir")"

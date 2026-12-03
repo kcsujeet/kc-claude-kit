@@ -1,0 +1,6 @@
+TOPIC: naming
+STATUS: PASS
+BOXES:
+- [PASS] §N1: unchanged: shop/total.sh:2, read the surrounding names
+FINDINGS:
+- none

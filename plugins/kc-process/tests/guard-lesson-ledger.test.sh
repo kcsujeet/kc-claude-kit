@@ -58,6 +58,15 @@ check_verdict allow "allowed: a complete ledger and every box ticked" "git push 
 check_verdict allow "allowed: gh pr create with a complete ledger" "gh pr create --fill"
 check_verdict allow "allowed: gh pr merge with a complete ledger" "gh pr merge 5 --squash"
 
+# The guard never runs a held-by test (each runs twice, which can pass the hook's time limit): it asks
+# feedback-ledger.sh check for recorded runs only.
+mkdir -p "$work_dir/stub-plugins"
+cp -R "$(dirname "$(dirname "$scripts")")/kc-process" "$(dirname "$(dirname "$scripts")")/kc-reviewer" "$work_dir/stub-plugins/"
+stub_scripts="$work_dir/stub-plugins/kc-process/scripts"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" > "%s"\n' "$work_dir/ledger-check-args" > "$stub_scripts/feedback-ledger.sh"
+expect_hook_verdict "$stub_scripts/guard-lesson-ledger.sh" allow "the guard with a stub ledger check" "git push -u origin lesson-branch" "$lesson_repo"
+expect_contains "the guard asks the ledger check for recorded held-by runs only" "--held-by-cache-only" "$(cat "$work_dir/ledger-check-args")"
+
 # A repo with no base branch still reaches the ledger check (an empty argument list under set -u).
 nobase_repo="$work_dir/nobase"
 git init -q -b lesson-feature "$nobase_repo"

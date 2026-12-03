@@ -1,0 +1,19 @@
+L1	a push guard that inspects only the first push of a branch	push_guard	every push needs one
+L1	a verdict file written by the agent that wrote the fix	fresh_judge	dispatch a fresh reviewer
+L1	a reviewer whose misses were never counted against known defects	recall	miss
+L1	a receipt reused for content it never covered	receipt_after	has no clean kc-process:self-correct record for its content
+L2	a claim that code was unchanged with no line at the base	verify_v14	but review.diff adds that line
+L2	two topics giving opposite verdicts on one line	verify_v15	is PASS in TOPIC: naming and FAIL in TOPIC: clarity
+L2	a project rule list never walked rule by rule	verify_v16	no verdict for the CLAUDE.md rule
+L2	a fix round judged by the agent that wrote the fixes	fresh_judge	dispatch a fresh reviewer
+L2b	a verdict citing a commit other than the one reviewed	verify_citation	is not the head
+L2b	a testing block whose recorded test run failed	verify_tests_exit	did not pass: fix the test load or the failing tests first
+L2b	a verdict block marked PASS while one of its boxes failed	verify_status	says STATUS: PASS but 1 box(es) are FAIL
+L4a	a new step copied from a near-twin that already existed	shape_near_duplicate	the search gives 3 hits, not the 0 claimed
+L4a	a one-use option added to a shared component where a slot fit	shape_override_prop	the search gives 3 hits, not the 0 claimed
+L4a	a retry loop written by hand where the library had one	shape_hand_rolled	the search gives 2 hits, not the 0 claimed
+L4a	a value derived on every read instead of stored once	shape_derived	cites a line the file does not have
+L4b	a design edit to a skill or hook script that needed no shape	guard_design_edit	no shape file at
+L4b	a fix after a second review finding that went in with no new design	guard_stacked	two or more review findings
+L4b	a quick change whose security answer was left blank	shape_blank	§SH10: no "| evidence
+L4b	an edge-case answer given as a bare n/a	shape_bare_na	a bare n/a is not evidence

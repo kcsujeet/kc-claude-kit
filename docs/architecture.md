@@ -30,7 +30,7 @@ kc-claude-kit/
     │   ├── skills/post-review/             # drafting and posting comments, posted only on the user's signal
     │   ├── agents/reviewer.md              # the one place that says how a topic is graded: loads each handbook topic, returns one TOPIC: block per topic
     │   ├── hooks/hooks.json                # the guard on GitHub posts, and the walk guard that holds the verification record
-    │   ├── scripts/                        # gather-review, select-topics, trace-uses, verify-topic-blocks, verify-topic-receipts, check-topic-citations, check-topic-fixes, check-review-report, check-report-findings, check-walk-receipt, review-mode, review-threads, scope-facts, rename-only-lines, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
+    │   ├── scripts/                        # gather-review, select-topics, trace-uses, verify-topic-blocks, verify-topic-receipts, check-topic-citations, check-topic-fixes, check-review-report, check-report-findings, check-walk-receipt, review-mode, review-threads, scope-facts, rename-only-lines, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
     │   ├── tests/
     │   └── evals/                          # one fixture per topic group, run with and without the plugin
     ├── kc-qa/                              # sees it work; depends on nothing
@@ -161,6 +161,8 @@ kc-claude-kit/
 ### Tests
 
 - `claude plugin validate --strict` and the script tests run on every PR. `claude plugin eval` suites live in each plugin's `evals/` and run each case with and without the plugin ([plugin evals](https://code.claude.com/docs/en/plugin-evals)); they cost model calls, so they run locally on your own login, and CI runs no model: it checks the `proof.json` each changed case commits (`scripts/run-changed-evals.sh`).
+
+- How well the reviewer finds known defects is measured the same way: `kc-reviewer/scripts/review-recall.sh` scores a local review run against the generic cases in `plugins/kc-reviewer/tests/recall/cases/` and commits the score; the `recall-record` CI job re-reads it with no model and no key, and fails changed cases, a hand-edited score or a lower recall than the base. The shape-the-change dimensions are one list in three places (`check-shape.sh`, the skill, the reviewer's approach box) that `scripts/check-shape-dimensions.sh` keeps equal.
 
 ### Other agents
 

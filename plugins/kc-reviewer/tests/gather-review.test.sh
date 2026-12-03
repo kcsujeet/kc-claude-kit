@@ -335,6 +335,34 @@ expect_eq "worktree: a later round lists only what the fixes changed" "a.txt" "$
 expect_contains "worktree: and its diff holds the fix" "+four" "$(cat "$since_out/review.diff")"
 expect_not_contains "worktree: and not the first round's content" "+untracked" "$(cat "$since_out/review.diff")"
 
+# A later round after the base moved on and was merged into the branch: only the branch's own changes.
+merge_repo="$work_dir/repo-since-merge"
+make_repo "$merge_repo" main
+merge_branch=$(git -C "$merge_repo" rev-parse --abbrev-ref HEAD)
+printf 'branch work\n' >> "$merge_repo/a.txt"
+git -C "$merge_repo" -c user.name=t -c user.email=t@example.test commit -q -am "branch work"
+before_merge_tree=$(cd "$merge_repo" && bash "$(dirname "$gather")/tree-hash.sh")
+git -C "$merge_repo" checkout -q main
+printf 'main work\n' > "$merge_repo/from-main.txt"
+printf 'main edit\n' >> "$merge_repo/c-main.txt"
+git -C "$merge_repo" add -A
+git -C "$merge_repo" -c user.name=t -c user.email=t@example.test commit -q -m "main moves on"
+git -C "$merge_repo" checkout -q "$merge_branch"
+git -C "$merge_repo" -c user.name=t -c user.email=t@example.test merge -q --no-edit main
+printf 'fix after the merge\n' >> "$merge_repo/a.txt"
+merge_since_out="$work_dir/out-since-merge"
+(cd "$merge_repo" && bash "$gather" --worktree main --since-tree "$before_merge_tree" --out-dir "$merge_since_out" > /dev/null)
+expect_eq "worktree: a later round after a merge of the base lists only the branch's own file" "a.txt" "$(cat "$merge_since_out/changed-files.txt")"
+expect_contains "worktree: and its diff holds the fix" "+fix after the merge" "$(cat "$merge_since_out/review.diff")"
+expect_not_contains "worktree: and not what the base changed" "from-main.txt" "$(cat "$merge_since_out/review.diff")"
+expect_not_contains "worktree: nor the base's other edit" "c-main.txt" "$(cat "$merge_since_out/review.diff")"
+# Nothing of the branch's own changed since: an empty delta, not the base's work.
+git -C "$merge_repo" checkout -q a.txt 2>/dev/null || true
+(cd "$merge_repo" && bash "$gather" --worktree main --since-tree "$before_merge_tree" --out-dir "$work_dir/out-since-merge-empty" > /dev/null)
+expect_eq "worktree: an empty delta still writes both files" "present present" "$([ -f "$work_dir/out-since-merge-empty/changed-files.txt" ] && echo present) $([ -f "$work_dir/out-since-merge-empty/review.diff" ] && echo present)"
+expect_eq "worktree: only the base's work since the tree lists no file" "" "$(cat "$work_dir/out-since-merge-empty/changed-files.txt")"
+expect_eq "worktree: and its diff is empty" "" "$(cat "$work_dir/out-since-merge-empty/review.diff")"
+
 # On a clean tree it is the branch's diff, and the tree is the commit's.
 clean_repo="$work_dir/repo-worktree-clean"
 make_repo "$clean_repo" main
