@@ -181,16 +181,16 @@ sc_guard_stacked() {
 }
 
 # --- walk before grading: guard-review-walk.sh on a saved review ---------------------------------------------------
-# run_walk_guard <mode> <payload-kind>: a saved review of a changed source file, unwalked in fail mode and walked in pass
+# run_walk_guard <mode> <payload kind>: a saved review of a changed source file, unwalked in fail mode and walked in pass
 # mode, then one PreToolUse payload naming the review folder; prints the denial and exits 1 when the guard denies.
 run_walk_guard() {
-  local mode=$1 kind=$2 work review payload output
+  local mode=$1 payload_kind=$2 work review payload output
   work=$(make_work_dir); review="$work/kc-review-abc123"
   mkdir -p "$review"
   printf -- '--- a/shop/checkout.rb\n+++ b/shop/checkout.rb\n@@ -0,0 +1 @@\n+x\n' > "$review/review.diff"
   printf 'shop/checkout.rb\n' > "$review/changed-files.txt"
   if [ "$mode" = pass ]; then printf 'env\tbin/review-env up\tGET /health 200\nshop/checkout.rb\tplaced an order\tPOST /orders 201\tstates: empty cart; two items\n' > "$review/walk-receipt.tsv"; fi
-  case "$kind" in
+  case "$payload_kind" in
     reviewer) payload=$(jq -cn --arg p "DIFF_FILE=$review/review.diff, grade naming" '{hook_event_name:"PreToolUse",tool_name:"Agent",tool_input:{subagent_type:"kc-reviewer:reviewer",prompt:$p}}') ;;
     fallback) payload=$(jq -cn --arg p "Read agents/reviewer.md and grade clarity on $review/review.diff" '{hook_event_name:"PreToolUse",tool_name:"Agent",tool_input:{subagent_type:"general-purpose",prompt:$p}}') ;;
     record) payload=$(jq -cn --arg c "bash verify-topic-blocks.sh $review ." '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c}}') ;;

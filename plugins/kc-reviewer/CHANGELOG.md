@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.1.0
+## 1.0.2
 
-- `guard-review-walk.sh` also holds a reviewer dispatch (`kc-reviewer:reviewer`, or the fallback agent told to read `agents/reviewer.md`) while a required walk has no passing receipt, so the walk comes before any topic is graded; a diff with nothing to walk is never held. It finds the review from the folder the command or prompt names, so a session started outside the repo is held too
+- `guard-review-walk.sh` also holds a reviewer dispatch (`kc-reviewer:reviewer`, or the fallback agent told to read `agents/reviewer.md`) while a required walk has no passing receipt, so the walk comes before any topic is graded; a diff with nothing to walk is never held. It finds the review from the folder the command or prompt names, so a session started outside the repo is held too, and checks every review folder it names; one `Bash|Agent|Task` matcher runs it
 
 ## 1.0.0
 
