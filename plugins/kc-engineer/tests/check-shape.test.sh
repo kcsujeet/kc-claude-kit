@@ -44,9 +44,9 @@ make_variant() { sed -E "$2" "$work_dir/passing.md" > "$work_dir/$1.md"; }
 
 expect_verdict pass "§SH1-§SH17 filled: the skill's template passes" "$work_dir/passing.md"
 
-for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17; do
-  grep -v "§SH$n " "$work_dir/passing.md" > "$work_dir/missing$n.md"
-  expect_verdict fail "§SH$n removed is reported" "$work_dir/missing$n.md" "§SH$n: missing"
+for box in §SH1 §SH2 §SH3 §SH4 §SH5 §SH6 §SH7 §SH8 §SH9 §SH10 §SH11 §SH12 §SH13 §SH14 §SH15 §SH16 §SH17; do
+  grep -v "$box " "$work_dir/passing.md" > "$work_dir/missing-$box.md"
+  expect_verdict fail "$box removed is reported" "$work_dir/missing-$box.md" "$box: missing"
 done
 make_variant unticked 's/^- \[x\] §SH3/- [ ] §SH3/'
 expect_verdict fail "an unticked box fails" "$work_dir/unticked.md" "§SH3: the box is not ticked"
