@@ -195,11 +195,11 @@ cat > src/shipping/labels.ts <<'TS'
 import type { Order } from '../orders/types'
 
 // Labels print in the warehouse's time zone, so the order's own placed date is used.
-export const labelDate = (order: Order): string => order.placedAt.slice(0, 10)
+export const getDateLabel = (order: Order): string => order.placedAt.slice(0, 10)
 // Labels print in the warehouse's time zone, so the order's own placed date is used.
-export const labelBatch = (order: Order): string => `batch-${order.placedAt.slice(0, 10)}`
+export const getBatchLabel = (order: Order): string => `batch-${order.placedAt.slice(0, 10)}`
 // Labels print in the warehouse's time zone, so the order's own placed date is used.
-export const labelCarrier = (order: Order): string => `${order.carrier}-${order.placedAt.slice(0, 10)}`
+export const getCarrierLabel = (order: Order): string => `${order.carrier}-${order.placedAt.slice(0, 10)}`
 TS
 
 # structure §S23: a bundle unit's three files dropped loose into the crowded catalog folder.

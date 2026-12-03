@@ -489,6 +489,52 @@ printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the 
 expect_clean "§V16: a box naming each rule passes"
 rm "$repo/CLAUDE.md" && run_git add -A && run_git commit -q -m "drop claude"
 
+# --- a sweep that reads the repo is run against it; a "checked" receipt is held like "grepped" ------
+# The diff adds 3 files to a folder of 13 (crowded-folders.sh reads the repo root) and a near copy of
+# a file already there (near-copies.sh, whose receipt says "checked").
+mkdir -p "$repo/big" "$repo/lib"
+for part in 1 2 3 4 5 6 7 8 9 10; do printf 'x\n' > "$repo/big/part$part.sh"; done
+# Prints a small summing function named after its first argument; two names give a near copy.
+print_sum_function_body() {
+  local function_stem=$1
+  cat <<EOF
+${function_stem}_total() {
+  local ${function_stem}=0
+  while read -r line; do
+    case "\$line" in
+      ''|'#'*) continue ;;
+    esac
+    ${function_stem}=\$((${function_stem} + line))
+  done < "\$1"
+  printf '%d\n' "\$${function_stem}"
+}
+EOF
+}
+print_sum_function_body total > "$repo/lib/sum.sh"
+run_git add -A && run_git commit -q -m "sweep repo base"
+base=$(run_git rev-parse HEAD)
+for part in 11 12 13; do printf 'x\n' > "$repo/big/part$part.sh"; done
+print_sum_function_body count > "$repo/lib/add.sh"
+run_git add -A && run_git commit -q -m "sweep repo change"
+head_sha=$(run_git rev-parse HEAD)
+short_sha=$(run_git rev-parse --short "$head_sha")
+build_round
+set_topic structure "TOPIC: structure\nSTATUS: PASS\nBOXES:\n- [PASS] §S23: the new parts sit with their siblings\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_contains "sweeps: a sweep that takes the repo root is run against it" "crowded-folders.sh finds 1 hit(s) in review.diff but no \"grepped crowded folders: 1 hits\" receipt" "$last_output"
+set_topic structure "TOPIC: structure\nSTATUS: PASS\nBOXES:\n- [PASS] §S23: grepped crowded folders: 1 hit: big/part11.sh:1 the parts stay flat, one per step\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_not_contains "sweeps: a repo-root sweep's counted receipt passes" "crowded folders" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: no copies\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_contains "sweeps: a checked sweep with hits and no receipt names its own verb" "no \"checked near copies: 1 hits\" receipt" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: checked near copies: 0 hits\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_contains "sweeps: a checked receipt with a short count" "\"checked near copies: 0 hits\" but near-copies.sh finds 1 in review.diff" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: checked near copies: 1 hit: lib/add.sh:1 kept, it sums another column\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_not_contains "sweeps: a checked receipt with a verdict per hit passes" "near copies" "$last_output"
+
 # list_added_locations on a diff that is not there fails with a message and a non-zero exit, not an empty list.
 missing_diff_status=0
 # shellcheck source=../scripts/lib/location.sh

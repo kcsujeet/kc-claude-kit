@@ -1,0 +1,36 @@
+diff --git a/src/billing/BillNote.tsx b/src/billing/BillNote.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/billing/BillNote.tsx
+@@ -0,0 +1,1 @@
++export const x = 1
+diff --git a/src/billing/useBillNote.ts b/src/billing/useBillNote.ts
+new file mode 100644
+--- /dev/null
++++ b/src/billing/useBillNote.ts
+@@ -0,0 +1,1 @@
++export const x = 1
+diff --git a/src/billing/BillNote.test.tsx b/src/billing/BillNote.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/billing/BillNote.test.tsx
+@@ -0,0 +1,1 @@
++export const x = 1
+diff --git a/src/cart/CartNote.tsx b/src/cart/CartNote.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/cart/CartNote.tsx
+@@ -0,0 +1,1 @@
++export const x = 1
+diff --git a/src/cart/useCartNote.ts b/src/cart/useCartNote.ts
+new file mode 100644
+--- /dev/null
++++ b/src/cart/useCartNote.ts
+@@ -0,0 +1,1 @@
++export const x = 1
+diff --git a/src/cart/CartNote.test.tsx b/src/cart/CartNote.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/cart/CartNote.test.tsx
+@@ -0,0 +1,1 @@
++export const x = 1

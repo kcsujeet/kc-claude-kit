@@ -4,9 +4,9 @@
 # folder named after the unit. Each hit is a verdict: group the new files, or why they stay flat.
 #
 # Usage: crowded-folders.sh <diff-file|-> [repo-root]
-# For each folder the diff adds 3 or more code files to, counts its entries after the change (files
-# and subfolders, from repo-root, default the current directory). A folder with more than 12 files
-# is a hit, reported on the first file the diff adds there.
+# For each folder the diff adds 3 or more code files to, counts the files directly in it after the
+# change (from repo-root, default the current directory). A folder with more than 12 files is a hit,
+# reported on the first file the diff adds there.
 # Prints `path:1: <folder> holds N files after the diff, M of them new` per hit.
 # Exits 0 with or without hits, 2 on a usage error. Portable to bash 3.2 and BSD awk.
 set -euo pipefail

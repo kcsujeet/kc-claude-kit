@@ -286,21 +286,22 @@ is_location_named() {
 # repo whose kc-handbook has no such script is not held to it.
 conventions_root=$(kit_plugin_root kc-handbook || true)
 [ -d "$conventions_root/skills" ] || conventions_root=""
-# Prints `topic<TAB>box<TAB>label<TAB>script-path` per diff sweep the graded topics list.
+# Prints `topic<TAB>box<TAB>verb<TAB>label<TAB>script-path` per diff sweep the graded topics list.
 # shellcheck disable=SC2016 # the patterns match Markdown backticks, not shell expansions
 list_sweeps() {
-  local skill_file topic line script_name box label script_path
+  local skill_file topic line script_name sweep_box receipt_verb receipt_label script_path
   for topic in $(printf '%s' "$topics" | tr ',' ' '); do
     skill_file=$conventions_root/skills/$topic/SKILL.md
     [ -f "$skill_file" ] || continue
     while IFS= read -r line; do
       script_name=$(printf '%s' "$line" | sed -nE 's/^- `([a-z0-9-]+\.sh)`.*/\1/p')
-      box=$(printf '%s' "$line" | sed -nE 's/^- `[a-z0-9-]+\.sh` \((§[A-Z]+[0-9]+)[,)].*/\1/p')
-      label=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\2/p')
-      [ -n "$script_name" ] && [ -n "$label" ] || continue
+      sweep_box=$(printf '%s' "$line" | sed -nE 's/^- `[a-z0-9-]+\.sh` \((§[A-Z]+[0-9]+)[,)].*/\1/p')
+      receipt_verb=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\1/p')
+      receipt_label=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\2/p')
+      [ -n "$script_name" ] && [ -n "$receipt_label" ] || continue
       script_path=$(find "$conventions_root/skills" -path "*/scripts/$script_name" -type f 2>/dev/null | head -n 1)
       [ -n "$script_path" ] || continue
-      printf '%s\t%s\t%s\t%s\n' "$topic" "${box:-its box}" "$label" "$script_path"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$topic" "${sweep_box:-its box}" "$receipt_verb" "$receipt_label" "$script_path"
     done < <(grep -E '^- `[a-z0-9-]+\.sh`.*Receipt: `' "$skill_file" || true)
   done
 }
@@ -312,20 +313,18 @@ run_sweep() {
     bash "$1" "$round_dir/review.diff" 2>/dev/null || true
   fi
 }
-sweep_runs=0
 if [ -n "$conventions_root" ]; then
-  while IFS=$'\t' read -r sweep_topic sweep_box sweep_label sweep_script; do
+  while IFS=$'\t' read -r sweep_topic sweep_box sweep_verb sweep_label sweep_script; do
     sweep_name=$(basename "$sweep_script")
     sweep_hits=$(run_sweep "$sweep_script" | grep -E '^[^:]+:[0-9]+: ' || true)
     sweep_count=$(printf '%s' "$sweep_hits" | grep -c . || true)
-    sweep_runs=$((sweep_runs + 1))
     sweep_receipts=0
     if [ -f "$work/awk.txt" ]; then
       while IFS=$'\t' read -r _ receipt_file receipt_label receipt_count receipt_text; do
         [ "$receipt_label" = "$sweep_label" ] || continue
         sweep_receipts=$((sweep_receipts + 1))
         if [ "$receipt_count" -ne "$sweep_count" ]; then
-          problem "$receipt_file: \"grepped $sweep_label: $receipt_count hits\" but $sweep_name finds $sweep_count in review.diff; every hit gets its own verdict"
+          problem "$receipt_file: \"$sweep_verb $sweep_label: $receipt_count hits\" but $sweep_name finds $sweep_count in review.diff; every hit gets its own verdict"
           continue
         fi
         while IFS= read -r hit_line; do
@@ -337,7 +336,7 @@ if [ -n "$conventions_root" ]; then
       done < <(grep '^D	' "$work/awk.txt" || true)
     fi
     if [ "$sweep_count" -gt 0 ] && [ "$sweep_receipts" -eq 0 ]; then
-      problem "verdicts/: $sweep_name finds $sweep_count hit(s) in review.diff but no \"grepped $sweep_label: $sweep_count hits\" receipt with a verdict per hit ($sweep_topic $sweep_box)"
+      problem "verdicts/: $sweep_name finds $sweep_count hit(s) in review.diff but no \"$sweep_verb $sweep_label: $sweep_count hits\" receipt with a verdict per hit ($sweep_topic $sweep_box)"
     fi
   done < <(list_sweeps | sort -u)
 fi

@@ -21,15 +21,21 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 
 if [ "$#" -ne 1 ]; then kc_require_diff_arg "$(basename "$0")" ""; fi
 kc_require_diff_arg "$(basename "$0")" "$1"
+# A shorter line is too generic to be one piece of knowledge; MIN_COPIES copies anywhere, or
+# MIN_TEST_COPIES in test files, where setup is copied most, make a hit.
+readonly MIN_LINE_LENGTH=25
+readonly MIN_COPIES=3
+readonly MIN_TEST_COPIES=2
 
-kc_added_lines "$1" | KC_CODE=$KC_CODE_PATHS KC_TEST=$KC_TEST_PATHS awk -F '\t' '
+kc_added_lines "$1" | KC_CODE=$KC_CODE_PATHS KC_TEST=$KC_TEST_PATHS awk -F '\t' \
+  -v min_line_length="$MIN_LINE_LENGTH" -v min_copies="$MIN_COPIES" -v min_test_copies="$MIN_TEST_COPIES" '
   $1 !~ ENVIRON["KC_CODE"] { next }
   {
     text = $0
     sub(/^[^\t]*\t[^\t]*\t/, "", text)
     key = text
     gsub(/^[ \t]+|[ \t]+$/, "", key)
-    if (length(key) < 25 || key !~ /[A-Za-z]/) next
+    if (length(key) < min_line_length || key !~ /[A-Za-z]/) next
     if (key ~ /^(import |from |export \{|export \*|require\(|\}|\)|\]|<\/)/) next
     if (key ~ /^(await )?(expect|assert)[A-Za-z]*[(.]/) next
     if (key ~ /^(it|test|describe|context|scenario|feature)(\.[a-z]+)?\(/) next
@@ -47,7 +53,7 @@ kc_added_lines "$1" | KC_CODE=$KC_CODE_PATHS KC_TEST=$KC_TEST_PATHS awk -F '\t' 
   END {
     for (i = 1; i <= n; i++) {
       k = hit_key[i]
-      if (count[k] >= 3 || test_count[k] >= 2) print hit_out[i] " (added " count[k] " times)"
+      if (count[k] >= min_copies || test_count[k] >= min_test_copies) print hit_out[i] " (added " count[k] " times)"
     }
   }
 '
