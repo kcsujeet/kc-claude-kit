@@ -268,44 +268,41 @@ get_commit_diff() {
 # earlier; nothing when it has no such commit (on the default branch itself, a new branch with no
 # commit yet, or no default branch).
 branch_start_time() {
-  local dir=$1 base first created
+  local dir=$1 base first_commit_time created
   base=$(get_default_branch_ref "$dir")
   [ -n "$base" ] || return 0
-  first=$(git -C "$dir" log --format=%ct "$base..HEAD" 2>/dev/null | sort -n | head -1)
-  created=$(branch_created_time "$dir")
-  [ -n "$first" ] || return 0
+  first_commit_time=$(git -C "$dir" log --format=%ct "$base..HEAD" 2>/dev/null | sort -n | head -1)
+  [ -n "$first_commit_time" ] || return 0
+  created=$(get_branch_created_time "$dir")
   # The branch began when it was created, which is before its first commit: a phrase typed in between
   # (just before that first commit) is on the branch.
-  if [ -n "$created" ] && [ "$created" -lt "$first" ]; then printf '%s' "$created"; else printf '%s' "$first"; fi
+  if [ -n "$created" ] && [ "$created" -lt "$first_commit_time" ]; then printf '%s' "$created"; else printf '%s' "$first_commit_time"; fi
 }
 
-# branch_created_time <dir>: the time (epoch seconds) the current branch was created, from its oldest
+# get_branch_created_time <dir>: the time (epoch seconds) the current branch was created, from its oldest
 # reflog entry; nothing on the default branch itself, on a detached HEAD or with no reflog.
-branch_created_time() {
-  local dir=$1 base branch
+get_branch_created_time() {
+  local dir=$1 base branch has_default_base=false is_default_branch_name=false is_off_default_branch=false
   base=$(get_default_branch_ref "$dir")
   branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null) || return 0
-  [ -n "$base" ] && [ "$branch" != "$base" ] && [ "$branch" != "${base#*/}" ] || return 0
+  [ -z "$base" ] || has_default_base=true
+  [ "$branch" != "$base" ] && [ "$branch" != "${base#*/}" ] || is_default_branch_name=true
+  if $has_default_base && ! $is_default_branch_name; then is_off_default_branch=true; fi
+  $is_off_default_branch || return 0
   git -C "$dir" reflog show --date=unix --format='%gd' "refs/heads/$branch" 2>/dev/null | tail -n 1 | sed -nE 's/^.*@\{([0-9]+)\}$/\1/p'
 }
 
-# user_approved <transcript> <phrase> [<dir>]: succeeds only when a message the person typed in the
-# session transcript (a JSONL file) contains <phrase>, case-insensitive, and was typed on this branch:
-# at or after the commit time of the first commit the branch has over the default branch in <dir>
-# (branch_start_time), so one typed phrase covers every later command on the branch and a phrase from
-# before the branch existed covers nothing. The branch begins when it was created (its oldest reflog
-# entry), so a phrase typed between that and its first commit counts. On a new branch with no commit yet,
-# every message typed since it was created counts, and the latest one. With no such commit and no
-# branch of its own (on the default branch), or when the message has no timestamp, only the latest typed
-# message counts. A typed message is read the
-# way feedback-ledger.sh reads one (kc-reviewer's lib/typed-message.jq): not a tool result, a relayed or agent
-# message, or a system note. No transcript, no jq, or no typed message (a subagent session) means
-# not approved: only the person's own words approve what a guard blocks.
+# user_approved <transcript> <phrase> [<dir>]: succeeds only when a message the person typed in the session
+# transcript (a JSONL file) contains <phrase>, case-insensitive, and was typed on this branch (at or after
+# branch_start_time), so one phrase covers every later command on the branch and an older one covers nothing.
+# With no branch of its own, or a message with no timestamp, only the latest typed message counts. A typed
+# message is read as feedback-ledger.sh reads one (kc-reviewer's lib/typed-message.jq); no transcript, no jq
+# or no typed message means not approved.
 user_approved() {
   local transcript=$1 phrase=$2 dir=${3:-.} since created=""
   [ -n "$transcript" ] && [ -r "$transcript" ] && command -v jq >/dev/null 2>&1 || return 1
   since=$(branch_start_time "$dir")
-  [ -n "$since" ] || created=$(branch_created_time "$dir")
+  [ -n "$since" ] || created=$(get_branch_created_time "$dir")
   jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" --argjson created "${created:-null}" 'include "typed-message";
     def typed_at: (.timestamp // "") | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0;
     def latest_typed: (map(is_typed_message) | rindex(true)) as $last | if $last == null then empty else .[$last] | typed_texts end;

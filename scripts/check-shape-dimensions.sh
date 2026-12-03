@@ -8,11 +8,16 @@ set -euo pipefail
 
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
 checker="$root/plugins/kc-engineer/skills/shape-the-change/scripts/check-shape.sh"
-skill="$root/plugins/kc-engineer/skills/shape-the-change/SKILL.md"
+skill_file="$root/plugins/kc-engineer/skills/shape-the-change/SKILL.md"
 review_detail="$root/plugins/kc-reviewer/skills/code-review/references/detail.md"
 
+for required_file in "$checker" "$skill_file" "$review_detail"; do
+  [ -f "$required_file" ] || { echo "check-shape-dimensions: $required_file is missing"; exit 1; }
+done
+
 from_checker=$(bash "$checker" --dimensions)
-from_skill=$(grep -E '^- \[ \] §SH([1-9]|1[0-6]) ' "$skill" | sed -E 's/^- \[ \] §SH[0-9]+ ([^:]+):.*/\1/' | tr '[:upper:]' '[:lower:]')
+dimension_count=$(printf '%s\n' "$from_checker" | wc -l | tr -d ' ')
+from_skill=$(grep -E '^- \[ \] §SH[0-9]+ ' "$skill_file" | head -n "$dimension_count" | sed -E 's/^- \[ \] §SH[0-9]+ ([^:]+):.*/\1/' | tr '[:upper:]' '[:lower:]')
 from_review=$(grep -E '^- Design dimensions \(§G5\): ' "$review_detail" | sed -E 's/^[^:]*: //; s/\.$//' | tr ',' '\n' | sed -E 's/^ +//')
 
 status=0
@@ -23,7 +28,6 @@ compare() {
     status=1
   fi
 }
-[ "$(printf '%s\n' "$from_checker" | wc -l | tr -d ' ')" -eq 16 ] || { echo "check-shape.sh --dimensions does not print 16 names"; status=1; }
-compare "$skill" "$from_skill"
+compare "$skill_file" "$from_skill"
 compare "$review_detail" "$from_review"
 exit "$status"

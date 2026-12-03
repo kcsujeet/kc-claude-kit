@@ -359,7 +359,9 @@ expect_not_contains "worktree: nor the base's other edit" "c-main.txt" "$(cat "$
 # Nothing of the branch's own changed since: an empty delta, not the base's work.
 git -C "$merge_repo" checkout -q a.txt 2>/dev/null || true
 (cd "$merge_repo" && bash "$gather" --worktree main --since-tree "$before_merge_tree" --out-dir "$work_dir/out-since-merge-empty" > /dev/null)
-expect_eq "worktree: only the base's work since the tree is an empty delta" "" "$(grep -v '^a.txt$' "$work_dir/out-since-merge-empty/changed-files.txt" || true)"
+expect_eq "worktree: an empty delta still writes both files" "present present" "$([ -f "$work_dir/out-since-merge-empty/changed-files.txt" ] && echo present) $([ -f "$work_dir/out-since-merge-empty/review.diff" ] && echo present)"
+expect_eq "worktree: only the base's work since the tree lists no file" "" "$(cat "$work_dir/out-since-merge-empty/changed-files.txt")"
+expect_eq "worktree: and its diff is empty" "" "$(cat "$work_dir/out-since-merge-empty/review.diff")"
 
 # On a clean tree it is the branch's diff, and the tree is the commit's.
 clean_repo="$work_dir/repo-worktree-clean"

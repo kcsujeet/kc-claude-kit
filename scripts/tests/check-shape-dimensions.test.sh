@@ -41,5 +41,10 @@ output=$(bash "$script" "$copy_root" 2>&1); status=$?
 expect "a changed name in the checker fails both lists" 1 "$status"
 rm -f "$copy_root/plugins/kc-engineer/skills/shape-the-change/scripts/check-shape.sh.bak"
 
+mv "$copy_root/plugins/kc-reviewer/skills/code-review/references/detail.md" "$work_dir/detail.md.moved"
+output=$(bash "$script" "$copy_root" 2>&1); status=$?
+expect "a missing file is named, not a grep error" 1 "$status"
+expect "the message names the missing file" 1 "$(printf '%s' "$output" | grep -c 'code-review/references/detail.md is missing')"
+
 echo "$passes passed, $failures failed"
 [ "$failures" -eq 0 ]

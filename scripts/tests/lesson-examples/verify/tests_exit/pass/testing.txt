@@ -1,0 +1,7 @@
+TOPIC: testing
+STATUS: PASS
+tests: bash tests/total.test.sh exit 0
+BOXES:
+- [PASS] §X1: read shop/total.sh:7@HEAD and found nothing to fix
+FINDINGS:
+- none

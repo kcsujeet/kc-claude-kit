@@ -428,6 +428,7 @@ expect_contains "the held file is caught as vacuous, not failed by being reverte
 # Two lessons naming one held-by test run it once: the result is reused.
 # shellcheck disable=SC2016 # the fixture test is written literally
 printf 'echo run >> "%s"\n[ "$(bash "$(dirname "$0")/../tool.sh")" = 2 ]\n' "$work_dir/held-runs" > "$held_repo/tests/counted.test.sh"
+run_git_in_held_repo add -A && run_git_in_held_repo commit -q -m "a counted held test"
 printf -- '--- /dev/null\n+++ b/tests/counted.test.sh\n+x\n' >> "$held_diff"
 printf 'F1\ttyped\tone\nF2\ttyped\ttwo\n' > "$work_dir/held-list-two.tsv"
 {
@@ -436,7 +437,7 @@ printf 'F1\ttyped\tone\nF2\ttyped\ttwo\n' > "$work_dir/held-list-two.tsv"
 } > "$work_dir/held-ledger-two.tsv"
 rm -f "$work_dir/held-runs"
 bash "$script" check "$work_dir/held-list-two.tsv" "$work_dir/held-ledger-two.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base > /dev/null 2>&1 || true
-expect_eq "two lessons naming one held-by test run it once at HEAD" 1 "$(wc -l < "$work_dir/held-runs" | tr -d ' ')"
+expect_eq "two lessons naming one held-by test run it once: at HEAD and with the change reverted, not four times" 2 "$(wc -l < "$work_dir/held-runs" | tr -d ' ')"
 # --held-by-cache-only (the push guard's mode, inside a hook's time limit) never runs a held-by test.
 # shellcheck disable=SC2016 # the fixture test is written literally
 printf 'echo run >> "%s"\n[ "$(bash "$(dirname "$0")/../tool.sh")" = 2 ]\n' "$work_dir/held-runs-cold" > "$held_repo/tests/cold.test.sh"
@@ -457,6 +458,63 @@ cache_only_status=0
 bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger-cold.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base --held-by-cache-only > /dev/null 2>&1 || cache_only_status=$?
 expect_eq "--held-by-cache-only: once a check recorded the run, it passes" 0 "$cache_only_status"
 expect_eq "--held-by-cache-only: reading the record ran nothing" 2 "$(wc -l < "$work_dir/held-runs-cold" | tr -d ' ')"
+# A dirty working tree changes nothing: held-by tests run in a temporary worktree of HEAD (removed after, also
+# when the test fails), so HEAD's own record is read and written whatever the tree holds.
+count_worktrees() { run_git_in_held_repo worktree list | wc -l | tr -d ' '; }
+expect_eq "no temporary worktree is left after the runs above" 1 "$(count_worktrees)"
+printf 'edit\n' > "$held_repo/uncommitted.txt"
+cache_only_status=0
+bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger-cold.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base --held-by-cache-only > /dev/null 2>&1 || cache_only_status=$?
+expect_eq "--held-by-cache-only: an untracked file does not hide the record of HEAD" 0 "$cache_only_status"
+# shellcheck disable=SC2016 # the fixture test is written literally
+printf 'echo run >> "%s"\n[ ! -e "$(dirname "$0")/../uncommitted.txt" ] && [ "$(bash "$(dirname "$0")/../tool.sh")" = 2 ]\n' "$work_dir/held-runs-dirty" > "$held_repo/tests/dirty.test.sh"
+run_git_in_held_repo add tests/dirty.test.sh && run_git_in_held_repo commit -q -m "a held test that dislikes a dirty tree"
+printf -- '--- /dev/null\n+++ b/tests/dirty.test.sh\n+x\n' >> "$held_diff"
+printf 'F1\tlesson\t§B13\theld-by:tests/dirty.test.sh\t%s\n' "$record_fields" > "$work_dir/held-ledger-dirty.tsv"
+dirty_status=0
+bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger-dirty.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base > /dev/null 2>&1 || dirty_status=$?
+expect_eq "a dirty working tree: the held-by test runs on HEAD's content, so it passes" 0 "$dirty_status"
+expect_eq "a dirty working tree: the test ran at HEAD and with the change reverted" 2 "$(wc -l < "$work_dir/held-runs-dirty" | tr -d ' ')"
+expect_eq "a dirty working tree: the temporary worktree is gone" 1 "$(count_worktrees)"
+cache_only_status=0
+bash "$script" check "$work_dir/held-list.tsv" "$work_dir/held-ledger-dirty.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base --held-by-cache-only > /dev/null 2>&1 || cache_only_status=$?
+expect_eq "a dirty working tree: the run was recorded for HEAD" 0 "$cache_only_status"
+expect_eq "a dirty working tree: reading the record ran nothing" 2 "$(wc -l < "$work_dir/held-runs-dirty" | tr -d ' ')"
+rm "$held_repo/uncommitted.txt"
+# The worktree is removed when the held test fails too.
+run_held 'held-by:tests/broken.test.sh'
+expect_eq "a held-by test that fails leaves no temporary worktree" 1 "$(count_worktrees)"
+# Lessons naming different held-by tests each run in the one temporary worktree (two, then three lessons).
+for held_lesson_count in 2 3; do
+  : > "$work_dir/held-ledger-many.tsv"
+  : > "$work_dir/held-list-many.tsv"
+  held_lesson_number=0
+  for held_test in good counted dirty; do
+    [ "$held_lesson_number" -lt "$held_lesson_count" ] || continue
+    held_lesson_number=$((held_lesson_number + 1))
+    printf 'F%s\ttyped\tlesson %s\n' "$held_lesson_number" "$held_lesson_number" >> "$work_dir/held-list-many.tsv"
+    printf 'F%s\tlesson\t§B13\theld-by:tests/%s.test.sh\t%s\n' "$held_lesson_number" "$held_test" "$record_fields" >> "$work_dir/held-ledger-many.tsv"
+  done
+  rm -rf "$held_repo/.git/kc-held-by"
+  many_status=0
+  many_output=$(bash "$script" check "$work_dir/held-list-many.tsv" "$work_dir/held-ledger-many.tsv" --diff "$held_diff" --rules "$held_rules" --repo "$held_repo" --base base 2>&1) || many_status=$?
+  expect_eq "$held_lesson_count lessons naming different held-by tests: each runs and holds" 0 "$many_status"
+  expect_not_contains "$held_lesson_count lessons naming different held-by tests: none is reported as failing at HEAD" "fails at HEAD" "$many_output"
+  expect_eq "$held_lesson_count lessons naming different held-by tests leave no temporary worktree" 1 "$(count_worktrees)"
+done
+# A temporary worktree that cannot be made is an environment error, not a failing test, and is not recorded.
+# shellcheck disable=SC2016 # the fixture test is written literally
+printf 'echo run\n[ "$(bash "$(dirname "$0")/../tool.sh")" = 2 ]\n' > "$held_repo/tests/fresh.test.sh"
+run_git_in_held_repo add -A && run_git_in_held_repo commit -q -m "a fresh held test"
+printf -- '--- /dev/null\n+++ b/tests/fresh.test.sh\n+x\n' >> "$held_diff"
+touch "$held_repo/.git/worktrees"
+run_held 'held-by:tests/fresh.test.sh'
+rm -f "$held_repo/.git/worktrees"
+expect_eq "held-by: a temporary worktree that cannot be made fails" failed "$held_actual"
+expect_contains "it says the worktree could not be made" "F1: held-by tests/fresh.test.sh could not run: could not make a temporary worktree of HEAD" "$held_output"
+expect_not_contains "it does not blame the test" "fails at HEAD" "$held_output"
+run_held 'held-by:tests/fresh.test.sh'
+expect_eq "held-by: the environment error was not recorded, so the next run holds" passed "$held_actual"
 
 # --repo and --base go together: one without the other is a usage error.
 status=0

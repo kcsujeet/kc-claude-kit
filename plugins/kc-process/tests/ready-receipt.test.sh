@@ -200,6 +200,9 @@ expect_said "it names the line" "fixes.txt line 1: no finding"
 
 write_fixes 'mechanical\tshop/tax.sh:2 unclear name\nopen\tshop/tax.sh:3 refuses a blank rate\tfails safe\n'
 expect_write written "an open finding with its reason is written" "$fixed_head" --rounds 1 --open 1 --pass "$pass_dir"
+write_fixes 'mechanical\tshop/tax.sh:2 unclear name\nwriter\t2\twriter-2\n'
+expect_write written "a writer line from a later round is not an unknown status" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
+write_fixes 'mechanical\tshop/tax.sh:2 unclear name\nopen\tshop/tax.sh:3 refuses a blank rate\tfails safe\n'
 expect_write refused "an --open that differs from the open lines is refused" "$fixed_head" --rounds 1 --open 0 --pass "$pass_dir"
 expect_said "it gives both counts" "fixes.txt has 1 open line(s), --open says 0"
 

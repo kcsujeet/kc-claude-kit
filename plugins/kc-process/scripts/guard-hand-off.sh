@@ -237,7 +237,7 @@ check_lint() {
 # Denies a push of commit $1 (read in directory $2) to branch $3 when its content (git tree) has no clean
 # kc-process:self-correct record: every push, not only the first, so a fix round is checked as well as the
 # first version. Prints the deny JSON and returns 1 when it blocks.
-check_record() {
+check_self_correct_record() {
   local sha=$1 dir=$2 dst=$3 tree
   tree=$(git -C "$dir" rev-parse -q --verify "$sha^{tree}" 2>/dev/null) || return 0
   bash "$scripts_dir/self-correct-record.sh" check "$tree" --clean > /dev/null 2>&1 && return 0
@@ -249,7 +249,7 @@ check_record() {
 # a commit with no pass or --after receipt. $1 is the directory, the rest the
 # words after `git`. Prints the deny JSON and returns 1 when it blocks.
 check_push() {
-  local dir=$1 word skip=false remote="" refs=() positional=() spec src dst sha cur default status change_class
+  local dir=$1 word skip=false remote="" refs=() positional=() spec src dst sha cur default status change_class branch_skipped
   shift
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -326,15 +326,23 @@ check_push() {
     GIT_TERMINAL_PROMPT=0 git -C "$dir" ls-remote --exit-code --heads "$remote" "refs/heads/$dst" >/dev/null 2>&1 || status=$?
     # This command commits before it pushes, so the lint (a lint config), the receipt (a new branch) and
     # the self-correct record (a branch the remote has) below would read the old commit.
-    if $CHAIN_MOVED_HEAD && { [ "$status" != 1 ] || bash "$scripts_dir/lint-changed-files.sh" --configured "$dir"; }; then
+    branch_skipped=false
+    bash "$scripts_dir/branch-skip.sh" check "$dst" "$dir" 2>/dev/null && branch_skipped=true
+    remote_lacks_branch=false
+    [ "$status" != 2 ] || remote_lacks_branch=true
+    remote_has_unskipped_branch=false
+    [ "$status" != 0 ] || $branch_skipped || remote_has_unskipped_branch=true
+    has_lint_config=false
+    ! $CHAIN_MOVED_HEAD || ! bash "$scripts_dir/lint-changed-files.sh" --configured "$dir" || has_lint_config=true
+    if $CHAIN_MOVED_HEAD && { $remote_lacks_branch || $remote_has_unskipped_branch || $has_lint_config; }; then
       print_deny_reason "$MOVED_HEAD_REASON"
       return 1
     fi
     check_lint "$dir" "$remote" "$dst" "${default:-main}" "$sha" || return 1
-    bash "$scripts_dir/branch-skip.sh" check "$dst" "$dir" 2>/dev/null && continue
+    ! $branch_skipped || continue
     case "$status" in
       0)
-        check_record "$sha" "$dir" "$dst" || return 1
+        check_self_correct_record "$sha" "$dir" "$dst" || return 1
         continue
         ;;
       2) ;;

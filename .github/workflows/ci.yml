@@ -203,11 +203,9 @@ jobs:
           fetch-depth: 0
 
       - name: Check the committed recall score
-        env:
-          BASE_REF: ${{ github.base_ref }}
         run: |
           base_args=()
-          if [ -n "$BASE_REF" ]; then base_args=(--base "origin/$BASE_REF"); fi
+          if [ -n "$GITHUB_BASE_REF" ]; then base_args=(--base "origin/$GITHUB_BASE_REF"); fi
           bash plugins/kc-reviewer/scripts/review-recall.sh check-record plugins/kc-reviewer/tests/recall/cases plugins/kc-reviewer/tests/recall/score.tsv "${base_args[@]}"
 
   lesson-proof:

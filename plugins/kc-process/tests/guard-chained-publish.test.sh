@@ -59,8 +59,21 @@ expect_contains "the PR block says to commit first" "Commit in one command" "$la
 # refused there too: the guard would read the commit from before the one this command makes.
 run_git_in "$repo" push -q origin lesson
 hand_off_verdict deny "blocked: commit then push of a branch the remote has, no lint configured" "git commit -m x && git push origin lesson"
+expect_contains "the branch-the-remote-has chain is refused for the chain, not only for the record" "Commit in one command" "$last_hook_output"
 printf 'true\n' > "$repo/.claude/lint-command"
 hand_off_verdict deny "blocked: commit then push of a branch the remote has, with a lint configured" "git commit -m x && git push origin lesson"
 rm "$repo/.claude/lint-command"
+# A recorded skip for the branch is honoured by the chain check too, and an unreachable remote keeps its note path.
+export KC_READY_DIR="$work_dir/skips"
+bash "$scripts/branch-skip.sh" record lesson "$repo"
+hand_off_verdict allow "allowed: commit then push of a branch the remote has, with the branch's skip recorded" "git commit -m x && git push origin lesson"
+rm -rf "$KC_READY_DIR"
+unset KC_READY_DIR
+run_git_in "$repo" remote set-url origin "$work_dir/missing.git"
+hand_off_verdict allow "allowed: commit then push with the remote unreachable keeps the note path" "git commit -m x && git push origin lesson"
+printf 'true\n' > "$repo/.claude/lint-command"
+hand_off_verdict deny "blocked: commit then push with the remote unreachable and a lint configured" "git commit -m x && git push origin lesson"
+rm "$repo/.claude/lint-command"
+run_git_in "$repo" remote set-url origin "$remote"
 
 finish

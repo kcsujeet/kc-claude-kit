@@ -44,7 +44,9 @@ usage() {
 }
 
 readonly DEFAULT_WINDOW=3
-readonly LOCATION_PATTERN='([A-Za-z0-9_./-]+\.[A-Za-z0-9]+|[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+):L?[0-9]+'
+
+# shellcheck source=lib/location.sh
+. "$(dirname "$0")/lib/location.sh"
 
 # Prints the cases' names, one per line.
 list_cases() {
@@ -55,20 +57,8 @@ list_cases() {
   done
 }
 
-# Prints path:line of every line the diff $1 adds, in the new file's numbering.
-added_lines() {
-  awk '
-    /^\+\+\+ / { path = $0; sub(/^\+\+\+ (b\/)?/, "", path); next }
-    /^--- / { next }
-    /^@@/ { if (match($0, /\+[0-9]+/)) n = substr($0, RSTART + 1, RLENGTH - 1) + 0; next }
-    /^\+/ { print path ":" n; n++; next }
-    /^-/ || /^\\/ { next }
-    /^ / { n++ }
-  ' "$1"
-}
-
 # A hash of every file of the cases, names and contents: it changes when any case does.
-cases_hash() {
+get_cases_hash() {
   local file
   while IFS= read -r file; do
     printf '%s\n' "$file"
@@ -84,7 +74,7 @@ validate_cases() {
     case_dir=$cases/$case_name
     if [ ! -s "$case_dir/review.diff" ]; then echo "$case_name: no review.diff"; problems=$((problems + 1)); continue; fi
     if [ ! -s "$case_dir/expected.tsv" ]; then echo "$case_name: no expected.tsv"; problems=$((problems + 1)); continue; fi
-    added_lines "$case_dir/review.diff" > "$work/added.txt"
+    list_added_locations "$case_dir/review.diff" > "$work/added.txt"
     expected_count=0
     while IFS=$'\t' read -r location line_text; do
       [ -n "$location" ] || continue
@@ -99,10 +89,10 @@ validate_cases() {
 }
 
 # Prints `path<TAB>line` for each finding the verdict files of folder $1 name.
-findings_of() {
+list_findings() {
   local folder=$1
   [ -d "$folder" ] || return 0
-  LC_ALL=C awk '
+  LC_ALL=C awk -v location_pattern="$LOCATION_PATTERN_FOR_AWK" '
     FNR == 1 { in_findings = 0 }
     /^(TOPIC|SCOPE):/ { in_findings = 0; next }
     /^(STATUS|BOXES):/ { in_findings = 0; next }
@@ -110,7 +100,7 @@ findings_of() {
     { is_finding = (in_findings && /^[[:space:]]*- /) || /^[[:space:]]*- \[FAIL\]/ }
     is_finding && !/^[[:space:]]*- (none|None)/ {
       rest = $0
-      while (match(rest, "([A-Za-z0-9_./-]+\\.[A-Za-z0-9]+|[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+):L?[0-9]+")) {
+      while (match(rest, location_pattern)) {
         location = substr(rest, RSTART, RLENGTH)
         rest = substr(rest, RSTART + RLENGTH)
         line = location; sub(/^.*:L?/, "", line)
@@ -128,7 +118,7 @@ score_cases() {
   : > "$work/scores.txt"
   : > "$work/misses.txt"
   while IFS= read -r case_name; do
-    findings_of "$verdicts/$case_name" > "$work/findings.txt"
+    list_findings "$verdicts/$case_name" > "$work/findings.txt"
     expected=0
     matched=0
     while IFS=$'\t' read -r location line_text; do
@@ -147,11 +137,11 @@ score_cases() {
 }
 
 # Prints `<matched>/<expected>` summed over the score lines of file $1.
-totals() {
+get_totals() {
   awk -F '\t' '{ expected += $2; matched += $3 } END { printf "%d/%d", matched, expected }' "$1"
 }
 
-percent_of() {
+get_percent() {
   awk -v fraction="$1" 'BEGIN { split(fraction, parts, "/"); printf "%.1f", (parts[2] ? 100 * parts[1] / parts[2] : 0) }'
 }
 
@@ -159,8 +149,8 @@ print_score() {
   local total
   cat "$work/scores.txt"
   sed 's/^/miss\t/' "$work/misses.txt"
-  total=$(totals "$work/scores.txt")
-  printf 'recall: %s (%s%%)\n' "$total" "$(percent_of "$total")"
+  total=$(get_totals "$work/scores.txt")
+  printf 'recall: %s (%s%%)\n' "$total" "$(get_percent "$total")"
 }
 
 # Parses --window and --min from the arguments left after the positional ones.
@@ -181,7 +171,7 @@ parse_options() {
 }
 
 # Prints the recall fraction of score file $1 (`recall=<matched>/<expected>`).
-recall_of_file() { sed -n 's/^recall=//p' "$1" | head -n 1; }
+get_recorded_recall() { sed -n 's/^recall=//p' "$1" | head -n 1; }
 
 # True when fraction $1 is below fraction $2 (cross-multiplied, so no rounding).
 is_below() {
@@ -191,13 +181,13 @@ is_below() {
 write_score_file() {
   local cases=$1 window=$2
   echo "# review-recall.sh record: committed score of a local review run; review-recall.sh check-record reads it in CI"
-  printf 'cases_hash=%s\nwindow=%s\n' "$(cases_hash "$cases")" "$window"
+  printf 'cases_hash=%s\nwindow=%s\n' "$(get_cases_hash "$cases")" "$window"
   cat "$work/scores.txt"
-  printf 'recall=%s\n' "$(totals "$work/scores.txt")"
+  printf 'recall=%s\n' "$(get_totals "$work/scores.txt")"
 }
 
-check_record() {
-  local cases=$1 score_file=$2 base="" verdicts="" record_hash record_window rel_path base_text problems=0 case_name recorded_expected expected_now
+check_recall_record() {
+  local cases=$1 score_file=$2 base="" verdicts="" record_hash record_window score_dir rel_path base_text problems=0 case_name recorded_expected expected_now
   shift 2
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
@@ -211,8 +201,9 @@ check_record() {
   validate_cases "$cases" || exit 1
   base_text=""
   if [ -n "$base" ]; then
-    rel_path=$(git -C "$(dirname "$score_file")" rev-parse --show-prefix 2>/dev/null || true)$(basename "$score_file")
-    base_text=$(git -C "$(dirname "$score_file")" show "$base:$rel_path" 2>/dev/null || true)
+    score_dir=$(dirname "$score_file")
+    rel_path=$(git -C "$score_dir" rev-parse --show-prefix 2>/dev/null || true)$(basename "$score_file")
+    base_text=$(git -C "$score_dir" show "$base:$rel_path" 2>/dev/null || true)
   fi
   if [ ! -f "$score_file" ]; then
     if [ -n "$base_text" ]; then echo "$score_file: the recorded score at $base is gone"; exit 1; fi
@@ -221,7 +212,7 @@ check_record() {
   fi
   record_hash=$(sed -n 's/^cases_hash=//p' "$score_file" | head -n 1)
   record_window=$(sed -n 's/^window=//p' "$score_file" | head -n 1)
-  if [ "$record_hash" != "$(cases_hash "$cases")" ]; then
+  if [ "$record_hash" != "$(get_cases_hash "$cases")" ]; then
     echo "$score_file: the cases changed since the recorded run (hash $record_hash): run the review on them again and use $script_name record"
     problems=$((problems + 1))
   fi
@@ -235,20 +226,20 @@ check_record() {
   done < <(list_cases "$cases")
   if [ -n "$verdicts" ]; then
     score_cases "$cases" "$verdicts" "${record_window:-$DEFAULT_WINDOW}"
-    if [ "$(totals "$work/scores.txt")" != "$(recall_of_file "$score_file")" ]; then
-      echo "$score_file: says recall $(recall_of_file "$score_file"), but scoring $verdicts gives $(totals "$work/scores.txt")"
+    if [ "$(get_totals "$work/scores.txt")" != "$(get_recorded_recall "$score_file")" ]; then
+      echo "$score_file: says recall $(get_recorded_recall "$score_file"), but scoring $verdicts gives $(get_totals "$work/scores.txt")"
       problems=$((problems + 1))
     fi
   fi
   if [ -n "$base_text" ]; then
     printf '%s\n' "$base_text" > "$work/base-score.txt"
-    if is_below "$(recall_of_file "$score_file")" "$(recall_of_file "$work/base-score.txt")"; then
-      echo "$score_file: recall dropped from $(recall_of_file "$work/base-score.txt") at $base to $(recall_of_file "$score_file")"
+    if is_below "$(get_recorded_recall "$score_file")" "$(get_recorded_recall "$work/base-score.txt")"; then
+      echo "$score_file: recall dropped from $(get_recorded_recall "$work/base-score.txt") at $base to $(get_recorded_recall "$score_file")"
       problems=$((problems + 1))
     fi
   fi
   [ "$problems" -eq 0 ] || exit 1
-  echo "recorded recall $(recall_of_file "$score_file") holds"
+  echo "recorded recall $(get_recorded_recall "$score_file") holds"
 }
 
 work=$(mktemp -d)
@@ -263,7 +254,7 @@ case "${1:-}" in
     validate_cases "$cases" || exit 1
     score_cases "$cases" "$verdicts" "$window"
     print_score
-    if [ -n "$min_percent" ] && awk -v got="$(percent_of "$(totals "$work/scores.txt")")" -v min="$min_percent" 'BEGIN { exit !(got < min) }'; then exit 1; fi ;;
+    if [ -n "$min_percent" ] && awk -v got="$(get_percent "$(get_totals "$work/scores.txt")")" -v min="$min_percent" 'BEGIN { exit !(got < min) }'; then exit 1; fi ;;
   record)
     [ "$#" -ge 4 ] || usage
     cases=$2; verdicts=$3; score_file=$4; shift 4
@@ -271,7 +262,7 @@ case "${1:-}" in
     validate_cases "$cases" || exit 1
     score_cases "$cases" "$verdicts" "$window"
     write_score_file "$cases" "$window" > "$score_file"
-    echo "recorded: $score_file ($(totals "$work/scores.txt"))" ;;
-  check-record) [ "$#" -ge 3 ] || usage; shift; check_record "$@" ;;
+    echo "recorded: $score_file ($(get_totals "$work/scores.txt"))" ;;
+  check-record) [ "$#" -ge 3 ] || usage; shift; check_recall_record "$@" ;;
   *) usage ;;
 esac

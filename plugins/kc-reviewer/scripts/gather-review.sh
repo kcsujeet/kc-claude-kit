@@ -185,6 +185,23 @@ diff_tmp=$(mktemp "$tmp_root/kc-review-diff.XXXXXX")
 files_tmp=$(mktemp "$tmp_root/kc-review-files.XXXXXX")
 trap 'rm -f "$diff_tmp" "$files_tmp"' EXIT
 
+# Writes a later round's file list and diff to $files_tmp and $diff_tmp: what changed since $since_tree, kept only for
+# a file that still differs from $review_base. After a merge of the base into the branch the tree holds every file
+# the base changed, and a later round reviews the branch's own changes only.
+write_own_diff() {
+  local own_files_tmp own_path own_paths=()
+  git cat-file -e "$since_tree^{tree}" 2>/dev/null || fail "--since-tree $since_tree is not a tree in this clone"
+  git diff --no-ext-diff --name-only "$since_tree" "$tree_hash" > "$files_tmp"
+  own_files_tmp=$(mktemp)
+  git diff --no-ext-diff --name-only "$review_base" "$tree_hash" | sort > "$own_files_tmp"
+  sort "$files_tmp" | comm -12 - "$own_files_tmp" > "$files_tmp.own"
+  mv "$files_tmp.own" "$files_tmp"
+  rm -f "$own_files_tmp"
+  [ -s "$files_tmp" ] || { : > "$diff_tmp"; return; }
+  while IFS= read -r own_path; do own_paths+=("$own_path"); done < "$files_tmp"
+  GIT_LITERAL_PATHSPECS=1 git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$since_tree" "$tree_hash" -- "${own_paths[@]}" > "$diff_tmp"
+}
+
 pr_url=""
 fetch_command=""
 if [ "$branch_mode" = true ]; then
@@ -213,29 +230,11 @@ if [ "$branch_mode" = true ]; then
   if [ "$worktree_mode" = true ]; then
     tree_hash=$(bash "$(dirname "$0")/tree-hash.sh") || fail "could not hash the working tree"
     if [ -n "$since_tree" ]; then
-      git cat-file -e "$since_tree^{tree}" 2>/dev/null || fail "--since-tree $since_tree is not a tree in this clone"
       diff_from=$since_tree
+      write_own_diff
     else
       diff_from=$(git merge-base "$review_base" HEAD 2>/dev/null) || fail "no common history between $review_base and HEAD"
-    fi
-    git diff --no-ext-diff --name-only "$diff_from" "$tree_hash" > "$files_tmp"
-    if [ -n "$since_tree" ]; then
-      # After a merge of the base into the branch, the tree holds every file the base changed. A later
-      # round reviews the branch's own changes only: keep a file the round changed when it still differs
-      # from the base.
-      own_files_tmp=$(mktemp)
-      git diff --no-ext-diff --name-only "$review_base" "$tree_hash" | sort > "$own_files_tmp"
-      sort "$files_tmp" | comm -12 - "$own_files_tmp" > "$files_tmp.own"
-      mv "$files_tmp.own" "$files_tmp"
-      rm -f "$own_files_tmp"
-    fi
-    if [ -n "$since_tree" ] && [ ! -s "$files_tmp" ]; then
-      : > "$diff_tmp"
-    elif [ -n "$since_tree" ]; then
-      own_paths=()
-      while IFS= read -r own_path; do own_paths+=("$own_path"); done < "$files_tmp"
-      GIT_LITERAL_PATHSPECS=1 git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$diff_from" "$tree_hash" -- "${own_paths[@]}" > "$diff_tmp"
-    else
+      git diff --no-ext-diff --name-only "$diff_from" "$tree_hash" > "$files_tmp"
       git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$diff_from" "$tree_hash" > "$diff_tmp"
     fi
   else

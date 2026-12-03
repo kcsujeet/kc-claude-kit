@@ -195,12 +195,41 @@ expect_eq "without the person's limit a round 1 pass with later edits is refused
 expect_contains "it asks for a delta round" "review the delta" "$output"
 output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds, just fix it") && written=yes || written=no
 expect_eq "with --rounds-limited the edits settled in final.txt are recorded" yes "$written"
+expect_contains "and the record is clean: final.txt settles the one open finding" "(clean=yes)" "$output"
 expect_contains "the record says what the person said" "rounds_limited=no more rounds, just fix it" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$(cd "$repo" && bash "$reviewer_scripts/tree-hash.sh")")"
 printf 'edited\n' >> "$repo/a.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
 expect_eq "--rounds-limited still needs final.txt to name each changed file" no "$written"
 expect_contains "it names the file" "a.txt changed after round 1" "$output"
 git -C "$repo" checkout -q a.txt b.txt
+# --rounds-limited with a final.txt that settles fewer findings than the last round left is not clean.
+make_pass unsettled 1 1
+printf 'open\tb.txt:1 a finding\tnot fixed\n' > "$pass/fixes.txt"
+printf 'open\tb.txt:1 a finding\tleft for the person\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "--rounds-limited with a settled-less final.txt still writes a record" yes "$written"
+expect_contains "but it is not clean" "(clean=no)" "$output"
+# A fixed line settles only a finding it names: an unrelated fixed line leaves the finding open.
+make_pass unrelated 1 1
+printf 'fixed\tsomething unrelated\tb.txt\n' > "$pass/final.txt"
+printf 'edited\n' >> "$repo/b.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "a fixed line for an unrelated finding still writes a record" yes "$written"
+expect_contains "but it is not clean: the round's finding is not settled" "(clean=no)" "$output"
+printf 'fixed\tb.txt:1 reworded, same spot\tb.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_contains "a fixed line naming the finding's path:line settles it" "(clean=yes)" "$output"
+git -C "$repo" checkout -q b.txt
+# One finding fixed across two files has two final.txt lines; it settles one finding, not two.
+make_pass duplicated 1 1
+printf -- '- a.txt:1 another finding\n' >> "$pass/round-1/verdicts/naming.txt"
+printf 'fixed\tb.txt:1 a finding\tb.txt\nfixed\tb.txt:1 a finding\ta.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "two final.txt lines for one finding still write a record" yes "$written"
+expect_contains "but two findings left and one settled is not clean" "(clean=no)" "$output"
+printf 'fixed\tb.txt:1 a finding\tb.txt\nfixed\tb.txt:1 a finding\ta.txt\nfixed\ta.txt:1 another finding\ta.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_contains "two findings each settled, one across two files, is clean" "(clean=yes)" "$output"
 expect_eq "check needs a tree hash" no "$(record_status check not-a-hash)"
 expect_contains "help prints the usage" "self-correct-record.sh write" "$(bash "$scripts/self-correct-record.sh" help)"
 

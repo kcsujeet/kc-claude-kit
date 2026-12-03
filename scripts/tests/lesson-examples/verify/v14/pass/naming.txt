@@ -1,6 +1,6 @@
 TOPIC: naming
 STATUS: PASS
 BOXES:
-- [PASS] §N1: shop/total.sh:2 is unchanged, read the surrounding names
+- [PASS] §N1: unchanged: shop/total.sh:2, read the surrounding names
 FINDINGS:
 - none

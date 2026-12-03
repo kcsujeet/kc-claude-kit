@@ -95,8 +95,7 @@ get_ledger_problems() {
   if [ -n "$base_ref" ]; then
     merge_base=$(git -C "$dir" merge-base "$base_ref" HEAD 2>/dev/null || echo "$base_ref")
     git -C "$dir" diff "$merge_base" HEAD > "$diff_file"
-    # --held-by-cache-only: the guard never runs a held-by test (twice each, past the hook's time limit);
-    # `feedback-ledger.sh check` records the result when the lesson's author runs it.
+    # --held-by-cache-only: see the header.
     check_args+=(--repo "$dir" --base "$merge_base" --held-by-cache-only)
   fi
   if ! check_output=$(cd "$dir" && bash "$scripts_dir/feedback-ledger.sh" check "$ledger_dir/feedback.tsv" "$ledger_dir/ledger.tsv" --diff "$diff_file" ${check_args[@]+"${check_args[@]}"} 2>&1); then

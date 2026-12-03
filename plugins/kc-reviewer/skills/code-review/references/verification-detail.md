@@ -52,7 +52,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 - [ ] §V11 Each `walk-item:` line has a `Walk:` receipt of what was seen on its `walk-item` QA surface, also for a change made for another reviewer's or a bot's comment; a re-review walks the delta's items, not only its own findings; an item with no receipt FAILS. (N/A: no `walk-item` lines)
 - [ ] §V12 Every citation `path:line@sha` passes `check-topic-citations.sh <head-sha> <repo-root> <topic-output-file>...` (receipt: exit 0, or verify-topic-blocks.sh's §V12 line). (N/A: no citations)
 - [ ] §V13 Script: every box of each topic's checklist has a verdict whose evidence says what was checked and what was found (`verify-topic-blocks.sh`). (N/A: never)
-- [ ] §V14 Script: a "pre-existing", "moved", "unchanged" or "matches main" claim cites path:line, and that exact line is at the base and not added by the diff (`verify-topic-blocks.sh`). (N/A: no such claim)
+- [ ] §V14 Script: a claim is written as a tag, `pre-existing: path:line` (also `unchanged:`, `matches main:`, and `moved:` in a box), and only tagged locations are checked: that exact line is at the base and not added by the diff (`verify-topic-blocks.sh`). (N/A: no such claim)
 - [ ] §V15 Script: one path:line is not PASS in one topic and FAIL or a finding in another, unless the passing box says "see <topic>" (`verify-topic-blocks.sh`). (N/A: never)
 - [ ] §V16 Script: the project-conventions block has a verdict naming each bold-led rule of the project's CLAUDE.md (`verify-topic-blocks.sh`). (N/A: no project-conventions block)
 

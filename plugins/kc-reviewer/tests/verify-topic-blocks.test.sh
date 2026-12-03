@@ -22,23 +22,23 @@ run_git add -A && run_git commit -q -m base
 base=$(run_git rev-parse HEAD)
 printf 'f\ng\nh\n' >> "$repo/shop/total.sh"
 run_git add -A && run_git commit -q -m change
-head=$(run_git rev-parse HEAD)
-short=${head:0:7}
+head_sha=$(run_git rev-parse HEAD)
+short_sha=$(run_git rev-parse --short "$head_sha")
 
 # A round folder for base..head with a passing block for each topic select-topics.sh lists, a
 # verification block and a SCOPE: block: the good case every other case edits.
 build_round() {
   round="$work_dir/round-$RANDOM$RANDOM"
   mkdir -p "$round/verdicts"
-  run_git diff --src-prefix=a/ --dst-prefix=b/ "$base" "$head" > "$round/review.diff"
-  run_git diff --name-only "$base" "$head" > "$round/changed-files.txt"
-  printf 'HEAD_SHA=%s\nBASE=%s\n' "$head" "$base" > "$round/meta.env"
+  run_git diff --src-prefix=a/ --dst-prefix=b/ "$base" "$head_sha" > "$round/review.diff"
+  run_git diff --name-only "$base" "$head_sha" > "$round/changed-files.txt"
+  printf 'HEAD_SHA=%s\nBASE=%s\n' "$head_sha" "$base" > "$round/meta.env"
   local topic
   for topic in $(bash "$scripts/select-topics.sh" "$round/review.diff" "$round/changed-files.txt" "$repo" | sed -n 's/^TOPICS=//p' | tr ',' ' '); do
-    printf 'TOPIC: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s and found nothing to fix\nFINDINGS:\n- none\n' "$topic" "$short" > "$round/verdicts/$topic.txt"
+    printf 'TOPIC: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s and found nothing to fix\nFINDINGS:\n- none\n' "$topic" "$short_sha" > "$round/verdicts/$topic.txt"
   done
   # The diff changes source, so the testing block carries the run its findings rest on.
-  [ ! -f "$round/verdicts/testing.txt" ] || set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+  [ ! -f "$round/verdicts/testing.txt" ] || set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
   # shellcheck disable=SC2016 # the fence is part of a pasted block.
   printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n' > "$round/verdicts/scope.txt"
 }
@@ -67,29 +67,29 @@ build_round
 expect_clean "a complete round passes"
 expect_contains "it prints a verification block" "TOPIC: verification" "$last_output"
 expect_contains "its status is PASS" "STATUS: PASS" "$last_output"
-expect_contains "it counts the resolved citations" "1 citation(s) path:line@sha, every one resolves at head $short" "$last_output"
+expect_contains "it counts the resolved citations" "1 citation(s) path:line@sha, every one resolves at head $short_sha" "$last_output"
 expect_contains "it says what it did not judge" "SOURCE: verify-topic-blocks.sh" "$last_output"
 
 # The tests line: a diff that changes source needs `tests: <command> exit 0` in the testing block.
-set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
 expect_problem "no tests line" "no \"tests: <command> exit 0\" line"
 expect_contains "it says to fix the test load first" "fix any test that fails to load first" "$last_output"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 1\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 1\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
 run_verify "$round" "$repo"
 expect_eq "a failing tests line fails the round" 1 "$last_status"
 expect_contains "it says to fix the test load first" "did not pass: fix the test load or the failing tests first" "$last_output"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short; tests: bash tests/total.test.sh exit 0\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha; tests: bash tests/total.test.sh exit 0\nFINDINGS:\n- none\n"
 expect_clean "a tests line inside a box counts"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash a.sh exit 0\ntests: bash b.sh exit 2\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash a.sh exit 0\ntests: bash b.sh exit 2\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
 run_verify "$round" "$repo"
 expect_eq "one failing run among passing ones fails the round" 1 "$last_status"
-set_topic react "TOPIC: react\nSTATUS: PASS\ntests: bash a.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+set_topic react "TOPIC: react\nSTATUS: PASS\ntests: bash a.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
 build_round
 printf 'x\n' > "$round/changed-files.txt"
 printf 'diff --git a/shop/total.test.sh b/shop/total.test.sh\n--- a/shop/total.test.sh\n+++ b/shop/total.test.sh\n@@ -1 +1,2 @@\n a\n+b\n' > "$round/review.diff"
 printf 'shop/total.test.sh\n' > "$round/changed-files.txt"
 rm -f "$round/verdicts/scope.txt"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short and found nothing to fix\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
 run_verify "$round" "$repo"
 expect_not_contains "a tests-only diff needs no tests line" "tests: <command>" "$last_output"
 build_round
@@ -115,15 +115,15 @@ expect_clean "its own earlier output in verdicts/ is not read back"
 # --- citations ---------------------------------------------------------------
 build_round
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:7@1234567\nFINDINGS:\n- none\n"
-expect_problem "§V12: a citation with another sha" "sha 1234567 is not the head $short" 
+expect_problem "§V12: a citation with another sha" "sha 1234567 is not the head $short_sha" 
 build_round
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read total.sh:7@$short\nFINDINGS:\n- none\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read total.sh:7@$short_sha\nFINDINGS:\n- none\n"
 run_verify "$round" "$repo"
 expect_eq "§V12: a bare file name: exits 1" 1 "$last_status"
 expect_problem "a bare file name is told where the file is" "total.sh does not exist at the head" 
 expect_contains "the hint names the repo path" "(cite the repo path: shop/total.sh)" "$last_output"
 build_round
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:99@$short\nFINDINGS:\n- none\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:99@$short_sha\nFINDINGS:\n- none\n"
 expect_problem "§V12: a line past the end of the file" "line 99 is not in shop/total.sh at the head (it has 8)"
 
 # --- sweeps ------------------------------------------------------------------
@@ -217,7 +217,7 @@ set_topic react "TOPIC: react\nSTATUS: FAIL\nBOXES:\n- [FAIL] §R19: estimated w
 expect_clean "a FAIL box is not held to it"
 set_topic react "TOPIC: react\nSTATUS: PASS\nBOXES:\n- [PASS] §R1: estimated delivery date is shown by the order page\nFINDINGS:\n- none\n"
 expect_clean "estimated with no layout word is not a layout claim"
-set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash t.sh exit 0\nBOXES:\n- [PASS] §T1: the empty state will display a notice; read shop/total.sh:7@$short\nFINDINGS:\n- none\n"
+set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash t.sh exit 0\nBOXES:\n- [PASS] §T1: the empty state will display a notice; read shop/total.sh:7@$short_sha\nFINDINGS:\n- none\n"
 expect_problem "any topic's box that says what will display, with nothing run" "(\"will display\")"
 set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash t.sh exit 0\nBOXES:\n- [PASS] §T1: the page should load in 40ms; 12 passed\nFINDINGS:\n- none\n"
 expect_clean "a behaviour claim beside a passed-test count passes"
@@ -306,8 +306,8 @@ build_later() {
   mkdir -p "$round/verdicts"
   printf 'diff --git a/shop/total.sh b/shop/total.sh\n--- a/shop/total.sh\n+++ b/shop/total.sh\n@@ -6,3 +6,3 @@\n f\n g\n-h\n+h2\n' > "$round/review.diff"
   printf 'shop/total.sh\n' > "$round/changed-files.txt"
-  printf 'HEAD_SHA=%s\nBASE=%s\n' "$later_head" "$head" > "$round/meta.env"
-  printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:3@%s and every name reads true\nFINDINGS:\n- none\n' "${later_head:0:7}" > "$round/verdicts/naming.txt"
+  printf 'HEAD_SHA=%s\nBASE=%s\n' "$later_head" "$head_sha" > "$round/meta.env"
+  printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:3@%s and every name reads true\nFINDINGS:\n- none\n' "$(run_git rev-parse --short "$later_head")" > "$round/verdicts/naming.txt"
   printf '2 fixes re-checked\n0 rewrites checked\n1 rename-only lines kept\nWalk: shop/total.sh printed the same total\n' > "$round/verdicts/checklist.txt"
 }
 build_later
@@ -332,7 +332,7 @@ expect_problem "round 1's rules on a later round's folder (no flag) ask for a SC
 # --- a byte the locale can't read (UTF-8 session, Latin-1 byte in a verdict) --------------------
 build_dense_round
 set_dense_clarity_topic "grepped dense expressions: 2 hits: shop/total.sh:6 caf\351 chain kept, shop/total.sh:7 nested kept"
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N\351: read shop/total.sh:7@$short, a caf\351 name and an emoji \360\237\231\202 found\nFINDINGS:\n- none\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N\351: read shop/total.sh:7@$short_sha, a caf\351 name and an emoji \360\237\231\202 found\nFINDINGS:\n- none\n"
 last_status=0
 last_output=$(LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 bash "$verify" "$round" "$repo" 2>&1) || last_status=$?
 expect_eq "multibyte: a verdict with a byte the locale cannot read is graded" 0 "$last_status"
@@ -365,8 +365,8 @@ mkdir -p "$repo/.claude"
 printf 'a\nb\nc\nd\ne\nf\ng\nh\n' > "$repo/shop/total.sh"
 printf '## Checklist\n\n- [ ] R1: settings read from the environment first.\n' > "$repo/.claude/review-conventions.md"
 run_git add -A && run_git commit -q -m conventions
-head=$(run_git rev-parse HEAD)
-short=${head:0:7}
+head_sha=$(run_git rev-parse HEAD)
+short_sha=$(run_git rev-parse --short "$head_sha")
 build_round
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] none: nothing to grade here\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_problem "project-conventions skips a rule of the repo" "TOPIC: project-conventions has no verdict for R1"
@@ -377,32 +377,66 @@ expect_clean "project-conventions grading each rule passes"
 # shop/total.sh lines 1-5 are at the base; the diff adds lines 6-8. The repo's review conventions come out first,
 # so these rounds need no project-conventions block.
 run_git rm -q .claude/review-conventions.md && run_git commit -q -m "drop conventions"
-head=$(run_git rev-parse HEAD)
-short=${head:0:7}
+head_sha=$(run_git rev-parse HEAD)
+short_sha=$(run_git rev-parse --short "$head_sha")
 build_round
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:2 is unchanged, read the surrounding names\nFINDINGS:\n- none\n"
-expect_clean "§V14: a line the base has, called unchanged, passes"
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [N/A] §N1: shop/total.sh:3 matches main, so no new names\nFINDINGS:\n- none\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: unchanged: shop/total.sh:2, read the surrounding names\nFINDINGS:\n- none\n"
+expect_clean "§V14: a line the base has, tagged unchanged, passes"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [N/A] §N1: matches main: shop/total.sh:3, so no new names\nFINDINGS:\n- none\n"
 expect_clean "§V14: a line the base has, called matching main, passes"
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:7 is pre-existing, so no new names\nFINDINGS:\n- none\n"
-expect_problem "§V14: a line the diff adds, called pre-existing" "cites shop/total.sh:7 as \"pre-existing\", but review.diff adds that line"
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:8 was moved from the old helper, nothing new\nFINDINGS:\n- none\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: pre-existing: shop/total.sh:7, so no new names\nFINDINGS:\n- none\n"
+expect_problem "§V14: a line the diff adds, tagged pre-existing" "cites shop/total.sh:7 as \"pre-existing\", but review.diff adds that line"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: moved: shop/total.sh:8, from the old helper, nothing new\nFINDINGS:\n- none\n"
 expect_problem "§V14: a line the diff adds, called moved" "as \"moved\", but review.diff adds that line: a line the diff adds or moves is new code"
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: the file was removed and re-added, shop/total.sh:8 read\nFINDINGS:\n- none\n"
 expect_clean "§V14: removed is not moved"
 set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/total.sh:6 a name moved without its docs\nFINDINGS:\n- shop/total.sh:6 name moved without its docs\n"
 expect_clean "§V14: a FAIL box and its finding may say moved"
-set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/total.sh:6 a name is unclear\nFINDINGS:\n- shop/total.sh:6 a pre-existing problem\n"
-expect_problem "§V14: a finding calling an added line pre-existing" "cites shop/total.sh:6 as \"pre-existing\", but review.diff adds that line"
+set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/total.sh:6 a name is unclear\nFINDINGS:\n- pre-existing: shop/total.sh:6 a name problem\n"
+expect_problem "§V14: a finding tagging an added line pre-existing" "cites shop/total.sh:6 as \"pre-existing\", but review.diff adds that line"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: unchanged: shop/total.sh:2; shop/total.sh:7 is the new copy, read in full\nFINDINGS:\n- none\n"
+expect_clean "§V14: a tag checks its own location, not another cited beside it"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: unchanged: shop/total.sh:99, read the surrounding names\nFINDINGS:\n- none\n"
+expect_problem "§V14: a line past the end of the file, tagged unchanged" "shop/total.sh:99 as \"unchanged\", but the file has no such line"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:7 is pre-existing, so no new names\nFINDINGS:\n- none\n"
+expect_problem "§V14: pre-existing with no tag" "naming says pre-existing 1 times but tags 0"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:6 a name is unclear. This is pre-existing.\nFINDINGS:\n- none\n"
+expect_problem "§V14: pre-existing in the next sentence with no tag" "naming says pre-existing 1 times but tags 0"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: pre-existing: shop/total.sh:2, shop/total.sh:7 are both old\nFINDINGS:\n- none\n"
+expect_problem "§V14: every location in a comma list is checked" "cites shop/total.sh:7 as \"pre-existing\", but review.diff adds that line"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: pre-existing: shop/total.sh:2-7 are old\nFINDINGS:\n- none\n"
+expect_problem "§V14: every line of a range is checked" "cites shop/total.sh:6 as \"pre-existing\", but review.diff adds that line"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: pre-existing: shop/total.sh:2, and the unit body is pre-existing too\nFINDINGS:\n- none\n"
+expect_problem "§V14: a second pre-existing claim needs its own tag" "naming says pre-existing 2 times but tags 1"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: pre-existing: shop/total.sh:2, and a second claim, pre-existing: shop/total.sh:3\nFINDINGS:\n- none\n"
+expect_clean "§V14: two claims with a tag each pass"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: not pre-existing, so no new names; no pre-existing claims, 0 hits; non-pre-existing names read\nFINDINGS:\n- none\n"
+expect_clean "§V14: not, no and non- before pre-existing are not claims"
+set_topic naming "TOPIC: naming\nSTATUS: FAIL\nBOXES:\n- [FAIL] §N1: shop/total.sh:6 a name is unclear\nFINDINGS:\n- moved: shop/total.sh:8 the name moved without its docs\n"
+expect_clean "§V14: a finding may say moved: path:line for a line the diff adds (a finding is not a claim of unchanged)"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: unchanged: shop/total.sh:22 and shop/total.sh:2 both read\nFINDINGS:\n- none\n"
+expect_problem "§V14: a tag at :22 is checked at :22" "shop/total.sh:22 as \"unchanged\", but the file has no such line"
+expect_not_contains "§V14: :2 is not confused with :22" "shop/total.sh:2 as" "$last_output"
 # A line the diff does not add, but the base ref does not have either: the claim fails against the base.
 empty_base=$(run_git commit-tree "$(git hash-object -t tree /dev/null)" -m empty)
 build_round
-printf 'HEAD_SHA=%s\nBASE=%s\n' "$head" "$empty_base" > "$round/meta.env"
+printf 'HEAD_SHA=%s\nBASE=%s\n' "$head_sha" "$empty_base" > "$round/meta.env"
 printf '' > "$round/review.diff"
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: shop/total.sh:2 is unchanged, read the surrounding names\nFINDINGS:\n- none\n"
-expect_problem "§V14: a line the base does not have, called unchanged" "that exact line is not in shop/total.sh at the base ref: it is new code"
-printf 'HEAD_SHA=%s\n' "$head" > "$round/meta.env"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: unchanged: shop/total.sh:2, read the surrounding names\nFINDINGS:\n- none\n"
+expect_problem "§V14: a line the base does not have, tagged unchanged" "that exact line is not in shop/total.sh at the base ref: it is new code"
+printf 'HEAD_SHA=%s\n' "$head_sha" > "$round/meta.env"
 expect_problem "§V14: no BASE to check a claim against" "meta.env names no BASE"
+# A real blank line at the base is a line like any other: unchanged there, it passes.
+printf 'x\n\ny\n' > "$repo/shop/blank.sh"
+run_git add -A && run_git commit -q -m blank
+blank_base=$(run_git rev-parse HEAD)
+head_sha=$blank_base
+short_sha=$(run_git rev-parse --short "$head_sha")
+build_round
+printf 'HEAD_SHA=%s\nBASE=%s\n' "$head_sha" "$blank_base" > "$round/meta.env"
+printf '' > "$round/review.diff"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: unchanged: shop/blank.sh:2, a blank line\nFINDINGS:\n- none\n"
+expect_clean "§V14: a blank line the base has, tagged unchanged, passes"
 
 # --- one line is not both PASS and FAIL (§V15) ------------------------------------------------------
 build_round
@@ -421,8 +455,8 @@ expect_clean "§V15: PASS and FAIL boxes of the same topic on one line are not a
 # --- every rule of the repo's CLAUDE.md gets a verdict (§V16) ---------------------------------------
 printf '# Rules\n\n- **Settings come from the environment first.** Read the variable, then the file.\n- **No raw SQL:** use the query builder.\n- Plain bullets are not rules.\n' > "$repo/CLAUDE.md"
 run_git add -A && run_git commit -q -m claude
-head=$(run_git rev-parse HEAD)
-short=${head:0:7}
+head_sha=$(run_git rev-parse HEAD)
+short_sha=$(run_git rev-parse --short "$head_sha")
 build_round
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_problem "§V16: a CLAUDE.md rule with no verdict" "no verdict for the CLAUDE.md rule \"Settings come from the environment first\""
@@ -431,5 +465,12 @@ expect_not_contains "§V16: a plain bullet is not" "Plain bullets" "$last_output
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\n- [N/A] CLAUDE.md: Settings come from the environment first, none read\n- [N/A] CLAUDE.md: no raw sql in the diff, only shell\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_clean "§V16: a box naming each rule passes"
 rm "$repo/CLAUDE.md" && run_git add -A && run_git commit -q -m "drop claude"
+
+# list_added_locations on a diff that is not there fails with a message and a non-zero exit, not an empty list.
+missing_diff_status=0
+# shellcheck source=../scripts/lib/location.sh
+missing_diff_output=$( (. "$scripts/lib/location.sh"; list_added_locations "$work_dir/no-such.diff") 2>&1 ) || missing_diff_status=$?
+expect_eq "a missing diff makes list_added_locations exit non-zero" 2 "$missing_diff_status"
+expect_contains "and it says which diff it could not read" "location.sh: cannot read the diff $work_dir/no-such.diff" "$missing_diff_output"
 
 finish

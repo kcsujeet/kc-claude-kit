@@ -48,8 +48,23 @@ is_tree_hash() { printf '%s' "$1" | grep -Eqx '[0-9a-f]{40}'; }
 
 # Prints the number of findings a round's topic blocks list (bullets under FINDINGS:), file by file,
 # so a SCOPE: block's boxes in the next file are never read as findings of the block before it.
-count_round_findings() {
-  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(TOPIC|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { found++ } END { print found + 0 }' "$1"/verdicts/*
+list_round_findings() {
+  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(TOPIC|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { print substr($0, 3) }' "$1"/verdicts/*
+}
+count_round_findings() { list_round_findings "$1" | wc -l | tr -d ' '; }
+# Prints how many of the last round's findings and broken uses (the lines of <items file>) a final.txt fixed line
+# names: its text holds, or is held by, the item's text, or both cite the same path:line.
+count_settled_items() {
+  awk -F '\t' '
+    function location(text) { return match(text, /[A-Za-z0-9_.\/-]+\.[A-Za-z0-9]+:[0-9]+/) ? substr(text, RSTART, RLENGTH) : "" }
+    FNR == NR { items[++item_count] = tolower($0); next }
+    $1 == "fixed" && $2 != "" {
+      fixed = tolower($2); fixed_location = location(fixed)
+      for (i = 1; i <= item_count; i++) {
+        if (index(items[i], fixed) > 0 || index(fixed, items[i]) > 0 || (fixed_location != "" && fixed_location == location(items[i]))) settled[i] = 1
+      }
+    }
+    END { print length(settled) + 0 }' "$1" "$2" 2>/dev/null || echo 0
 }
 
 # Adds to problems a line for each part of <pass>/kaizen.txt that is missing (kc-engineer:kaizen §KZ8).
@@ -96,7 +111,7 @@ check_fresh_judge() {
 }
 
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" review_mode round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file
+  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" review_mode round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -118,6 +133,10 @@ write_record() {
   [ -n "$tree" ] || tree=$(bash "$reviewer_scripts/tree-hash.sh") || exit 1
   is_tree_hash "$tree" || { echo "self-correct-record: $tree is not a tree hash" >&2; exit 2; }
 
+  # The last review round is the limit (MAX_ROUNDS) or the round the person said to stop at: after it, final.txt settles the findings.
+  rounds_exhausted=false
+  if [ "$rounds" -eq "$MAX_ROUNDS" ] || [ -n "$rounds_limited" ]; then rounds_exhausted=true; fi
+
   for ((round = 1; round <= rounds; round++)); do
     dir=$pass_dir/round-$round
     if [ -z "$(ls -A "$dir/verdicts" 2>/dev/null)" ]; then
@@ -137,7 +156,7 @@ write_record() {
   esac
   meta_tree=$(sed -n 's/^TREE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
   if [ -n "$meta_tree" ] && [ "$meta_tree" != "$tree" ]; then
-    if { [ "$rounds" -eq "$MAX_ROUNDS" ] || [ -n "$rounds_limited" ]; } && [ -f "$pass_dir/final.txt" ]; then
+    if $rounds_exhausted && [ -f "$pass_dir/final.txt" ]; then
       settled_from=$meta_tree
       listed=$(awk -F '\t' '$1 == "fixed" && $3 != "" { print $3 }' "$pass_dir/final.txt")
       while IFS= read -r changed_file; do
@@ -156,7 +175,20 @@ write_record() {
 
   findings=$(count_round_findings "$pass_dir/round-$rounds")
   broken=$(awk -F '\t' '$2 == "breaks" { n++ } END { print n + 0 }' "$pass_dir/round-$rounds/uses-verdicts.txt" 2>/dev/null || echo 0)
-  if [ "$open" -eq 0 ] && { [ "$findings" -eq 0 ] && [ "$broken" -eq 0 ] || { { [ "$rounds" -eq "$MAX_ROUNDS" ] || [ -n "$rounds_limited" ]; } && [ -f "$pass_dir/final.txt" ]; }; }; then
+  # With the rounds used up, final.txt must settle each finding left (one fixed line per finding or broken use).
+  # A finding fixed across files has one line per file, so count the distinct findings (field 2), not the lines.
+  # A fixed line settles a finding only when it names it (count_settled_items), so an unrelated line settles nothing.
+  open_items_file=$(mktemp)
+  { list_round_findings "$pass_dir/round-$rounds"; awk -F '\t' '$2 == "breaks" { gsub(/^[ \t]+/, "", $1); print $1 }' "$pass_dir/round-$rounds/uses-verdicts.txt" 2>/dev/null || true; } > "$open_items_file"
+  settled_count=$(count_settled_items "$open_items_file" "$pass_dir/final.txt")
+  rm -f "$open_items_file"
+  has_no_open_finding=false
+  [ "$open" -ne 0 ] || has_no_open_finding=true
+  has_no_findings=false
+  [ "$findings" -ne 0 ] || [ "$broken" -ne 0 ] || has_no_findings=true
+  has_all_findings_settled=false
+  ! $rounds_exhausted || [ "$settled_count" -lt $((findings + broken)) ] || has_all_findings_settled=true
+  if $has_no_open_finding && { $has_no_findings || $has_all_findings_settled; }; then
     clean=yes
   fi
   mkdir -p "$records_dir"

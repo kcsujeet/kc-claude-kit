@@ -87,7 +87,7 @@ build_payload() {
 }
 
 # Every repo here holds only empty commits, so they share the empty tree: its record is switched on and
-# off around the pushes of a branch the remote has, which need a clean one (check_record).
+# off around the pushes of a branch the remote has, which need a clean one (check_self_correct_record).
 empty_tree=$(git hash-object -t tree /dev/null)
 record_on() { mkdir -p "$KC_SELF_CORRECT_DIR"; printf 'tree=%s\nrounds=1\nopen=0\nclean=%s\n' "$empty_tree" "${1:-yes}" > "$KC_SELF_CORRECT_DIR/$empty_tree"; }
 record_off() { rm -f "$KC_SELF_CORRECT_DIR/$empty_tree"; }

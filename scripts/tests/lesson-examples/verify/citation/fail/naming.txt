@@ -1,0 +1,6 @@
+TOPIC: naming
+STATUS: PASS
+BOXES:
+- [PASS] §N1: read shop/total.sh:7@1234567 and found nothing to fix
+FINDINGS:
+- none

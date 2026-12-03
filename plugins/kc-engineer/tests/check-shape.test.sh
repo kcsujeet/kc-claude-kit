@@ -161,6 +161,88 @@ make_variant piped-search 's/grep -rn "fulfilment_mode" app => 0 hits/grep -rn x
 expect_verdict pass "an Existing search piped through read-only programs passes" "$work_dir/piped-search.md"
 if [ ! -e "$root_dir/created" ] && [ ! -e "$work_dir/created" ]; then echo "ok   no search wrote a file"; passes=$((passes + 1)); else echo "FAIL a search wrote a file"; failures=$((failures + 1)); fi
 
+
+# Each way a search can write a file or run a program is refused; a quoted | or => is text, not a pipe or redirect.
+# make_search_variant <name> <command>: the passing file with its Existing search replaced.
+make_search_variant() {
+  local template_text
+  template_text=$(cat "$work_dir/passing.md")
+  printf '%s\n' "${template_text/grep -rn \"fulfilment_mode\" app => 0 hits/$2 => 0 hits}" > "$work_dir/$1.md"
+}
+make_search_variant search-background 'grep -rn x app & touch created'
+expect_verdict fail "an Existing search with background is refused" "$work_dir/search-background.md" "the search is not read-only"
+make_search_variant search-input-redirect 'grep -rn x < app'
+expect_verdict fail "an Existing search with input redirect is refused" "$work_dir/search-input-redirect.md" "the search is not read-only"
+# shellcheck disable=SC2016 # the backtick and $( are the text under test
+make_search_variant search-backtick 'grep -rn `id` app'
+expect_verdict fail "an Existing search with backtick is refused" "$work_dir/search-backtick.md" "the search is not read-only"
+# shellcheck disable=SC2016
+make_search_variant search-substitution 'grep -rn $(id) app'
+expect_verdict fail "an Existing search with substitution is refused" "$work_dir/search-substitution.md" "the search is not read-only"
+make_search_variant search-find-exec 'find . -exec rm {} +'
+expect_verdict fail "an Existing search with find exec is refused" "$work_dir/search-find-exec.md" "the search is not read-only"
+make_search_variant search-find-delete 'find . -name x -delete'
+expect_verdict fail "an Existing search with find delete is refused" "$work_dir/search-find-delete.md" "the search is not read-only"
+make_search_variant search-find-fprint 'find . -fprint out.txt'
+expect_verdict fail "an Existing search with find fprint is refused" "$work_dir/search-find-fprint.md" "the search is not read-only"
+make_search_variant search-find-fls 'find . -fls out.txt'
+expect_verdict fail "an Existing search with find fls is refused" "$work_dir/search-find-fls.md" "the search is not read-only"
+make_search_variant search-git-push 'git push origin main'
+expect_verdict fail "an Existing search with git push is refused" "$work_dir/search-git-push.md" "the search is not read-only"
+make_search_variant search-git-output 'git diff --output=o.txt'
+expect_verdict fail "an Existing search with git output is refused" "$work_dir/search-git-output.md" "the search is not read-only"
+make_search_variant search-sort-output 'grep -rn x app | sort -o out.txt'
+expect_verdict fail "an Existing search with sort output is refused" "$work_dir/search-sort-output.md" "the search is not read-only"
+make_search_variant search-rg-pre 'rg --pre ./x foo src'
+expect_verdict fail "an Existing search with rg pre is refused" "$work_dir/search-rg-pre.md" "the search is not read-only"
+make_search_variant search-uniq-output 'grep -rn x app | uniq in out'
+expect_verdict fail "an Existing search with uniq output is refused" "$work_dir/search-uniq-output.md" "the search is not read-only"
+make_search_variant search-tail-follow 'tail -f log.txt'
+expect_verdict fail "an Existing search with tail follow is refused" "$work_dir/search-tail-follow.md" "the search is not read-only"
+make_search_variant search-sort-attached-output 'grep -rn x app | sort -oout.txt'
+expect_verdict fail "an Existing search with sort -oFILE attached is refused" "$work_dir/search-sort-attached-output.md" "the search is not read-only"
+make_search_variant search-sort-cluster-output 'sort -ox app'
+expect_verdict fail "an Existing search with sort -ox in a cluster is refused" "$work_dir/search-sort-cluster-output.md" "the search is not read-only"
+make_search_variant search-sort-long-output 'sort --output out.txt app'
+expect_verdict fail "an Existing search with sort --output FILE is refused" "$work_dir/search-sort-long-output.md" "the search is not read-only"
+make_search_variant search-sort-compress 'sort --compress-program=sh app'
+expect_verdict fail "an Existing search with sort --compress-program is refused" "$work_dir/search-sort-compress.md" "the search is not read-only"
+make_search_variant search-git-grep-pager 'git grep -Oless x'
+expect_verdict fail "an Existing search with git grep -Oless is refused" "$work_dir/search-git-grep-pager.md" "the search is not read-only"
+make_search_variant search-git-diff-output-file 'git diff --output o.txt'
+expect_verdict fail "an Existing search with git diff --output FILE is refused" "$work_dir/search-git-diff-output-file.md" "the search is not read-only"
+make_search_variant search-unlisted-flag 'rg --hostname-bin ./x foo src'
+expect_verdict fail "an Existing search with a flag not on the allowlist is refused" "$work_dir/search-unlisted-flag.md" "the search is not read-only"
+make_search_variant search-quoted-dashes-sort 'sort "a -- b" -o out app'
+expect_verdict fail "a -- inside quotes does not end the options: sort -o after it is refused" "$work_dir/search-quoted-dashes-sort.md" "the search is not read-only"
+make_search_variant search-quoted-dashes-rg 'rg "x -- y" --pre z src'
+expect_verdict fail "a -- inside quotes does not end the options: rg --pre after it is refused" "$work_dir/search-quoted-dashes-rg.md" "the search is not read-only"
+make_search_variant search-quoted-flag-text 'rg -n "x -y --z" src'
+expect_verdict pass "flag-looking words inside a quoted pattern are text" "$work_dir/search-quoted-flag-text.md"
+make_search_variant search-rg-json 'rg --json --stats -M 100 foo src'
+expect_verdict pass "rg --json, --stats and -M with a value pass" "$work_dir/search-rg-json.md"
+make_search_variant search-rev-parse 'git rev-parse --abbrev-ref HEAD'
+expect_verdict pass "git rev-parse with listed flags passes" "$work_dir/search-rev-parse.md"
+make_search_variant search-rev-parse-unlisted 'git rev-parse --git-path x'
+expect_verdict fail "git rev-parse with an unlisted flag is refused" "$work_dir/search-rev-parse-unlisted.md" "the search is not read-only"
+make_search_variant search-grouped-flags 'rg -inC3 -e foo --glob "*.rb" src'
+expect_verdict pass "grouped short flags, an attached value and a flag value in the next word pass" "$work_dir/search-grouped-flags.md"
+make_search_variant search-spaced-value 'grep -rn -C 3 x app | sort -u | head -n 5'
+expect_verdict pass "a short flag value in the next word passes" "$work_dir/search-spaced-value.md"
+make_search_variant search-git-log 'git log --oneline -5 --author x -- src'
+expect_verdict pass "git log with listed flags passes" "$work_dir/search-git-log.md"
+make_search_variant search-find-listed 'find . -name x -type f -maxdepth 2'
+expect_verdict pass "find with listed flags passes" "$work_dir/search-find-listed.md"
+make_search_variant search-quoted-pipe 'rg -n "a|b" src'
+expect_verdict pass "a | inside quotes is part of the pattern, not a pipe" "$work_dir/search-quoted-pipe.md"
+make_search_variant search-quoted-arrow 'rg -n "=>" src'
+expect_verdict pass "a => inside quotes is part of the pattern, not a redirect" "$work_dir/search-quoted-arrow.md"
+make_variant zero-line '/§SH7 /s/evidence: .*/evidence: app\/models\/order.rb:0/'
+mkdir -p "$root_dir/app/models"
+printf 'class Order\nend\n' > "$root_dir/app/models/order.rb"
+expect_verdict fail "a cited line 0 is refused" "$work_dir/zero-line.md" "cites a line the file does not have"
+rm -rf "$root_dir/app"
+
 # A cited path:line must exist.
 make_variant missing-location '/§SH7 /s/evidence: .*/evidence: app\/models\/order.rb:12/'
 expect_verdict fail "a cited file that does not exist fails" "$work_dir/missing-location.md" "§SH7: app/models/order.rb:12 cites a file that does not exist"

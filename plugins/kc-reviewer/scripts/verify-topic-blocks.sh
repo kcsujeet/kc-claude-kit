@@ -37,6 +37,8 @@
 #     than three words saying what was checked and what was found);
 #   - a topic's STATUS that its boxes contradict (PASS with a FAIL box, FAIL with none, PASS (N/A)
 #     with a box that is not N/A), or no STATUS;
+#   - a tagged claim, `pre-existing: path:line` (also `unchanged:`, `matches main:`, `moved:` in a box), names a line that is at
+#     the base ref and not added by the diff; a block that says pre-existing with no tag fails;
 #   - no `SCOPE:` block marking §G1 to §G5 once each (round 1);
 #   - when the diff changes a non-test source file (select-topics.sh prints WALK=required) and the testing
 #     topic is graded, its block has a line `tests: <command> exit 0`, in a box or on its own: a
@@ -57,6 +59,10 @@ set -euo pipefail
 export LC_ALL=C
 script_name=$(basename "$0")
 scripts_dir=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=lib/kit-path.sh
+. "$scripts_dir/lib/kit-path.sh"
+# shellcheck source=lib/location.sh
+. "$scripts_dir/lib/location.sh"
 usage() {
   echo "usage: $script_name [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>" >&2
   exit 2
@@ -105,12 +111,12 @@ read_blocks() {
   # Byte-wise: a verdict copied from a terminal can hold a byte that is not valid in the session's
   # locale, and a multibyte awk then stops on it.
   # Three words is the shortest evidence that names what was checked and what was found ("read every name").
-  LC_ALL=C awk -v file="$(basename "$1")" -v MIN_EVIDENCE_WORDS=3 '
+  LC_ALL=C awk -v file="$(basename "$1")" -v MIN_EVIDENCE_WORDS=3 -v location_pattern="$LOCATION_PATTERN_FOR_AWK" '
     function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
     function say(text) { printf "P\t%s: %s\n", file, text }
     function count_locations(text,   rest, seen, total, location) {
       rest = text; total = 0
-      while (match(rest, "([A-Za-z0-9_./-]+\\.[A-Za-z0-9]+|[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+):L?[0-9]+")) {
+      while (match(rest, location_pattern)) {
         location = substr(rest, RSTART, RLENGTH)
         rest = substr(rest, RSTART + RLENGTH)
         if (!(location in seen)) { seen[location] = 1; total++ }
@@ -175,6 +181,11 @@ read_blocks() {
       if (split(lead, evidence_words, /[[:space:]]+/) < MIN_EVIDENCE_WORDS) say(name ": " box_id " has no evidence: say what was checked and what was found")
       check_sweeps(box_id, box_text)
     }
+    # Starts a topic or scope block: its kind, name and status, with the counters at zero.
+    function reset_block(block_kind, block_name, block_status) {
+      kind = block_kind; name = block_name; status = block_status
+      fails = 0; passes = 0; nas = 0; fail_ids = ""; in_findings = 0; in_finding = 0
+    }
     function flush_block() {
       flush_box()
       flush_finding()
@@ -191,8 +202,8 @@ read_blocks() {
       kind = ""
     }
     /^[[:space:]]*```/ { next }
-    /^TOPIC:/ { flush_block(); kind = "topic"; name = trim(substr($0, 7)); sub(/[[:space:]]*\([^()]*\)$/, "", name); status = ""; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 0; in_findings = 0; in_finding = 0; next }
-    /^SCOPE:/ { flush_block(); kind = "scope"; name = "SCOPE"; status = "-"; fails = 0; passes = 0; nas = 0; fail_ids = ""; in_boxes = 1; next }
+    /^TOPIC:/ { flush_block(); topic_name = trim(substr($0, length("TOPIC:") + 1)); reset_block("topic", topic_name, ""); sub(/[[:space:]]*\([^()]*\)$/, "", name); in_boxes = 0; next }
+    /^SCOPE:/ { flush_block(); reset_block("scope", "SCOPE", "-"); in_boxes = 1; next }
     kind == "" { next }
     # A testing block line saying tests: COMMAND exit N, the run the findings rest on.
     kind == "topic" && name == "testing" && match($0, /tests:[[:space:]]+[^[:space:]].* exit [0-9]+/) {
@@ -271,8 +282,6 @@ is_location_named() {
 # is required once the script finds a hit; a repo whose kc-handbook has no such script is not
 # held to it.
 dense_script=""
-# shellcheck source=lib/kit-path.sh
-. "$scripts_dir/lib/kit-path.sh"
 conventions_root=$(kit_plugin_root kc-handbook || true)
 [ -d "$conventions_root/skills" ] || conventions_root=""
 if [ -f "$conventions_root/skills/clarity/scripts/dense-expressions.sh" ]; then
@@ -346,49 +355,78 @@ fi
 
 # What a verdict says about a line must hold at the base ref, and one line cannot be both clean and
 # failing. Both read the U lines (a box or finding bullet of a topic block, with the locations it cites).
-location_pattern='([A-Za-z0-9_./-]+\.[A-Za-z0-9]+|[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+):L?[0-9]+'
 base_ref=$(sed -nE "s/^BASE='?([^' ]+)'?$/\1/p" "$round_dir/meta.env" | head -n 1)
 git -C "$repo_root" cat-file -e "$base_ref^{commit}" 2>/dev/null || base_ref=""
 # Every added line of review.diff as path:line (new-file numbering): the diff's own lines are new code.
-awk '
-  /^\+\+\+ / { path = $0; sub(/^\+\+\+ (b\/)?/, "", path); next }
-  /^--- / { next }
-  /^@@/ { if (match($0, /\+[0-9]+/)) n = substr($0, RSTART + 1, RLENGTH - 1) + 0; next }
-  /^\+/ { print path ":" n; n++; next }
-  /^-/ || /^\\/ { next }
-  /^ / { n++ }
-' "$round_dir/review.diff" > "$work/added-lines.txt"
+list_added_locations "$round_dir/review.diff" > "$work/added-lines.txt"
 : > "$work/locations.txt"
+claim_location="$LOCATION_PATTERN(-[0-9]+)?"
+claim_range_limit=100
+# check_claimed_line <unit file> <topic> <claim> <path> <line>: the cited line is not added by the diff and is,
+# unchanged, at the base ref.
+check_claimed_line() {
+  local unit_file=$1 unit_topic=$2 claim=$3 claimed_path=$4 claimed_line=$5 head_file_text head_line_count claimed_text
+  if grep -qxF -- "$claimed_path:$claimed_line" "$work/added-lines.txt"; then
+    problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but review.diff adds that line: a line the diff adds or moves is new code"
+    return
+  fi
+  if [ -z "$base_ref" ]; then
+    problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but meta.env names no BASE to check it against"
+    return
+  fi
+  head_file_text=$(git -C "$repo_root" show "$head_sha:$claimed_path" 2>/dev/null || true)
+  head_line_count=$(printf '%s' "$head_file_text" | awk 'END { print NR + 0 }')
+  if [ "$claimed_line" -lt 1 ] || [ "$claimed_line" -gt "$head_line_count" ]; then
+    problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but the file has no such line ($head_line_count lines), so there is nothing to compare with the base ref"
+    return
+  fi
+  claimed_text=$(printf '%s\n' "$head_file_text" | sed -n "${claimed_line}p")
+  if ! git -C "$repo_root" show "$base_ref:$claimed_path" 2>/dev/null | grep -qxF -- "$claimed_text"; then
+    problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but that exact line is not in $claimed_path at the base ref: it is new code"
+  fi
+}
 if [ -f "$work/awk.txt" ]; then
   while IFS=$'\t' read -r _ unit_file unit_topic unit_kind unit_verdict unit_text; do
-    unit_locations=$(printf '%s\n' "$unit_text" | grep -Eo "$location_pattern" | sort -u || true)
+    # (a) A location tagged "pre-existing: path:line" (or unchanged, matches main, and in a box moved) must be there,
+    # unchanged, at the base. Only tagged locations are checked; a unit that says pre-existing with no tag fails.
+    claim_words='pre-?existing|moved|unchanged|matches main'
+    [ "$unit_kind" != finding ] || claim_words='pre-?existing|unchanged|matches main'
+    is_claim_exempt=false
+    [ "$unit_kind" = box ] && [ "$unit_verdict" = FAIL ] && is_claim_exempt=true
+    claim_lists=""
+    $is_claim_exempt || claim_lists=$(printf '%s\n' "$unit_text" | grep -Eio "($claim_words):[[:space:]]*$claim_location(,[[:space:]]*$claim_location)*" || true)
+    # Each "pre-existing" (not preceded by not, no or non) is one claim and needs its own tag.
+    pre_existing_claim_count=0 pre_existing_tag_count=0
+    if ! $is_claim_exempt; then
+      pre_existing_claim_count=$(printf '%s' "$unit_text" | tr '[:upper:]' '[:lower:]' | sed -E 's/(^|[^a-z])(not|no|non)[ -]+pre-?existing/\1/g' | { grep -Eo '(^|[^a-z])pre-?existing' || true; } | wc -l | tr -d ' ')
+      pre_existing_tag_count=$(printf '%s\n' "$claim_lists" | grep -Eic '^pre-?existing:' || true)
+    fi
+    if [ "$pre_existing_claim_count" -gt "$pre_existing_tag_count" ]; then
+      problem "$unit_file: $unit_topic says pre-existing $pre_existing_claim_count times but tags $pre_existing_tag_count: write \"pre-existing: path:line\" for each claim (a list \"pre-existing: a.sh:2, a.sh:9\" or a range \"a.sh:2-5\" is one claim), so every line is checked against the base"
+    fi
+    unit_locations=$(printf '%s\n' "$unit_text" | grep -Eo "$LOCATION_PATTERN" | sort -u || true)
     [ -n "$unit_locations" ] || continue
     while IFS= read -r unit_location; do
       printf '%s\t%s\t%s\t%s\n' "${unit_location/:L/:}" "$unit_topic" "$unit_verdict" "$unit_text" >> "$work/locations.txt"
     done <<< "$unit_locations"
-    # (a) A line called pre-existing, moved, unchanged or like main: it must be there, unchanged, at the base.
-    claim_words='pre-?existing|moved|unchanged|matches main'
-    [ "$unit_kind" = box ] && [ "$unit_verdict" = FAIL ] && continue
-    [ "$unit_kind" = finding ] && claim_words='pre-?existing|unchanged|matches main'
-    claim=$(printf '%s' "$unit_text" | grep -Eio "(^|[^A-Za-z])($claim_words)([^A-Za-z]|$)" | head -n 1 | sed -E 's/^[^A-Za-z]+//; s/[^A-Za-z]+$//' || true)
-    [ -n "$claim" ] || continue
-    while IFS= read -r unit_location; do
-      claimed_path=${unit_location%:*}
-      claimed_line=${unit_location##*:}
-      claimed_line=${claimed_line#L}
-      if grep -qxF -- "$claimed_path:$claimed_line" "$work/added-lines.txt"; then
-        problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but review.diff adds that line: a line the diff adds or moves is new code"
-        continue
-      fi
-      if [ -z "$base_ref" ]; then
-        problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but meta.env names no BASE to check it against"
-        continue
-      fi
-      claimed_text=$(git -C "$repo_root" show "$head_sha:$claimed_path" 2>/dev/null | sed -n "${claimed_line}p" || true)
-      if ! git -C "$repo_root" show "$base_ref:$claimed_path" 2>/dev/null | grep -qxF -- "$claimed_text"; then
-        problem "$unit_file: $unit_topic cites $claimed_path:$claimed_line as \"$claim\", but that exact line is not in $claimed_path at the base ref: it is new code"
-      fi
-    done <<< "$unit_locations"
+    while IFS= read -r claim_list; do
+      [ -n "$claim_list" ] || continue
+      claim=${claim_list%%:*}
+      while IFS= read -r claimed_location; do
+        claimed_path=${claimed_location%%:*}
+        claimed_range=${claimed_location#*:}
+        claimed_range=${claimed_range//L/}
+        first_line=${claimed_range%%-*}
+        last_line=${claimed_range##*-}
+        if [ "$last_line" -lt "$first_line" ] || [ $((last_line - first_line)) -ge "$claim_range_limit" ]; then
+          problem "$unit_file: $unit_topic cites $claimed_location as \"$claim\", a range that is backwards or longer than $claim_range_limit lines: cite the lines themselves"
+          continue
+        fi
+        for ((claimed_line = first_line; claimed_line <= last_line; claimed_line++)); do
+          check_claimed_line "$unit_file" "$unit_topic" "$claim" "$claimed_path" "$claimed_line"
+        done
+      done <<< "$(printf '%s\n' "${claim_list#*:}" | grep -Eo "$claim_location")"
+    done <<< "$claim_lists"
   done < <(grep '^U	' "$work/awk.txt" || true)
 fi
 # (b) One path:line passed in one topic block and failed (a FAIL box or a finding) in another, unless the
@@ -492,7 +530,8 @@ if [ -s "$problems" ]; then
   exit 1
 fi
 
-short_head=${head_sha:0:7}
+short_sha_length=7
+short_head=${head_sha:0:short_sha_length}
 {
   echo "TOPIC: verification"
   echo "STATUS: PASS"

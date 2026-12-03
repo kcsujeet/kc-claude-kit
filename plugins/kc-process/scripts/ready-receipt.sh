@@ -591,7 +591,7 @@ check_fixes_record() {
         elif ! printf '%s\n' "$fix_files" | grep -qxF "$detail"; then
           record_problem "fixes.txt line $line_number: the fix commits don't add or change $detail"
         fi ;;
-      mechanical) ;;
+      mechanical | writer) ;;
       open)
         open_lines=$((open_lines + 1))
         case "$detail" in
@@ -1089,7 +1089,9 @@ write_receipt() {
       exit 1
     fi
     after_tree=$(git rev-parse -q --verify "$sha^{tree}" 2>/dev/null) || after_tree=""
-    if ! is_clean_default_merge "$sha" && { [ -z "$after_tree" ] || ! bash "$scripts_dir/self-correct-record.sh" check "$after_tree" --clean > /dev/null 2>&1; }; then
+    has_clean_record=false
+    if [ -n "$after_tree" ] && bash "$scripts_dir/self-correct-record.sh" check "$after_tree" --clean > /dev/null 2>&1; then has_clean_record=true; fi
+    if ! is_clean_default_merge "$sha" && ! $has_clean_record; then
       echo "ready-receipt: $sha has no clean kc-process:self-correct record for its content (tree ${after_tree:-unknown}): review and fix the new content until clean, then write the receipt" >&2
       exit 1
     fi

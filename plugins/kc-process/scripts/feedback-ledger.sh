@@ -46,10 +46,10 @@
 #       must pass), then again in a throwaway copy of HEAD with the lesson PR's non-test changes
 #       put back to --base (it must fail), and reports which went wrong: a test that fails at
 #       HEAD, or one that still passes with the change reverted, holds nothing. The test is run
-#       as `bash <file> [<case>]` from the checkout's root; the case, when given, is its first
-#       argument. Without --repo a lesson is held when the diff changes any check file.
+#       as `bash <file> [<case>]` from the root of a temporary detached worktree of HEAD (removed on exit, so a
+#       dirty working tree changes nothing); the case, when given, is its first argument. Without --repo a lesson is held when the diff changes any check file.
 #       A held-by run is recorded under the checkout's git dir (kc-held-by/, or $KC_HELD_BY_CACHE_DIR),
-#       keyed on HEAD's tree, the --base commit and the held-by field, when the working tree is clean: the
+#       keyed on HEAD's tree, the --base commit and the held-by field: the
 #       next check of the same commit reads it instead of running the test twice again. --held-by-cache-only
 #       (the push guard, which has a hook time limit) never runs a test: a held-by with no recorded run is
 #       a problem that says to run this check once, which records it.
@@ -202,9 +202,11 @@ run_check() {
     [ -r "$input_path" ] || { echo "$script_name: cannot read $input_path" >&2; exit 2; }
   done
 
-  local scratch_dir added_lines changed_paths rule_lines_before rule_paths_before
+  local scratch_dir held_by_worktree="" added_lines changed_paths rule_lines_before rule_paths_before
   scratch_dir=$(mktemp -d)
-  trap 'rm -rf "$scratch_dir"' RETURN
+  # The held-by worktree (see run_held_by_test) goes with the scratch folder, on return or exit. Inline, not a function:
+  # a function's own return would fire the RETURN trap again.
+  trap '[ -z "${held_by_worktree:-}" ] || git -C "${repo_dir:-}" worktree remove --force "${held_by_worktree:-}" > /dev/null 2>&1; held_by_worktree=""; [ -z "${scratch_dir:-}" ] || rm -rf "${scratch_dir:-}"; [ -z "${repo_dir:-}" ] || git -C "${repo_dir:-}" worktree prune > /dev/null 2>&1; true' RETURN EXIT
   added_lines=$scratch_dir/added
   changed_paths=$scratch_dir/changed
   rule_lines_before=$scratch_dir/rules
@@ -260,6 +262,8 @@ run_check() {
         return
       fi
       if [ -z "$held_result" ]; then
+        # Not inside the $( ) below: a subshell would lose the worktree it made, and the next held-by would find its path taken.
+        make_held_by_worktree || { record_problem "$item: held-by $test_file could not run: could not make a temporary worktree of HEAD"; return; }
         held_result=$(run_held_by_test "$test_file" "$test_case")
         write_held_by_cache "$spec" "$held_result"
       fi
@@ -272,7 +276,7 @@ run_check() {
   }
   # The file a held-by run is recorded in: keyed on HEAD's tree, the base commit and the field, so a later
   # commit of other content, or another base, runs the test again.
-  held_by_cache_file() {
+  get_held_by_cache_file() {
     local cache_dir key
     cache_dir=${KC_HELD_BY_CACHE_DIR:-$(git -C "$repo_dir" rev-parse --absolute-git-dir 2>/dev/null)/kc-held-by}
     key=$(printf '%s\n%s\n%s\n' "$(git -C "$repo_dir" rev-parse 'HEAD^{tree}')" "$(git -C "$repo_dir" rev-parse "$base_ref^{commit}")" "$1" | git hash-object --stdin)
@@ -280,22 +284,27 @@ run_check() {
   }
   read_held_by_cache() {
     local cache_file
-    cache_file=$(held_by_cache_file "$1") || return 0
+    cache_file=$(get_held_by_cache_file "$1") || return 0
     [ ! -f "$cache_file" ] || cat "$cache_file"
   }
-  # Records only when the working tree is clean, so a result is always one of HEAD's own content.
   write_held_by_cache() {
     local cache_file
-    [ -z "$(git -C "$repo_dir" status --porcelain 2>/dev/null)" ] || return 0
-    cache_file=$(held_by_cache_file "$1") || return 0
+    cache_file=$(get_held_by_cache_file "$1") || return 0
     mkdir -p "$(dirname "$cache_file")"
     printf '%s\n' "$2" > "$cache_file"
   }
-  # Runs a held-by test at HEAD and in a copy with the lesson's non-test changes reverted; prints
-  # holds, fails-at-head or vacuous.
+  # The temporary worktree of HEAD every held-by test runs in (so a dirty working tree changes nothing): made once,
+  # removed by the trap. Fails when git cannot make it.
+  make_held_by_worktree() {
+    [ -z "$held_by_worktree" ] || return 0
+    git -C "$repo_dir" worktree add --detach --quiet "$scratch_dir/head-worktree" HEAD > /dev/null 2>&1 || return 1
+    held_by_worktree=$scratch_dir/head-worktree
+  }
+  # Runs a held-by test at HEAD, in the worktree made above, and in a copy with the lesson's non-test changes
+  # reverted; prints holds, fails-at-head or vacuous.
   run_held_by_test() {
     local test_file=$1 test_case=$2 path reverted
-    if ! (cd "$repo_dir" && bash "$test_file" ${test_case:+"$test_case"}) > "$scratch_dir/head-run" 2>&1; then
+    if ! (cd "$held_by_worktree" && bash "$test_file" ${test_case:+"$test_case"}) > "$scratch_dir/head-run" 2>&1; then
       echo fails-at-head
       return
     fi
