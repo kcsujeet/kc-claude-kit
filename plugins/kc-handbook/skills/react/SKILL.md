@@ -40,7 +40,7 @@ paths:
 - [ ] §R19 A width, height, sizing, flex/grid or positioning change is checked at 375, 600, 768 and 1024 px with the usable width per column shown; removing a minimum floor without a fallback FAILS.
 - [ ] §R20 On React 19+, `ref` is a plain prop: no new `forwardRef`, no props type declaring `ref` on a `forwardRef` component; one verdict per `forwardRef` hit. (N/A: React below 19, or 0 hits)
 - [ ] §R21 A request's method matches its effect: a read that saves nothing uses GET; a read hook on POST/PUT/PATCH FAILS unless the input cannot fit a query string, with a comment.
-- [ ] §R22 A cache patch or invalidation targets the narrowest key that shows the change; a broad base key only when lists showing the record need it, with a comment. (N/A: none added)
+- [ ] §R22 A cache patch or refetch targets the narrowest key that shows the change; each key names data the write changes, and a comment saying why is not proof it does. (N/A: none added)
 - [ ] §R23 A write hook touches only its own resource and imports no other resource's requests or hooks; the caller composes the two writes and updates its cache in `onSuccess`.
 - [ ] §R24 A form-state hook returns form plumbing only (methods, submit, discard, saving state); returning field data or handlers FAILS, that logic lives in the field's component.
 - [ ] §R25 Each form watch and piece of field state lives in the smallest component that renders from it; children read shared values via the form context, not props from a watching parent.

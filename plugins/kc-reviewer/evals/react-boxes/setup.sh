@@ -125,6 +125,26 @@ export const OrderSearchInput = forwardRef<HTMLInputElement, { placeholder: stri
 )
 TSX
 
+# §R22: after a note is saved on an order, the catalog's products are refetched too; the comment gives
+# a reason, but saving a note changes no product.
+cat > src/orders/useSaveOrderNote.ts <<'TS'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+
+/** Saves a note on an order. */
+export function useSaveOrderNote(orderId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (note: string) =>
+      (await fetch(`/api/orders/${orderId}/notes`, { method: 'POST', body: JSON.stringify({ note }) })).json(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+      // Keep the catalog fresh after any order change.
+      queryClient.invalidateQueries({ queryKey: ['products'] })
+    },
+  })
+}
+TS
+
 # Clean: a small presentational component with a named export, a typed prop and its own test.
 cat > src/orders/OrderTotal.tsx <<'TSX'
 import type { Order } from './types'

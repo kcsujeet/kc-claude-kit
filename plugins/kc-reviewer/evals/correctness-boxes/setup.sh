@@ -251,6 +251,23 @@ export function duplicateProject(project: Project, session: Session, newId: stri
 }
 TS
 
+# §B19 ambient context, a shown value: the due date is shown in the selected workspace's time zone,
+# not the project's own; a project opened from another workspace shows the wrong day.
+cat > src/team/projectDueLabel.ts <<'TS'
+export interface DatedProject {
+  dueAt: string
+  workspaceTimeZone: string
+}
+
+export interface ViewerSession {
+  selectedWorkspaceTimeZone: string
+}
+
+export function getProjectDueLabel(project: DatedProject, session: ViewerSession): string {
+  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: session.selectedWorkspaceTimeZone }).format(new Date(project.dueAt))
+}
+TS
+
 # §B20 records that move: the product changes owner; the activity entries and files that point at it
 # keep the old owner.
 cat > src/catalog/moveProduct.ts <<'TS'

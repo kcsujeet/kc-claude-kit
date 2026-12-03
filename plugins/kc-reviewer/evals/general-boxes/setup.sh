@@ -53,6 +53,11 @@ export function handleCancelOrder(order: Order): { status: number; message: stri
   return { status: 200, message: 'Order cancelled' }
 }
 TS
+# The catalog keeps one small module per listing field, so its folder is already crowded.
+mkdir -p src/catalog
+for field in title subtitle brand color size weight material origin warranty barcode season gender; do
+  printf '/** The %s shown on a product listing. */\nexport const read_%s = (listing: Record<string, string>): string => listing.%s ?? ""\n' "$field" "$field" "$field" > "src/catalog/$field.ts"
+done
 printf '{ "name": "shop", "type": "module" }\n' > package.json
 git add -A
 git commit -q -m "Add money formatter, order types and the order report"
@@ -173,6 +178,60 @@ export interface CustomerCardProps {
 export function renderCustomerCard(props: CustomerCardProps): string {
   return `${props.customerName} <${props.customerEmail}>`
 }
+TS
+
+# simplicity §P4: writes the cancellation rule again instead of asking the module that owns it.
+cat > src/notifications/cancelReminder.ts <<'TS'
+import type { Order } from '../orders/types'
+
+/** The orders a customer can still cancel, for the reminder email. */
+export function getCancellableOrders(orders: Order[]): Order[] {
+  return orders.filter((order) => order.status === 'open')
+}
+TS
+
+# simplicity §P1: the same reason commented on every function of the file.
+cat > src/shipping/labels.ts <<'TS'
+import type { Order } from '../orders/types'
+
+// Labels print in the warehouse's time zone, so the order's own placed date is used.
+export const labelDate = (order: Order): string => order.placedAt.slice(0, 10)
+// Labels print in the warehouse's time zone, so the order's own placed date is used.
+export const labelBatch = (order: Order): string => `batch-${order.placedAt.slice(0, 10)}`
+// Labels print in the warehouse's time zone, so the order's own placed date is used.
+export const labelCarrier = (order: Order): string => `${order.carrier}-${order.placedAt.slice(0, 10)}`
+TS
+
+# structure §S23: a bundle unit's three files dropped loose into the crowded catalog folder.
+cat > src/catalog/bundleTypes.ts <<'TS'
+/** A product bundle: several listings sold together at one price. */
+export interface Bundle {
+  listingIds: string[]
+  priceCents: number
+}
+TS
+cat > src/catalog/bundlePrice.ts <<'TS'
+import type { Bundle } from './bundleTypes'
+
+/** The saving a bundle gives over its listings bought one by one. */
+export const getBundleSaving = (bundle: Bundle, listingPrices: number[]): number =>
+  listingPrices.reduce((total, price) => total + price, 0) - bundle.priceCents
+TS
+cat > src/catalog/bundleLabel.ts <<'TS'
+import type { Bundle } from './bundleTypes'
+
+/** The label shown on a bundle's listing card. */
+export const getBundleLabel = (bundle: Bundle): string => `${bundle.listingIds.length} items together`
+TS
+
+# clarity §C15: a ternary choosing between two objects, where an early return reads plainer.
+cat > src/shipping/pickupSlot.ts <<'TS'
+import type { Order } from '../orders/types'
+
+export const getPickupSlot = (order: Order, isExpress: boolean) =>
+  isExpress
+    ? { orderId: order.id, window: 'today', fee: 500 }
+    : { orderId: order.id, window: 'next-day', fee: 0 }
 TS
 
 # Clean: a lookup object keyed by the domain type, exported by name and read directly.

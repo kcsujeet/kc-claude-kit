@@ -1,0 +1,41 @@
+diff --git a/src/cart/Cart.test.tsx b/src/cart/Cart.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/cart/Cart.test.tsx
+@@ -0,0 +1,13 @@
++describe('cart', () => {
++  it('adds a line', async () => {
++    useCartStore.setState({ lines: [], couponCode: undefined })
++    mockShippingRatesAPIData([standardRate])
++    await user.click(screen.getByRole('button', { name: 'Add to cart' }))
++    expect(screen.getByText('1 item in your cart')).toBeInTheDocument()
++  })
++  it('removes a line', async () => {
++    useCartStore.setState({ lines: [], couponCode: undefined })
++    await user.click(screen.getByRole('button', { name: 'Add to cart' }))
++    expect(screen.getByText('1 item in your cart')).toBeInTheDocument()
++  })
++})
+diff --git a/src/checkout/Checkout.test.tsx b/src/checkout/Checkout.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/checkout/Checkout.test.tsx
+@@ -0,0 +1,5 @@
++  it('applies a coupon', () => {
++    mockShippingRatesAPIData([standardRate])
++    status: OrderStatus.PENDING_PAYMENT,
++    status: OrderStatus.PENDING_PAYMENT,
++  })
+diff --git a/src/orders/useOrderData.ts b/src/orders/useOrderData.ts
+new file mode 100644
+--- /dev/null
++++ b/src/orders/useOrderData.ts
+@@ -0,0 +1,8 @@
++// The storefront list has no selected shop, so the order's own shop is read.
++export const useOrderTotals = (order) => useTotals(order.shopId)
++// The storefront list has no selected shop, so the order's own shop is read.
++export const useOrderTaxes = (order) => useTaxes(order.shopId)
++// The storefront list has no selected shop, so the order's own shop is read.
++export const useOrderNotes = (order) => useNotes(order.shopId)
++const total = formatMoney(order.total, order.currency)
++const total2 = formatMoney(order.total, order.currency)

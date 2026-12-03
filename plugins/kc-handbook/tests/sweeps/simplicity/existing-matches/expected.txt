@@ -1,0 +1,3 @@
+src/checkout/summary.ts:2: isPaidOrder also at isOrderPaid (src/orders/orderStatus.ts:1)
+src/checkout/summary.ts:2: field status compared with 'paid' also at src/orders/orderStatus.ts:1
+src/checkout/summary.ts:3: regex /^[^\s@]+@[^\s@]+$/ also at src/customers/email.ts:1
