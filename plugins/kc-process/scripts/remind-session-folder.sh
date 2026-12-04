@@ -10,6 +10,9 @@
 # Always exits 0.
 set -u
 
+# shellcheck source=lib/repo-paths.sh
+. "$(cd "$(dirname "$0")" && pwd)/lib/repo-paths.sh"
+
 command -v jq >/dev/null 2>&1 || exit 0
 input=$(cat)
 file_path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
@@ -17,9 +20,7 @@ session_dir=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
 session_id=$(printf '%s' "$input" | jq -r '.session_id // "session"' 2>/dev/null)
 [ -n "$file_path" ] && [ -n "$session_dir" ] || exit 0
 
-probe_dir=$(dirname "$file_path")
-while [ ! -d "$probe_dir" ] && [ "$probe_dir" != / ]; do probe_dir=$(dirname "$probe_dir"); done
-file_repo=$(git -C "$probe_dir" rev-parse --show-toplevel 2>/dev/null) || exit 0
+file_repo=$(git -C "$(get_existing_folder "$file_path")" rev-parse --show-toplevel 2>/dev/null) || exit 0
 session_repo=$(git -C "$session_dir" rev-parse --show-toplevel 2>/dev/null || true)
 file_repo_real=$(cd "$file_repo" && pwd -P)
 session_repo_real=""

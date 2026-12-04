@@ -38,6 +38,8 @@ readonly SKIP_TOKEN='KC_LEDGER_SKIP=1'
 readonly SKIP_PHRASE='skip ledger'
 # shellcheck source=lib/hook-input.sh
 . "$scripts_dir/lib/hook-input.sh"
+# shellcheck source=lib/repo-paths.sh
+. "$scripts_dir/lib/repo-paths.sh"
 
 # True when the repo's hand-off checklist front matter has `ledger: true`.
 is_lesson_repo() {
@@ -152,7 +154,7 @@ check_segment() {
   # A commit is subject to the stale-session check above only.
   $is_target || return 0
   case "$branch" in main | master | HEAD) return 0 ;; esac
-  ledger_dir=${KC_LEDGER_DIR:-$(git -C "$repo_dir" rev-parse --absolute-git-dir)/kc-ledger/${branch//\//-}}
+  ledger_dir=$(get_ledger_dir "$repo_dir" "$branch")
   problems=$(get_ledger_problems "$repo_dir" "$ledger_dir")
   [ -n "$problems" ] || return 0
   problem_summary=$(printf '%s' "$problems" | tr '\n' ' ' | sed 's/["\\]//g' | cut -c1-900)

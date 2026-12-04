@@ -51,8 +51,16 @@ expect_eq "§LB10: approval words the person never typed are denied" deny "$(wri
 expect_contains "it says to quote, never write" "never write it yourself" "$(cat "$work_dir/last-output.txt")"
 printf 'F1\tlesson\tB1\napproved\tship it\n' > "$ledger_dir/ledger.tsv"
 expect_eq "words another session relayed are not the person's approval" deny "$(write_verdict tests/rounding.test.sh)"
+printf 'F1\tlesson\tB1\napproved\ttyped\n' > "$ledger_dir/ledger.tsv"
+expect_eq "§LB10: the word typed (a column of the list) is not an approval" deny "$(write_verdict tests/rounding.test.sh)"
+printf 'F1\tlesson\tB1\napproved\tbuild\n' > "$ledger_dir/ledger.tsv"
+expect_eq "§LB10: one word from a longer message is not an approval" deny "$(write_verdict 'tests/say "hi"\.test.sh')"
+expect_eq "the deny is valid JSON when the path holds a quote" deny "$(jq -r '.hookSpecificOutput.permissionDecision' "$work_dir/last-output.txt")"
 printf 'F1\tlesson\tB1\napproved\tlooks right, build them\n' > "$ledger_dir/ledger.tsv"
 expect_eq "§LB10: approval the person typed allows the check" allow "$(write_verdict tests/rounding.test.sh)"
+expect_eq "§LB10: with no transcript no approval is taken" deny "$(write_verdict tests/rounding.test.sh "")"
+expect_contains "it says the transcript cannot be read" "cannot be read" "$(cat "$work_dir/last-output.txt")"
+expect_eq "§LB10: an unreadable transcript takes no approval" deny "$(write_verdict tests/rounding.test.sh "$work_dir/missing.jsonl")"
 
 # Not armed: the default branch, and a branch with no lesson name and no ledger folder.
 run_git_in "$repo" switch -q main

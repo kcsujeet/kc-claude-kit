@@ -18,11 +18,27 @@ new file mode 100644
 +  expect(message).toBe("This item is no longer in stock")
 +  expect(title).toBe("A cart title used only in this test")
 +})
-diff --git a/billing/client.py b/billing/client.py
+diff --git a/billing/billing_client.py b/billing/billing_client.py
 new file mode 100644
 --- /dev/null
-+++ b/billing/client.py
++++ b/billing/billing_client.py
 @@ -0,0 +1,3 @@
 +CARRIER_URL = "https://carrier.example.com/api/v2"
 +NOTE = "a note repeated in this file only"
 +LABEL = "a note repeated in this file only"
+diff --git a/scripts/deploy.sh b/scripts/deploy.sh
+new file mode 100644
+--- /dev/null
++++ b/scripts/deploy.sh
+@@ -0,0 +1,5 @@
++#!/usr/bin/env bash
++build_dir=dist
++[ "$#" -ge 1 ] || print_failure "usage: deploy <environment>"
++cp "$build_dir/release/manifest.json" .
++# "a comment quoting a long phrase twice over"
+diff --git a/docs/carrier.md b/docs/carrier.md
+new file mode 100644
+--- /dev/null
++++ b/docs/carrier.md
+@@ -0,0 +1 @@
++Base URL: "https://carrier.example.com/api/v2"

@@ -22,13 +22,14 @@ printf 'for (let attempt = 0; attempt < 3; attempt++) {}\n' > "$work/shop/src/ht
 printf 'logger.error("no carrier")\n' > "$work/shop/lib/shipping.py"
 printf 'formatDate(d)\n' > "$work/shop/src/ui/receipt.ts"
 git -C "$work/shop" add -A
-run() { bash "$script" --root "$work/shop" "$@"; }
+run_construct_variants() { bash "$script" --root "$work/shop" "$@"; }
 
-expect_has "§P13: two ways in use: ask with the counts" "verdict: ask: 2 variants in use (helper 2, loop 1)" "$(run --in src/http 'helper=withRetry\(' 'loop=for \(let attempt')"
-expect_has "§P13: one way in use: follow it" "verdict: follow: logger (1 files)" "$(run --in lib 'logger=logger\.error\(' 'print=print\(')"
-expect_has "§P13: no way in use: none" "verdict: none" "$(run --in src/ui 'library=dayjs\(' 'builtin=toLocaleDateString\(')"
-expect_has "each way names example files" "e.g. src/http/catalog.ts, src/http/payments.ts" "$(run --in src/http 'helper=withRetry\(' 'loop=for \(let attempt')"
-expect_has "one variant is a usage error" "give two or more variants" "$(run 'helper=withRetry\(' 2>&1 || true)"
+# The ask, follow and none verdicts are pinned by tests/lookups/simplicity/construct-variants/cases/.
+expect_has "§P13: each way names its example files" "e.g. src/http/catalog.ts, src/http/payments.ts" "$(run_construct_variants --in src/http 'helper=withRetry\(' 'loop=for \(let attempt')"
+expect_has "one variant is a usage error" "give two or more variants" "$(run_construct_variants 'helper=withRetry\(' 2>&1 || true)"
+expect_has "--in with no value is a usage error" "usage: construct-variants.sh" "$(run_construct_variants 'a=x' 'b=y' --in 2>&1 || true)"
+mkdir -p "$work/loose"
+expect_has "a folder outside git is a usage error" "not a git work tree" "$(bash "$script" --root "$work/loose" 'a=x' 'b=y' 2>&1 || true)"
 
 echo "$passes passed, $failures failed"
 [ "$failures" -eq 0 ]

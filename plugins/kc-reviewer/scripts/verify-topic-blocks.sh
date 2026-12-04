@@ -140,7 +140,15 @@ read_blocks() {
         next_sweep = match(after, "grepped ") ? RSTART : length(after) + 1
         segment = substr(after, 1, next_sweep - 1)
         printf "K\tsweep\n"
-        if (hit ~ /^grepped (dense expressions|repeated literals):/) { sweep = hit; sub(/^grepped /, "", sweep); sub(/:.*$/, "", sweep); flat = segment; gsub(/[\t\n]/, " ", flat); printf "D\t%s\t%s\t%d\t%s\n", sweep, file, count, flat }
+        # The receipt of a sweep this script reruns: its name, its count and the verdicts after it.
+        if (hit ~ /^grepped (dense expressions|repeated literals):/) {
+          sweep = hit
+          sub(/^grepped /, "", sweep)
+          sub(/:.*$/, "", sweep)
+          flat = segment
+          gsub(/[\t\n]/, " ", flat)
+          printf "D\t%s\t%s\t%d\t%s\n", sweep, file, count, flat
+        }
         if (count > 0) {
           shown = count_locations(segment)
           if (shown < count) say(name ": " id ": \"" hit "\" has " shown " per-hit verdict(s) with a path:line; every hit gets its own, in the box")
@@ -415,9 +423,12 @@ if [ -f "$work/awk.txt" ]; then
     fi
     unit_locations=$(printf '%s\n' "$unit_text" | grep -Eo "$LOCATION_PATTERN" | sort -u || true)
     [ -n "$unit_locations" ] || continue
-    while IFS= read -r unit_location; do
-      printf '%s\t%s\t%s\t%s\n' "${unit_location/:L/:}" "$unit_topic" "$unit_verdict" "$unit_text" >> "$work/locations.txt"
-    done <<< "$unit_locations"
+    # A FAIL box cites the lines it passes beside the one it fails; its finding names the failing line.
+    if ! $is_claim_exempt; then
+      while IFS= read -r unit_location; do
+        printf '%s\t%s\t%s\t%s\n' "${unit_location/:L/:}" "$unit_topic" "$unit_verdict" "$unit_text" >> "$work/locations.txt"
+      done <<< "$unit_locations"
+    fi
     while IFS= read -r claim_list; do
       [ -n "$claim_list" ] || continue
       claim=${claim_list%%:*}
@@ -438,8 +449,8 @@ if [ -f "$work/awk.txt" ]; then
     done <<< "$claim_lists"
   done < <(grep '^U	' "$work/awk.txt" || true)
 fi
-# (b) One path:line passed in one topic block and failed (a FAIL box or a finding) in another, unless the
-# passing box says "see <that topic>".
+# (b) One path:line passed in one topic block and failed (a finding) in another, unless the passing box
+# says "see <that topic>" (alone or in a list: "see correctness, security and structure").
 awk -F '\t' '
   { loc = $1; topic = $2; verdict = $3; text = tolower($4)
     if (verdict == "FAIL") { fail_topics[loc] = fail_topics[loc] " " topic; next }
@@ -452,7 +463,8 @@ awk -F '\t' '
         m = split(fail_topics[loc], failers, " ")
         for (j = 1; j <= m; j++) {
           if (passers[i] == failers[j] || (loc SUBSEP passers[i] SUBSEP failers[j]) in reported) continue
-          if (index(pass_text[loc, passers[i]], "see " tolower(failers[j])) > 0) continue
+          see_list_pattern = "see ([a-z-]+(, and |, | and ))*" tolower(failers[j]) "([^a-z-]|$)"
+          if (pass_text[loc, passers[i]] ~ see_list_pattern) continue
           reported[loc, passers[i], failers[j]] = 1
           printf "verdicts/: %s is PASS in TOPIC: %s and FAIL in TOPIC: %s: a line is not both; settle it (fix the verdict, or write \"see %s\" in the passing box when they judge different things)\n", loc, passers[i], failers[j], failers[j]
         }

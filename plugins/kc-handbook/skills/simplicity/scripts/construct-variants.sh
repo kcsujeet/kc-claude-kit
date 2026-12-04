@@ -63,8 +63,8 @@ summary=$(printf '%s\n' "$in_use" | awk -F '\t' '$1 > 0 { printf "%s%s %d", (n++
 if [ "$in_use_count" -ge 2 ]; then
   echo "verdict: ask: $in_use_count variants in use ($summary); recommend one with these counts and ask before writing it"
 elif [ "$in_use_count" -eq 1 ]; then
-  only=$(printf '%s\n' "$in_use" | awk -F '\t' '{ print $2 " (" $1 " files)" }')
-  echo "verdict: follow: $only"
+  sole_variant=$(printf '%s\n' "$in_use" | awk -F '\t' '{ print $2 " (" $1 " files)" }')
+  echo "verdict: follow: $sole_variant"
 else
   echo "verdict: none"
 fi

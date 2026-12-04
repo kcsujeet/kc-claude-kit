@@ -101,6 +101,9 @@ check_fresh_judge() {
   fi
   for verdict_file in "$pass_dir/round-$round"/verdicts/*; do
     [ -f "$verdict_file" ] || continue
+    # The session writes these three itself (its scope block, checklist and the verifier's output);
+    # every other file is a reviewer's topic block.
+    case $(basename "$verdict_file") in scope.txt | checklist.txt | verification.txt) continue ;; esac
     reviewer=$(sed -n 's/^REVIEWER:[[:space:]]*//p' "$verdict_file" | head -n 1 | tr -d '[:space:]')
     if [ -z "$reviewer" ]; then
       problems+=("round-$round: $(basename "$verdict_file") has no 'REVIEWER: <dispatch id>' line: stamp each verdict file with the id of the reviewer dispatch that wrote it")

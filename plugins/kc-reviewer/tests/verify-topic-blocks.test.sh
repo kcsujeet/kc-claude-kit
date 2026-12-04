@@ -451,6 +451,13 @@ expect_problem "§V15: a finding counts as a FAIL" "shop/total.sh:6 is PASS in T
 set_topic clarity "TOPIC: clarity\nSTATUS: FAIL\nBOXES:\n- [FAIL] §C1: shop/total.sh:6 a dense line\n- [PASS] §C2: shop/total.sh:6 has no ternary\nFINDINGS:\n- none\n"
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:5 and every name is clear\nFINDINGS:\n- none\n"
 expect_clean "§V15: PASS and FAIL boxes of the same topic on one line are not a contradiction"
+set_topic clarity "TOPIC: clarity\nSTATUS: FAIL\nBOXES:\n- [FAIL] §C1: shop/total.sh:5 a dense line; shop/total.sh:6 PASS\nFINDINGS:\n- shop/total.sh:5 a dense line\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:6 and every name is clear\nFINDINGS:\n- none\n"
+expect_clean "§V15: a line a FAIL box passes beside the one it fails is not a contradiction"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:5, name only; see correctness, clarity and security\nFINDINGS:\n- none\n"
+expect_clean "§V15: the passing box names the other topic in a list after see"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:5, name only; see correctness\nFINDINGS:\n- none\n"
+expect_problem "§V15: a see-list without the failing topic still conflicts" "shop/total.sh:5 is PASS in TOPIC: naming and FAIL in TOPIC: clarity"
 
 # --- every rule of the repo's CLAUDE.md gets a verdict (§V16) ---------------------------------------
 printf '# Rules\n\n- **Settings come from the environment first.** Read the variable, then the file.\n- **No raw SQL:** use the query builder.\n- Plain bullets are not rules.\n' > "$repo/CLAUDE.md"
