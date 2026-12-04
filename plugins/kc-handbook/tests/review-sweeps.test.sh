@@ -39,6 +39,9 @@ box_names_sweep() { grep -E "^- \[ \] $1 .*$2" "$plugin_dir/skills/$3/SKILL.md";
 check "§R12 box names pass-through-hooks.sh" box_names_sweep '§R12' 'pass-through-hooks\.sh' react
 check "§P1 box names near-copies.sh" box_names_sweep '§P1' 'near-copies\.sh' simplicity
 check "§N14 box names near-synonym-names.sh" box_names_sweep '§N14' 'near-synonym-names\.sh' naming
+check "§P4 box names existing-matches.sh" box_names_sweep '§P4' 'existing-matches\.sh' simplicity
+check "§R22 box says a key must name data the write changes" box_names_sweep '§R22' 'each key names data the write changes' react
+check "§R22 sweep line names cache-updates.sh" grep -qE '^- .cache-updates\.sh. \(§R22\)' "$plugin_dir/skills/react/SKILL.md"
 
 check "§C12 box names thin-wrappers.sh" box_names_sweep '§C12' 'thin-wrappers\.sh' clarity
 check "§C12 box fails a wrapper at any caller count" box_names_sweep '§C12' 'any caller count' clarity

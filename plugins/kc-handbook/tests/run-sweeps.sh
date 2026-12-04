@@ -23,7 +23,7 @@ trap 'rm -rf "$work_dir"' EXIT
 failures=0
 fixture_count=0
 # shellcheck source=lib/denied-system-temp.sh
-. "$tests_dir/lib/denied-system-temp.sh"
+. "$(dirname "$0")/lib/denied-system-temp.sh"
 denied_temp_bin=$(kc_make_denied_temp_bin "$work_dir")
 
 for fixture_dir in "$tests_dir"/sweeps/*/*/; do
