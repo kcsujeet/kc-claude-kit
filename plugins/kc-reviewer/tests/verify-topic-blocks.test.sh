@@ -473,4 +473,35 @@ missing_diff_output=$( (. "$scripts/lib/location.sh"; list_added_locations "$wor
 expect_eq "a missing diff makes list_added_locations exit non-zero" 2 "$missing_diff_status"
 expect_contains "and it says which diff it could not read" "location.sh: cannot read the diff $work_dir/no-such.diff" "$missing_diff_output"
 
+# --- a working-tree round (MODE=worktree) ------------------------------------------
+# The review read uncommitted content: a file HEAD does not have yet. Its citation carries the head's
+# sha and resolves in the round's TREE, so the round passes; without the TREE line it is a usage error.
+build_round
+printf 'refund\nreturn\nrestock\n' > "$repo/shop/refund.sh"
+round_tree=$(cd "$repo" && bash "$scripts/tree-hash.sh")
+rm "$repo/shop/refund.sh"
+printf 'MODE=worktree\nTREE=%s\n' "$round_tree" >> "$round/meta.env"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/refund.sh:3@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
+expect_clean "a worktree round's citation of an uncommitted file resolves in its TREE"
+sed -i.bak '/^TREE=/d' "$round/meta.env"
+run_verify "$round" "$repo"
+expect_eq "a worktree round with no TREE is a usage error" 2 "$last_status"
+expect_contains "it says the TREE is missing" "has MODE=worktree and names no TREE" "$last_output"
+
+# --- repeated literals (simplicity §P1) ----------------------------------------
+# A test line that copies a message another tracked file holds: the round needs a
+# "grepped repeated literals: 1 hits" receipt with a verdict for that line.
+printf 'MESSAGE="Thanks for the order, it ships today"\n' > "$repo/shop/messages.sh"
+run_git add shop/messages.sh
+build_round
+printf 'diff --git a/tests/total.test.sh b/tests/total.test.sh\nnew file mode 100644\n--- /dev/null\n+++ b/tests/total.test.sh\n@@ -0,0 +1,1 @@\n+expect_eq "Thanks for the order, it ships today" "$out"\n' > "$round/review.diff"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: no duplication\nFINDINGS:\n- none\n"
+expect_problem "repeated literals: a hit and no receipt" "repeated-literals.sh finds 1 hit(s) in review.diff but no \"grepped repeated literals: 1 hits\" receipt"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: FAIL\nBOXES:\n- [FAIL] §P1: grepped repeated literals: 1 hits: tests/total.test.sh:1 copies shop/messages.sh, read MESSAGE\nFINDINGS:\n- 🟠 tests/total.test.sh:1 copies the message\n"
+run_verify "$round" "$repo"
+expect_not_contains "repeated literals: a receipt with a verdict for the hit raises nothing about it" "repeated literal" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: grepped repeated literals: 0 hits\nFINDINGS:\n- none\n"
+expect_problem "repeated literals: a receipt that says 0 when the script finds 1" "\"grepped repeated literals: 0 hits\" but repeated-literals.sh finds 1 in review.diff"
+run_git rm -q --cached shop/messages.sh && rm "$repo/shop/messages.sh"
+
 finish

@@ -35,6 +35,11 @@
 #                                                     written would have caught it>`
 #         <id> one-off <reason>
 #         <id> not-feedback <reason>
+#       A ledger that holds a lesson (a `lesson` line, or a `covered` line whose catch is `lesson:`)
+#       also holds one line `approved<TAB><the person's words>`: the lessons were shown to the
+#       person, with each one's check, and they agreed before any check was built. With
+#       --transcript <session.jsonl> the words must be in a message the person typed or an answer
+#       they gave in that transcript (as `list` reads it), so they cannot be made up.
 #       Future rules are a check that blocks the mistake: a `lesson` (and a `covered` line's
 #       `lesson:` catch) passes only when a --diff adds or changes a script, hook, test, eval,
 #       CI workflow or lint-rule file. There is no prose-only escape; a lesson no check can hold
@@ -174,7 +179,7 @@ readonly RULE_FILE_PATH='(^|/)(rules|\.claude)/|(^|/)(CLAUDE|AGENTS|SKILL)\.md$'
 run_check() {
   # shellcheck source=/dev/null
   . "$reviewer_lib/risk-paths.sh"
-  local feedback_list=${1:-} ledger=${2:-} diffs=() public_diffs=() rules_dirs=() repo_dir="" base_ref="" terms_file="" held_by_cache_only=false
+  local feedback_list=${1:-} ledger=${2:-} diffs=() public_diffs=() rules_dirs=() repo_dir="" base_ref="" terms_file="" held_by_cache_only=false transcript=""
   [ -n "$feedback_list" ] && [ -n "$ledger" ] || usage
   shift 2
   while [ "$#" -gt 0 ]; do
@@ -186,6 +191,7 @@ run_check() {
       --repo) [ "$#" -ge 2 ] || usage; repo_dir=$2; shift 2 ;;
       --base) [ "$#" -ge 2 ] || usage; base_ref=$2; shift 2 ;;
       --held-by-cache-only) held_by_cache_only=true; shift ;;
+      --transcript) [ "$#" -ge 2 ] || usage; transcript=$2; shift 2 ;;
       *) usage ;;
     esac
   done
@@ -198,7 +204,7 @@ run_check() {
   ! $held_by_cache_only || [ -n "$repo_dir" ] || usage
   local input_path
   [ -z "$terms_file" ] || [ -r "$terms_file" ] || { echo "$script_name: cannot read $terms_file" >&2; exit 2; }
-  for input_path in "$feedback_list" "$ledger" ${diffs[@]+"${diffs[@]}"}; do
+  for input_path in "$feedback_list" "$ledger" ${transcript:+"$transcript"} ${diffs[@]+"${diffs[@]}"}; do
     [ -r "$input_path" ] || { echo "$script_name: cannot read $input_path" >&2; exit 2; }
   done
 
@@ -229,7 +235,7 @@ run_check() {
   fi
 
   local lesson_line_tags_from=4 covered_line_tags_from=6
-  local problems=0 ledger_line item_id verdict verdict_detail why_missed what_catches_it seen=" "
+  local problems=0 ledger_line item_id verdict verdict_detail why_missed what_catches_it seen=" " approval_words="" has_lesson=false
   record_problem() { echo "$1"; problems=$((problems + 1)); }
   # Each rule a lesson names is added by the lesson diff: an id it defines, or a file it changes.
   check_lesson_rules() {
@@ -508,15 +514,31 @@ run_check() {
       done < "$terms_file"
     done
   }
+  # The lessons were shown and agreed before they were built: an `approved` line, its words typed by the person.
+  check_lesson_approval() {
+    "$has_lesson" || return 0
+    if [ -z "$approval_words" ]; then
+      record_problem "approved: no approved line: show the person every lesson with the check that will hold it, then record their reply as approved<TAB><their words> before building any check"
+      return 0
+    fi
+    [ -n "$transcript" ] || return 0
+    list_transcript "$transcript" | awk -F'\t' '$1 == "typed" || $1 == "answer"' | grep -qiF -- "$approval_words" \
+      || record_problem "approved: \"$approval_words\" is not in any message the person typed in $transcript: quote their words, never write them"
+  }
   while IFS= read -r ledger_line || [ -n "$ledger_line" ]; do
     [ -n "$ledger_line" ] || continue
     # A separator that is not whitespace, so `read` keeps an empty field instead of skipping it.
     IFS=$'\x1f' read -r item_id verdict verdict_detail why_missed what_catches_it _ <<< "${ledger_line//$'\t'/$'\x1f'}"
+    if [ "$item_id" = approved ]; then
+      approval_words=$verdict
+      continue
+    fi
     case "$seen" in *" $item_id "*) record_problem "$item_id: listed twice in the ledger"; continue ;; esac
     seen="$seen$item_id "
     grep -q "^$item_id"$'\t' "$feedback_list" || { record_problem "$item_id: not on the feedback list"; continue; }
     case "$verdict" in
       lesson)
+        has_lesson=true
         [ -n "$verdict_detail" ] || { record_problem "$item_id: lesson names no rule id"; continue; }
         check_lesson_rules "$item_id" "$verdict_detail"
         check_lesson_record "$item_id" "$lesson_line_tags_from"
@@ -532,6 +554,7 @@ run_check() {
         [ -n "$why_missed" ] || record_problem "$item_id: covered by $verdict_detail says nothing on why it was still missed"
         case "$what_catches_it" in
           lesson:?*)
+            has_lesson=true
             check_lesson_rules "$item_id" "${what_catches_it#lesson:}"
             check_lesson_record "$item_id" "$covered_line_tags_from"
             check_lesson_is_held "$item_id" ;;
@@ -544,6 +567,7 @@ run_check() {
     esac
   done < "$ledger"
 
+  check_lesson_approval
   check_client_terms
   local listed_id
   while IFS=$'\t' read -r listed_id _; do

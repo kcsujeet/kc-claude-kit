@@ -1,0 +1,4 @@
+--in
+lib
+logger=logger\.error\(
+print=print\(

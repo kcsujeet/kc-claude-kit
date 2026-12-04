@@ -98,6 +98,8 @@ get_ledger_problems() {
     # --held-by-cache-only: see the header.
     check_args+=(--repo "$dir" --base "$merge_base" --held-by-cache-only)
   fi
+  # The approved line's words must be ones the person typed in this session (kc-process:look-back §LB10).
+  [ -z "${session_transcript:-}" ] || [ ! -r "$session_transcript" ] || check_args+=(--transcript "$session_transcript")
   if ! check_output=$(cd "$dir" && bash "$scripts_dir/feedback-ledger.sh" check "$ledger_dir/feedback.tsv" "$ledger_dir/ledger.tsv" --diff "$diff_file" ${check_args[@]+"${check_args[@]}"} 2>&1); then
     check_summary=$(printf '%s' "$check_output" | tr '\n' ' ' | cut -c1-500)
     echo "feedback-ledger.sh check: $check_summary"
@@ -164,6 +166,7 @@ main() {
   command="$(extract_field "$input" command)"
   [ -n "$command" ] || exit 0
   dir="$(extract_field "$input" cwd)"
+  session_transcript="$(extract_field "$input" transcript_path)"
   case "$command" in
     *"$SKIP_TOKEN"*) ! user_approved "$(extract_field "$input" transcript_path)" "$SKIP_PHRASE" "${dir:-$PWD}" || exit 0 ;;
   esac

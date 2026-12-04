@@ -1,5 +1,5 @@
 {
-  "description": "Reminds every session to review its own change with kc-process:self-correct and hand it off with kc-process:ready-for-human-review, and the kit's maintainer to ship lessons; keeps its marketplace's plugins updated during a session and says when the session runs an older kc-process than is installed; blocks GitHub review writes (PR and issue comments, reviews) that lack the KC_REVIEW_POST_APPROVED=1 approval token or that post a body the user was not shown before their latest message, a branch's first git push, any gh pr create, a git commit or gh pr create that edits lines an already-handed-off fix wrote (the loop-stop rule), a git commit that adds rule lines to an instruction file with no check file beside them, a gh pr merge of the user's own pull request whose head has no clean review receipt (its last topic round found nothing, nothing left open), and PR hand-offs to review (gh pr ready, adding a reviewer) whose content has no kc-process:ready-for-human-review receipt or whose hand-off checklist has an unmet box; blocks a tracker issue's move to a review status the same way; after a command that approves or merges a pull request, when a command's output shows one merged or approved, or when the person says one was, reminds Claude that the look-back is due, and after a merge installs what it brought to this marketplace at once, stating the reload; after a reply posted on a pull request (a PR comment, a reply to a review comment) reminds Claude of the steps still owed (CI, re-request the reviewer, the ticket back to review, the look-back); and starts every turn with the reply rules (a question gets its own answer first), naming what the last reply missed: a claim about what instructions require with nothing read that turn, an account CLI's command handed over unchecked, or more than 180 words of prose (noted silently at Stop, never blocked, so no reply is shown twice; no Stop hook reminds or blocks, since it would run after the person read the reply); adds a line when the prompt asks where work stands (read the ticket and PR state before stating it); blocks a push whose changed files fail the repo's lint; refuses a receipt while the PR has unanswered comments; notes edits made after a question; holds a review's verification record's dispatch while its walk receipt fails; blocks a Bash or REPL call that waits on two CI watches together or on one with a timeout over 10 minutes; on a hand-off command (git push, gh pr create, gh pr ready) adds a line, invisible to the person, to measure the work and look for a better way; arms the lesson-ledger guard only on a branch that carries lessons",
+  "description": "Reminds every session to review its own change with kc-process:self-correct and hand it off with kc-process:ready-for-human-review, and the kit's maintainer to ship lessons; keeps its marketplace's plugins updated during a session and says when the session runs an older kc-process than is installed; blocks GitHub review writes (PR and issue comments, reviews) that lack the KC_REVIEW_POST_APPROVED=1 approval token or that post a body the user was not shown before their latest message, a branch's first git push, any gh pr create, a git commit or gh pr create that edits lines an already-handed-off fix wrote (the loop-stop rule), a git commit that adds rule lines to an instruction file with no check file beside them, a gh pr merge of the user's own pull request whose head has no clean review receipt (its last topic round found nothing, nothing left open), and PR hand-offs to review (gh pr ready, adding a reviewer) whose content has no kc-process:ready-for-human-review receipt or whose hand-off checklist has an unmet box; blocks a tracker issue's move to a review status the same way; after a command that approves or merges a pull request, when a command's output shows one merged or approved, or when the person says one was, reminds Claude that the look-back is due, and after a merge installs what it brought to this marketplace at once, stating the reload; after a reply posted on a pull request (a PR comment, a reply to a review comment) reminds Claude of the steps still owed (CI, re-request the reviewer, the ticket back to review, the look-back); and starts every turn with the reply rules (a question gets its own answer first), naming what the last reply missed: a claim about what instructions require with nothing read that turn, an account CLI's command handed over unchecked, or more than 180 words of prose (noted silently at Stop, never blocked, so no reply is shown twice; no Stop hook reminds or blocks, since it would run after the person read the reply); adds a line when the prompt asks where work stands (read the ticket and PR state before stating it); blocks a push whose changed files fail the repo's lint; refuses a receipt while the PR has unanswered comments; notes edits made after a question; holds a review's verification record's dispatch while its walk receipt fails; blocks a Bash or REPL call that waits on two CI watches together or on one with a timeout over 10 minutes; on a hand-off command (git push, gh pr create, gh pr ready) adds a line, invisible to the person, to measure the work and look for a better way; arms the lesson-ledger guard only on a branch that carries lessons; on a lesson branch blocks writing a check file until the ledger's approved line quotes the person's typed words; after an edit to a repo that is not the session's folder, tells Claude once to move the session there and say so in one line",
   "hooks": {
     "SessionStart": [
       {
@@ -126,6 +126,17 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/guard-lesson-approval.sh\"",
+            "shell": "bash",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -198,6 +209,17 @@
             "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/update-after-merge.sh\"",
             "shell": "bash",
             "timeout": 120
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/remind-session-folder.sh\"",
+            "shell": "bash",
+            "timeout": 10
           }
         ]
       }

@@ -28,7 +28,7 @@ mkdir -p "$work_dir/rules"
 record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmechanism:check\tproof:tests/good.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is'
 
 check_home() {
-  printf 'F1\tlesson\t§B13\theld-by:tests/good.test.sh\t%s\t%s\n' "$record_fields" "$1" > "$work_dir/ledger.tsv"
+  printf 'approved\tgo ahead\nF1\tlesson\t§B13\theld-by:tests/good.test.sh\t%s\t%s\n' "$record_fields" "$1" > "$work_dir/ledger.tsv"
   home_output=$(bash "$script" check "$work_dir/list.tsv" "$work_dir/ledger.tsv" --diff "$diff_file" --rules "$work_dir/rules" --repo "$repo" --base base 2>&1) && home_actual=passed || home_actual=failed
 }
 

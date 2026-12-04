@@ -87,6 +87,14 @@ done
 head_sha=$(sed -nE "s/^HEAD_SHA='?([0-9a-f]{40})'?$/\1/p" "$round_dir/meta.env" | head -n 1)
 [ -n "$head_sha" ] || { echo "$script_name: $round_dir/meta.env names no HEAD_SHA" >&2; exit 2; }
 git -C "$repo_root" cat-file -e "$head_sha^{commit}" 2>/dev/null || { echo "$script_name: $head_sha is not a commit in $repo_root" >&2; exit 2; }
+# A working-tree round (gather-review.sh --worktree) reviewed content HEAD may not hold yet: its
+# citations are looked up in the tree it read (meta.env TREE), not in the head commit.
+citation_tree_args=()
+if grep -Eq "^MODE='?worktree'?$" "$round_dir/meta.env"; then
+  round_tree=$(sed -nE "s/^TREE='?([0-9a-f]{40})'?$/\1/p" "$round_dir/meta.env" | head -n 1)
+  [ -n "$round_tree" ] || { echo "$script_name: $round_dir/meta.env has MODE=worktree and names no TREE" >&2; exit 2; }
+  citation_tree_args=(--tree "$round_tree")
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -132,7 +140,7 @@ read_blocks() {
         next_sweep = match(after, "grepped ") ? RSTART : length(after) + 1
         segment = substr(after, 1, next_sweep - 1)
         printf "K\tsweep\n"
-        if (hit ~ /^grepped dense expressions:/) { flat = segment; gsub(/[\t\n]/, " ", flat); printf "D\t%s\t%d\t%s\n", file, count, flat }
+        if (hit ~ /^grepped (dense expressions|repeated literals):/) { sweep = hit; sub(/^grepped /, "", sweep); sub(/:.*$/, "", sweep); flat = segment; gsub(/[\t\n]/, " ", flat); printf "D\t%s\t%s\t%d\t%s\n", sweep, file, count, flat }
         if (count > 0) {
           shown = count_locations(segment)
           if (shown < count) say(name ": " id ": \"" hit "\" has " shown " per-hit verdict(s) with a path:line; every hit gets its own, in the box")
@@ -277,41 +285,42 @@ is_location_named() {
     }'
 }
 
-# The dense-expressions sweep (clarity §C13): the receipt's count is what dense-expressions.sh finds
-# in review.diff, and every hit it lists is named, as path:line, in the receipt's box. A receipt
-# is required once the script finds a hit; a repo whose kc-handbook has no such script is not
-# held to it.
-dense_script=""
+# Sweeps whose receipt is required (clarity §C13 dense expressions, simplicity §P1 repeated
+# literals): the receipt's count is what the kc-handbook script finds in review.diff, and every hit it
+# lists is named, as path:line, in the receipt's box. A receipt is required once the script finds a
+# hit; a repo whose kc-handbook has no such script is not held to it.
 conventions_root=$(kit_plugin_root kc-handbook || true)
 [ -d "$conventions_root/skills" ] || conventions_root=""
-if [ -f "$conventions_root/skills/clarity/scripts/dense-expressions.sh" ]; then
-  dense_script=$conventions_root/skills/clarity/scripts/dense-expressions.sh
-fi
-if [ -n "$dense_script" ]; then
-  dense_hits=$(bash "$dense_script" "$round_dir/review.diff")
-  dense_count=$(printf '%s' "$dense_hits" | grep -c . || true)
-  dense_receipts=0
+# require_sweep_receipt <receipt name> <one hit's name> <box> <script path under skills/> [<script argument>...]
+require_sweep_receipt() {
+  local receipt_name=$1 hit_name=$2 box=$3 script=$conventions_root/skills/$4
+  shift 4
+  [ -n "$conventions_root" ] && [ -f "$script" ] || return 0
+  local sweep_hits sweep_count receipt_count_seen=0 receipt_sweep receipt_file receipt_count receipt_text hit_line hit_location
+  sweep_hits=$(bash "$script" "$round_dir/review.diff" "$@")
+  sweep_count=$(printf '%s' "$sweep_hits" | grep -c . || true)
   if [ -f "$work/awk.txt" ]; then
-    while IFS=$'\t' read -r _ receipt_file receipt_count receipt_text; do
-      dense_receipts=$((dense_receipts + 1))
-      if [ "$receipt_count" -ne "$dense_count" ]; then
-        problem "$receipt_file: \"grepped dense expressions: $receipt_count hits\" but dense-expressions.sh finds $dense_count in review.diff; every hit gets its own verdict"
+    while IFS=$'\t' read -r _ receipt_sweep receipt_file receipt_count receipt_text; do
+      [ "$receipt_sweep" = "$receipt_name" ] || continue
+      receipt_count_seen=$((receipt_count_seen + 1))
+      if [ "$receipt_count" -ne "$sweep_count" ]; then
+        problem "$receipt_file: \"grepped $receipt_name: $receipt_count hits\" but $(basename "$script") finds $sweep_count in review.diff; every hit gets its own verdict"
         continue
       fi
       while IFS= read -r hit_line; do
         [ -n "$hit_line" ] || continue
         hit_location=$(printf '%s' "$hit_line" | sed -E 's/^([^:]+:[0-9]+): .*$/\1/')
         is_location_named "$receipt_text" "${hit_location%:*}" "${hit_location##*:}" \
-          || problem "$receipt_file: dense expression $hit_location has no verdict of its own (path:line) in the receipt's box"
-      done <<< "$dense_hits"
+          || problem "$receipt_file: $hit_name $hit_location has no verdict of its own (path:line) in the receipt's box"
+      done <<< "$sweep_hits"
     done < <(grep '^D	' "$work/awk.txt" || true)
   fi
-  has_dense_hits=$((dense_count > 0))
-  has_no_dense_receipt=$((dense_receipts == 0))
-  if [ "$has_dense_hits" -eq 1 ] && [ "$has_no_dense_receipt" -eq 1 ]; then
-    problem "verdicts/: dense-expressions.sh finds $dense_count hit(s) in review.diff but no \"grepped dense expressions: $dense_count hits\" receipt with a verdict per hit (clarity §C13)"
+  if [ "$sweep_count" -gt 0 ] && [ "$receipt_count_seen" -eq 0 ]; then
+    problem "verdicts/: $(basename "$script") finds $sweep_count hit(s) in review.diff but no \"grepped $receipt_name: $sweep_count hits\" receipt with a verdict per hit ($box)"
   fi
-fi
+}
+require_sweep_receipt "dense expressions" "dense expression" "clarity §C13" clarity/scripts/dense-expressions.sh
+require_sweep_receipt "repeated literals" "repeated literal" "simplicity §P1" simplicity/scripts/repeated-literals.sh "$repo_root"
 
 tests_ran_line=""
 # The tests line (see the header): required while the testing topic is graded over a diff that changes source.
@@ -470,14 +479,14 @@ citation_count=0
 if [ "${#files[@]}" -gt 0 ]; then
   citation_count=$(grep -hEo '[A-Za-z0-9_./-]+:L?[0-9]+@[0-9a-fA-F]{4,40}' "${files[@]}" | sort -u | grep -c . || true)
   citation_out=$work/citations.txt
-  if ! bash "$scripts_dir/check-topic-citations.sh" "$head_sha" "$repo_root" "${files[@]}" > "$citation_out" 2>"$work/citations.err"; then
+  if ! bash "$scripts_dir/check-topic-citations.sh" ${citation_tree_args[@]+"${citation_tree_args[@]}"} "$head_sha" "$repo_root" "${files[@]}" > "$citation_out" 2>"$work/citations.err"; then
     if [ -s "$citation_out" ]; then
       while IFS= read -r citation_line; do
         cited=$(printf '%s' "$citation_line" | sed -E 's/^[^:]*: ([^:]+):L?[0-9]+@.*$/\1/')
         hint=""
         case "$cited" in
           */*) ;;
-          *) match=$(git -C "$repo_root" ls-tree -r --name-only "$head_sha" | awk -v base="$cited" '{ n = split($0, p, "/") } p[n] == base' | head -n 3 | paste -sd ' ' -)
+          *) match=$(git -C "$repo_root" ls-tree -r --name-only "${round_tree:-$head_sha}" | awk -v base="$cited" '{ n = split($0, p, "/") } p[n] == base' | head -n 3 | paste -sd ' ' -)
              [ -z "$match" ] || hint=" (cite the repo path: $match)" ;;
         esac
         problem "$citation_line$hint"
