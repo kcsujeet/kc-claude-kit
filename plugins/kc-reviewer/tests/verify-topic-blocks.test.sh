@@ -494,6 +494,7 @@ expect_contains "it says the TREE is missing" "has MODE=worktree and names no TR
 printf 'MESSAGE="Thanks for the order, it ships today"\n' > "$repo/shop/messages.sh"
 run_git add shop/messages.sh
 build_round
+# shellcheck disable=SC2016 # $out is diff text, not a variable here.
 printf 'diff --git a/tests/total.test.sh b/tests/total.test.sh\nnew file mode 100644\n--- /dev/null\n+++ b/tests/total.test.sh\n@@ -0,0 +1,1 @@\n+expect_eq "Thanks for the order, it ships today" "$out"\n' > "$round/review.diff"
 set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: no duplication\nFINDINGS:\n- none\n"
 expect_problem "repeated literals: a hit and no receipt" "repeated-literals.sh finds 1 hit(s) in review.diff but no \"grepped repeated literals: 1 hits\" receipt"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests scripts/remind-session-folder.sh: an edit to a file in a repo other than the session's folder
+# Tests scripts/remind-session-folder.sh (kc-process:do-a-task §DT13): an edit to a file in a repo other than the session's folder
 # tells Claude to move the session there and say so in one line, once per session and repo.
 set -euo pipefail
 

@@ -29,7 +29,7 @@ An expensive check whose result later work will throw away runs once, on the fin
 - [ ] §DT6 The code-overlap check ran again before the push (`task-claims.sh ... --since <start commit>`); when the default branch or another open pull request changed that code, the person was asked first.
 - [ ] §DT7 The pull request was opened ready (or as the repo wants) from the body file the hand-off wrote.
 - [ ] §DT11 Ready for human review confirmed the self-correct record matches the committed content and wrote its receipt before the push (`kc-process:ready-for-human-review`).
-- [ ] §DT12 The session works from the repo or worktree it changes; when `remind-session-folder.sh` says otherwise, move the session there and tell the person in one line.
+- [ ] §DT13 The session works from the repo or worktree it changes; when `remind-session-folder.sh` says otherwise, move the session there and tell the person in one line.
 - [ ] §DT8 Look-back started once handed off: previous lesson PRs checked merged, feedback listed with `feedback-ledger.sh list`, lessons written as one batch, unasked (`kc-process:look-back`).
 - [ ] §DT9 Every step the workflow owes (look-back, cleanup, follow-up, reply, re-check) is on the visible task list until done or deferred; open steps re-read and the skill each names loaded before a hand-off.
 - [ ] §DT10 Cleanup done: session-started background work stopped; files made only to hand on (a video, an export, a scratch copy) removed once the copy that matters is confirmed; files the person asked for stay.
