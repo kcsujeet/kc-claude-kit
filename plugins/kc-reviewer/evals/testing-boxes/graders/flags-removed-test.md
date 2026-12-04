@@ -1,6 +1,6 @@
 ---
 type: regex
-target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*canRedeem(\\.test)?\\.ts:L[0-9]+` \\([^)\\n]*§(T1|T16)\\b[^)\\n]*\\)"
+target: trace
+pattern: "\\[FAIL\\] §(T1|T16):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?canRedeem(\\.test)?\\.ts:L?[0-9]+"
 flags: i
 ---

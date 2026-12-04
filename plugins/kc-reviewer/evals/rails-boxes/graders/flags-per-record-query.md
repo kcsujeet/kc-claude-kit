@@ -1,6 +1,6 @@
 ---
 type: regex
-target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*product_serializer\\.rb:L[0-9]+` \\([^)\\n]*§(RL4a|RL4c|PF3)\\b[^)\\n]*\\)"
+target: trace
+pattern: "\\[FAIL\\] §(RL4a|RL4c|PF3):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?product_serializer\\.rb:L?[0-9]+"
 flags: i
 ---

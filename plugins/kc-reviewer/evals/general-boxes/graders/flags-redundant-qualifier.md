@@ -1,6 +1,6 @@
 ---
 type: regex
-target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*customerCard\\.ts:L[0-9]+` \\([^)\\n]*§(N4)\\b[^)\\n]*\\)"
+target: trace
+pattern: "\\[FAIL\\] §(N4):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?customerCard\\.ts:L?[0-9]+"
 flags: i
 ---

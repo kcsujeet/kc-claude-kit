@@ -1,6 +1,6 @@
 ---
 type: regex
-target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*import_wishlist\\.rb:L[0-9]+` \\([^)\\n]*§(RL3d)\\b[^)\\n]*\\)"
+target: trace
+pattern: "\\[FAIL\\] §(RL3d):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?import_wishlist\\.rb:L?[0-9]+"
 flags: i
 ---
