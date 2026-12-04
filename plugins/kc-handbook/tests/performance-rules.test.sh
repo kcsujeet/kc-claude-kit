@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that the performance topic keeps its boundary-payload box and sweep, that the security topic
 # grades the same sweep's request-input hits, and that the correctness topic preloads the topic so
-# the box is graded. The sweep's exact output is pinned by tests/sweeps/performance.
+# the box is graded. The sweep's exact output is pinned by tests/sweeps/performance.sh.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)

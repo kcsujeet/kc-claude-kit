@@ -1,7 +1,0 @@
-src/cart/Cart.test.tsx:3: useCartStore.setState({ lines: [], couponCode: undefined }) (added 2 times)
-src/cart/Cart.test.tsx:4: mockShippingRatesAPIData([standardRate]) (added 2 times)
-src/cart/Cart.test.tsx:9: useCartStore.setState({ lines: [], couponCode: undefined }) (added 2 times)
-src/checkout/Checkout.test.tsx:2: mockShippingRatesAPIData([standardRate]) (added 2 times)
-src/orders/useOrderData.ts:1: // The storefront list has no selected shop, so the order's own shop is read. (added 3 times)
-src/orders/useOrderData.ts:3: // The storefront list has no selected shop, so the order's own shop is read. (added 3 times)
-src/orders/useOrderData.ts:5: // The storefront list has no selected shop, so the order's own shop is read. (added 3 times)

@@ -284,7 +284,7 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason from dropped.txt>
    - Test coverage, assertions, test setup, test placement → `plugins/kc-handbook/skills/testing/SKILL.md`
    - Who may call a handler, ids that must belong together, replay, scoping, server-owned values, secrets, redirects, injection → `plugins/kc-handbook/skills/security/SKILL.md`
    - Logic bugs, edge cases, data-shape mismatches, regressions of fixed bugs → `plugins/kc-handbook/skills/correctness/SKILL.md`
-   - A new deterministic sweep → a script in that topic's `scripts/`, listed under its `## Sweeps`, with a fixture in `plugins/kc-handbook/tests/sweeps/`
+   - A new deterministic sweep → a script in that topic's `scripts/`, listed under its `## Sweeps`, with a fixture in `plugins/kc-handbook/tests/sweeps/<topic>.sh`
    - Receipts one topic must show for another → `plugins/kc-reviewer/skills/code-review/references/verification-detail.md`
    - How a topic is graded (inputs, procedure, verdict shape) → `plugins/kc-reviewer/agents/reviewer.md`
    - PR scope, stacking, linked issues, reading large diffs → the scope checks in this `SKILL.md` (Step 1)

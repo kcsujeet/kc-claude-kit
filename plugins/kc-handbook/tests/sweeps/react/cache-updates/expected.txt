@@ -1,4 +1,0 @@
-src/team/useRenameMember.ts:1:       queryClient.invalidateQueries({ queryKey: ['members'] })
-src/team/useRenameMember.ts:3:       queryClient.setQueryData(['member', id], member)
-src/team/useRenameMember.ts:4:       void refetch()
-src/team/useRenameMember.ts:5:       queryClient.refetchQueries({ queryKey: ['projects'] })

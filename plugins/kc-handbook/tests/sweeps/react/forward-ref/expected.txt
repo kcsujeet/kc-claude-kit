@@ -1,2 +1,0 @@
-src/forms/NameField.tsx:1: import { forwardRef } from 'react'
-src/forms/NameField.tsx:2: export const NameField = forwardRef<HTMLInputElement, Props>((props, ref) => <input ref={ref} {...props} />)

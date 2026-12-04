@@ -4,7 +4,8 @@
 #
 # A script under plugins/ (not in tests/ or evals/) counts as tested when:
 #   - a file in its plugin's tests/ names it, or
-#   - it is a sweep or lookup with a fixture folder of its name under its plugin's tests/, or
+#   - it is a sweep or lookup with a fixture folder of its name under its plugin's tests/ (a topic's
+#     inline fixtures in tests/sweeps/<topic>.sh name it, so the first rule covers those), or
 #   - it is a symlink to a script that is tested, or
 #   - scripts/test-coverage-exempt.txt lists its path with the reason it needs no test of its own
 #     (`<path> <reason>`), such as a sourced library its callers' tests run.

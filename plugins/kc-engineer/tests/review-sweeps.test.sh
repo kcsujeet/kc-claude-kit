@@ -8,6 +8,10 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$tests_dir")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+# shellcheck source=../../kc-handbook/tests/lib/sweep-fixtures.sh
+. "$tests_dir/../../kc-handbook/tests/lib/sweep-fixtures.sh"
+fixtures_dir="$work_dir/fixtures"
+kc_write_sweep_fixtures "$tests_dir" "$fixtures_dir"
 passes=0
 failures=0
 
@@ -18,7 +22,7 @@ check() {
 
 # Runs a sweep on its fixture, with the fixture's repo as a git work tree when it has one.
 run_sweep() {
-  local topic=$1 sweep=$2 fixture="$tests_dir/sweeps/$1/$2" repo_copy
+  local topic=$1 sweep=$2 fixture="$fixtures_dir/$1/$2" repo_copy
   if [ -d "$fixture/repo" ]; then
     repo_copy="$work_dir/$sweep"
     cp -R "$fixture/repo" "$repo_copy"

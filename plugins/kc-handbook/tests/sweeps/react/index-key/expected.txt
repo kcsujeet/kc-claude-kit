@@ -1,4 +1,0 @@
-src/cart/CartLines.tsx:1: {lines.map((line, index) => <li key={index}>{line.name}</li>)}
-src/cart/CartLines.tsx:2: {rows.map((row, i) => <Row key={`row-${i}`} row={row} />)}
-src/cart/CartLines.tsx:5: {tabs.map((tab, idx) => <Tab key={idx} tab={tab} />)}
-src/cart/CartLines.tsx:6: {cells.map((cell, i) => <Cell key={`${cell.row}-${i}`} cell={cell} />)}

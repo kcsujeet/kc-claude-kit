@@ -1,3 +1,0 @@
-src/billing/InvoiceList.tsx:1:   useEffect(() => { fetch('/api/invoices').then((r) => r.json()).then(setInvoices) }, [])
-src/billing/InvoiceList.tsx:2:   const { data } = useQuery({ queryKey: ['invoices'], queryFn: getInvoices })
-src/billing/InvoiceList.tsx:3:   axios.post('/api/invoices', body)
