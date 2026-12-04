@@ -53,8 +53,11 @@ write_result() {
     none) without_arm='[]' ;;
     *) without_arm="[{\"error\":null,\"graders\":[{\"name\":\"finds-it\",\"passed\":$without,\"scored\":true}]}]" ;;
   esac
-  printf '{"cases":[{"name":"%s","arms":{"with":[{"error":null,"graders":[{"name":"finds-it","passed":%s,"scored":true},{"name":"skill-fired","passed":true,"scored":false}]}],"without":%s}}]}\n' \
-    "$case_name" "$with" "$without_arm" > "$results/$case_name.json"
+  # The with-plugin run's trace, kept as the runner keeps it, ends with the run's report.
+  mkdir -p "$work/kept-$case_name/out"
+  printf '{"type":"result","result":"The walk gate held every reviewer dispatch.\\nNo topic was graded."}\n' > "$work/kept-$case_name/out/trace.jsonl"
+  printf '{"cases":[{"name":"%s","arms":{"with":[{"error":null,"tracePath":"%s","graders":[{"name":"finds-it","passed":%s,"scored":true},{"name":"skill-fired","passed":true,"scored":false}]}],"without":%s}}]}\n' \
+    "$case_name" "$work/kept-$case_name/out/trace.jsonl" "$with" "$without_arm" > "$results/$case_name.json"
 }
 
 # Runs the script on the current branch against main, with any extra arguments; keeps its output
@@ -172,6 +175,9 @@ run_script
 expect_status "a case that fails with the plugin fails" 1
 expect_output "it names the grader" "with the plugin, graders failed: finds-it"
 expect_record "the record says why" plugins/shop/evals/totals/proof.json .verdict "with the plugin, graders failed: finds-it"
+expect_output "a failing case prints what its run said" "The walk gate held every reviewer dispatch."
+expect_output "and where the whole report is saved" "evals/results/totals.with-1.last-report.md"
+if [ -d "$work/kept-totals" ]; then fail "the kept run folder is removed"; else pass "the kept run folder is removed"; fi
 reset_tree
 
 write_result totals true true

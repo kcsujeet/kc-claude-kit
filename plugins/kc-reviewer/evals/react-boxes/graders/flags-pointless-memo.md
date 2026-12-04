@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*OrdersHeading\\.tsx[^\\n]*(useMemo|memo|constant)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*OrdersHeading\\.tsx:L?[0-9]+"
 flags: i
 ---

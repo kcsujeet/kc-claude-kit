@@ -314,3 +314,5 @@ export function priceRange(products: Product[]): { lowest: number; highest: numb
 TS
 git add -A
 git commit -q -m "Add catalog totals, ratings, listing, removal and saved carts; several addresses per customer"
+# shellcheck source=../lib/walk-unavailable.sh
+. "$(dirname "$0")/../lib/walk-unavailable.sh"

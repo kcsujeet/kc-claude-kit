@@ -1,0 +1,2 @@
+src/analytics/TrackPageView.tsx:7:   return null
+src/billing/PollInvoices.tsx:8:   return null

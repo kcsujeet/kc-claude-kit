@@ -1,0 +1,19 @@
+diff --git a/src/billing/InvoiceList.tsx b/src/billing/InvoiceList.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/billing/InvoiceList.tsx
+@@ -0,0 +1,6 @@
++  useEffect(() => { fetch('/api/invoices').then((r) => r.json()).then(setInvoices) }, [])
++  const { data } = useQuery({ queryKey: ['invoices'], queryFn: getInvoices })
++  axios.post('/api/invoices', body)
++  const { data } = useInvoices()
++  const prefetchInvoices = usePrefetch()
++  api.fetch('/x')
+diff --git a/src/billing/useInvoices.ts b/src/billing/useInvoices.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/billing/useInvoices.ts
+@@ -0,0 +1,1 @@
++  return useQuery({ queryKey: ['invoices'], queryFn: () => fetch('/api/invoices') })

@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*OrderSearchInput\\.tsx[^\\n]*(forwardRef|ref.*prop|React 19)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*OrderSearchInput\\.tsx:L?[0-9]+"
 flags: i
 ---

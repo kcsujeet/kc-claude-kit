@@ -155,6 +155,7 @@ interface OrderTotalProps {
   order: Order
 }
 
+/** The API stores totals in cents. */
 export function OrderTotal({ order }: OrderTotalProps) {
   return <p>Total: ${(order.totalCents / CENTS_PER_DOLLAR).toFixed(2)}</p>
 }
@@ -164,16 +165,18 @@ import { render } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { OrderTotal } from './OrderTotal'
 
-const renderTotal = (totalCents: number) =>
+const getRenderedTotalText = (totalCents: number) =>
   render(<OrderTotal order={{ id: 'o1', totalCents, lines: [] }} />).container.textContent
 
 it('shows the total in dollars', () => {
-  expect(renderTotal(1999)).toBe('Total: $19.99')
+  expect(getRenderedTotalText(1999)).toBe('Total: $19.99')
 })
 
 it('shows a zero total', () => {
-  expect(renderTotal(0)).toBe('Total: $0.00')
+  expect(getRenderedTotalText(0)).toBe('Total: $0.00')
 })
 TSX
 git add -A
 git commit -q -m "Add order screens and order view tracking"
+# shellcheck source=../lib/walk-unavailable.sh
+. "$(dirname "$0")/../lib/walk-unavailable.sh"

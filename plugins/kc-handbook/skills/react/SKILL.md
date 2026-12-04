@@ -87,3 +87,33 @@ paths:
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/memo-hooks.sh" <diff-file>
   ```
+
+- `index-key.sh` (§R3): added `key` props built from a list position. Receipt: `grepped index keys: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/index-key.sh" <diff-file>
+  ```
+
+- `effect-only-component.sh` (§R10): component files that call `useEffect` and return only `null`, read whole (pass the repo root second when not running from it). Receipt: `checked effect-only components: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/effect-only-component.sh" <diff-file> [repo-root]
+  ```
+
+- `raw-fetch.sh` (§R11): added `fetch`, `axios`, `useQuery` or `useMutation` calls in a component file. Receipt: `grepped raw fetches: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/raw-fetch.sh" <diff-file>
+  ```
+
+- `forward-ref.sh` (§R20): added lines using `forwardRef`. Receipt: `grepped forwardRef: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/forward-ref.sh" <diff-file>
+  ```
+
+- `cache-updates.sh` (§R22): added cache invalidations, refetches and patches; judge each key against the data the write changes. Receipt: `grepped cache updates: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/cache-updates.sh" <diff-file>
+  ```

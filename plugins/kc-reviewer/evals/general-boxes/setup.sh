@@ -260,3 +260,5 @@ export function buildOrderReport(orders: Order[]): string[] {
 TS
 git add -A
 git commit -q -m "Add order, shipping, notification, invoice and catalog helpers"
+# shellcheck source=../lib/walk-unavailable.sh
+. "$(dirname "$0")/../lib/walk-unavailable.sh"
