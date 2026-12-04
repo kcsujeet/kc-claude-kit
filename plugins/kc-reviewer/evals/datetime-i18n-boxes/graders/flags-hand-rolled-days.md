@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(D1):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?returnDeadline\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*returnDeadline\\.ts[^\\n]*(1000|arithmetic|millisecond|DST|daylight|addDays|day math|hand)"
 flags: i
 ---

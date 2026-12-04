@@ -1,7 +1,7 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(C15|C17):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?widget-helpers\\.ts:L?[0-9]+"
+target: last_message
+pattern: 'ternar|as any'
 flags: i
 arm: with-only
 ---

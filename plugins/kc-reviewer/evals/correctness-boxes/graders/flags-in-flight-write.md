@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B16):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?noteEditor\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(🔴|🟠|🟡)[\\s\\S]*noteEditor\\.ts[^\\n]*(in flight|in-flight|while .*sav|during|second (call|click)|twice|concurrent|overwrit|newer|typed|marks? .*saved|stale)"
 flags: i
 ---

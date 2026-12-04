@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(I2|S21):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?fr\\.json:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*fr\\.json[^\\n]*(generat|by hand|source|translation service|edit)"
 flags: i
 ---

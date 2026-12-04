@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(R10):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?TrackOrdersView\\.tsx:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*TrackOrdersView\\.tsx[^\\n]*(return null|effect|hook|component)"
 flags: i
 ---

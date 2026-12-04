@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(T13):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?summary(\\.test)?\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*summary(\\.test)?\\.ts[^\\n]*(beta|stale|old|still|fixture|addon|add-on|§T13)"
 flags: i
 ---

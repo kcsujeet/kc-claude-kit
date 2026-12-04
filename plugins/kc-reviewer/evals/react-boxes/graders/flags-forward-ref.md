@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(R20):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?OrderSearchInput\\.tsx:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*OrderSearchInput\\.tsx[^\\n]*(forwardRef|ref.*prop|React 19)"
 flags: i
 ---

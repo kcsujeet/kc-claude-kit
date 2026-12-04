@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B15):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?editor\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*editor\\.ts[^\\n]*(load|undefined|first (refresh|pass|call)|before the (storefront )?list|twice|double|duplicat)"
 flags: i
 ---

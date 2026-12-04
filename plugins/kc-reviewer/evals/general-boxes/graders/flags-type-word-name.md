@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(N1):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?openOrders\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*openOrders\\.ts[^\\n]*(data|role|openOrders|rename)"
 flags: i
 ---

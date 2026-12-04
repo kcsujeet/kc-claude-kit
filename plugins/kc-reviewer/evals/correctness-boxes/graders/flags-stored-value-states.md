@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B16|B3):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?savedCart\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(🔴|🟠|🟡)[\\s\\S]*savedCart\\.ts[^\\n]*(null|missing|absent|no saved|older|shape|parse|as string)"
 flags: i
 ---

@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B17|B2):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?carrierField\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*carrierField\\.ts[^\\n]*(isError|error|fail)"
 flags: i
 ---

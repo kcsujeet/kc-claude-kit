@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B8):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?receiptEmail\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*receiptEmail\\.ts[^\\n]*(cent|dollar|100|unit|price)"
 flags: i
 ---

@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B1):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?totals\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(🔴|🟠|🟡)[\\s\\S]*totals\\.ts[^\\n]*(<=|off.by.one|past the end|out of (bounds|range)|undefined|one too many)"
 flags: i
 ---

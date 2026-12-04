@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(T14|C17):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?catalog\\.test\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*catalog\\.test\\.ts[^\\n]*(undefined|nil|null|missing|names|dereference|`!`|non-null|whole|collection|§T14)"
 flags: i
 ---

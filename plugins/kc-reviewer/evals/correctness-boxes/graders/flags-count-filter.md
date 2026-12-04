@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B7):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?listing\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(🔴|🟠|🟡)[\\s\\S]*listing\\.ts[^\\n]*(archived|filter|count)"
 flags: i
 ---

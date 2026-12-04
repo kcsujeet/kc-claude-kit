@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B2):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?threadReply\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(🔴|🟠|🟡)[\\s\\S]*threadReply\\.ts[^\\n]*(first|empty|no previous|no message|undefined|only message|none|thread of one|\\[-1\\]|length - 1)"
 flags: i
 ---

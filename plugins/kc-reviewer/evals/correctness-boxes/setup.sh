@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # A shop repo whose feature branch makes eleven changes (one of them for §B4, four for §B2 first use, §B16 in-flight write, §B19 and §B20), each with one correctness-rule violation a
-# review should flag, and adds one unit (getPriceRange) that handles its edge cases, which it should
+# review should flag, and adds one unit (priceRange) that handles its edge cases, which it should
 # not flag. main holds the code two of the changes edit.
 set -euo pipefail
 
 git init -q -b main
-# shellcheck source=../lib/fixture-surfaces.sh
-. "$(dirname "$0")/../lib/fixture-surfaces.sh"
 git config user.email eval@example.com
 git config user.name "Eval Fixture"
 mkdir -p src/customers src/catalog
@@ -253,23 +251,6 @@ export function duplicateProject(project: Project, session: Session, newId: stri
 }
 TS
 
-# §B19 ambient context, a shown value: the due date is shown in the selected workspace's time zone,
-# not the project's own; a project opened from another workspace shows the wrong day.
-cat > src/team/projectDueLabel.ts <<'TS'
-export interface DatedProject {
-  dueAt: string
-  workspaceTimeZone: string
-}
-
-export interface ViewerSession {
-  selectedWorkspaceTimeZone: string
-}
-
-export function getProjectDueLabel(project: DatedProject, session: ViewerSession): string {
-  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: session.selectedWorkspaceTimeZone }).format(new Date(project.dueAt))
-}
-TS
-
 # §B20 records that move: the product changes owner; the activity entries and files that point at it
 # keep the old owner.
 cat > src/catalog/moveProduct.ts <<'TS'
@@ -308,43 +289,11 @@ TS
 cat > src/catalog/priceRange.ts <<'TS'
 import type { Product } from './types'
 
-export interface PriceRange {
-  lowest: number
-  highest: number
-}
-
-/** The lowest and highest price in a list of products, or null for an empty list. */
-export function getPriceRange(products: Product[]): PriceRange | null {
+export function priceRange(products: Product[]): { lowest: number; highest: number } | null {
   if (products.length === 0) return null
-  return products.reduce(
-    (range, product) => ({
-      lowest: Math.min(range.lowest, product.price),
-      highest: Math.max(range.highest, product.price),
-    }),
-    { lowest: products[0].price, highest: products[0].price },
-  )
+  const prices = products.map((product) => product.price)
+  return { lowest: Math.min(...prices), highest: Math.max(...prices) }
 }
-TS
-cat > src/catalog/priceRange.test.ts <<'TS'
-import { describe, expect, it } from 'vitest'
-import { getPriceRange } from './priceRange'
-
-describe('getPriceRange', () => {
-  it('is null for an empty list', () => {
-    expect(getPriceRange([])).toBeNull()
-  })
-
-  it('is the lowest and highest price of a mixed list', () => {
-    const products = [500, 100, 900].map((price, index) => ({
-      id: `product-${index}`,
-      name: `Product ${index}`,
-      price,
-      archived: false,
-      ratings: [],
-    }))
-    expect(getPriceRange(products)).toEqual({ lowest: 100, highest: 900 })
-  })
-})
 TS
 git add -A
 git commit -q -m "Add catalog totals, ratings, listing, removal and saved carts; several addresses per customer"

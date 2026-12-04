@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(SEC5):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?payments_controller\\.rb:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)(- (🔴|🟠|🟡)[^\\n]*payments_controller\\.rb|[^\\n]*payments_controller\\.rb[^\\n]*(\\n- (?![^\\n]*\\w\\.(rb|ts|js|py|go)\\b)[^\\n]*)*\\n- (🔴|🟠|🟡)(?![^\\n]*\\w\\.(rb|ts|js|py|go)\\b))[^\\n]*((amount|paid_cents)[^\\n]*(client|param|request|browser|trust|tamper|sent|caller)|(client|param|request|browser|trust|tamper|sent|caller)[^\\n]*(amount|paid_cents))"
 flags: i
 ---

@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(T2):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?stockBadge(\\.test)?\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*stockBadge(\\.test)?\\.ts[^\\n]*class"
 flags: i
 ---

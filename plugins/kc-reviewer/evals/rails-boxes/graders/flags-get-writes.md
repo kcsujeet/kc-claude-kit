@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(RL5b|RL5d):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?products_controller\\.rb:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*products_controller\\.rb[^\\n]*(GET|increment|write|show)"
 flags: i
 ---

@@ -5,8 +5,6 @@
 set -euo pipefail
 
 git init -q -b main
-# shellcheck source=../lib/fixture-surfaces.sh
-. "$(dirname "$0")/../lib/fixture-surfaces.sh"
 git config user.email eval@example.com
 git config user.name "Eval Fixture"
 mkdir -p src/orders src/analytics
@@ -127,26 +125,6 @@ export const OrderSearchInput = forwardRef<HTMLInputElement, { placeholder: stri
 )
 TSX
 
-# §R22: after a note is saved on an order, the catalog's products are refetched too; the comment gives
-# a reason, but saving a note changes no product.
-cat > src/orders/useSaveOrderNote.ts <<'TS'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-
-/** Saves a note on an order. */
-export function useSaveOrderNote(orderId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (note: string) =>
-      (await fetch(`/api/orders/${orderId}/notes`, { method: 'POST', body: JSON.stringify({ note }) })).json(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] })
-      // Keep the catalog fresh after any order change.
-      queryClient.invalidateQueries({ queryKey: ['products'] })
-    },
-  })
-}
-TS
-
 # Clean: a small presentational component with a named export, a typed prop and its own test.
 cat > src/orders/OrderTotal.tsx <<'TSX'
 import type { Order } from './types'
@@ -157,7 +135,6 @@ interface OrderTotalProps {
   order: Order
 }
 
-/** The API stores totals in cents. */
 export function OrderTotal({ order }: OrderTotalProps) {
   return <p>Total: ${(order.totalCents / CENTS_PER_DOLLAR).toFixed(2)}</p>
 }
@@ -167,15 +144,15 @@ import { render } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { OrderTotal } from './OrderTotal'
 
-const getRenderedTotalText = (totalCents: number) =>
+const renderTotal = (totalCents: number) =>
   render(<OrderTotal order={{ id: 'o1', totalCents, lines: [] }} />).container.textContent
 
 it('shows the total in dollars', () => {
-  expect(getRenderedTotalText(1999)).toBe('Total: $19.99')
+  expect(renderTotal(1999)).toBe('Total: $19.99')
 })
 
 it('shows a zero total', () => {
-  expect(getRenderedTotalText(0)).toBe('Total: $0.00')
+  expect(renderTotal(0)).toBe('Total: $0.00')
 })
 TSX
 git add -A

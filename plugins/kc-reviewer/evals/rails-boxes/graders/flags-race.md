@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(RL3e):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?create_coupon\\.rb:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*create_coupon\\.rb[^\\n]*(race|unique|lock|concurren|exists\\?|at the same time)"
 flags: i
 ---

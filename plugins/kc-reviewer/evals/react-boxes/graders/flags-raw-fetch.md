@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(R11):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?RecentOrders\\.tsx:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*RecentOrders\\.tsx[^\\n]*(useOrders|fetch|hook|query)"
 flags: i
 ---

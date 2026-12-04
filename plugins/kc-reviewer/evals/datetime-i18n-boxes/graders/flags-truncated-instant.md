@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(D3|D4):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?scheduleDelivery\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*scheduleDelivery\\.ts[^\\n]*(slice|truncat|time zone|timezone|offset|ISO|date only|time of day|drops)"
 flags: i
 ---

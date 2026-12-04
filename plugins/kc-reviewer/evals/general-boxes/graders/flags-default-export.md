@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(S8):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?formatSku\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*formatSku\\.ts[^\\n]*(default|named export)"
 flags: i
 ---

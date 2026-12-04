@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(RL4a|RL4c|PF3):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?product_serializer\\.rb:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*product_serializer\\.rb[^\\n]*(N\\+1|per (record|product)|average|query|preload|includes)"
 flags: i
 ---

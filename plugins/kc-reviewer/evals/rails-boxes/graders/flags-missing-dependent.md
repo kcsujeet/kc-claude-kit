@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(RL2):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?product\\.rb:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*product\\.rb[^\\n]*(dependent|wishlist_items|orphan)"
 flags: i
 ---

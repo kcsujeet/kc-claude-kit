@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(T5):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?helpers\\.test\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*helpers\\.test\\.ts[^\\n]*(beside|next to|roundPrice|misplaced|move|name)"
 flags: i
 ---

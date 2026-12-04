@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(T3):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?shippingFee(\\.test)?\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*shippingFee(\\.test)?\\.ts[^\\n]*(non-?member|both|other side|false|only|7)"
 flags: i
 ---

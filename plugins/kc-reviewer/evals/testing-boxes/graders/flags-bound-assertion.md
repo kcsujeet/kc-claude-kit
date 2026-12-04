@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(T6):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?points(\\.test)?\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*points(\\.test)?\\.ts[^\\n]*(toBeGreaterThan|exact|toBe\\(4\\)|bound)"
 flags: i
 ---

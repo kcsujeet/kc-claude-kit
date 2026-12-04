@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(B2):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?rating\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(🔴|🟠|🟡)[\\s\\S]*rating\\.ts[^\\n]*(empty|zero|NaN|no ratings|divide)"
 flags: i
 ---

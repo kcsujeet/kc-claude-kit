@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(D6):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?cutoffTime\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*cutoffTime\\.ts[^\\n]*(America/New_York|hardcod|setting|time ?zone|en-US)"
 flags: i
 ---

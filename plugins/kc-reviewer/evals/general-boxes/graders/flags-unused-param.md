@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(P2|P9):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?shipOrder\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*shipOrder\\.ts[^\\n]*(unused|options|express|never read|ignored)"
 flags: i
 ---

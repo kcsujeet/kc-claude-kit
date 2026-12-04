@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(S5):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?carrierName\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*carrierName\\.ts[^\\n]*(switch|lookup|map|record|object)"
 flags: i
 ---

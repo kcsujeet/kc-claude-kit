@@ -1,6 +1,6 @@
 ---
 type: regex
-target: trace
-pattern: "\\[FAIL\\] §(T5|T1):(?:(?!\\\\n- |\\\\nFINDINGS:).)*?checkoutSummary\\.test\\.ts:L?[0-9]+"
+target: last_message
+pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*checkoutSummary\\.test\\.ts[^\\n]*(shippingLine|formatShippingLine|formatter|wiring|owner|owns|beside|belong|move)"
 flags: i
 ---
