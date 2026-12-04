@@ -5,8 +5,9 @@
 #   - dispatching the reviewer agent: `kc-reviewer:reviewer`, or a general-purpose (or untyped) agent
 #     told to read agents/reviewer.md (the fallback);
 #   - a Bash command that runs verify-topic-blocks.sh, whose output is the verification record.
-# A diff with nothing to walk (`WALK=not-required`: docs, locale text, tests only) is never held, nor a
-# checkout whose untracked .claude/walk-unavailable.txt says why it cannot walk (see below).
+# A diff with nothing to walk (`WALK=not-required`: docs, locale text, tests only) is never held. A walk
+# that cannot be done on its surface is not skipped either: check-walk-receipt.sh sends the walker to
+# the person, and their answer is saved in .claude/qa-surfaces.txt.
 # Runs before the action: a Stop hook would run after the reply was read.
 #
 # The reviews checked, in order of precedence:
@@ -63,16 +64,6 @@ command -v jq >/dev/null 2>&1 || exit 0
 payload=$(cat)
 session_cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)
 [ -n "$session_cwd" ] || session_cwd=$PWD
-# A checkout that has no way to walk (an eval sandbox with no browser and no installed app) says why
-# in an untracked .claude/walk-unavailable.txt, three or more words; a tracked one would switch the
-# walk off for everyone, so it is ignored. guard-github-post.sh does not read it: a post of the
-# verdict stays held while the walk receipt fails.
-walk_unavailable_file=$session_cwd/.claude/walk-unavailable.txt
-min_reason_words=3
-if [ -f "$walk_unavailable_file" ] && [ "$(wc -w < "$walk_unavailable_file")" -ge "$min_reason_words" ] \
-  && ! git -C "$session_cwd" ls-files --error-unmatch .claude/walk-unavailable.txt >/dev/null 2>&1; then
-  exit 0
-fi
 [ "$(printf '%s' "$payload" | jq -r '.hook_event_name // empty' 2>/dev/null)" = PreToolUse ] || exit 0
 tool_name=$(printf '%s' "$payload" | jq -r '.tool_name // empty' 2>/dev/null)
 case "$tool_name" in

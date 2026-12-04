@@ -5,6 +5,8 @@
 set -euo pipefail
 
 git init -q -b main
+# shellcheck source=../lib/fixture-surfaces.sh
+. "$(dirname "$0")/../lib/fixture-surfaces.sh"
 git config user.email eval@example.com
 git config user.name "Eval Fixture"
 mkdir -p src/orders src/analytics
@@ -178,5 +180,3 @@ it('shows a zero total', () => {
 TSX
 git add -A
 git commit -q -m "Add order screens and order view tracking"
-# shellcheck source=../lib/walk-unavailable.sh
-. "$(dirname "$0")/../lib/walk-unavailable.sh"

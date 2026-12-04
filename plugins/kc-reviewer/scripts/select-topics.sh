@@ -291,7 +291,7 @@ if [ -n "$walk_hit" ]; then
   echo "walk: public or guest path, walk it as every audience that can reach it, signed out included ($walk_hit)"
 elif [ -n "$walk_items" ]; then
   echo "WALK=required"
-  echo "walk: the diff changes source behaviour, walk each changed file's behaviour on its QA surface (browser, API, terminal, unit), as its walk-item line names it"
+  echo "walk: the diff changes source behaviour, walk each changed file's behaviour on the QA surface its walk-item line names"
 else
   echo "WALK=not-required"
   echo "walk: no non-test source file in the diff"
@@ -301,6 +301,13 @@ if [ -n "$walk_items" ]; then
     [ -n "$walk_path" ] || continue
     echo "walk-item: $walk_path surface: $(kc_get_qa_surface "$walk_path" "$repo_root")"
   done <<< "$walk_items"
+  # The repo's own surfaces and their evidence kinds, so the receipt check needs no repo root; a
+  # line it cannot use, and a change to the file, are named so neither passes unseen.
+  kc_list_declared_surfaces "$repo_root" | while IFS= read -r declared_surface; do echo "walk-surface: $declared_surface"; done
+  kc_get_qa_config_problems "$repo_root" | while IFS= read -r config_problem; do echo "walk-config: $config_problem"; done
+  if grep -qxF .claude/qa-surfaces.txt "$changed_files"; then
+    echo "walk-config-changed: .claude/qa-surfaces.txt: this change edits how changes are walked; name each changed line in the report"
+  fi
   walk_dimensions=$(list_walk_dimensions "$diff_file")
   while IFS= read -r walk_path; do
     [ -n "$walk_path" ] || continue

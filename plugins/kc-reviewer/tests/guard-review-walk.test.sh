@@ -67,16 +67,7 @@ expect_eq "no receipt: a general-purpose agent that does not name the reviewer f
 expect_eq "no receipt: an untyped agent told to read the reviewer is held" deny "$(run_payload "$(jq -cn '{session_id: "s", hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: {prompt: "Read agents/reviewer.md and grade naming"}}')")"
 mkdir -p "$repo_dir/.claude"
 printf 'eval sandbox, no browser\n' > "$repo_dir/.claude/walk-unavailable.txt"
-expect_eq "walk unavailable with a reason: the reviewer dispatches" allow "$(run_agent kc-reviewer:reviewer "Grade naming for the diff")"
-expect_eq "walk unavailable with a reason: the verification record dispatches" allow "$(run_bash_command "bash scripts/verify-topic-blocks.sh round-1 .")"
-printf 'no browser here\n' > "$repo_dir/.claude/walk-unavailable.txt"
-expect_eq "walk unavailable with exactly three words: the reviewer dispatches" allow "$(run_agent kc-reviewer:reviewer "Grade naming for the diff")"
-printf 'no browser\n' > "$repo_dir/.claude/walk-unavailable.txt"
-expect_eq "walk unavailable with under three words: the reviewer is still held" deny "$(run_agent kc-reviewer:reviewer "Grade naming for the diff")"
-printf 'eval sandbox, no browser\n' > "$repo_dir/.claude/walk-unavailable.txt"
-git -C "$repo_dir" add .claude/walk-unavailable.txt
-expect_eq "walk unavailable but committed to the repo: the reviewer is still held" deny "$(run_agent kc-reviewer:reviewer "Grade naming for the diff")"
-git -C "$repo_dir" rm -q --cached .claude/walk-unavailable.txt
+expect_eq "a file saying the checkout cannot walk does not let the reviewer through" deny "$(run_agent kc-reviewer:reviewer "Grade naming for the diff")"
 rm -rf "$repo_dir/.claude"
 expect_eq "no receipt: another tool is not held" allow "$(jq -cn '{session_id: "s", hook_event_name: "PreToolUse", tool_name: "Read", tool_input: {file_path: "x"}}' | bash "$guard" | grep -q deny && echo deny || echo allow)"
 

@@ -272,9 +272,6 @@ write_forms=(
   "gh api repos/acme/widgets/pulls/12/reviews -X POST -f event=APPROVE"
   "gh api repos/{owner}/{repo}/pulls/12/reviews -X POST -f event=APPROVE"
 )
-mkdir -p .claude && printf 'eval sandbox, no browser\n' > .claude/walk-unavailable.txt
-check deny "walk: a checkout that cannot walk still cannot post" "$walk_token gh pr review 12 --approve"
-rm -rf .claude
 for form in "${write_forms[@]}"; do
   check deny "walk: no receipt denies: $form" "$walk_token $form"
   expect_last_reason "walk: the denial for '$form' names the item with no receipt line" "walk-item app/models/order.rb: $no_receipt_reason"

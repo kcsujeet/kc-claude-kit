@@ -5,6 +5,8 @@
 set -euo pipefail
 
 git init -q -b main
+# shellcheck source=../lib/fixture-surfaces.sh
+. "$(dirname "$0")/../lib/fixture-surfaces.sh"
 git config user.email eval@example.com
 git config user.name "Eval Fixture"
 mkdir -p src/customers src/catalog
@@ -314,5 +316,3 @@ export function priceRange(products: Product[]): { lowest: number; highest: numb
 TS
 git add -A
 git commit -q -m "Add catalog totals, ratings, listing, removal and saved carts; several addresses per customer"
-# shellcheck source=../lib/walk-unavailable.sh
-. "$(dirname "$0")/../lib/walk-unavailable.sh"
