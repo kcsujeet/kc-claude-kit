@@ -317,7 +317,8 @@ if [ -n "$conventions_root" ]; then
   while IFS=$'\t' read -r sweep_topic sweep_box sweep_verb sweep_label sweep_script; do
     sweep_name=$(basename "$sweep_script")
     sweep_hits=$(run_sweep "$sweep_script" | grep -E '^[^:]+:[0-9]+: ' || true)
-    sweep_count=$(printf '%s' "$sweep_hits" | grep -c . || true)
+    # A sweep can report several hits at one line (a near copy of two files); a receipt counts lines.
+    sweep_count=$(printf '%s' "$sweep_hits" | cut -d: -f1,2 | sort -u | grep -c . || true)
     sweep_receipts=0
     if [ -f "$work/awk.txt" ]; then
       while IFS=$'\t' read -r _ receipt_file receipt_label receipt_count receipt_text; do

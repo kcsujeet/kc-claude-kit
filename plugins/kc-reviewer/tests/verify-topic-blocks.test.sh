@@ -511,6 +511,8 @@ ${function_stem}_total() {
 EOF
 }
 print_sum_function_body total > "$repo/lib/sum.sh"
+# A second near copy: near-copies.sh then reports two hits at lib/add.sh:1, and a receipt counts it once.
+print_sum_function_body tally > "$repo/lib/tally.sh"
 run_git add -A && run_git commit -q -m "sweep repo base"
 base=$(run_git rev-parse HEAD)
 for part in 11 12 13; do printf 'x\n' > "$repo/big/part$part.sh"; done

@@ -390,7 +390,7 @@ const COLUMNS = [{ key: 'name' }, { key: 'size' }]
 
 ### §R22
 
-- **Checklist wording (moved from SKILL.md):** A cache patch or invalidation targets the narrowest key that shows the change: an update to one record patches that record's own key when that is where it shows, and a broad base key is used only when lists showing the same record need it too, with a comment saying so. (N/A: no cache patch or invalidation added)
+- **Checklist wording (moved from SKILL.md):** A cache patch or refetch targets the narrowest key that shows the change; each key names data the write changes, and a comment saying why is not proof it does. An update to one record patches that record's own key when that is where it shows; a broad base key is used only when lists showing the same record need it too. (N/A: none added)
 
 ### §R23
 

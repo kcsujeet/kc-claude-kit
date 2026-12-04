@@ -68,7 +68,8 @@ session_cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)
 # walk off for everyone, so it is ignored. guard-github-post.sh does not read it: a post of the
 # verdict stays held while the walk receipt fails.
 walk_unavailable_file=$session_cwd/.claude/walk-unavailable.txt
-if [ -f "$walk_unavailable_file" ] && [ "$(wc -w < "$walk_unavailable_file")" -ge 3 ] \
+min_reason_words=3
+if [ -f "$walk_unavailable_file" ] && [ "$(wc -w < "$walk_unavailable_file")" -ge "$min_reason_words" ] \
   && ! git -C "$session_cwd" ls-files --error-unmatch .claude/walk-unavailable.txt >/dev/null 2>&1; then
   exit 0
 fi

@@ -15,5 +15,6 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 if [ "$#" -ne 1 ]; then kc_require_diff_arg "$(basename "$0")" ""; fi
 kc_require_diff_arg "$(basename "$0")" "$1"
 
-include_pattern='key=\{([^}]*[^A-Za-z0-9_$.])?(index|idx|i)([^A-Za-z0-9_$]|$)'
+# The second form is a template key whose position follows another interpolation (`${row.id}-${i}`).
+include_pattern='key=\{([^}]*[^A-Za-z0-9_$.])?(index|idx|i)([^A-Za-z0-9_$]|$)|key=\{`[^`]*\$\{ *(index|idx|i) *\}'
 kc_sweep "$1" "$include_pattern"
