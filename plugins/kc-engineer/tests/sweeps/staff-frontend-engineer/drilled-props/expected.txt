@@ -1,2 +1,0 @@
-web/OrderDrawer.tsx:11:         hasUnsavedNotes={hasUnsavedNotes}
-web/OrderFooter.tsx:21:       hasUnsavedNotes={hasUnsavedNotes}

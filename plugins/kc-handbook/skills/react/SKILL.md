@@ -40,7 +40,7 @@ paths:
 - [ ] §R19 A width, height, sizing, flex/grid or positioning change is checked at 375, 600, 768 and 1024 px with the usable width per column shown; removing a minimum floor without a fallback FAILS.
 - [ ] §R20 On React 19+, `ref` is a plain prop: no new `forwardRef`, no props type declaring `ref` on a `forwardRef` component; one verdict per `forwardRef` hit. (N/A: React below 19, or 0 hits)
 - [ ] §R21 A request's method matches its effect: a read that saves nothing uses GET; a read hook on POST/PUT/PATCH FAILS unless the input cannot fit a query string, with a comment.
-- [ ] §R22 A cache patch or invalidation targets the narrowest key that shows the change; a broad base key only when lists showing the record need it, with a comment. (N/A: none added)
+- [ ] §R22 A cache patch or refetch targets the narrowest key that shows the change; each key names data the write changes, and a comment saying why is not proof it does. (N/A: none added)
 - [ ] §R23 A write hook touches only its own resource and imports no other resource's requests or hooks; the caller composes the two writes and updates its cache in `onSuccess`.
 - [ ] §R24 A form-state hook returns form plumbing only (methods, submit, discard, saving state); returning field data or handlers FAILS, that logic lives in the field's component.
 - [ ] §R25 Each form watch and piece of field state lives in the smallest component that renders from it; children read shared values via the form context, not props from a watching parent.
@@ -86,4 +86,34 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/memo-hooks.sh" <diff-file>
+  ```
+
+- `index-key.sh` (§R3): added `key` props built from a list position. Receipt: `grepped index keys: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/index-key.sh" <diff-file>
+  ```
+
+- `effect-only-component.sh` (§R10): component files that call `useEffect` and return only `null`, read whole (pass the repo root second when not running from it). Receipt: `checked effect-only components: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/effect-only-component.sh" <diff-file> [repo-root]
+  ```
+
+- `raw-fetch.sh` (§R11): added `fetch`, `axios`, `useQuery` or `useMutation` calls in a component file. Receipt: `grepped raw fetches: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/raw-fetch.sh" <diff-file>
+  ```
+
+- `forward-ref.sh` (§R20): added lines using `forwardRef`. Receipt: `grepped forwardRef: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/forward-ref.sh" <diff-file>
+  ```
+
+- `cache-updates.sh` (§R22): added cache invalidations, refetches and patches; judge each key against the data the write changes. Receipt: `grepped cache updates: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/cache-updates.sh" <diff-file>
   ```

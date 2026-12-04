@@ -1,0 +1,279 @@
+# shellcheck shell=bash
+# The simplicity sweep fixtures, written by run-sweeps.sh into a scratch folder: each `fixture` is a
+# folder holding input.diff, expected.txt and an optional repo/ (untracked.txt lists repo files left
+# untracked); each `write_file` writes one file of it from the heredoc (-n: no newline at its end; -e: empty).
+
+fixture existing-matches
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/checkout/summary.ts:2: isPaidOrder also at isOrderPaid (src/orders/orderStatus.ts:1)
+src/checkout/summary.ts:2: field status compared with 'paid' also at src/orders/orderStatus.ts:1
+src/checkout/summary.ts:3: regex /^[^\s@]+@[^\s@]+$/ also at src/customers/email.ts:1
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/checkout/summary.ts b/src/checkout/summary.ts
+new file mode 100644
+--- /dev/null
++++ b/src/checkout/summary.ts
+@@ -0,0 +1,5 @@
++import type { Order } from './order'
++const isPaidOrder = (order: Order) => order.status === 'paid'
++const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/
++export const describeOrder = (order: Order) => (isPaidOrder(order) ? 'Paid' : 'Due')
++export const countLines = (order: Order) => order.lines.length
+diff --git a/src/checkout/summary.test.ts b/src/checkout/summary.test.ts
+new file mode 100644
+--- /dev/null
++++ b/src/checkout/summary.test.ts
+@@ -0,0 +1,2 @@
++const isPaidOrderFixture = { status: 'paid' }
++expect(order.status === 'paid').toBe(true)
+KC_FIXTURE_EOF
+write_file 'repo/src/checkout/summary.test.ts' <<'KC_FIXTURE_EOF'
+const isPaidOrderFixture = { status: 'paid' }
+expect(order.status === 'paid').toBe(true)
+KC_FIXTURE_EOF
+write_file 'repo/src/checkout/summary.ts' <<'KC_FIXTURE_EOF'
+import type { Order } from './order'
+const isPaidOrder = (order: Order) => order.status === 'paid'
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/
+export const describeOrder = (order: Order) => (isPaidOrder(order) ? 'Paid' : 'Due')
+export const countLines = (order: Order) => order.lines.length
+KC_FIXTURE_EOF
+write_file 'repo/src/customers/email.ts' <<'KC_FIXTURE_EOF'
+export const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+$/.test(value)
+import { thing } from '@shop/very-long-package/path'
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/orderStatus.ts' <<'KC_FIXTURE_EOF'
+export const isOrderPaid = (order: Order) => order.status === 'paid'
+export const formatOrderTotal = (order: Order) => String(order.total)
+KC_FIXTURE_EOF
+
+fixture near-copies
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+tests/enableExpressShipping.ts:1: near copy of tests/enableGiftWrap.ts (3 of 5 lines)
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/tests/enableExpressShipping.ts b/tests/enableExpressShipping.ts
+new file mode 100644
+--- /dev/null
++++ b/tests/enableExpressShipping.ts
+@@ -0,0 +1,12 @@
++import { act } from 'test-lib'
++import useCartStore from '@/store/cart'
++
++/** Turns on express shipping for the test store. */
++export const enableExpressShipping = () => {
++  act(() => {
++    useStoreContext.getState().setSelectedStore(mockStore)
++    useCartStore.setState({
++      options: { expressShipping: [mockStore.id] }
++    })
++  })
++}
+diff --git a/src/formatOrderNumber.ts b/src/formatOrderNumber.ts
+new file mode 100644
+--- /dev/null
++++ b/src/formatOrderNumber.ts
+@@ -0,0 +1,3 @@
++export const formatOrderNumber = (order: Order) => {
++  return order.prefix + String(order.sequence).padStart(6, '0')
++}
+KC_FIXTURE_EOF
+write_file 'untracked.txt' <<'KC_FIXTURE_EOF'
+tests/enableExpressShipping.ts
+src/formatOrderNumber.ts
+KC_FIXTURE_EOF
+write_file 'repo/src/formatOrderNumber.ts' <<'KC_FIXTURE_EOF'
+export const formatOrderNumber = (order: Order) => {
+  return order.prefix + String(order.sequence).padStart(6, '0')
+}
+KC_FIXTURE_EOF
+write_file 'repo/tests/enableExpressShipping.ts' <<'KC_FIXTURE_EOF'
+import { act } from 'test-lib'
+import useCartStore from '@/store/cart'
+
+/** Turns on express shipping for the test store. */
+export const enableExpressShipping = () => {
+  act(() => {
+    useStoreContext.getState().setSelectedStore(mockStore)
+    useCartStore.setState({
+      options: { expressShipping: [mockStore.id] }
+    })
+  })
+}
+KC_FIXTURE_EOF
+write_file 'repo/tests/enableGiftWrap.ts' <<'KC_FIXTURE_EOF'
+import { act } from 'test-lib'
+import useCartStore from '@/store/cart'
+
+/** Turns on gift wrapping for the test store. */
+const enableGiftWrap = () => {
+  act(() => {
+    useStoreContext.getState().setSelectedStore(mockStore)
+    useCartStore.setState({
+      options: { giftWrap: [mockStore.id] }
+    })
+  })
+}
+
+export default enableGiftWrap
+KC_FIXTURE_EOF
+
+fixture no-precedent
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+config.yml:2: [no precedent: config-key timeout] timeout: 30
+src/Card.spec.tsx:1: [no precedent: test-mock jest.spyOn] jest.spyOn(api, 'load')
+src/Card.tsx:1: [no precedent: package dayjs] import dayjs from 'dayjs'
+src/Card.tsx:4: [no precedent: unit cqw] const pad = { pt: '20cqw', height: '100dvh' }
+src/Card.tsx:4: [no precedent: unit dvh] const pad = { pt: '20cqw', height: '100dvh' }
+src/Card.tsx:6: [no precedent: global-api navigator.share] const share = (data: object) => navigator.share(data)
+src/layout.css:1: [no precedent: css-prop container-type] .card { container-type: size; padding: 1rem; }
+src/layout.css:2: [no precedent: at-rule @container] @container (min-width: 20px) { .card { width: 1px; } }
+src/layout.css:2: [no precedent: css-prop width] @container (min-width: 20px) { .card { width: 1px; } }
+src/report.py:1: [no precedent: package requests] import requests
+src/Card.spec.tsx:1: [no precedent: file-name *.spec.tsx] Card.spec.tsx
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/config.yml b/config.yml
+index f69399f..19d289e 100644
+--- a/config.yml
++++ b/config.yml
+@@ -1 +1,2 @@
+ retries: 2
++timeout: 30
+diff --git a/src/Card.spec.tsx b/src/Card.spec.tsx
+new file mode 100644
+index 0000000..b47e5b6
+--- /dev/null
++++ b/src/Card.spec.tsx
+@@ -0,0 +1,2 @@
++jest.spyOn(api, 'load')
++vi.mock('./api')
+diff --git a/src/Card.tsx b/src/Card.tsx
+new file mode 100644
+index 0000000..bbc2c61
+--- /dev/null
++++ b/src/Card.tsx
+@@ -0,0 +1,7 @@
++import dayjs from 'dayjs'
++import { useState } from 'react'
++import { copy } from './useClipboard'
++const pad = { pt: '20cqw', height: '100dvh' }
++const spread = { top: '100vh', height: '100vh' }
++const share = (data: object) => navigator.share(data)
++const paste = (text: string) => navigator.clipboard.writeText(text)
+diff --git a/src/layout.css b/src/layout.css
+new file mode 100644
+index 0000000..5b81bc1
+--- /dev/null
++++ b/src/layout.css
+@@ -0,0 +1,2 @@
++.card { container-type: size; padding: 1rem; }
++@container (min-width: 20px) { .card { width: 1px; } }
+diff --git a/src/report.py b/src/report.py
+new file mode 100644
+index 0000000..070ac53
+--- /dev/null
++++ b/src/report.py
+@@ -0,0 +1,2 @@
++import requests
++import os
+KC_FIXTURE_EOF
+write_file 'repo/config.yml' <<'KC_FIXTURE_EOF'
+retries: 2
+timeout: 30
+KC_FIXTURE_EOF
+write_file 'repo/package.json' <<'KC_FIXTURE_EOF'
+{
+  "scripts": { "test": "vitest" }
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/Card.spec.tsx' <<'KC_FIXTURE_EOF'
+jest.spyOn(api, 'load')
+vi.mock('./api')
+KC_FIXTURE_EOF
+write_file 'repo/src/Card.tsx' <<'KC_FIXTURE_EOF'
+import dayjs from 'dayjs'
+import { useState } from 'react'
+import { copy } from './useClipboard'
+const pad = { pt: '20cqw', height: '100dvh' }
+const spread = { top: '100vh', height: '100vh' }
+const share = (data: object) => navigator.share(data)
+const paste = (text: string) => navigator.clipboard.writeText(text)
+KC_FIXTURE_EOF
+write_file 'repo/src/Cart.test.tsx' <<'KC_FIXTURE_EOF'
+import { render } from '@testing-library/react'
+vi.mock('./api')
+KC_FIXTURE_EOF
+write_file 'repo/src/layout.css' <<'KC_FIXTURE_EOF'
+.card { container-type: size; padding: 1rem; }
+@container (min-width: 20px) { .card { width: 1px; } }
+KC_FIXTURE_EOF
+write_file 'repo/src/legacy.py' <<'KC_FIXTURE_EOF'
+import os
+KC_FIXTURE_EOF
+write_file 'repo/src/report.py' <<'KC_FIXTURE_EOF'
+import requests
+import os
+KC_FIXTURE_EOF
+write_file 'repo/src/styles.css' <<'KC_FIXTURE_EOF'
+.page { height: 100vh; padding: 1rem; }
+KC_FIXTURE_EOF
+write_file 'repo/src/useClipboard.ts' <<'KC_FIXTURE_EOF'
+import { useState } from 'react'
+export const copy = (text: string) => navigator.clipboard.writeText(text)
+KC_FIXTURE_EOF
+
+fixture repeated-lines
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/cart/Cart.test.tsx:3: useCartStore.setState({ lines: [], couponCode: undefined }) (added 2 times)
+src/cart/Cart.test.tsx:4: mockShippingRatesAPIData([standardRate]) (added 2 times)
+src/cart/Cart.test.tsx:9: useCartStore.setState({ lines: [], couponCode: undefined }) (added 2 times)
+src/checkout/Checkout.test.tsx:2: mockShippingRatesAPIData([standardRate]) (added 2 times)
+src/orders/useOrderData.ts:1: // The storefront list has no selected shop, so the order's own shop is read. (added 3 times)
+src/orders/useOrderData.ts:3: // The storefront list has no selected shop, so the order's own shop is read. (added 3 times)
+src/orders/useOrderData.ts:5: // The storefront list has no selected shop, so the order's own shop is read. (added 3 times)
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/cart/Cart.test.tsx b/src/cart/Cart.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/cart/Cart.test.tsx
+@@ -0,0 +1,13 @@
++describe('cart', () => {
++  it('adds a line', async () => {
++    useCartStore.setState({ lines: [], couponCode: undefined })
++    mockShippingRatesAPIData([standardRate])
++    await user.click(screen.getByRole('button', { name: 'Add to cart' }))
++    expect(screen.getByText('1 item in your cart')).toBeInTheDocument()
++  })
++  it('removes a line', async () => {
++    useCartStore.setState({ lines: [], couponCode: undefined })
++    await user.click(screen.getByRole('button', { name: 'Add to cart' }))
++    expect(screen.getByText('1 item in your cart')).toBeInTheDocument()
++  })
++})
+diff --git a/src/checkout/Checkout.test.tsx b/src/checkout/Checkout.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/checkout/Checkout.test.tsx
+@@ -0,0 +1,5 @@
++  it('applies a coupon', () => {
++    mockShippingRatesAPIData([standardRate])
++    status: OrderStatus.PENDING_PAYMENT,
++    status: OrderStatus.PENDING_PAYMENT,
++  })
+diff --git a/src/orders/useOrderData.ts b/src/orders/useOrderData.ts
+new file mode 100644
+--- /dev/null
++++ b/src/orders/useOrderData.ts
+@@ -0,0 +1,8 @@
++// The storefront list has no selected shop, so the order's own shop is read.
++export const useOrderTotals = (order) => useTotals(order.shopId)
++// The storefront list has no selected shop, so the order's own shop is read.
++export const useOrderTaxes = (order) => useTaxes(order.shopId)
++// The storefront list has no selected shop, so the order's own shop is read.
++export const useOrderNotes = (order) => useNotes(order.shopId)
++const total = formatMoney(order.total, order.currency)
++const total2 = formatMoney(order.total, order.currency)
+KC_FIXTURE_EOF

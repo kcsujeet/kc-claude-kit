@@ -38,7 +38,7 @@ while [ "$#" -gt 0 ]; do
 done
 kc_require_diff_arg "$(basename "$0")" "$diff_file" "$usage_tail"
 
-work_dir=$(mktemp -d)
+work_dir=$(kc_make_work_dir "$diff_file")
 trap 'rm -rf "$work_dir"' EXIT
 export KC_STYLE_PATHS='\.(css|scss|less)$'
 export KC_CONFIG_PATHS='(\.(ya?ml|toml|ini)$|(^|/)\.[a-z]+rc(\.json)?$|\.config\.[a-z]+$|(^|/)tsconfig[^/]*\.json$|(^|/)package\.json$)'

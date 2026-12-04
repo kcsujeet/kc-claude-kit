@@ -38,6 +38,7 @@ paths:
 - [ ] §S18 Moved and renamed files (`R` lines of `git diff -M --name-status`) pass every new-file box (exports, docs, imports, naming, placement); one verdict per line. (N/A: no file moved or renamed)
 - [ ] §S19 The caller asks, the provider serves: no provider code removes, rewrites or second-guesses the caller's fields, includes or filters, or returns extra; enumerate request-shaping code.
 - [ ] §S21 No generated file is edited by hand: changes go through the source and generator and the repo's drift check passes; list changed files that look generated. (N/A: no generated file changed)
+- [ ] §S23 A unit of several files (its component, hook, helpers, tests) gets its own folder, not loose in a crowded one; one verdict per `crowded-folders.sh` hit. (N/A: sweep 0 hits)
 - [ ] §S22 Dependencies flow one way: shared code is used anywhere, features import only from shared, the app imports both; shared code lives at the app level. (N/A: no new import between layers)
 
 - Examples and edge cases per box: references/detail.md (read when a box is unclear).
@@ -58,7 +59,7 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/switch-else-if-iife.sh" <diff-file>
   ```
 
-- `nested-ifs.sh` (§S5): nested `if` statements on added lines, found by an indentation scan of each changed file. It reads the files, so run it from the repo root with the diff's new side checked out, or pass the root as a second argument. Receipt: `nested-if scan: N hits`.
+- `nested-ifs.sh` (§S5): nested `if` statements on added lines, found by an indentation scan of each changed file. It reads the files, so run it from the repo root with the diff's new side checked out, or pass the root as a second argument. Receipt: `grepped nested ifs: N hits`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/nested-ifs.sh" <diff-file>
@@ -70,10 +71,16 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/component-file-exports.sh" <diff-file>
   ```
 
-- `misplaced-modules.sh` (§S11): a context, hook, or non-component module under a components folder, over every changed and untracked file. It reads the files and `git ls-files`, so run it from the repo root, or pass the root as a second argument. A file-level hit is reported at line 1 with its reason in place of the line text. Receipt: `misplaced-modules sweep: N hits`.
+- `misplaced-modules.sh` (§S11): a context, hook, or non-component module under a components folder, over every changed and untracked file. It reads the files and `git ls-files`, so run it from the repo root, or pass the root as a second argument. A file-level hit is reported at line 1 with its reason in place of the line text. Receipt: `grepped misplaced modules: N hits`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/misplaced-modules.sh" <diff-file>
+  ```
+
+- `crowded-folders.sh` (§S23): each folder the diff adds 3+ code files to that holds more than 12 files after it; group the new unit in a folder named after it, or say why it stays flat. Receipt: `grepped crowded folders: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/crowded-folders.sh" <diff-file> <repo-root>
   ```
 
 ### §S17. Shared only when it is shared

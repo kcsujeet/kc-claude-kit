@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- `kaizen`: `touched-units.sh` and `unit-surface-growth.sh` run when the system temp folder is denied (a sandboxed shell), making their scratch folder beside the diff. Needs `kc-handbook` ^1.0.1
+
 ## 1.0.1
 
 - `kaizen`: `touched-units.sh` lists each changed file and each file its new lines import; box §KZ8 asks a verdict for each in `<pass>/kaizen.txt`

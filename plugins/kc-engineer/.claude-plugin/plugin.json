@@ -1,14 +1,14 @@
 {
   "name": "kc-engineer",
   "description": "Builds: the staff frontend and Rails engineer roles, assess, shape the change, investigate, check claims and kaizen, with the hooks that hold shape and investigation write-ups",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": {
     "name": "Sujeet Kc"
   },
   "dependencies": [
     {
       "name": "kc-handbook",
-      "version": "^1.0.0"
+      "version": "^1.0.1"
     }
   ]
 }

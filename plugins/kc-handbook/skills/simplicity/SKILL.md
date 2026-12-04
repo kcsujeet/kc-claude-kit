@@ -17,10 +17,10 @@ paths:
 
 - [ ] Tick every box for each construct you add or change. Report each: PASS, FAIL (file:line) or N/A (why).
 
-- [ ] §P1 DRY: no knowledge duplicated that should have one source (copied logic, re-declared constant, re-implemented helper, a new file near-copying one, tests included: `near-copies.sh`).
+- [ ] §P1 DRY: no knowledge duplicated that should have one source (copied logic, constant, helper, setup, comment, a new file near-copying one), tests included: `near-copies.sh`, `repeated-lines.sh`.
 - [ ] §P2 YAGNI: no unused params or props, no single-caller abstraction built for a hypothetical second, no config option nothing passes, no dead branch.
 - [ ] §P3 KISS: no materially simpler equivalent left: a lookup object beats nested conditionals, an early return beats nesting, an existing util or stdlib call beats a hand-roll.
-- [ ] §P4 A new hand-rolled capability was checked against a prop or slot in use, a shared hook or util, a component variant and existing state; types and components are grepped by shape.
+- [ ] §P4 Each new helper, check or pattern was searched for repo-wide (`existing-matches.sh`), with a verdict per candidate; listing what the diff reuses shows nothing about what it missed.
 - [ ] §P5 Numeric coercions are NaN-safe and keep a legitimate `0` (no bare `value ?? 0`, `Number(x) || 0`); a conversion repeated at 2+ sites is a named helper.
 - [ ] §P6 Every new construct (variable, branch, guard, helper, prop, option, type, wrapper) survives "what breaks if I delete or collapse this?"; give the simpler form; named intermediates exempt.
 - [ ] §P7 Return and param types are as narrow as their sink: no `| undefined`, `| null` or `| ''` member the consumer treats like the default; the sink's behaviour was opened or run first.
@@ -47,6 +47,18 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/near-copies.sh" <diff-file> <repo-root>
+  ```
+
+- `existing-matches.sh` (§P4): each new top-level helper or constant whose name shares two content words with one already in the repo, each field compared with a literal or enum member the repo already compares, and each regex the repo already holds; give each a verdict (reuse it, or why the new one differs). Receipt: `grepped existing matches: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/existing-matches.sh" <diff-file> <repo-root>
+  ```
+
+- `repeated-lines.sh` (§P1): the same statement or comment added 3+ times across the diff, or twice in test files (a store reset, a mock setup, one reason commented on every unit). Receipt: `grepped repeated lines: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/repeated-lines.sh" <diff-file>
   ```
 
 - `no-precedent.sh` (§P19): tokens the added lines introduce with zero uses in the repo at the base. Receipt: `grepped no precedent: N hits`.

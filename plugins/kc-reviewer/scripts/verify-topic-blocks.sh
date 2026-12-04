@@ -88,7 +88,9 @@ head_sha=$(sed -nE "s/^HEAD_SHA='?([0-9a-f]{40})'?$/\1/p" "$round_dir/meta.env" 
 [ -n "$head_sha" ] || { echo "$script_name: $round_dir/meta.env names no HEAD_SHA" >&2; exit 2; }
 git -C "$repo_root" cat-file -e "$head_sha^{commit}" 2>/dev/null || { echo "$script_name: $head_sha is not a commit in $repo_root" >&2; exit 2; }
 
-work=$(mktemp -d)
+# shellcheck source=lib/work-dir.sh
+. "$scripts_dir/lib/work-dir.sh"
+work=$(kc_review_work_dir "$round_dir/review.diff")
 trap 'rm -rf "$work"' EXIT
 problems=$work/problems.txt
 facts=$work/facts.txt
@@ -125,14 +127,15 @@ read_blocks() {
     }
     function check_sweeps(id, text,   rest, hit, count, after, next_sweep, segment, shown) {
       rest = text
-      while (match(rest, "grepped [^:]+:[[:space:]]*[0-9]+ hits?")) {
+      while (match(rest, "(grepped|checked) [^:]+:[[:space:]]*[0-9]+ hits?")) {
         hit = substr(rest, RSTART, RLENGTH)
         after = substr(rest, RSTART + RLENGTH)
         count = hit; sub(/^.*:[[:space:]]*/, "", count); count = count + 0
-        next_sweep = match(after, "grepped ") ? RSTART : length(after) + 1
+        label = hit; sub(/^(grepped|checked) /, "", label); sub(/:.*$/, "", label)
+        next_sweep = match(after, "(grepped|checked) [^:]+:[[:space:]]*[0-9]+ hits?") ? RSTART : length(after) + 1
         segment = substr(after, 1, next_sweep - 1)
         printf "K\tsweep\n"
-        if (hit ~ /^grepped dense expressions:/) { flat = segment; gsub(/[\t\n]/, " ", flat); printf "D\t%s\t%d\t%s\n", file, count, flat }
+        flat = segment; gsub(/[\t\n]/, " ", flat); printf "D\t%s\t%s\t%d\t%s\n", file, label, count, flat
         if (count > 0) {
           shown = count_locations(segment)
           if (shown < count) say(name ": " id ": \"" hit "\" has " shown " per-hit verdict(s) with a path:line; every hit gets its own, in the box")
@@ -277,40 +280,68 @@ is_location_named() {
     }'
 }
 
-# The dense-expressions sweep (clarity §C13): the receipt's count is what dense-expressions.sh finds
-# in review.diff, and every hit it lists is named, as path:line, in the receipt's box. A receipt
-# is required once the script finds a hit; a repo whose kc-handbook has no such script is not
-# held to it.
-dense_script=""
+# Every sweep a kc-handbook topic lists (`- \`<script>.sh\` (§<id>) ... Receipt: \`grepped <label>: N hits\``, or
+# `checked <label>`) is run again over review.diff for each topic graded this round. The receipt's
+# count must be what the script finds, and every hit it lists is named, as path:line, in the
+# receipt's box. A receipt is required once the script finds a hit: a box that says "none" or lists
+# only what the diff got right, with the search never run, is how a missed reuse or copy passes. A
+# repo whose kc-handbook has no such script is not held to it.
 conventions_root=$(kit_plugin_root kc-handbook || true)
 [ -d "$conventions_root/skills" ] || conventions_root=""
-if [ -f "$conventions_root/skills/clarity/scripts/dense-expressions.sh" ]; then
-  dense_script=$conventions_root/skills/clarity/scripts/dense-expressions.sh
-fi
-if [ -n "$dense_script" ]; then
-  dense_hits=$(bash "$dense_script" "$round_dir/review.diff")
-  dense_count=$(printf '%s' "$dense_hits" | grep -c . || true)
-  dense_receipts=0
-  if [ -f "$work/awk.txt" ]; then
-    while IFS=$'\t' read -r _ receipt_file receipt_count receipt_text; do
-      dense_receipts=$((dense_receipts + 1))
-      if [ "$receipt_count" -ne "$dense_count" ]; then
-        problem "$receipt_file: \"grepped dense expressions: $receipt_count hits\" but dense-expressions.sh finds $dense_count in review.diff; every hit gets its own verdict"
-        continue
-      fi
-      while IFS= read -r hit_line; do
-        [ -n "$hit_line" ] || continue
-        hit_location=$(printf '%s' "$hit_line" | sed -E 's/^([^:]+:[0-9]+): .*$/\1/')
-        is_location_named "$receipt_text" "${hit_location%:*}" "${hit_location##*:}" \
-          || problem "$receipt_file: dense expression $hit_location has no verdict of its own (path:line) in the receipt's box"
-      done <<< "$dense_hits"
-    done < <(grep '^D	' "$work/awk.txt" || true)
+# Prints `topic<TAB>box<TAB>verb<TAB>label<TAB>script-path` per diff sweep the graded topics list.
+# shellcheck disable=SC2016 # the patterns match Markdown backticks, not shell expansions
+list_sweeps() {
+  local skill_file topic line script_name sweep_box receipt_verb receipt_label script_path
+  for topic in $(printf '%s' "$topics" | tr ',' ' '); do
+    skill_file=$conventions_root/skills/$topic/SKILL.md
+    [ -f "$skill_file" ] || continue
+    while IFS= read -r line; do
+      script_name=$(printf '%s' "$line" | sed -nE 's/^- `([a-z0-9-]+\.sh)`.*/\1/p')
+      sweep_box=$(printf '%s' "$line" | sed -nE 's/^- `[a-z0-9-]+\.sh` \((§[A-Z]+[0-9]+)[,)].*/\1/p')
+      receipt_verb=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\1/p')
+      receipt_label=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\2/p')
+      [ -n "$script_name" ] && [ -n "$receipt_label" ] || continue
+      script_path=$(find "$conventions_root/skills" -path "*/scripts/$script_name" -type f 2>/dev/null | head -n 1)
+      [ -n "$script_path" ] || continue
+      printf '%s\t%s\t%s\t%s\t%s\n' "$topic" "${sweep_box:-its box}" "$receipt_verb" "$receipt_label" "$script_path"
+    done < <(grep -E '^- `[a-z0-9-]+\.sh`.*Receipt: `' "$skill_file" || true)
+  done
+}
+# Runs one sweep over review.diff, with the repo when its usage takes one.
+run_sweep() {
+  if grep -m 1 '^# Usage' "$1" | grep -q 'repo-root'; then
+    bash "$1" "$round_dir/review.diff" "$repo_root" 2>/dev/null || true
+  else
+    bash "$1" "$round_dir/review.diff" 2>/dev/null || true
   fi
-  has_dense_hits=$((dense_count > 0))
-  has_no_dense_receipt=$((dense_receipts == 0))
-  if [ "$has_dense_hits" -eq 1 ] && [ "$has_no_dense_receipt" -eq 1 ]; then
-    problem "verdicts/: dense-expressions.sh finds $dense_count hit(s) in review.diff but no \"grepped dense expressions: $dense_count hits\" receipt with a verdict per hit (clarity §C13)"
-  fi
+}
+if [ -n "$conventions_root" ]; then
+  while IFS=$'\t' read -r sweep_topic sweep_box sweep_verb sweep_label sweep_script; do
+    sweep_name=$(basename "$sweep_script")
+    sweep_hits=$(run_sweep "$sweep_script" | grep -E '^[^:]+:[0-9]+: ' || true)
+    # A sweep can report several hits at one line (a near copy of two files); a receipt counts lines.
+    sweep_count=$(printf '%s' "$sweep_hits" | cut -d: -f1,2 | sort -u | grep -c . || true)
+    sweep_receipts=0
+    if [ -f "$work/awk.txt" ]; then
+      while IFS=$'\t' read -r _ receipt_file receipt_label receipt_count receipt_text; do
+        [ "$receipt_label" = "$sweep_label" ] || continue
+        sweep_receipts=$((sweep_receipts + 1))
+        if [ "$receipt_count" -ne "$sweep_count" ]; then
+          problem "$receipt_file: \"$sweep_verb $sweep_label: $receipt_count hits\" but $sweep_name finds $sweep_count in review.diff; every hit gets its own verdict"
+          continue
+        fi
+        while IFS= read -r hit_line; do
+          [ -n "$hit_line" ] || continue
+          hit_location=$(printf '%s' "$hit_line" | sed -E 's/^([^:]+:[0-9]+): .*$/\1/')
+          is_location_named "$receipt_text" "${hit_location%:*}" "${hit_location##*:}" \
+            || problem "$receipt_file: $sweep_label hit $hit_location has no verdict of its own (path:line) in the receipt's box"
+        done <<< "$sweep_hits"
+      done < <(grep '^D	' "$work/awk.txt" || true)
+    fi
+    if [ "$sweep_count" -gt 0 ] && [ "$sweep_receipts" -eq 0 ]; then
+      problem "verdicts/: $sweep_name finds $sweep_count hit(s) in review.diff but no \"$sweep_verb $sweep_label: $sweep_count hits\" receipt with a verdict per hit ($sweep_topic $sweep_box)"
+    fi
+  done < <(list_sweeps | sort -u)
 fi
 
 tests_ran_line=""

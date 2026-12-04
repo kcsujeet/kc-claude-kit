@@ -65,6 +65,10 @@ expect_eq "no receipt: another agent is not held" allow "$(run_agent Explore "fi
 expect_eq "no receipt: another agent that only names the reviewer file is not held" allow "$(run_agent Explore "fix a typo in agents/reviewer.md")"
 expect_eq "no receipt: a general-purpose agent that does not name the reviewer file is not held" allow "$(run_agent general-purpose "find the order model")"
 expect_eq "no receipt: an untyped agent told to read the reviewer is held" deny "$(run_payload "$(jq -cn '{session_id: "s", hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: {prompt: "Read agents/reviewer.md and grade naming"}}')")"
+mkdir -p "$repo_dir/.claude"
+printf 'eval sandbox, no browser\n' > "$repo_dir/.claude/walk-unavailable.txt"
+expect_eq "a file saying the checkout cannot walk does not let the reviewer through" deny "$(run_agent kc-reviewer:reviewer "Grade naming for the diff")"
+rm -rf "$repo_dir/.claude"
 expect_eq "no receipt: another tool is not held" allow "$(jq -cn '{session_id: "s", hook_event_name: "PreToolUse", tool_name: "Read", tool_input: {file_path: "x"}}' | bash "$guard" | grep -q deny && echo deny || echo allow)"
 
 printf 'app/models/order.rb\tcreated an order with a free item\tno evidence\tstates: empty cart; two items\n' > "$review/walk-receipt.tsv"

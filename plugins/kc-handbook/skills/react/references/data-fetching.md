@@ -65,7 +65,7 @@ grepped mutateAsync: 2 hits
 
 ## §R22. A cache patch targets the narrowest key that shows the change
 
-- After a write, patch the cache entry that shows the changed record, and no wider. An update to one widget patches that widget's own key (`['widgets', widgetId]`) when that is where it is shown; the broad base key (`['widgets']`) is used only when lists that show the same record need the patch too, with a comment saying so. A broad patch or invalidation touches every cached list and detail under the key, re-rendering (or refetching) screens the change does not affect. The same goes for invalidation: invalidate the narrowest key that is stale.
+- After a write, patch the cache entry that shows the changed record, and no wider. An update to one widget patches that widget's own key (`['widgets', widgetId]`) when that is where it is shown; the broad base key (`['widgets']`) is used only when lists that show the same record need the patch too. Each key a write patches, refetches or invalidates names data that write changes: check the endpoint behind the key, since a comment saying why is not proof that it does. A broad patch or invalidation touches every cached list and detail under the key, re-rendering (or refetching) screens the change does not affect. The same goes for invalidation: invalidate the narrowest key that is stale.
 
 ## §R23. A write hook touches only its own resource
 

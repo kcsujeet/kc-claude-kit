@@ -120,6 +120,11 @@ git -C "$shop" -c user.email=t@example.com -c user.name=t commit -qm change
 git -C "$shop" diff HEAD~1 HEAD > "$work_dir/change.diff"
 
 out=$(cd "$shop" && bash "$trace_uses" "$work_dir/change.diff" --also "$storefront")
+# A sandboxed shell denied the system temp folder gets the same list, its scratch folder beside the diff.
+# shellcheck source=../../kc-handbook/tests/lib/denied-system-temp.sh
+. "$tests_dir/../../kc-handbook/tests/lib/denied-system-temp.sh"
+denied_temp_bin=$(kc_make_denied_temp_bin "$work_dir")
+expect_eq "the system temp folder denied: the same uses" "$out" "$(cd "$shop" && PATH="$denied_temp_bin:$PATH" bash "$trace_uses" "$work_dir/change.diff" --also "$storefront")"
 
 # --- what the diff changes is listed by name ------------------------------------------------
 expect_contains "a changed function is a name" "name formatPrice (definition, src/price.ts)" "$out"

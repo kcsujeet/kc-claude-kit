@@ -139,7 +139,7 @@ get_evidence_problem() {
 env_kinds=""
 add_env_kinds() {
   local evidence_kind
-  for evidence_kind in $(kc_get_surface_evidence_kinds "$1"); do
+  for evidence_kind in $(get_declared_or_builtin_evidence_kinds "$1"); do
     case " $env_kinds " in *" $evidence_kind "*) ;; *) env_kinds="$env_kinds $evidence_kind" ;; esac
   done
 }
@@ -274,27 +274,57 @@ get_consumer_problem() {
 }
 
 dimension_lines=$(sed -n 's/^walk-dimension: //p' "$select_output")
+# Surfaces the repo declares (select-topics.sh prints "walk-surface: <name> <kind>...").
+declared_surface_lines=$(sed -n 's/^walk-surface: //p' "$select_output")
+
+# The evidence kinds a walk on <surface> takes: the repo's declaration first, then the built-in ones.
+get_declared_or_builtin_evidence_kinds() {
+  local declared_kinds
+  declared_kinds=$(printf '%s\n' "$declared_surface_lines" | awk -v name="$1" '$1 == name { $1 = ""; sub(/^ /, ""); print; exit }')
+  if [ -n "$declared_kinds" ]; then echo "$declared_kinds"; else kc_get_surface_evidence_kinds "$1"; fi
+}
+
+# The problem for a receipt line whose walk could not be done on <surface>: the evidence is
+# "blocked: <file holding the error the attempt hit>". Still a problem, so the walk is never skipped;
+# the message sends the walker to the person, whose answer is saved so it is asked once.
+get_blocked_problem() {
+  local item_surface=$1 blocked_evidence=$2 error_file evidence_file=""
+  error_file=$(printf '%s' "$blocked_evidence" | sed -E 's/^blocked:[[:space:]]*//')
+  [ -z "$error_file" ] || evidence_file=$(find_evidence_file "$error_file")
+  if [ -z "$evidence_file" ] || [ ! -s "$evidence_file" ]; then
+    printf 'blocked needs the file holding the error the walk on its %s surface hit (blocked: error.txt): try the walk first' "$item_surface"
+    return 0
+  fi
+  printf 'its walk on the %s surface could not be done (%s): show the person that error and ask how this kind of change is checked here; save the answer in .claude/qa-surfaces.txt (a "<glob> <surface>" line, with "surface <name> <evidence kind>..." for a new surface) so it is asked once, then walk it that way' "$item_surface" "$error_file"
+}
+
 
 browser_items=()
 problems=0
 record_walk_problem() { echo "walk-item $1: $2"; problems=$((problems + 1)); }
+
+while IFS= read -r config_problem; do
+  [ -n "$config_problem" ] || continue
+  echo "walk-config: $config_problem"
+  problems=$((problems + 1))
+done < <(sed -n 's/^walk-config: //p' "$select_output")
 
 while IFS= read -r item_line; do
   [ -n "$item_line" ] || continue
   # `<path> surface: <surface>`; an older line with no surface is the path alone.
   walk_item_path=$item_line
   surface=""
-  if [[ $item_line =~ ^(.*)\ surface:\ ($KC_QA_SURFACES)$ ]]; then walk_item_path=${BASH_REMATCH[1]}; surface=${BASH_REMATCH[2]}; fi
+  if [[ $item_line =~ ^(.*)\ surface:\ ($KC_QA_SURFACE_NAME_PATTERN)$ ]]; then walk_item_path=${BASH_REMATCH[1]}; surface=${BASH_REMATCH[2]}; fi
   add_env_kinds "$surface"
   if [ "$surface" = browser ]; then browser_items+=("$walk_item_path"); fi
-  allowed_kinds=$(kc_get_surface_evidence_kinds "$surface")
+  allowed_kinds=$(get_declared_or_builtin_evidence_kinds "$surface")
   allowed_kinds_text=$(kc_describe_evidence_kinds "$allowed_kinds")
   line=""
   if [ -r "$receipt" ]; then
     line=$(awk -F'\t' -v item="$walk_item_path" '$1 == item { print; exit }' "$receipt")
   fi
   if [ -z "$line" ]; then
-    record_walk_problem "$walk_item_path" "no receipt line in $receipt: walk it on its QA surface (browser, API, terminal, unit), then write <path><TAB><what was seen><TAB><evidence>"
+    record_walk_problem "$walk_item_path" "no receipt line in $receipt: walk it on its QA surface (${surface:-browser, API, terminal, unit}), then write <path><TAB><what was seen><TAB><evidence>"
     continue
   fi
   seen=$(printf '%s' "$line" | awk -F'\t' '{ print $2 }')
@@ -303,6 +333,12 @@ while IFS= read -r item_line; do
     record_walk_problem "$walk_item_path" "nothing seen: say what the walk showed for this file's behaviour"
     continue
   fi
+  case "$evidence" in
+    blocked:*)
+      record_walk_problem "$walk_item_path" "$(get_blocked_problem "${surface:-its}" "$evidence")"
+      continue
+      ;;
+  esac
   evidence_problem=$(get_evidence_problem "$allowed_kinds" "$evidence")
   if [ "$evidence_problem" = "wrong-kind" ]; then
     if [ -n "$surface" ]; then
@@ -353,7 +389,10 @@ if [ -n "$items" ]; then
       echo "env: more than one step ($env_command): put the steps in one script or target and run that, never by hand step by step"
       problems=$((problems + 1))
     fi
-    env_problem=$(get_evidence_problem "$env_kinds" "$env_evidence")
+    case "$env_evidence" in
+      blocked:*) env_problem=$(get_blocked_problem environment "$env_evidence") ;;
+      *) env_problem=$(get_evidence_problem "$env_kinds" "$env_evidence") ;;
+    esac
     if [ "$env_problem" = "wrong-kind" ]; then
       echo "env: evidence is none of $(kc_describe_evidence_kinds "$env_kinds"), after the command: $env_evidence"
       problems=$((problems + 1))

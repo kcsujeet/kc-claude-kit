@@ -75,7 +75,9 @@ for also_dir in ${also_dirs[@]+"${also_dirs[@]}"}; do
   }
 done
 
-work_dir=$(mktemp -d)
+# shellcheck source=lib/work-dir.sh
+. "$(dirname "$0")/lib/work-dir.sh"
+work_dir=$(kc_review_work_dir "${diff_arg:--}")
 trap 'rm -rf "$work_dir"' EXIT
 names_file="$work_dir/names.tsv"     # name<TAB>kind<TAB>path
 added_file="$work_dir/added.txt"     # path:line of every line the diff adds

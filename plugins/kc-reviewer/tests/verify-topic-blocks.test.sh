@@ -106,6 +106,13 @@ expect_eq "--topics naming,clarity: a named topic with no block fails" 1 "$last_
 expect_contains "--topics: says which" "no TOPIC: clarity block" "$last_output"
 build_round
 expect_clean "a complete round passes again"
+# A sandboxed shell denied the system temp folder: the scratch folder is made beside review.diff.
+# shellcheck source=../../kc-handbook/tests/lib/denied-system-temp.sh
+. "$tests_dir/../../kc-handbook/tests/lib/denied-system-temp.sh"
+denied_temp_bin=$(kc_make_denied_temp_bin "$work_dir")
+denied_status=0
+PATH="$denied_temp_bin:$PATH" bash "$verify" "$round" "$repo" >/dev/null 2>&1 || denied_status=$?
+expect_eq "the system temp folder denied: a complete round still passes" 0 "$denied_status"
 
 # The passing block is the verification record: it is not read back as a topic block, and the
 # receipt's shape check (TOPIC:, STATUS:, a box with evidence) accepts it.
@@ -128,21 +135,21 @@ expect_problem "§V12: a line past the end of the file" "line 99 is not in shop/
 
 # --- sweeps ------------------------------------------------------------------
 build_round
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 3 hits: shop/total.sh:6 ok, shop/total.sh:7 ok\nFINDINGS:\n- none\n"
-expect_problem "3 hits with 2 verdicts" "§C1: \"grepped ternaries: 3 hits\" has 2 per-hit verdict(s)"
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 3 hits: shop/total.sh:6 ok, shop/total.sh:7 ok, shop/total.sh:8 ok\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 3 hits: shop/total.sh:6 ok, shop/total.sh:7 ok\nFINDINGS:\n- none\n"
+expect_problem "3 hits with 2 verdicts" "§C1: \"grepped widgets: 3 hits\" has 2 per-hit verdict(s)"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 3 hits: shop/total.sh:6 ok, shop/total.sh:7 ok, shop/total.sh:8 ok\nFINDINGS:\n- none\n"
 expect_clean "3 hits with 3 verdicts passes"
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 3 hits\n    shop/total.sh:6 ok\n    shop/total.sh:7 ok\n    shop/total.sh:8 ok\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 3 hits\n    shop/total.sh:6 ok\n    shop/total.sh:7 ok\n    shop/total.sh:8 ok\nFINDINGS:\n- none\n"
 expect_clean "per-hit verdicts on indented lines under the box count"
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 0 hits\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 0 hits\nFINDINGS:\n- none\n"
 expect_clean "0 hits needs no verdicts"
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 1 hit: shop/total.sh:6 ok; grepped as-casts: 2 hits: shop/total.sh:7 ok\nFINDINGS:\n- none\n"
-expect_problem "each sweep in a box is counted on its own" "\"grepped as-casts: 2 hits\" has 1 per-hit verdict(s)"
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 3 hits: shared/reproduce-commands:2 ok, bin/setup:4 ok, shop/Makefile:L1 ok\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 1 hit: shop/total.sh:6 ok; grepped gadgets: 2 hits: shop/total.sh:7 ok\nFINDINGS:\n- none\n"
+expect_problem "each sweep in a box is counted on its own" "\"grepped gadgets: 2 hits\" has 1 per-hit verdict(s)"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 3 hits: shared/reproduce-commands:2 ok, bin/setup:4 ok, shop/Makefile:L1 ok\nFINDINGS:\n- none\n"
 expect_clean "per-hit verdicts citing extensionless files with a directory count"
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 2 hits: hits:3 ok, count:4 ok\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 2 hits: hits:3 ok, count:4 ok\nFINDINGS:\n- none\n"
 expect_problem "a plain word and a number is not a citation" "has 0 per-hit verdict(s)"
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 2 hits: shop/total.sh:6 ok, shop/total.sh:6 ok\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 2 hits: shop/total.sh:6 ok, shop/total.sh:6 ok\nFINDINGS:\n- none\n"
 expect_problem "one location twice is one verdict" "has 1 per-hit verdict(s)"
 
 # --- boxes that contradict themselves ----------------------------------------
@@ -191,7 +198,7 @@ expect_clean "a block pasted inside a code fence is read"
 build_round
 rm "$round/verdicts/testing.txt" "$round/verdicts/scope.txt"
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [FAIL] §N1: PASS\nFINDINGS:\n- none\n"
-set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped ternaries: 4 hits: shop/total.sh:6@abcdef0\nFINDINGS:\n- none\n"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C1: grepped widgets: 4 hits: shop/total.sh:6@abcdef0\nFINDINGS:\n- none\n"
 run_verify "$round" "$repo"
 expect_eq "several problems: one line each" 7 "$(printf '%s\n' "$last_output" | grep -c .)"
 expect_contains "several problems: the missing topic" "no TOPIC: testing block" "$last_output"
@@ -240,6 +247,8 @@ expect_problem "a layout box that holds in theory" "(\"in theory\")"
 build_dense_round() {
   build_round
   printf 'diff --git a/shop/total.sh b/shop/total.sh\n--- a/shop/total.sh\n+++ b/shop/total.sh\n@@ -5,0 +6,3 @@\n+names=items.filter(isPaid).map(toName).join(",")\n+price=formatMoney(roundCents(convert(amount, rate)))\n+total=sum(items)\n' > "$round/review.diff"
+  # The three lines are shell assignments, so the naming topic's bare-word sweep has its own receipt.
+  set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N5: grepped bare-word declarations: 3 hits: shop/total.sh:6 ok, shop/total.sh:7 ok, shop/total.sh:8 ok\nFINDINGS:\n- none\n"
 }
 set_dense_clarity_topic() { set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C13: $1\nFINDINGS:\n- none\n"; }
 build_dense_round
@@ -256,16 +265,17 @@ expect_problem "dense expressions: a receipt that counts one of two" "but dense-
 set_dense_clarity_topic "grepped dense expressions: 3 hits: shop/total.sh:6 a, shop/total.sh:7 b, shop/total.sh:8 c"
 expect_problem "dense expressions: a receipt that counts the plain line too" "but dense-expressions.sh finds 2 in review.diff"
 set_dense_clarity_topic "grepped dense expressions: 2 hits: shop/total.sh:6 chain kept, shop/total.sh:8 plain"
-expect_problem "dense expressions: two verdicts, one on a line that is not a hit" "dense expression shop/total.sh:7 has no verdict of its own"
+expect_problem "dense expressions: two verdicts, one on a line that is not a hit" "dense expressions hit shop/total.sh:7 has no verdict of its own"
 set_dense_clarity_topic "grepped dense expressions: 2 hits: shop/total.sh:6 chain kept, shop/total.sh:70 other"
-expect_problem "dense expressions: line 70 is not line 7" "dense expression shop/total.sh:7 has no verdict of its own"
+expect_problem "dense expressions: line 70 is not line 7" "dense expressions hit shop/total.sh:7 has no verdict of its own"
 # A path with regex characters is matched as written, and only as a whole token.
 build_round
 printf 'diff --git a/app/(portal)/page.ts b/app/(portal)/page.ts\n--- a/app/(portal)/page.ts\n+++ b/app/(portal)/page.ts\n@@ -0,0 +1,1 @@\n+const names = items.filter(isPaid).map(toName).join(",")\n' > "$round/review.diff"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N5: grepped bare-word declarations: 1 hit: app/(portal)/page.ts:1 ok\nFINDINGS:\n- none\n"
 set_dense_clarity_topic "grepped dense expressions: 1 hit: app/(portal)/page.ts:1 chain kept"
 expect_clean "dense expressions: a path with parentheses is matched as written"
 set_dense_clarity_topic "grepped dense expressions: 1 hit: lib/app/(portal)/page.ts:1 chain kept"
-expect_problem "dense expressions: another file's path ending in the hit's path is not the hit" "dense expression app/(portal)/page.ts:1 has no verdict of its own"
+expect_problem "dense expressions: another file's path ending in the hit's path is not the hit" "dense expressions hit app/(portal)/page.ts:1 has no verdict of its own"
 
 build_dense_round
 set_dense_clarity_topic "grepped dense expressions: 2 hits: lib/shop/total.sh:6 first, then shop/total.sh:6 chain kept, shop/total.sh:7 nested kept"
@@ -290,6 +300,26 @@ set_dense_clarity_topic "grepped dense expressions: 1 hit: shop/total.sh:7 chain
 expect_problem "dense expressions: a hit counted where the script finds none" "but dense-expressions.sh finds 0 in review.diff"
 build_round
 expect_clean "dense expressions: no receipt and no hit passes"
+
+# --- every sweep a graded topic lists is run again --------------------------------
+# A box that says "none" while the topic's own sweep finds a hit is how a skipped search passes.
+build_ternary_round() {
+  build_round
+  printf 'diff --git a/shop/label.ts b/shop/label.ts\n--- a/shop/label.ts\n+++ b/shop/label.ts\n@@ -0,0 +1,1 @@\n+export const label = isPaid ? "Paid" : "Due"\n' > "$round/review.diff"
+}
+build_ternary_round
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C15: no ternary in the diff\nFINDINGS:\n- none\n"
+expect_problem "sweeps: a graded topic's sweep with hits and no receipt" "ternaries.sh finds 1 hit(s) in review.diff but no \"grepped ternaries: 1 hits\" receipt"
+expect_contains "sweeps: the message names the topic and box" "(clarity §C15)" "$last_output"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C15: grepped ternaries: 0 hits\nFINDINGS:\n- none\n"
+expect_problem "sweeps: a receipt that says 0 when the sweep finds 1" "\"grepped ternaries: 0 hits\" but ternaries.sh finds 1 in review.diff"
+set_topic clarity "TOPIC: clarity\nSTATUS: PASS\nBOXES:\n- [PASS] §C15: grepped ternaries: 1 hit: shop/label.ts:1 two plain strings, kept\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_not_contains "sweeps: a counted receipt with its verdict passes the sweep" "ternaries" "$last_output"
+build_ternary_round
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: checked near copies: 0 hits\nFINDINGS:\n- none\n"
+run_verify --topics simplicity "$round" "$repo"
+expect_not_contains "sweeps: a topic not graded this round is not held to its sweeps" "ternaries" "$last_output"
 
 # An agent's verification block is read like any topic's.
 build_round
@@ -332,7 +362,7 @@ expect_problem "round 1's rules on a later round's folder (no flag) ask for a SC
 # --- a byte the locale can't read (UTF-8 session, Latin-1 byte in a verdict) --------------------
 build_dense_round
 set_dense_clarity_topic "grepped dense expressions: 2 hits: shop/total.sh:6 caf\351 chain kept, shop/total.sh:7 nested kept"
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N\351: read shop/total.sh:7@$short_sha, a caf\351 name and an emoji \360\237\231\202 found\nFINDINGS:\n- none\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N\351: read shop/total.sh:7@$short_sha, a caf\351 name and an emoji \360\237\231\202 found\n- [PASS] §N5: grepped bare-word declarations: 3 hits: shop/total.sh:6 ok, shop/total.sh:7 ok, shop/total.sh:8 ok\nFINDINGS:\n- none\n"
 last_status=0
 last_output=$(LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 bash "$verify" "$round" "$repo" 2>&1) || last_status=$?
 expect_eq "multibyte: a verdict with a byte the locale cannot read is graded" 0 "$last_status"
@@ -465,6 +495,54 @@ expect_not_contains "§V16: a plain bullet is not" "Plain bullets" "$last_output
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\n- [N/A] CLAUDE.md: Settings come from the environment first, none read\n- [N/A] CLAUDE.md: no raw sql in the diff, only shell\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_clean "§V16: a box naming each rule passes"
 rm "$repo/CLAUDE.md" && run_git add -A && run_git commit -q -m "drop claude"
+
+# --- a sweep that reads the repo is run against it; a "checked" receipt is held like "grepped" ------
+# The diff adds 3 files to a folder of 13 (crowded-folders.sh reads the repo root) and a near copy of
+# a file already there (near-copies.sh, whose receipt says "checked").
+mkdir -p "$repo/big" "$repo/lib"
+for part in 1 2 3 4 5 6 7 8 9 10; do printf 'x\n' > "$repo/big/part$part.sh"; done
+# Prints a small summing function named after its first argument; two names give a near copy.
+print_sum_function_body() {
+  local function_stem=$1
+  cat <<EOF
+${function_stem}_total() {
+  local ${function_stem}=0
+  while read -r line; do
+    case "\$line" in
+      ''|'#'*) continue ;;
+    esac
+    ${function_stem}=\$((${function_stem} + line))
+  done < "\$1"
+  printf '%d\n' "\$${function_stem}"
+}
+EOF
+}
+print_sum_function_body total > "$repo/lib/sum.sh"
+# A second near copy: near-copies.sh then reports two hits at lib/add.sh:1, and a receipt counts it once.
+print_sum_function_body tally > "$repo/lib/tally.sh"
+run_git add -A && run_git commit -q -m "sweep repo base"
+base=$(run_git rev-parse HEAD)
+for part in 11 12 13; do printf 'x\n' > "$repo/big/part$part.sh"; done
+print_sum_function_body count > "$repo/lib/add.sh"
+run_git add -A && run_git commit -q -m "sweep repo change"
+head_sha=$(run_git rev-parse HEAD)
+short_sha=$(run_git rev-parse --short "$head_sha")
+build_round
+set_topic structure "TOPIC: structure\nSTATUS: PASS\nBOXES:\n- [PASS] §S23: the new parts sit with their siblings\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_contains "sweeps: a sweep that takes the repo root is run against it" "crowded-folders.sh finds 1 hit(s) in review.diff but no \"grepped crowded folders: 1 hits\" receipt" "$last_output"
+set_topic structure "TOPIC: structure\nSTATUS: PASS\nBOXES:\n- [PASS] §S23: grepped crowded folders: 1 hit: big/part11.sh:1 the parts stay flat, one per step\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_not_contains "sweeps: a repo-root sweep's counted receipt passes" "crowded folders" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: no copies\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_contains "sweeps: a checked sweep with hits and no receipt names its own verb" "no \"checked near copies: 1 hits\" receipt" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: checked near copies: 0 hits\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_contains "sweeps: a checked receipt with a short count" "\"checked near copies: 0 hits\" but near-copies.sh finds 1 in review.diff" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: checked near copies: 1 hit: lib/add.sh:1 kept, it sums another column\nFINDINGS:\n- none\n"
+run_verify "$round" "$repo"
+expect_not_contains "sweeps: a checked receipt with a verdict per hit passes" "near copies" "$last_output"
 
 # list_added_locations on a diff that is not there fails with a message and a non-zero exit, not an empty list.
 missing_diff_status=0

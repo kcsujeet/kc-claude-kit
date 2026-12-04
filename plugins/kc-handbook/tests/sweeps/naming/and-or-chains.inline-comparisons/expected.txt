@@ -1,5 +1,0 @@
-app/models/shipment.rb:2:   shipment.state == 'late' ? 'warn' : 'ok'
-app/models/shipment.rb:5:   deliver(shipment.carrier != :none)
-src/cart-badge.tsx:2:   const label = order.status === 'paid' ? 'Paid' : 'Open'
-src/cart-badge.tsx:4:   setActive(tab !== 'home')
-src/cart-badge.tsx:5:   track(order.id, order.kind === OrderKind.GIFT)
