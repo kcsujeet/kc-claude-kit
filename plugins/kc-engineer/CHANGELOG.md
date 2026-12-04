@@ -2,7 +2,7 @@
 
 ## 1.0.3
 
-- `kaizen`: `touched-units.sh` and `unit-surface-growth.sh` run when the system temp folder is denied (a sandboxed shell), making their scratch folder beside the diff
+- `kaizen`: `touched-units.sh` and `unit-surface-growth.sh` run when the system temp folder is denied (a sandboxed shell), making their scratch folder beside the diff. Needs `kc-handbook` ^1.0.1
 
 ## 1.0.1
 
