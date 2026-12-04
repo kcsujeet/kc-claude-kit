@@ -38,7 +38,7 @@ readonly DECLARATION_PREFIX='^(export[[:space:]]+)?(default[[:space:]]+)?(async[
 readonly NAME_PATTERN='^[A-Za-z_$][A-Za-z0-9_$]*'
 # A declared name: a lowercase helper, or an UPPER_CASE constant assigned a value.
 readonly DECLARATION_START="${DECLARATION_PREFIX}([a-z_\$]|[A-Z][A-Z0-9_]+[[:space:]]*=)"
-work_dir=$(mktemp -d)
+work_dir=$(kc_make_work_dir "$1")
 trap 'rm -rf "$work_dir"' EXIT
 cat "$1" > "$work_dir/review.diff"
 kc_added_lines "$work_dir/review.diff" |

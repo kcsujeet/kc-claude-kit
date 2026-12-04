@@ -22,6 +22,9 @@ trap 'rm -rf "$work_dir"' EXIT
 
 failures=0
 fixture_count=0
+# shellcheck source=lib/denied-system-temp.sh
+. "$tests_dir/lib/denied-system-temp.sh"
+denied_temp_bin=$(kc_make_denied_temp_bin "$work_dir")
 
 for fixture_dir in "$tests_dir"/sweeps/*/*/; do
   [ -d "$fixture_dir" ] || continue
@@ -41,7 +44,11 @@ for fixture_dir in "$tests_dir"/sweeps/*/*/; do
     continue
   fi
 
-  sweep_args=("$fixture_dir/input.diff")
+  # The diff is copied to a writable folder and the sweep runs with the system temp folder denied:
+  # a sweep makes its scratch folder with kc_make_work_dir.
+  diff_copy="$work_dir/$topic-$fixture_name.diff"
+  cp "$fixture_dir/input.diff" "$diff_copy"
+  sweep_args=("$diff_copy")
   if [ -d "$fixture_dir/repo" ]; then
     repo_copy="$work_dir/$topic-$fixture_name"
     cp -R "$fixture_dir/repo" "$repo_copy"
@@ -55,7 +62,7 @@ for fixture_dir in "$tests_dir"/sweeps/*/*/; do
   fi
 
   actual_output="$work_dir/$topic-$fixture_name.out"
-  if ! bash "$sweep_script" "${sweep_args[@]}" > "$actual_output"; then
+  if ! PATH="$denied_temp_bin:$PATH" bash "$sweep_script" "${sweep_args[@]}" > "$actual_output"; then
     echo "FAIL $topic/$fixture_name: script exited non-zero"
     failures=$((failures + 1))
     continue

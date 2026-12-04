@@ -21,7 +21,7 @@ repo_root=${2:-.}
 readonly MIN_NEW_FILES=3
 readonly MAX_FILES=12
 
-work_dir=$(mktemp -d)
+work_dir=$(kc_make_work_dir "$1")
 trap 'rm -rf "$work_dir"' EXIT
 cat "$1" > "$work_dir/review.diff"
 { kc_added_files "$work_dir/review.diff" | grep -E "$KC_CODE_PATHS" || true; } > "$work_dir/added.txt"

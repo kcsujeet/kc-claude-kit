@@ -2,7 +2,7 @@
 # Sourced by an eval case's setup.sh right after git init, so main holds it. The fixture repo has no
 # app, no dependencies and no network, so its code can be neither opened nor run; its committed
 # .claude/qa-surfaces.txt says how a change here is walked instead: by showing what the branch
-# changes in each file, as a run transcript. The walk gate stays on; only the surface is the repo's.
+# changes in each file, as a run transcript. The walk guard stays on; only the surface is the repo's.
 mkdir -p .claude scripts
 cat > .claude/qa-surfaces.txt <<'SURFACES'
 # A fixture repo with no app, no dependencies and no network: a change is walked by showing it.

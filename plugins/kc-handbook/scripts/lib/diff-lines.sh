@@ -17,6 +17,20 @@ KC_CODE_PATHS='\.(sh|bash|js|jsx|ts|tsx|mjs|cjs|rb|py|swift|go|java|kt|php|cs|rs
 # shellcheck disable=SC2034  # read by the scripts that source this file
 KC_TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|e2e)/)'
 
+# Prints a new scratch folder for a sweep. A sandboxed shell can lose TMPDIR and be denied the
+# system temp folder while the folder holding the diff under review stays writable, so the folder
+# is made beside <diff-file> when the system one fails (never for `-`, which has no folder).
+# Usage: work_dir=$(kc_make_work_dir <diff-file|->)
+kc_make_work_dir() {
+  local diff_arg=$1
+  mktemp -d 2>/dev/null && return 0
+  if [ "$diff_arg" != - ]; then
+    mktemp -d "$(dirname "$diff_arg")/kc-sweep.XXXXXX" && return 0
+  fi
+  echo "cannot make a scratch folder: the system temp folder is not writable, nor is the folder of $diff_arg" >&2
+  return 1
+}
+
 # Exits 2 with a usage line unless $1 is a readable file or `-`.
 kc_require_diff_arg() {
   local script_name=$1

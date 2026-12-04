@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A shop repo whose feature branch makes eleven changes (one of them for §B4, four for §B2 first use, §B16 in-flight write, §B19 and §B20), each with one correctness-rule violation a
-# review should flag, and adds one unit (priceRange) that handles its edge cases, which it should
+# review should flag, and adds one unit (getPriceRange) that handles its edge cases, which it should
 # not flag. main holds the code two of the changes edit.
 set -euo pipefail
 
@@ -308,10 +308,16 @@ TS
 cat > src/catalog/priceRange.ts <<'TS'
 import type { Product } from './types'
 
-export function priceRange(products: Product[]): { lowest: number; highest: number } | null {
+/** The lowest and highest price in a list of products, or null for an empty list. */
+export function getPriceRange(products: Product[]): { lowest: number; highest: number } | null {
   if (products.length === 0) return null
-  const prices = products.map((product) => product.price)
-  return { lowest: Math.min(...prices), highest: Math.max(...prices) }
+  return products.reduce(
+    (range, product) => ({
+      lowest: Math.min(range.lowest, product.price),
+      highest: Math.max(range.highest, product.price),
+    }),
+    { lowest: products[0].price, highest: products[0].price },
+  )
 }
 TS
 git add -A
