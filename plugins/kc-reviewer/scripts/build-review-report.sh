@@ -13,7 +13,8 @@
 #   <repo-root>   The repo the round reviewed.
 #   --later-round, --topics are passed to verify-topic-blocks.sh.
 #
-# verify-topic-blocks.sh runs first; while it prints a problem, no report is built. A finding's box
+# verify-topic-blocks.sh runs first; while it prints a problem, no report is built, and its passing
+# output is saved as verdicts/verification.txt, the round's verification record. A finding's box
 # ids are the FAIL boxes of its topic that cite its path:line (or the topic's one FAIL box); a
 # finding no FAIL box names, or a dropped.txt line that names no finding or gives no reason, is a
 # problem too. A topic whose findings were all dropped shows as PASS.
@@ -42,6 +43,12 @@ verification=$(bash "$scripts_dir/verify-topic-blocks.sh" ${verify_args[@]+"${ve
   echo "no report: fix every line verify-topic-blocks.sh prints above, then run $script_name again"
   exit 1
 }
+
+# The passing output is the round's verification record; a judge's REVIEWER: stamp on it is kept.
+verification_file=$round_dir/verdicts/verification.txt
+if [ "$(grep -v '^REVIEWER:' "$verification_file" 2>/dev/null || true)" != "$verification" ]; then
+  printf '%s\n' "$verification" > "$verification_file"
+fi
 
 head_sha=$(sed -n 's/^HEAD_SHA=//p' "$round_dir/meta.env" 2>/dev/null | head -n 1)
 dropped_file=$round_dir/dropped.txt

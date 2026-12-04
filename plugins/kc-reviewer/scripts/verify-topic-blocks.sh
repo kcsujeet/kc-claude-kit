@@ -88,7 +88,9 @@ head_sha=$(sed -nE "s/^HEAD_SHA='?([0-9a-f]{40})'?$/\1/p" "$round_dir/meta.env" 
 [ -n "$head_sha" ] || { echo "$script_name: $round_dir/meta.env names no HEAD_SHA" >&2; exit 2; }
 git -C "$repo_root" cat-file -e "$head_sha^{commit}" 2>/dev/null || { echo "$script_name: $head_sha is not a commit in $repo_root" >&2; exit 2; }
 
-work=$(mktemp -d)
+# shellcheck source=lib/work-dir.sh
+. "$scripts_dir/lib/work-dir.sh"
+work=$(kc_review_work_dir "$round_dir/review.diff")
 trap 'rm -rf "$work"' EXIT
 problems=$work/problems.txt
 facts=$work/facts.txt

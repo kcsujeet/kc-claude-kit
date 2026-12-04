@@ -106,6 +106,13 @@ expect_eq "--topics naming,clarity: a named topic with no block fails" 1 "$last_
 expect_contains "--topics: says which" "no TOPIC: clarity block" "$last_output"
 build_round
 expect_clean "a complete round passes again"
+# A sandboxed shell denied the system temp folder: the scratch folder is made beside review.diff.
+# shellcheck source=../../kc-handbook/tests/lib/denied-system-temp.sh
+. "$tests_dir/../../kc-handbook/tests/lib/denied-system-temp.sh"
+denied_temp_bin=$(kc_make_denied_temp_bin "$work_dir")
+denied_status=0
+PATH="$denied_temp_bin:$PATH" bash "$verify" "$round" "$repo" >/dev/null 2>&1 || denied_status=$?
+expect_eq "the system temp folder denied: a complete round still passes" 0 "$denied_status"
 
 # The passing block is the verification record: it is not read back as a topic block, and the
 # receipt's shape check (TOPIC:, STATUS:, a box with evidence) accepts it.

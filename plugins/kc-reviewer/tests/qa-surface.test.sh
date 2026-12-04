@@ -34,14 +34,16 @@ expect_eq "the repo override wins" terminal "$(kc_get_qa_surface lib/exporter/cs
 expect_eq "a path the override does not match keeps the default" unit "$(kc_get_qa_surface lib/pricing.rb "$repo")"
 
 # A surface the repo declares: the person's answer, saved once.
-# The :3:, :4: and :5: below are this file's line numbers: lib/old/* fax is line 3, surface scanner photo is line 5.
-printf 'surface printer capture\nlib/labels/* printer\nlib/old/* fax\nsurface broken\nsurface scanner photo\n' > "$repo/.claude/qa-surfaces.txt"
+# The :3:, :4:, :5: and :7: below are this file's line numbers: lib/old/* fax is line 3, surface scanner photo is line 5.
+printf 'surface printer capture\nlib/labels/* printer\nlib/old/* fax\nsurface broken\nsurface scanner photo\nwalk printer bin/print-label <file>\nwalk printer\n' > "$repo/.claude/qa-surfaces.txt"
 expect_eq "a path sent to a declared surface takes it" printer "$(kc_get_qa_surface lib/labels/zpl.rb "$repo")"
 expect_eq "a path sent to an unknown surface keeps the default" unit "$(kc_get_qa_surface lib/old/fax.rb "$repo")"
 config_problems=$(bash -c '. "$1/lib/qa-surface.sh" && kc_get_qa_config_problems "$2"' _ "$scripts_dir" "$repo")
 expect_contains "an unknown surface is reported, not skipped" "qa-surfaces.txt:3: fax is no known surface" "$config_problems"
 expect_contains "a declaration with no evidence kind is reported" "qa-surfaces.txt:4: write surface <name>" "$config_problems"
 expect_contains "a declaration with an unknown evidence kind is reported" "qa-surfaces.txt:5: photo is no evidence kind" "$config_problems"
+expect_contains "a walk line with no command is reported" "qa-surfaces.txt:7: write walk <surface> <command>" "$config_problems"
+expect_eq "a walk line with a command is no problem" "" "$(printf '%s\n' "$config_problems" | grep ':6:' || true)"
 
 # An answer counts once committed: an untracked or edited file would re-route a walk unseen.
 git_repo=$work_dir/git-repo
@@ -61,6 +63,7 @@ printf 'lib/labels/zpl.rb\n.claude/qa-surfaces.txt\n' > "$work_dir/labels-files.
 select_lines=$(bash "$scripts_dir/select-topics.sh" "$work_dir/labels.diff" "$work_dir/labels-files.txt" "$repo" 2>/dev/null || true)
 expect_contains "select-topics names the item's declared surface" "walk-item: lib/labels/zpl.rb surface: printer" "$select_lines"
 expect_contains "select-topics passes the declaration on" "walk-surface: printer capture" "$select_lines"
+expect_contains "select-topics passes the walk command on" "walk-command: printer bin/print-label <file>" "$select_lines"
 expect_contains "select-topics passes a broken line on" "walk-config: .claude/qa-surfaces.txt:3: fax is no known surface" "$select_lines"
 expect_contains "select-topics flags a change to how changes are walked" "walk-config-changed: .claude/qa-surfaces.txt" "$select_lines"
 rm "$repo/.claude/qa-surfaces.txt"

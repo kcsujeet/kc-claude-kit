@@ -13,6 +13,8 @@
 # A repo may add to it in optional .claude/qa-surfaces.txt (# comments), read before the built-in
 # patterns: "surface <name> <evidence kind>..." declares a surface of its own (kinds: capture,
 # request, curl, transcript), and "<glob> <surface>" sends matching repo-relative paths to a surface.
+# "walk <surface> <command>" says how that surface is walked here (select-topics.sh prints it as a
+# walk-command: line), so the walker runs it instead of guessing.
 # Its lines are the person's answers to "how is this kind of change checked here", saved so the
 # question is asked once; a line naming no known surface is a problem the receipt check reports.
 
@@ -45,6 +47,16 @@ kc_list_declared_surfaces() {
   done < "$config_file"
 }
 
+# kc_list_walk_commands <repo-root>: "<surface> <command>" for each walk line the repo declares.
+kc_list_walk_commands() {
+  local config_file=$1/.claude/qa-surfaces.txt keyword surface_name walk_command
+  [ -f "$config_file" ] || return 0
+  while read -r keyword surface_name walk_command || [ -n "$keyword" ]; do
+    [ "$keyword" = walk ] && [ -n "$walk_command" ] || continue
+    printf '%s %s\n' "$surface_name" "$walk_command"
+  done < "$config_file"
+}
+
 # kc_is_known_surface <surface> <repo-root>: true for a built-in surface or one the repo declares.
 kc_is_known_surface() {
   [[ $1 =~ ^($KC_QA_SURFACES)$ ]] && return 0
@@ -72,6 +84,8 @@ kc_get_qa_config_problems() {
       for evidence_kind in $evidence_kinds; do
         [[ $evidence_kind =~ ^($KC_QA_EVIDENCE_KINDS)$ ]] || echo ".claude/qa-surfaces.txt:$line_number: $evidence_kind is no evidence kind (kinds: ${KC_QA_EVIDENCE_KINDS//|/, })"
       done
+    elif [ "$glob_or_keyword" = walk ] && [ -z "$evidence_kinds" ]; then
+      echo ".claude/qa-surfaces.txt:$line_number: write walk <surface> <command>: the command that walks it"
     elif ! kc_is_known_surface "$surface_name" "$repo_root"; then
       echo ".claude/qa-surfaces.txt:$line_number: $surface_name is no known surface: declare it with surface $surface_name <evidence kind>..., or use one of ${KC_QA_SURFACES//|/, }"
     fi
@@ -83,7 +97,7 @@ kc_get_qa_surface() {
   local changed_path=$1 repo_root=$2 glob surface
   if [ -f "$repo_root/.claude/qa-surfaces.txt" ]; then
     while read -r glob surface _ || [ -n "$glob" ]; do
-      case "$glob" in '' | '#'* | surface) continue ;; esac
+      case "$glob" in '' | '#'* | surface | walk) continue ;; esac
       kc_is_known_surface "$surface" "$repo_root" || continue
       # shellcheck disable=SC2254 # the glob is the repo's pattern
       case "$changed_path" in $glob) printf '%s\n' "$surface"; return 0 ;; esac

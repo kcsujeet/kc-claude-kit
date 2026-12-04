@@ -304,6 +304,7 @@ if [ -n "$walk_items" ]; then
   # The repo's own surfaces and their evidence kinds, so the receipt check needs no repo root; a
   # line it cannot use, and a change to the file, are named so neither passes unseen.
   kc_list_declared_surfaces "$repo_root" | while IFS= read -r declared_surface; do echo "walk-surface: $declared_surface"; done
+  kc_list_walk_commands "$repo_root" | while IFS= read -r walk_command; do echo "walk-command: $walk_command"; done
   kc_get_qa_config_problems "$repo_root" | while IFS= read -r config_problem; do echo "walk-config: $config_problem"; done
   if grep -qxF .claude/qa-surfaces.txt "$changed_files"; then
     echo "walk-config-changed: .claude/qa-surfaces.txt: this change edits how changes are walked; name each changed line in the report"

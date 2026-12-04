@@ -44,7 +44,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 | project-conventions | the repo has `.claude/review-conventions.md` |
 
 7. Save each returned block verbatim to `verdicts/<topic>.txt`; a block with no per-box evidence goes back to the reviewer.
-8. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-blocks.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-receipts.sh" <round-dir>`. Fix every line they print. The passing output of `verify-topic-blocks.sh` is the verification record, in both modes and every round: no agent.
+8. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-review-report.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-receipts.sh" <round-dir>`. Fix every line they print. `build-review-report.sh` runs `verify-topic-blocks.sh` and saves its passing output to `verdicts/verification.txt`, the verification record, in both modes and every round: no agent. What it prints after that is the report's findings part (Step 4).
 9. A `kc-reviewer:reviewer` agent type that does not exist: dispatch `general-purpose` told to read `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md` and follow it; report the fallback.
 
 - The reviewer returns, per topic, `TOPIC:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` for every box of the topic's checklist; `verify-topic-blocks.sh` fails a skipped box) and `FINDINGS:`. How a topic is graded lives only in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`.
@@ -62,7 +62,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 
 1. PASSED only when every topic is `PASS` or `PASS (N/A)` and `SCOPE:` has no FAIL box. One finding fails its topic and the review.
 2. A box the project-conventions topic lists as overridden (§X3) is reported as overridden, not failed.
-3. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-review-report.sh" [--later-round] <round-dir> <repo-root>`. It runs `verify-topic-blocks.sh` first and builds nothing while that prints a problem. Then it prints the head line, the topic table, every finding with the ids of the boxes that fail on its line, and the `Dropped:` lines.
+3. Run `build-review-report.sh` again after any drop (Step 2.8). It prints the head line, the topic table, every finding with the ids of the boxes that fail on its line, and the `Dropped:` lines.
 4. The report is `### Review: <title>`, the script's head line, your `Does it work` and `Approach`, the rest of the script's output unchanged, then `Checklist` and `Overall`. Never write, reword, merge or leave out a finding line yourself: change the topic block or `dropped.txt` and run the script again. No em dash, no paragraphs; 🔴 must-fix, 🟠 should-address, 🟡 low (chat only).
 5. Run `check-review-report.sh` and `check-report-findings.sh` on the whole report; `guard-github-post.sh` runs them again on a post.
 6. Post nothing to GitHub: the review ends in chat.

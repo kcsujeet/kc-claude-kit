@@ -203,6 +203,10 @@ make_case "$work_dir/walk-inherited" 'class Api::V2::OrderSerializer < BaseSeria
 mkdir -p "$work_dir/walk-inherited/repo/app/serializers/api/v2/public"
 printf 'class Api::V2::Public::OrderSerializer < Api::V2::OrderSerializer\nend\n' > "$work_dir/walk-inherited/repo/app/serializers/api/v2/public/order_serializer.rb"
 expect_contains "a class a public class inherits from: the signed-out reason, naming the inheritor" "signed out included (app/serializers/api/v2/order_serializer.rb is inherited by app/serializers/api/v2/public/order_serializer.rb)" "$(select_topics_output "$work_dir/walk-inherited")"
+# shellcheck source=../../kc-handbook/tests/lib/denied-system-temp.sh
+. "$tests_dir/../../kc-handbook/tests/lib/denied-system-temp.sh"
+denied_temp_bin=$(kc_make_denied_temp_bin "$work_dir")
+expect_contains "the system temp folder denied: the inheritor is still found" "is inherited by app/serializers/api/v2/public/order_serializer.rb" "$(PATH="$denied_temp_bin:$PATH" select_topics_output "$work_dir/walk-inherited")"
 
 make_case "$work_dir/walk-inherited-private" 'export class OrderCard extends Card {}' src/orders/OrderCard.ts
 printf 'export class AdminOrderCard extends OrderCard {}\n' > "$work_dir/walk-inherited-private/repo/src/orders/AdminOrderCard.ts"

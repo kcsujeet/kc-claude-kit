@@ -2,9 +2,10 @@
 
 ## 1.0.3
 
-- `verify-topic-blocks.sh` re-runs every sweep a graded topic lists and checks each receipt's count and per-hit verdicts; the walk surface is picked by `qa-surface.sh` from the changed path or the repo's committed `.claude/qa-surfaces.txt`, asked of the person only after a failed try
-- New `build-review-report.sh`: after `verify-topic-blocks.sh` passes it prints the head and verdict line, the topic table and every finding with the ids of the FAIL boxes that cite its line; a finding leaves the report only through `<round-dir>/dropped.txt` with a reason. `code-review` Step 4 puts its output in the report unchanged
+- `verify-topic-blocks.sh` re-runs every sweep a graded topic lists and checks each receipt's count and per-hit verdicts; the walk surface is picked by `qa-surface.sh` from the changed path or the repo's committed `.claude/qa-surfaces.txt`, asked of the person only after a failed try; a `walk <surface> <command>` line there is printed by `select-topics.sh` as `walk-command:`, so the walker runs it
+- New `build-review-report.sh`: after `verify-topic-blocks.sh` passes it prints the head and verdict line, the topic table and every finding with the ids of the FAIL boxes that cite its line; a finding leaves the report only through `<round-dir>/dropped.txt` with a reason. it also saves the verification record, so `code-review` Step 2.8 runs it in place of `verify-topic-blocks.sh` and Step 4 puts its output in the report unchanged
 - Eval graders key on a finding line's file and box ids, never its wording (`eval-graders.test.sh`); fixtures commit their own walk surface and name its walk command
+- `trace-uses.sh`, `verify-topic-blocks.sh` and `select-topics.sh` run when a sandboxed shell is denied the system temp folder (scratch folder beside the diff, or none)
 - Depends on `kc-handbook` ^1.0.1
 
 ## 1.0.2

@@ -58,14 +58,13 @@ BOXES:
 FINDINGS:
 - none
 EOF
-cat > "$round/verdicts/verification.txt" <<'EOF'
-TOPIC: verification
-STATUS: PASS
-EOF
-
 run_build() { bash "$scripts_copy/build-review-report.sh" "$round" "$work_dir" 2>&1 || true; }
 
 report=$(run_build)
+expect_eq "the verifier's passing output is saved as the verification record" "TOPIC: verification" "$(cat "$round/verdicts/verification.txt")"
+printf 'REVIEWER: judge-1\nTOPIC: verification\n' > "$round/verdicts/verification.txt"
+run_build >/dev/null
+expect_eq "a judge's stamp on an unchanged record is kept" "REVIEWER: judge-1" "$(head -n 1 "$round/verdicts/verification.txt")"
 expect_contains "the head line carries the short sha and the failing count" '**Head:** `abcdef1` · **Verdict:** ❌ FAILED (2 topic(s) failing)' "$report"
 expect_contains "a finding carries the ids of every FAIL box that cites its line" '- 🟠 `src/catalog/bundleLabel.ts:L4` (§S23, §S5): group the bundle files in src/catalog/bundle/.' "$report"
 expect_contains "a backticked L-numbered finding is matched by base name and line" '- 🟠 `src/shipping/carrierName.ts:L4` (§S5): use a lookup.' "$report"
