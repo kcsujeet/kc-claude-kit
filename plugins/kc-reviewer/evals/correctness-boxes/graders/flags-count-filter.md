@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(🔴|🟠|🟡)[\\s\\S]*listing\\.ts[^\\n]*(archived|filter|count)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*listing\\.ts:L[0-9]+` \\([^)\\n]*§(B7)\\b[^)\\n]*\\)"
 flags: i
 ---

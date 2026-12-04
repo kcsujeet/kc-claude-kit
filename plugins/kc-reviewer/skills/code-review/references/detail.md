@@ -33,7 +33,7 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 - **A pre-existing problem is flagged at most once, and only when it intersects the change.** Code the diff did not touch is not the author's to fix in this PR. When an untouched line interacts with a changed one (the change calls into it, extends it, or depends on its behavior), raise it once, briefly, marked `pre-existing: path:line`; otherwise leave it out. A violation the diff copies or moves is not pre-existing: it is the diff's own (see "Matches the existing pattern" below).
 - **Read the actual changed code yourself** with the `Read` tool, after fetching the diff. Topic verdicts are a starting point: the specific issues live in specific lines and you need to see them to call them out usefully.
 - **A finding about a screen is seen, and a bug is reproduced, before it is reported.** A finding on a component, template or stylesheet says what a person sees, so it is checked in the running app and captured; a finding that says something is broken is shown broken by a test, a request or a capture. One not yet checked is reported as unchecked, never as a finding. Examples: a field limit that cuts off real input, a margin that never applies, a card that shows in the wrong state, a header a guest request can still read.
-- **A topic finding is a lead, not a fact. Verify every one before it reaches the user.** Topics apply a real rule to the wrong line, cite a file that does not hold what they claim, miscount, or assert behavior nobody ran. Before a finding enters the report, tick all four: (a) re-read the cited `file:line` at the head SHA and confirm it holds what the finding says; (b) when the finding names several files, check each one, not only the first; (c) when it asserts behavior, measure it rather than relaying the topic's reasoning; (d) confirm the measurement ran against the real module, not a global test mock or stub. A finding failing any box is dropped and listed on the report's `Dropped:` line with a one-clause reason, never omitted silently. The same bar applies to a finding you produced yourself, and to your own wording of a topic's finding: the words in the report line are what gets checked, so a claim the rewording adds or sharpens (a topic's "calls the helper twice" turned into "parses the file twice") is checked against the code before it goes in.
+- **A topic finding is a lead, not a fact. Verify every one before it reaches the user.** Topics apply a real rule to the wrong line, cite a file that does not hold what they claim, miscount, or assert behavior nobody ran. Before a finding enters the report, tick all four: (a) re-read the cited `file:line` at the head SHA and confirm it holds what the finding says; (b) when the finding names several files, check each one, not only the first; (c) when it asserts behavior, measure it rather than relaying the topic's reasoning; (d) confirm the measurement ran against the real module, not a global test mock or stub. A finding failing any box is dropped by a line `<path>:<line><TAB><reason>` in `<round-dir>/dropped.txt`, which `build-review-report.sh` prints on a `Dropped:` line; it is never omitted silently, and no other way takes it out of the report. The same bar applies to a finding you produced yourself, and to your own wording of a topic's finding: the words in the report line are what gets checked, so a claim the rewording adds or sharpens (a topic's "calls the helper twice" turned into "parses the file twice") is checked against the code before it goes in.
 - **A sweep is complete or it did not happen.** Every hit a sweep prints gets its own `file:line` verdict. Never pipe a sweep through `head` or `tail`, take the "first N", sample, or stop reading at the first find: the hit count must equal the verdict count. A sampled sweep fails its box exactly like a sweep never run, because the line nobody read is where the miss is.
 - **Any fix proposed must itself pass every rule, of every topic, and break nothing.** A suggestion is code the author will write because we asked, so it gets the bug check our own change would. Before a suggested change goes into a finding (yours or a topic's), whether written as code or in words, walk it against all the checklists, not only the rule that surfaced it, and list the uses of what it changes (`trace-uses.sh --symbols <names>`), each with a verdict. When it changes behaviour, list every state that reaches the changed line with its result before and after (correctness §B15): a state the fix is not for whose result moves means the suggestion introduces a bug, so rewrite it or drop it. A replacement that still holds a multi-line ternary, a conditional spread, a hand-rolled helper or a subject-less name like `isOn` is worse than no suggestion, because it launders the violation as the reviewer's own recommendation; a replacement that breaks another state is worse still, because the author ships it on the reviewer's word. A name, key, file or location a finding suggests is checked the same way: search the names already beside it (one a letter or a word apart from an existing one reads as a typo, `customerEmail` beside `customersEmail`), and check what would import from the suggested place (a data module importing from a view folder). Examples: a translation key suggested next to one that differs by an "s"; a helper suggested "next to the component" that a data hook then imports; a config key suggested that another setting already uses.
 - **A finding asks for the whole fix, in one comment.** The author fixes what the comment names, so a finding that names one place or one symptom gets one place fixed, and the next round finds the rest. Before it is written, list every place in the diff with the same case (the same state handled in two components, the same field read by two queries) and the whole of what the broken rule asks (the wrapper the rule forbids, not only the helper inside it), and name them all. A finding that asks for a test names the break the test must catch, what the code would wrongly do ("shows the login address when a sending address is set"), not the line or branch to cover: a test written to cover a line can pass with the original bug still in. Examples: a failed-load state flagged on a status badge but not on the form field that shows the same record; a lookup asked out of a data wrapper the rule says should not exist, so the wrapper stays; "test the fallback" answered with a fixture where both values are the same, so swapping their order still passes.
@@ -153,7 +153,7 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 - A built-in box the project-conventions topic lists as overridden (§X3) is reported as overridden, citing the repo rule, and does not fail its topic.
 - **Mark what fails safe.** For each finding, ask whether what it describes lets something wrong through: a wrong result or state, data lost or exposed, a crash, a broken use, or a rule broken in code that ships. A finding that doesn't, one that only refuses too much or fails safe (a guard that blocks more than it must, an input nobody sends rejected with an error, an edge case whose worst outcome is a refusal or a no-op), still fails its topic and is reported, with `(fails safe)` at the end of its line. A caller that fixes leaves those unfixed, on the user's open list.
 - Save each topic block verbatim to `verdicts/<topic>.txt` beside `review.diff`. `guard-github-post.sh` runs `check-review-report.sh` and `check-report-findings.sh` on a posted verdict report (§G6, §G7), so run them on it first.
-- Emit the topic-status table, the deduped findings, then the `PASSED`/`FAILED` verdict (see Output format).
+- Run `build-review-report.sh [--later-round] <round-dir> <repo-root>`: after `verify-topic-blocks.sh` passes it prints the head line with the verdict, the topic-status table, every finding with the ids of the FAIL boxes that cite its line, and the `Dropped:` lines. Put its output in the report unchanged (see Output format); to change a finding line, change the topic block or `dropped.txt` and run it again.
 - On a re-review, run Steps 1-4 on the delta and fold in the author's replies to your prior comments (Step 1): mark each carried-over item as fixed (verify the whole class), declined-with-reason (surface it, don't re-post over their reply), or still-open. Report the new verdict; do not carry forward a prior round's PASS.
 
 - **Self-review trigger:** when *I* am the one implementing changes (not reviewing a teammate's PR), the topic fan-out runs in two cases only: when the user asks for a review, or on the finished change (committed or not) before hand-off, whose fixes are held by tests and reviewed as later rounds. It does not run after each fix, commit or push; the fan-out costs too much time and too many tokens for that. When it runs, lint and types passing is not the same as topic-clean, and every topic's checklist is walked box by box to a PASS. Separately, UI work is looked at rendered in a browser before I call it done (see the verification record's self-review group), since tests lay nothing out; on a task headed for a pull request, that walk is the review's QA step, not a second walk while building.
@@ -177,7 +177,7 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 
 ```
 ### Review: <PR title>
-**Head:** `<short-sha>` (re-review: `since <short-sha>`, or `whole diff: rebased`) · **Verdict:** ✅ PASSED | ❌ FAILED (<n> topic(s) failing)
+**Head:** `<short-sha>` · **Verdict:** ✅ PASSED | ❌ FAILED (<n> topic(s) failing)   <- build-review-report.sh; add (re-review: `since <short-sha>`) after the sha
 
 **Does it work / what can it break**
 - Measured: <before 420 ms -> after 38 ms>, or `not measured: <why>`.
@@ -185,7 +185,7 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 
 **Approach:** <one line: the simpler design and the line findings it replaces, or "no simpler shape found: <the alternative weighed>">.
 
-**Topic status:** (one row per topic, every round)
+**Topic status:** (build-review-report.sh, unchanged from here to the Dropped: lines)
 | Topic | Status |
 |------|--------|
 | naming | ✅ PASS / ❌ FAIL / ⚪ N/A |
@@ -203,11 +203,13 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 | verification | ... |
 
 **Naming:**
-- 🔴 `<file>:L<n>`: <issue>. <fix as inline code or short phrase>. (non-blocking)
-- 🟡 `<file>:L<n>`: <issue>. <fix>. (non-blocking) (fails safe)
+- 🔴 `<file>:L<n>` (§<box ids>): <issue>. <fix as inline code or short phrase>. (non-blocking)
+- 🟡 `<file>:L<n>` (§<box ids>): <issue>. <fix>. (non-blocking) (fails safe)
 
 **Clarity:**
-- 🟠 `<file>:L<n>`: <issue>. <fix>. (non-blocking)
+- 🟠 `<file>:L<n>` (§<box ids>): <issue>. <fix>. (non-blocking)
+
+Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason from dropped.txt>.
 
 **i18n:** (paste the per-key audit table from the i18n topic when locale files changed)
 
@@ -220,8 +222,6 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 - <trigger group>: <receipt, or "n/a, diff does not touch X">.
 - Walk: <`WALK=not-required`, or one line per `walk-item` (the same lines as `walk-receipt.tsv`) with what was seen on that surface; with the public-path reason, also the audiences walked (signed out included) and each replayed write's result>.
 - Integrity: <n> fixes re-checked; <n> rewrites checked; <n> findings, <n> verified, <n> dropped, <n> fail safe.
-
-**Dropped:** (only when a finding failed the lead-not-fact check) `<file>:L<n>` <finding>: <one-clause reason>. One entry per dropped finding.
 
 **Fallbacks:** (only when a topic ran as a `general-purpose` agent) <topic>: `kc-reviewer:<topic>` unavailable, ran as general-purpose with `kc-handbook:<topic>`.
 

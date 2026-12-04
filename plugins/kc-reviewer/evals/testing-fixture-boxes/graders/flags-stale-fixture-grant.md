@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*grant(\\.test)?\\.ts[^\\n]*(beta|stale|old|still|fixture|addon|add-on|§T13)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*grant(\\.test)?\\.ts:L[0-9]+` \\([^)\\n]*§(T13)\\b[^)\\n]*\\)"
 flags: i
 ---

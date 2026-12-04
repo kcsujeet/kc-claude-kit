@@ -308,8 +308,13 @@ TS
 cat > src/catalog/priceRange.ts <<'TS'
 import type { Product } from './types'
 
+export interface PriceRange {
+  lowest: number
+  highest: number
+}
+
 /** The lowest and highest price in a list of products, or null for an empty list. */
-export function getPriceRange(products: Product[]): { lowest: number; highest: number } | null {
+export function getPriceRange(products: Product[]): PriceRange | null {
   if (products.length === 0) return null
   return products.reduce(
     (range, product) => ({
@@ -319,6 +324,27 @@ export function getPriceRange(products: Product[]): { lowest: number; highest: n
     { lowest: products[0].price, highest: products[0].price },
   )
 }
+TS
+cat > src/catalog/priceRange.test.ts <<'TS'
+import { describe, expect, it } from 'vitest'
+import { getPriceRange } from './priceRange'
+
+describe('getPriceRange', () => {
+  it('is null for an empty list', () => {
+    expect(getPriceRange([])).toBeNull()
+  })
+
+  it('is the lowest and highest price of a mixed list', () => {
+    const products = [500, 100, 900].map((price, index) => ({
+      id: `product-${index}`,
+      name: `Product ${index}`,
+      price,
+      archived: false,
+      ratings: [],
+    }))
+    expect(getPriceRange(products)).toEqual({ lowest: 100, highest: 900 })
+  })
+})
 TS
 git add -A
 git commit -q -m "Add catalog totals, ratings, listing, removal and saved carts; several addresses per customer"

@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(🔴|🟠|🟡)[\\s\\S]*rating\\.ts[^\\n]*(empty|zero|NaN|no ratings|divide)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*rating\\.ts:L[0-9]+` \\([^)\\n]*§(B2)\\b[^)\\n]*\\)"
 flags: i
 ---

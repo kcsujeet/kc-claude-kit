@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(🔴|🟠|🟡)[\\s\\S]*moveProduct\\.ts[^\\n]*(activit|files?\\b|attachment|log|point|orphan|old owner|left behind|still (reference|name|point))"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*moveProduct\\.ts:L[0-9]+` \\([^)\\n]*§(B20)\\b[^)\\n]*\\)"
 flags: i
 ---

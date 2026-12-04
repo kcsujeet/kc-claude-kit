@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*(itemCount|en\\.json)[^\\n]*(plural|ICU|1 items|one item)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*(itemCount\\.ts|en\\.json):L[0-9]+` \\([^)\\n]*§(I6)\\b[^)\\n]*\\)"
 flags: i
 ---

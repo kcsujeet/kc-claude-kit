@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*helpers\\.test\\.ts[^\\n]*(beside|next to|roundPrice|misplaced|move|name)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*helpers\\.test\\.ts:L[0-9]+` \\([^)\\n]*§(T5)\\b[^)\\n]*\\)"
 flags: i
 ---

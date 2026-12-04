@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(🔴|🟠|🟡)[\\s\\S]*noteEditor\\.ts[^\\n]*(in flight|in-flight|while .*sav|during|second (call|click)|twice|concurrent|overwrit|newer|typed|marks? .*saved|stale)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*noteEditor\\.ts:L[0-9]+` \\([^)\\n]*§(B16)\\b[^)\\n]*\\)"
 flags: i
 ---

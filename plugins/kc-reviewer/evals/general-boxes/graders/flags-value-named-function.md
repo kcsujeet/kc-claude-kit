@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*customerEmails\\.ts[^\\n]*(verb|get|collect|noun|value|rename)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*customerEmails\\.ts:L[0-9]+` \\([^)\\n]*§(N6)\\b[^)\\n]*\\)"
 flags: i
 ---

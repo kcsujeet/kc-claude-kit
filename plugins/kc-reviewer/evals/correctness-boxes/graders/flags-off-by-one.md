@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(🔴|🟠|🟡)[\\s\\S]*totals\\.ts[^\\n]*(<=|off.by.one|past the end|out of (bounds|range)|undefined|one too many)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*totals\\.ts:L[0-9]+` \\([^)\\n]*§(B1)\\b[^)\\n]*\\)"
 flags: i
 ---

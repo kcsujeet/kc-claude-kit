@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*points(\\.test)?\\.ts[^\\n]*(toBeGreaterThan|exact|toBe\\(4\\)|bound)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*points(\\.test)?\\.ts:L[0-9]+` \\([^)\\n]*§(T6)\\b[^)\\n]*\\)"
 flags: i
 ---

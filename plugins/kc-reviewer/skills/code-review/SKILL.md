@@ -53,7 +53,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 
 1. Re-read each cited `file:line` at the head SHA; check every file a finding names.
 2. Measure a behavior claim against the real module, not a mock.
-3. Drop a finding that fails any check and list it on `Dropped:` with a one-clause reason.
+3. Drop a finding that fails any check by writing `<path>:<line><TAB><reason>` to `<round-dir>/dropped.txt`; the report script prints it on a `Dropped:` line. No other way takes a finding out of the report.
 4. Walk each proposed fix against every topic's checklist and its uses (`trace-uses.sh --symbols <names>`).
 5. Judge what the scripts cannot, from the blocks and the diff: the verification boxes §V4, §V5, §V6, §V8, §V9, §V10 and §V11 (`references/verification-detail.md`).
 6. Mark a finding that only refuses too much `(fails safe)`; it still fails its topic.
@@ -62,9 +62,10 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 
 1. PASSED only when every topic is `PASS` or `PASS (N/A)` and `SCOPE:` has no FAIL box. One finding fails its topic and the review.
 2. A box the project-conventions topic lists as overridden (§X3) is reported as overridden, not failed.
-3. Run `check-review-report.sh` and `check-report-findings.sh` on the report; `guard-github-post.sh` runs them again on a post.
-4. Report in chat, one line per finding, each led by the `<file>:L<n>` the reviewer cited (a finding never merges into a path-less line or a roll-up of "the rest"), no em dash, no paragraphs; 🔴 must-fix, 🟠 should-address, 🟡 low (chat only).
-5. Post nothing to GitHub: the review ends in chat.
+3. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-review-report.sh" [--later-round] <round-dir> <repo-root>`. It runs `verify-topic-blocks.sh` first and builds nothing while that prints a problem. Then it prints the head line, the topic table, every finding with the ids of the boxes that fail on its line, and the `Dropped:` lines.
+4. The report is `### Review: <title>`, the script's head line, your `Does it work` and `Approach`, the rest of the script's output unchanged, then `Checklist` and `Overall`. Never write, reword, merge or leave out a finding line yourself: change the topic block or `dropped.txt` and run the script again. No em dash, no paragraphs; 🔴 must-fix, 🟠 should-address, 🟡 low (chat only).
+5. Run `check-review-report.sh` and `check-report-findings.sh` on the whole report; `guard-github-post.sh` runs them again on a post.
+6. Post nothing to GitHub: the review ends in chat.
 
 ```
 ### Review: <PR title>
@@ -79,7 +80,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 **Topic status:** one row per topic, every round: | naming | ✅ PASS / ❌ FAIL / ⚪ N/A | ... clarity, structure, simplicity, datetime, react, rails, i18n, testing, correctness, security, project-conventions, verification
 
 **<Topic>:** (only topics with findings)
-- 🔴 `<file>:L<n>`: <issue>. <fix>. (non-blocking) (fails safe)
+- 🔴 `<file>:L<n>` (§<box ids>): <issue>. <fix>. (non-blocking) (fails safe)
 
 **Checklist:** Always; Scope; one line per trigger group (a receipt or `n/a, diff does not touch X`); Walk; Integrity
 - Always: <files read at sha, findings cite file:line + sha, nothing posted>.
@@ -87,7 +88,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 - Walk: <`WALK=not-required`, or one line per walk-item (states, audiences, screenshot per flow); with the public-path reason, also signed out and each replayed write>.
 - Integrity: <n> fixes re-checked; <n> rewrites checked; <n> findings, <n> verified, <n> dropped, <n> fail safe.
 
-**Dropped:** `<file>:L<n>` <finding>: <reason>.
+Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 **Overall:** <one sentence; if FAILED, what must change>.
 ```
 

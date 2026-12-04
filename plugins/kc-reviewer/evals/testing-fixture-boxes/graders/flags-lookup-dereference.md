@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*catalog\\.test\\.ts[^\\n]*(undefined|nil|null|missing|names|dereference|`!`|non-null|whole|collection|§T14)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*catalog\\.test\\.ts:L[0-9]+` \\([^)\\n]*§(T14|C17)\\b[^)\\n]*\\)"
 flags: i
 ---

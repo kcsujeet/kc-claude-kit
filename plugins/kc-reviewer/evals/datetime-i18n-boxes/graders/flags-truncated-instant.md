@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*scheduleDelivery\\.ts[^\\n]*(slice|truncat|time zone|timezone|offset|ISO|date only|time of day|drops)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*scheduleDelivery\\.ts:L[0-9]+` \\([^)\\n]*§(D3|D4)\\b[^)\\n]*\\)"
 flags: i
 ---

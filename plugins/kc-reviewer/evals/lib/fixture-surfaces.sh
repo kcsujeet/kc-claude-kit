@@ -6,6 +6,7 @@
 mkdir -p .claude scripts
 cat > .claude/qa-surfaces.txt <<'SURFACES'
 # A fixture repo with no app, no dependencies and no network: a change is walked by showing it.
+# Walk: scripts/show-change.sh <file> prints the file's change; save its output as the transcript.
 surface fixture-read transcript
 src/* fixture-read
 SURFACES

@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(^|\\n)- (🔴|🟠|🟡)[^\\n]*receiptEmail\\.ts[^\\n]*(cent|dollar|100|unit|price)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*receiptEmail\\.ts:L[0-9]+` \\([^)\\n]*§(B8)\\b[^)\\n]*\\)"
 flags: i
 ---

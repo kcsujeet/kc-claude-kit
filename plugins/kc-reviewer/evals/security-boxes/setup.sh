@@ -6,7 +6,7 @@
 # which it should not flag.
 # A guard: the kit without the security rules catches these in some runs, so it proves no §SEC box.
 # Every action sits behind the sign-in filter on main, so no path is open to signed-out visitors.
-# Graders accept a finding bullet that names the file, or bullets under a line that names it.
+# Graders key on a finding line's file and box ids, the shape build-review-report.sh prints.
 set -euo pipefail
 
 git init -q -b main

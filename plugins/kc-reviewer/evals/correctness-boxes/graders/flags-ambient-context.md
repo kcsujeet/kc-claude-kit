@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(🔴|🟠|🟡)[\\s\\S]*duplicateProject\\.ts[^\\n]*(selected|ambient|session|context|header|project.s own|record|workspace)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*duplicateProject\\.ts:L[0-9]+` \\([^)\\n]*§(B19)\\b[^)\\n]*\\)"
 flags: i
 ---

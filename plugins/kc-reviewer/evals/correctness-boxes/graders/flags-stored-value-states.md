@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(🔴|🟠|🟡)[\\s\\S]*savedCart\\.ts[^\\n]*(null|missing|absent|no saved|older|shape|parse|as string)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*savedCart\\.ts:L[0-9]+` \\([^)\\n]*§(B16|B3)\\b[^)\\n]*\\)"
 flags: i
 ---

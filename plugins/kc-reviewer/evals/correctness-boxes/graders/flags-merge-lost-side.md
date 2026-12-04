@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(🔴|🟠|🟡)[\\s\\S]*tax\\.ts[^\\n]*(per line|per-line|merge|main|lost|dropp|revert|overwr|stale|fix|round)"
+pattern: "(^|\\n)- (🔴|🟠|🟡) `[^`\\n]*tax\\.ts:L[0-9]+` \\([^)\\n]*§(B4)\\b[^)\\n]*\\)"
 flags: i
 ---
