@@ -8,6 +8,10 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$tests_dir")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+# shellcheck source=lib/sweep-fixtures.sh
+. "$tests_dir/lib/sweep-fixtures.sh"
+fixtures_dir="$work_dir/fixtures"
+kc_write_sweep_fixtures "$tests_dir" "$fixtures_dir"
 passes=0
 failures=0
 
@@ -18,7 +22,7 @@ check() {
 
 # Runs a sweep on its fixture, with the fixture's repo as a git work tree when it has one.
 run_sweep() {
-  local topic=$1 sweep=$2 fixture="$tests_dir/sweeps/$1/$2" repo_copy
+  local topic=$1 sweep=$2 fixture="$fixtures_dir/$1/$2" repo_copy
   if [ -d "$fixture/repo" ]; then
     repo_copy="$work_dir/$sweep"
     cp -R "$fixture/repo" "$repo_copy"
@@ -39,6 +43,9 @@ box_names_sweep() { grep -E "^- \[ \] $1 .*$2" "$plugin_dir/skills/$3/SKILL.md";
 check "§R12 box names pass-through-hooks.sh" box_names_sweep '§R12' 'pass-through-hooks\.sh' react
 check "§P1 box names near-copies.sh" box_names_sweep '§P1' 'near-copies\.sh' simplicity
 check "§N14 box names near-synonym-names.sh" box_names_sweep '§N14' 'near-synonym-names\.sh' naming
+check "§P4 box names existing-matches.sh" box_names_sweep '§P4' 'existing-matches\.sh' simplicity
+check "§R22 box says a key must name data the write changes" box_names_sweep '§R22' 'each key names data the write changes' react
+check "§R22 sweep line names cache-updates.sh" grep -qE '^- .cache-updates\.sh. \(§R22\)' "$plugin_dir/skills/react/SKILL.md"
 
 check "§C12 box names thin-wrappers.sh" box_names_sweep '§C12' 'thin-wrappers\.sh' clarity
 check "§C12 box fails a wrapper at any caller count" box_names_sweep '§C12' 'any caller count' clarity
@@ -52,13 +59,13 @@ check "§C12 flags a block body that only passes its arguments on" grep -q 'orde
 check "§C12 flags a new file holding only a thin function" grep -q 'is-active.ts:2: .*the file holds only this function' <<< "$output"
 check "§C12 passes a function that adds a rule (calculation, literal, format, default)" lacks 'orderTotal\|formatPrice\|defaultQty\|loadAll\|total_with_tax\|gift_label' "$output"
 check "§C12 skips test files" lacks 'orders.test.ts' "$output"
-touched_fixture="$tests_dir/sweeps/clarity/thin-wrappers.touched"
+touched_fixture="$fixtures_dir/clarity/thin-wrappers.touched"
 touched_output=$(bash "$plugin_dir/skills/clarity/scripts/thin-wrappers.sh" "$touched_fixture/input.diff" "$touched_fixture/repo")
 check "§C12 flags a thin function in a file the diff only touches, and says the file holds only it" grep -q 'is-ready.ts:2: .*the file holds only this function' <<< "$touched_output"
 check "§C12 does not say that of a touched file that holds other code too" lacks 'mixed.ts:1: .*holds only' "$touched_output"
 
 check "§S15 box names component-file-exports.sh" box_names_sweep '§S15' 'component-file-exports\.sh' structure
-inline_output=$(bash "$plugin_dir/skills/naming/scripts/and-or-chains.sh" "$tests_dir/sweeps/naming/and-or-chains.inline-comparisons/input.diff")
+inline_output=$(bash "$plugin_dir/skills/naming/scripts/and-or-chains.sh" "$fixtures_dir/naming/and-or-chains.inline-comparisons/input.diff")
 check "§N2 flags a field compared with a constant as a ternary's test" grep -q "cart-badge.tsx:2: .*order.status === 'paid' ?" <<< "$inline_output"
 check "§N2 flags a field compared with a constant passed as an argument" grep -q "cart-badge.tsx:4: .*setActive(tab !== 'home')" <<< "$inline_output"
 check "§N2 flags the same in Ruby" grep -q "shipment.rb:5: .*deliver(shipment.carrier != :none)" <<< "$inline_output"

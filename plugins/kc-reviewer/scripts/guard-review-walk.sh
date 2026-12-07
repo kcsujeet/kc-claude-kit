@@ -5,7 +5,9 @@
 #   - dispatching the reviewer agent: `kc-reviewer:reviewer`, or a general-purpose (or untyped) agent
 #     told to read agents/reviewer.md (the fallback);
 #   - a Bash command that runs verify-topic-blocks.sh, whose output is the verification record.
-# A diff with nothing to walk (`WALK=not-required`: docs, locale text, tests only) is never held.
+# A diff with nothing to walk (`WALK=not-required`: docs, locale text, tests only) is never held. A walk
+# that cannot be done on its surface is not skipped either: check-walk-receipt.sh sends the walker to
+# the person, and their answer is saved in .claude/qa-surfaces.txt.
 # Runs before the action: a Stop hook would run after the reply was read.
 #
 # The reviews checked, in order of precedence:

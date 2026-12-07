@@ -35,7 +35,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
   - hooks/queries/mutations added/edited → named consumers per new hook, `mutateAsync` grep receipt (N/A: no hook/query/mutation added/edited)
   - state added/edited → lowest-common-ancestor placement stated, rationale comment confirmed for order-dependent mutations (N/A: no state added/edited)
   - dead wrappers kept anywhere in the diff → what each earns its place stated (N/A: no wrapper-shaped code in diff)
-  - switch or if/else-if chain added → `grepped switch/else-if/IIFE: N hits` and `nested-if scan: N hits`, and the structure topic's lookup-object boxes walked per chain (N/A: no chain added)
+  - switch or if/else-if chain added → `grepped switch/else-if/IIFE: N hits` and `grepped nested ifs: N hits`, and the structure topic's lookup-object boxes walked per chain (N/A: no chain added)
   - test files touched or behavior changed → `grepped class assertions: N hits` / `grepped loose assertions: N hits` with per-hit verdicts, and either the mutation sweep's summary line with a verdict per survivor and per line it did not reach (when the dispatch gave its output and it ran) or the guarded conditions named with the test covering each side (N/A: no test file touched and no behavior change)
   - security topic ran → `grepped request surface: N hits`, a verdict per hit naming its §SEC box (N/A: topic did not run, or 0 hits stated)
   - exported APIs added → doc-comment box walked (N/A: no new exported API)
@@ -114,7 +114,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 
 ### Switch or if/else-if chain added
 
-- Owning topic: **structure**, lookup-object boxes (§S5). Required receipts: `grepped switch/else-if/IIFE: N hits` and `nested-if scan: N hits`, each with per-hit verdicts, then each chain walked individually against the structure topic's branch-selection box: does it just select a value (map it), does per-branch computation get an exemption it shouldn't (it doesn't; use a thunk map), is there a trailing default (the map's fallback), is nesting flattened, does a surviving chain do genuinely divergent work with the finding saying so. A group verdict ("no switch/chain issues") without walking each chain fails this box.
+- Owning topic: **structure**, lookup-object boxes (§S5). Required receipts: `grepped switch/else-if/IIFE: N hits` and `grepped nested ifs: N hits`, each with per-hit verdicts, then each chain walked individually against the structure topic's branch-selection box: does it just select a value (map it), does per-branch computation get an exemption it shouldn't (it doesn't; use a thunk map), is there a trailing default (the map's fallback), is nesting flattened, does a surviving chain do genuinely divergent work with the finding saying so. A group verdict ("no switch/chain issues") without walking each chain fails this box.
 
 - N/A: the diff adds no `switch` and no `if`/`else-if` chain.
 

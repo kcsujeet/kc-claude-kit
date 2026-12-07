@@ -151,6 +151,31 @@ if [ -n "$(git status --porcelain --untracked-files=no -- . ":(exclude,glob)**/$
   exit 2
 fi
 
+# Reads the runs of <case_name> in each <result> file from the traces the runner kept (--keep-temp),
+# and removes each kept folder. With <show_reports> true it saves each run's last report beside the runner's
+# results and prints its start, so a failing case is diagnosed from what its run said, not guessed at.
+# Usage: report_and_remove_kept_runs <show_reports> <case_name> <plugin_dir> <result>...
+report_and_remove_kept_runs() {
+  local show_reports=$1 case_name=$2 report_dir=$3/evals/results arm trace kept_dir report_file
+  local preview_lines=12
+  shift 3
+  { jq -r --arg name "$case_name" '(.cases // [])[] | select(.name == $name) | .arms | to_entries[]
+    | .key as $arm | .value | to_entries[] | select(.value.tracePath) | "\($arm)-\(.key + 1)\t\(.value.tracePath)"' "$@" 2>/dev/null || true; } \
+    | while IFS=$'\t' read -r arm trace; do
+        case "$trace" in /*/out/trace.jsonl) ;; *) continue ;; esac
+        kept_dir=${trace%/out/trace.jsonl}
+        chmod -R u+rwx "$kept_dir" 2>/dev/null || true
+        if [ "$show_reports" = true ] && [ -f "$trace" ]; then
+          mkdir -p "$report_dir"
+          report_file=$report_dir/$case_name.$arm.last-report.md
+          tail -n 1 "$trace" | jq -r '.result // "the run ended with no report"' > "$report_file" 2>/dev/null || true
+          echo "     its $arm run's last report ($report_file):"
+          head -n "$preview_lines" "$report_file" | sed 's/^/       /'
+        fi
+        rm -rf "$kept_dir"
+      done
+}
+
 results_dir=$(mktemp -d)
 trap 'rm -rf "$results_dir"' EXIT
 failures=0
@@ -191,6 +216,7 @@ while IFS= read -r case_dir; do
     --judge-model "$JUDGE_MODEL" \
     --no-publish \
     --max-cost-usd 10 \
+    --keep-temp \
     --allow-tools Bash Agent >&2 || true
   if [ ! -s "$result" ]; then
     verdict="the eval run wrote no result"
@@ -244,6 +270,7 @@ while IFS= read -r case_dir; do
           --judge-model "$JUDGE_MODEL" \
           --no-publish \
           --max-cost-usd 10 \
+          --keep-temp \
           --allow-tools Bash Agent >&2 ) || true
       git worktree remove --force "$base_tree"
       [ -s "$base_result" ] || printf '{}\n' > "$base_result"
@@ -286,6 +313,9 @@ while IFS= read -r case_dir; do
     echo "FAIL $case_dir: $verdict"
     failures=$((failures + 1))
   fi
+  show_reports=false
+  [ "$verdict" = ok ] || show_reports=true
+  report_and_remove_kept_runs "$show_reports" "$case_name" "$plugin_dir" "$result" "$base_result"
 done <<< "$changed_cases"
 
 echo "     Each case's record is in its $PROOF_FILE; commit them with the change."

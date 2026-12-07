@@ -19,7 +19,7 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then kc_require_diff_arg "$(basename "$0")" "" " [repo-root]"; fi
 kc_require_diff_arg "$(basename "$0")" "$1" " [repo-root]"
 repo_root=${2:-.}
-work_dir=$(mktemp -d)
+work_dir=$(kc_make_work_dir "$1")
 trap 'rm -rf "$work_dir"' EXIT
 diff_copy="$work_dir/review.diff"
 cat "$1" > "$diff_copy"

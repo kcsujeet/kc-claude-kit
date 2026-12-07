@@ -28,5 +28,13 @@ from_stdin=$(bash "$script" - "$fixture/repo" < "$fixture/input.diff")
 check "§KZ8 reads the diff from stdin" test "$from_stdin" = "$output"
 check "§KZ8 refuses a missing diff argument" bash -c "! bash '$script'"
 
+# shellcheck source=../../kc-handbook/tests/lib/denied-system-temp.sh
+. "$plugin_dir/../kc-handbook/tests/lib/denied-system-temp.sh"
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+cp "$fixture/input.diff" "$work_dir/input.diff"
+denied_output=$(PATH="$(kc_make_denied_temp_bin "$work_dir"):$PATH" bash "$script" "$work_dir/input.diff" "$fixture/repo")
+check "§KZ8 runs when the system temp folder is denied" test "$denied_output" = "$output"
+
 echo "$passes passed, $failures failed"
 [ "$failures" -eq 0 ]

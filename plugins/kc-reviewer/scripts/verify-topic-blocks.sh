@@ -96,7 +96,9 @@ if grep -Eq "^MODE='?worktree'?$" "$round_dir/meta.env"; then
   citation_tree_args=(--tree "$round_tree")
 fi
 
-work=$(mktemp -d)
+# shellcheck source=lib/work-dir.sh
+. "$scripts_dir/lib/work-dir.sh"
+work=$(kc_review_work_dir "$round_dir/review.diff")
 trap 'rm -rf "$work"' EXIT
 problems=$work/problems.txt
 facts=$work/facts.txt
@@ -133,22 +135,15 @@ read_blocks() {
     }
     function check_sweeps(id, text,   rest, hit, count, after, next_sweep, segment, shown) {
       rest = text
-      while (match(rest, "grepped [^:]+:[[:space:]]*[0-9]+ hits?")) {
+      while (match(rest, "(grepped|checked) [^:]+:[[:space:]]*[0-9]+ hits?")) {
         hit = substr(rest, RSTART, RLENGTH)
         after = substr(rest, RSTART + RLENGTH)
         count = hit; sub(/^.*:[[:space:]]*/, "", count); count = count + 0
-        next_sweep = match(after, "grepped ") ? RSTART : length(after) + 1
+        label = hit; sub(/^(grepped|checked) /, "", label); sub(/:.*$/, "", label)
+        next_sweep = match(after, "(grepped|checked) [^:]+:[[:space:]]*[0-9]+ hits?") ? RSTART : length(after) + 1
         segment = substr(after, 1, next_sweep - 1)
         printf "K\tsweep\n"
-        # The receipt of a sweep this script reruns: its name, its count and the verdicts after it.
-        if (hit ~ /^grepped (dense expressions|repeated literals):/) {
-          sweep = hit
-          sub(/^grepped /, "", sweep)
-          sub(/:.*$/, "", sweep)
-          flat = segment
-          gsub(/[\t\n]/, " ", flat)
-          printf "D\t%s\t%s\t%d\t%s\n", sweep, file, count, flat
-        }
+        flat = segment; gsub(/[\t\n]/, " ", flat); printf "D\t%s\t%s\t%d\t%s\n", file, label, count, flat
         if (count > 0) {
           shown = count_locations(segment)
           if (shown < count) say(name ": " id ": \"" hit "\" has " shown " per-hit verdict(s) with a path:line; every hit gets its own, in the box")
@@ -293,42 +288,69 @@ is_location_named() {
     }'
 }
 
-# Sweeps whose receipt is required (clarity §C13 dense expressions, simplicity §P1 repeated
-# literals): the receipt's count is what the kc-handbook script finds in review.diff, and every hit it
-# lists is named, as path:line, in the receipt's box. A receipt is required once the script finds a
-# hit; a repo whose kc-handbook has no such script is not held to it.
+# Every sweep a kc-handbook topic lists (`- \`<script>.sh\` (§<id>) ... Receipt: \`grepped <label>: N hits\``, or
+# `checked <label>`) is run again over review.diff for each topic graded this round. The receipt's
+# count must be what the script finds, and every hit it lists is named, as path:line, in the
+# receipt's box. A receipt is required once the script finds a hit: a box that says "none" or lists
+# only what the diff got right, with the search never run, is how a missed reuse or copy passes. A
+# repo whose kc-handbook has no such script is not held to it.
 conventions_root=$(kit_plugin_root kc-handbook || true)
 [ -d "$conventions_root/skills" ] || conventions_root=""
-# require_sweep_receipt <receipt name> <one hit's name> <box> <script path under skills/> [<script argument>...]
-require_sweep_receipt() {
-  local receipt_name=$1 hit_name=$2 box=$3 script=$conventions_root/skills/$4
-  shift 4
-  [ -n "$conventions_root" ] && [ -f "$script" ] || return 0
-  local sweep_hits sweep_count receipt_count_seen=0 receipt_sweep receipt_file receipt_count receipt_text hit_line hit_location
-  sweep_hits=$(bash "$script" "$round_dir/review.diff" "$@")
-  sweep_count=$(printf '%s' "$sweep_hits" | grep -c . || true)
-  if [ -f "$work/awk.txt" ]; then
-    while IFS=$'\t' read -r _ receipt_sweep receipt_file receipt_count receipt_text; do
-      [ "$receipt_sweep" = "$receipt_name" ] || continue
-      receipt_count_seen=$((receipt_count_seen + 1))
-      if [ "$receipt_count" -ne "$sweep_count" ]; then
-        problem "$receipt_file: \"grepped $receipt_name: $receipt_count hits\" but $(basename "$script") finds $sweep_count in review.diff; every hit gets its own verdict"
-        continue
-      fi
-      while IFS= read -r hit_line; do
-        [ -n "$hit_line" ] || continue
-        hit_location=$(printf '%s' "$hit_line" | sed -E 's/^([^:]+:[0-9]+): .*$/\1/')
-        is_location_named "$receipt_text" "${hit_location%:*}" "${hit_location##*:}" \
-          || problem "$receipt_file: $hit_name $hit_location has no verdict of its own (path:line) in the receipt's box"
-      done <<< "$sweep_hits"
-    done < <(grep '^D	' "$work/awk.txt" || true)
-  fi
-  if [ "$sweep_count" -gt 0 ] && [ "$receipt_count_seen" -eq 0 ]; then
-    problem "verdicts/: $(basename "$script") finds $sweep_count hit(s) in review.diff but no \"grepped $receipt_name: $sweep_count hits\" receipt with a verdict per hit ($box)"
+# Prints `topic<TAB>box<TAB>verb<TAB>label<TAB>script-path` per diff sweep the graded topics list.
+# shellcheck disable=SC2016 # the patterns match Markdown backticks, not shell expansions
+list_sweeps() {
+  local skill_file topic line script_name sweep_box receipt_verb receipt_label script_path
+  for topic in $(printf '%s' "$topics" | tr ',' ' '); do
+    skill_file=$conventions_root/skills/$topic/SKILL.md
+    [ -f "$skill_file" ] || continue
+    while IFS= read -r line; do
+      script_name=$(printf '%s' "$line" | sed -nE 's/^- `([a-z0-9-]+\.sh)`.*/\1/p')
+      sweep_box=$(printf '%s' "$line" | sed -nE 's/^- `[a-z0-9-]+\.sh` \((§[A-Z]+[0-9]+)[,)].*/\1/p')
+      receipt_verb=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\1/p')
+      receipt_label=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\2/p')
+      [ -n "$script_name" ] && [ -n "$receipt_label" ] || continue
+      script_path=$(find "$conventions_root/skills" -path "*/scripts/$script_name" -type f 2>/dev/null | head -n 1)
+      [ -n "$script_path" ] || continue
+      printf '%s\t%s\t%s\t%s\t%s\n' "$topic" "${sweep_box:-its box}" "$receipt_verb" "$receipt_label" "$script_path"
+    done < <(grep -E '^- `[a-z0-9-]+\.sh`.*Receipt: `' "$skill_file" || true)
+  done
+}
+# Runs one sweep over review.diff, with the repo when its usage takes one.
+run_sweep() {
+  if grep -m 1 '^# Usage' "$1" | grep -q 'repo-root'; then
+    bash "$1" "$round_dir/review.diff" "$repo_root" 2>/dev/null || true
+  else
+    bash "$1" "$round_dir/review.diff" 2>/dev/null || true
   fi
 }
-require_sweep_receipt "dense expressions" "dense expression" "clarity §C13" clarity/scripts/dense-expressions.sh
-require_sweep_receipt "repeated literals" "repeated literal" "simplicity §P1" simplicity/scripts/repeated-literals.sh "$repo_root"
+if [ -n "$conventions_root" ]; then
+  while IFS=$'\t' read -r sweep_topic sweep_box sweep_verb sweep_label sweep_script; do
+    sweep_name=$(basename "$sweep_script")
+    sweep_hits=$(run_sweep "$sweep_script" | grep -E '^[^:]+:[0-9]+: ' || true)
+    # A sweep can report several hits at one line (a near copy of two files); a receipt counts lines.
+    sweep_count=$(printf '%s' "$sweep_hits" | cut -d: -f1,2 | sort -u | grep -c . || true)
+    sweep_receipts=0
+    if [ -f "$work/awk.txt" ]; then
+      while IFS=$'\t' read -r _ receipt_file receipt_label receipt_count receipt_text; do
+        [ "$receipt_label" = "$sweep_label" ] || continue
+        sweep_receipts=$((sweep_receipts + 1))
+        if [ "$receipt_count" -ne "$sweep_count" ]; then
+          problem "$receipt_file: \"$sweep_verb $sweep_label: $receipt_count hits\" but $sweep_name finds $sweep_count in review.diff; every hit gets its own verdict"
+          continue
+        fi
+        while IFS= read -r hit_line; do
+          [ -n "$hit_line" ] || continue
+          hit_location=$(printf '%s' "$hit_line" | sed -E 's/^([^:]+:[0-9]+): .*$/\1/')
+          is_location_named "$receipt_text" "${hit_location%:*}" "${hit_location##*:}" \
+            || problem "$receipt_file: $sweep_label hit $hit_location has no verdict of its own (path:line) in the receipt's box"
+        done <<< "$sweep_hits"
+      done < <(grep '^D	' "$work/awk.txt" || true)
+    fi
+    if [ "$sweep_count" -gt 0 ] && [ "$sweep_receipts" -eq 0 ]; then
+      problem "verdicts/: $sweep_name finds $sweep_count hit(s) in review.diff but no \"$sweep_verb $sweep_label: $sweep_count hits\" receipt with a verdict per hit ($sweep_topic $sweep_box)"
+    fi
+  done < <(list_sweeps | sort -u)
+fi
 
 tests_ran_line=""
 # The tests line (see the header): required while the testing topic is graded over a diff that changes source.

@@ -228,7 +228,7 @@ const title = titleByView[view] ?? DEFAULT_TITLE
 - Nesting is not visible in added lines alone, so the `nested-ifs.sh` sweep scans the changed files themselves, as checked out in the repo root, with an indentation-aware pass: it reports an `if` opened while an `if` or `else` block at a lower indent is still open, and treats `else if` at the same indent as a sibling, not nesting. It prints only the nested `if` lines the diff adds.
 
 
-- The scan is indentation-based, so it is a candidate generator: open each hit, confirm it is a real nesting in a changed region, and give it a verdict against the nesting rule above. It also under-matches (a nested `if` on the same line as its parent, code not indented by the formatter), so still read each changed function's control flow. For another language (`elif`, `case`/`when`, `match`), adapt both patterns and run them by hand, and state which scripts and patterns were run. Print `grepped switch/else-if/IIFE: N hits` and `nested-if scan: N hits`, with `0 hits` stated explicitly.
+- The scan is indentation-based, so it is a candidate generator: open each hit, confirm it is a real nesting in a changed region, and give it a verdict against the nesting rule above. It also under-matches (a nested `if` on the same line as its parent, code not indented by the formatter), so still read each changed function's control flow. For another language (`elif`, `case`/`when`, `match`), adapt both patterns and run them by hand, and state which scripts and patterns were run. Print `grepped switch/else-if/IIFE: N hits` and `grepped nested ifs: N hits`, with `0 hits` stated explicitly.
 
 - **Deriving the lookup key from multiple booleans:** the lookup map is correct even when the key has to come from 2+ booleans, but the *key derivation itself* must not be a chained ternary. Break the chain into named single-level intermediates so each `?:` reads as one decision.
 
@@ -252,7 +252,7 @@ const value = valueByMode[mode]
 
 - The map is the right shape. Only fix the key derivation: extract the inner branch to a named variable so no single line has more than one `?:`. Apply this principle generally — when correcting one violation, keep checking that the new shape doesn't trip a different rule.
 
-- **Checklist wording (moved from SKILL.md):** Lookup objects over `switch`/nested `if`: branch-selecting-a-value uses a named map, not a switch or if/else-if chain; differing per-branch computation is handled with a thunk map, not treated as an exemption; a trailing default/else becomes the map's fallback; more than one level of `if` nesting is flattened; the branch key, if derived from multiple booleans, is built from named single-level intermediates, never a chained ternary; a fix for one violation here doesn't introduce another (e.g. replacing the map with an if-early-return helper); map entries are plain values unless a value closes over a per-call argument or must be lazy, and the map is typed so its fallback is justified; every `switch`, `else if`, and value IIFE in the added lines (`switch-else-if-iife.sh`), and every nested `if` the indentation scan reports (`nested-ifs.sh`), is enumerated with a verdict. (N/A: only when both sweeps return 0 hits, stated as `grepped switch/else-if/IIFE: 0 hits` and `nested-if scan: 0 hits`)
+- **Checklist wording (moved from SKILL.md):** Lookup objects over `switch`/nested `if`: branch-selecting-a-value uses a named map, not a switch or if/else-if chain; differing per-branch computation is handled with a thunk map, not treated as an exemption; a trailing default/else becomes the map's fallback; more than one level of `if` nesting is flattened; the branch key, if derived from multiple booleans, is built from named single-level intermediates, never a chained ternary; a fix for one violation here doesn't introduce another (e.g. replacing the map with an if-early-return helper); map entries are plain values unless a value closes over a per-call argument or must be lazy, and the map is typed so its fallback is justified; every `switch`, `else if`, and value IIFE in the added lines (`switch-else-if-iife.sh`), and every nested `if` the indentation scan reports (`nested-ifs.sh`), is enumerated with a verdict. (N/A: only when both sweeps return 0 hits, stated as `grepped switch/else-if/IIFE: 0 hits` and `grepped nested ifs: 0 hits`)
 
 ### §S6. Code placement, general
 
@@ -319,9 +319,9 @@ export enum SomeStatus {
 
 - §S1 says the directory is part of the contract. This box enforces it mechanically for the most common miss: a context, hook, or pure helper created inside a components folder because that is where the author was working. Run it over every changed file AND every untracked file, since a newly created misplaced file is the usual case and is not in `git diff` until it is added: the `misplaced-modules.sh` sweep (see Sweeps) does both when run from the repo root. It reports a `createContext(` call under a components folder (belongs with contexts or stores), a hook file there (belongs with hooks), and a non-component `.ts`/`.js` module there (likely a util, type, or context).
 
-- If the target repo's layout uses other folder names or extensions (grep where its contexts, hooks, and utils already live), adapt the checks and run them by hand as well. Every hit is a candidate: open the file, confirm what it exports, and name the destination the repo already uses for that kind of module. Print `misplaced-modules sweep: N hits`, with `0 hits` stated explicitly.
+- If the target repo's layout uses other folder names or extensions (grep where its contexts, hooks, and utils already live), adapt the checks and run them by hand as well. Every hit is a candidate: open the file, confirm what it exports, and name the destination the repo already uses for that kind of module. Print `grepped misplaced modules: N hits`, with `0 hits` stated explicitly.
 
-- **Checklist wording (moved from SKILL.md):** No context, hook, or pure helper in a components folder: the misplaced-modules sweep (`misplaced-modules.sh`) ran over every changed AND untracked file, and each hit (a `createContext(` module, a hook file, a non-component module under a components folder) has a verdict naming its type-correct destination. (N/A: only when the sweep returns 0 hits, stated as `misplaced-modules sweep: 0 hits`)
+- **Checklist wording (moved from SKILL.md):** No context, hook, or pure helper in a components folder: the misplaced-modules sweep (`misplaced-modules.sh`) ran over every changed AND untracked file, and each hit (a `createContext(` module, a hook file, a non-component module under a components folder) has a verdict naming its type-correct destination. (N/A: only when the sweep returns 0 hits, stated as `grepped misplaced modules: 0 hits`)
 
 ### §S14. New code acts on its home's subject
 
@@ -409,3 +409,11 @@ app/widgets/
 ### §S22
 
 - **Checklist wording (moved from SKILL.md):** Dependencies flow one way: shared code is used anywhere, features import only from shared, the app imports from both; shared code lives at the app level (`components/`, `hooks/`, `utils/`, `lib/`). (N/A: no new import between layers)
+
+### §S23
+
+- A unit that brings its own pieces (a component and its hook, helpers, types and tests; a form section and its own hook; a job and its query) sits in a folder named after the unit, not loose beside a folder's other files. A reader then sees from the tree what belongs together and what is shared (the parent level).
+- `crowded-folders.sh` lists each folder the diff adds 3 or more code files to that holds more than 12 files after the change. Each hit gets a verdict: move the new unit's files into a folder named after it, or say why they stay flat (every file is an independent entry, like the pages of a router or the steps of a migration).
+- The rule applies again inside a unit's folder: a big unit's sections get subfolders of their own. A piece two sections use stays at the level they share.
+- Examples: a checkout page that adds `GiftNote`, `useGiftNote` and their tests beside forty other order files; a billing service folder gaining an invoice exporter, its formatter and its spec; a jobs folder gaining a sync job, its query object and its retry policy.
+- Receipt: `grepped crowded folders: N hits`, each hit named `path:line` with its verdict.

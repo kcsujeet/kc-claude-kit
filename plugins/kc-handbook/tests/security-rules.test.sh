@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that the security topic keeps its boxes, and that each box names the failure it grades:
-# kc-handbook:security §SEC1 to §SEC9 on its checklist, its sweep in its Sweeps section. Fixtures for the sweep itself are under tests/sweeps/security.
+# kc-handbook:security §SEC1 to §SEC9 on its checklist, its sweep in its Sweeps section. Fixtures for the sweep itself are in tests/sweeps/security.sh.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)

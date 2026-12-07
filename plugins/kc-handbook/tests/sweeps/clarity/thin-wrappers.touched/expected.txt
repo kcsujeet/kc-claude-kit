@@ -1,2 +1,0 @@
-src/is-ready.ts:2: export const isReady = (account: Account) => account.state === 'ready' [thin wrapper: one comparison; the file holds only this function]
-src/mixed.ts:1: export const isLate = (shipment: Shipment) => shipment.state === 'overdue' [thin wrapper: one comparison]

@@ -23,6 +23,7 @@ box_has correctness §B16 'second click' || fail "§B16 must name a second click
 box_has correctness §B16 'closing or unmounting before it finishes' || fail "§B16 detail must name the view closing before the write finishes"
 box_has correctness §B19 'not from ambient context' || fail "§B19 box must say the value comes from the record, not ambient context"
 box_has correctness §B19 'every context the screen opens from' || fail "§B19 box must walk every context the screen opens from"
+box_has correctness §B19 'or a screen shows' || fail "§B19 box must cover a value a screen shows, not only one an action uses"
 box_has correctness §B20 'moved with the record' || fail "§B20 detail must give each referencing row a verdict"
 box_has correctness §B20 'logs, activities, attachments' || fail "§B20 box must name the rows left pointing at the old owner"
 box_has performance §PF3 'callers that never use it' || fail "§PF3 box must name callers that never use the new work"

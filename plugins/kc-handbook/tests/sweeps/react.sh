@@ -1,0 +1,323 @@
+# shellcheck shell=bash
+# The react sweep fixtures, written by run-sweeps.sh into a scratch folder: each `fixture` is a
+# folder holding input.diff, expected.txt and an optional repo/ (untracked.txt lists repo files left
+# untracked); each `write_file` writes one file of it from the heredoc (-n: no newline at its end; -e: empty).
+
+fixture cache-updates
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/team/useRenameMember.ts:1:       queryClient.invalidateQueries({ queryKey: ['members'] })
+src/team/useRenameMember.ts:3:       queryClient.setQueryData(['member', id], member)
+src/team/useRenameMember.ts:4:       void refetch()
+src/team/useRenameMember.ts:5:       queryClient.refetchQueries({ queryKey: ['projects'] })
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/team/useRenameMember.ts b/src/team/useRenameMember.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/team/useRenameMember.ts
+@@ -0,0 +1,7 @@
++      queryClient.invalidateQueries({ queryKey: ['members'] })
++      // Keep the projects list fresh after any member change.
++      queryClient.setQueryData(['member', id], member)
++      void refetch()
++      queryClient.refetchQueries({ queryKey: ['projects'] })
++      const isRefetching = useIsFetching()
++      mutate(payload)
+KC_FIXTURE_EOF
+
+fixture effect-only-component
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/analytics/TrackPageView.tsx:7:   return null
+src/billing/PollInvoices.tsx:10:   return null
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/analytics/TrackPageView.tsx b/src/analytics/TrackPageView.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/analytics/TrackPageView.tsx
+@@ -0,0 +1,8 @@
++import { useEffect } from 'react'
++
++export function TrackPageView({ page }: { page: string }) {
++  useEffect(() => {
++    track('page_viewed', { page })
++  }, [page])
++  return null
++}
+diff --git a/src/billing/InvoiceBadge.tsx b/src/billing/InvoiceBadge.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/billing/InvoiceBadge.tsx
+@@ -0,0 +1,10 @@
++import { useEffect, useState } from 'react'
++
++export function InvoiceBadge({ id }: { id: string }) {
++  const [seen, setSeen] = useState(false)
++  useEffect(() => setSeen(true), [id])
++  if (!seen) return null
++  return (
++    <span>{id}</span>
++  )
++}
+diff --git a/src/billing/PollInvoices.tsx b/src/billing/PollInvoices.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/billing/PollInvoices.tsx
+@@ -0,0 +1,11 @@
++import { useEffect } from 'react'
++
++const POLL_INTERVAL_MS = 5000
++
++export const PollInvoices = () => {
++  useEffect(() => {
++    const timer = setInterval(refresh, POLL_INTERVAL_MS)
++    return () => clearInterval(timer)
++  }, [])
++  return null
++}
+diff --git a/src/billing/useInvoiceFilter.tsx b/src/billing/useInvoiceFilter.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/billing/useInvoiceFilter.tsx
+@@ -0,0 +1,4 @@
++export function useInvoiceFilter(filter?: string) {
++  if (!filter) return null
++  return filter.trim()
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/analytics/TrackPageView.tsx' <<'KC_FIXTURE_EOF'
+import { useEffect } from 'react'
+
+export function TrackPageView({ page }: { page: string }) {
+  useEffect(() => {
+    track('page_viewed', { page })
+  }, [page])
+  return null
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/billing/InvoiceBadge.tsx' <<'KC_FIXTURE_EOF'
+import { useEffect, useState } from 'react'
+
+export function InvoiceBadge({ id }: { id: string }) {
+  const [seen, setSeen] = useState(false)
+  useEffect(() => setSeen(true), [id])
+  if (!seen) return null
+  return (
+    <span>{id}</span>
+  )
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/billing/PollInvoices.tsx' <<'KC_FIXTURE_EOF'
+import { useEffect } from 'react'
+
+const POLL_INTERVAL_MS = 5000
+
+export const PollInvoices = () => {
+  useEffect(() => {
+    const timer = setInterval(refresh, POLL_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [])
+  return null
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/billing/useInvoiceFilter.tsx' <<'KC_FIXTURE_EOF'
+export function useInvoiceFilter(filter?: string) {
+  if (!filter) return null
+  return filter.trim()
+}
+KC_FIXTURE_EOF
+
+fixture forward-ref
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/forms/NameField.tsx:1: import { forwardRef } from 'react'
+src/forms/NameField.tsx:2: export const NameField = forwardRef<HTMLInputElement, Props>((props, ref) => <input ref={ref} {...props} />)
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/forms/NameField.tsx b/src/forms/NameField.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/forms/NameField.tsx
+@@ -0,0 +1,4 @@
++import { forwardRef } from 'react'
++export const NameField = forwardRef<HTMLInputElement, Props>((props, ref) => <input ref={ref} {...props} />)
++export function EmailField({ ref, ...props }: Props) { return <input ref={ref} {...props} /> }
++const myForwardRefHelper = 1
+KC_FIXTURE_EOF
+
+fixture index-key
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/cart/CartLines.tsx:1: {lines.map((line, index) => <li key={index}>{line.name}</li>)}
+src/cart/CartLines.tsx:2: {rows.map((row, i) => <Row key={`row-${i}`} row={row} />)}
+src/cart/CartLines.tsx:5: {tabs.map((tab, idx) => <Tab key={idx} tab={tab} />)}
+src/cart/CartLines.tsx:6: {cells.map((cell, i) => <Cell key={`${cell.row}-${i}`} cell={cell} />)}
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/cart/CartLines.tsx b/src/cart/CartLines.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/cart/CartLines.tsx
+@@ -0,0 +1,7 @@
++{lines.map((line, index) => <li key={index}>{line.name}</li>)}
++{rows.map((row, i) => <Row key={`row-${i}`} row={row} />)}
++{lines.map((line) => <li key={line.sku}>{line.name}</li>)}
++{items.map((item) => <Item key={item.index} item={item} />)}
++{tabs.map((tab, idx) => <Tab key={idx} tab={tab} />)}
++{cells.map((cell, i) => <Cell key={`${cell.row}-${i}`} cell={cell} />)}
++{cells.map((cell) => <Cell key={`${cell.row}-${cell.col}`} cell={cell} />)}
+KC_FIXTURE_EOF
+
+fixture memo-hooks
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/widget-table.tsx:1: const columns = useMemo(() => [{ key: 'name' }], [])
+src/widget-table.tsx:2: const onSelect = useCallback((id) => select(id), [select])
+src/widget-table.tsx:3: import { useMemo, useState } from 'react'
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/widget-table.tsx b/src/widget-table.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/widget-table.tsx
+@@ -0,0 +1,6 @@
++const columns = useMemo(() => [{ key: 'name' }], [])
++const onSelect = useCallback((id) => select(id), [select])
++import { useMemo, useState } from 'react'
++const memoized = useMemoizedValue(value)
++const cb = useCallbackRef(fn)
++const [open, setOpen] = useState(false)
+KC_FIXTURE_EOF
+
+fixture mutate-async
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/use-submit-order.ts:1: const result = await someMutation.mutateAsync(variables)
+src/use-submit-order.ts:3: const { mutateAsync: submitOrder } = useSubmitOrder()
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/use-submit-order.ts b/src/use-submit-order.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/use-submit-order.ts
+@@ -0,0 +1,3 @@
++const result = await someMutation.mutateAsync(variables)
++someMutation.mutate(variables, { onSuccess })
++const { mutateAsync: submitOrder } = useSubmitOrder()
+KC_FIXTURE_EOF
+
+fixture pass-through-hooks
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/orders/OrderPanel.tsx:2:   const { receipt: fetchedReceipt, isLoading } = useOrderReceipt(order.id)
+src/orders/OrderPanel.tsx:19:   const notes = useOrderNotes(order.id)
+src/orders/OrderPanel.tsx:24:   const { label } = useOrderLabel(order.id)
+src/orders/RefundPanel.tsx:2:   const { refund, isLoading } = useRefund(order.id)
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/orders/OrderPanel.tsx b/src/orders/OrderPanel.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/orders/OrderPanel.tsx
+@@ -0,0 +1,27 @@
++export const OrderPanel = ({ order }: Props) => {
++  const { receipt: fetchedReceipt, isLoading } = useOrderReceipt(order.id)
++  const receipt = order.isManual ? manualReceipt(order) : fetchedReceipt
++  return <ReceiptView receipt={receipt} isLoading={isLoading} />
++}
++
++export const OrderTotals = ({ order }: Props) => {
++  const { totals } = useOrderTotals(order.id)
++  if (totals.isEmpty) return null
++  return <TotalsTable rows={totals.rows} />
++}
++
++export const OrderTitle = ({ order }: Props) => {
++  const t = useTranslations()
++  return <h2>{t('orders.title')}</h2>
++}
++
++export const OrderNotes = ({ order }: Props) => {
++  const notes = useOrderNotes(order.id)
++  return <NotesList notes={notes} />
++}
++
++export const OrderBox = ({ order }: Props) => {
++  const { label } = useOrderLabel(order.id)
++  const body = <LabelView label={label} />
++  return <Card>{body}</Card>
++}
+diff --git a/src/orders/RefundPanel.tsx b/src/orders/RefundPanel.tsx
+--- a/src/orders/RefundPanel.tsx
++++ b/src/orders/RefundPanel.tsx
+@@ -3 +3 @@
+-  return isLoading ? <Spinner /> : <RefundView refund={refund} />
++  return <RefundView refund={refund} isLoading={isLoading} />
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderPanel.tsx' <<'KC_FIXTURE_EOF'
+export const OrderPanel = ({ order }: Props) => {
+  const { receipt: fetchedReceipt, isLoading } = useOrderReceipt(order.id)
+  const receipt = order.isManual ? manualReceipt(order) : fetchedReceipt
+  return <ReceiptView receipt={receipt} isLoading={isLoading} />
+}
+
+export const OrderTotals = ({ order }: Props) => {
+  const { totals } = useOrderTotals(order.id)
+  if (totals.isEmpty) return null
+  return <TotalsTable rows={totals.rows} />
+}
+
+export const OrderTitle = ({ order }: Props) => {
+  const t = useTranslations()
+  return <h2>{t('orders.title')}</h2>
+}
+
+export const OrderNotes = ({ order }: Props) => {
+  const notes = useOrderNotes(order.id)
+  return <NotesList notes={notes} />
+}
+
+export const OrderBox = ({ order }: Props) => {
+  const { label } = useOrderLabel(order.id)
+  const body = <LabelView label={label} />
+  return <Card>{body}</Card>
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/RefundPanel.tsx' <<'KC_FIXTURE_EOF'
+export const RefundPanel = ({ order }: Props) => {
+  const { refund, isLoading } = useRefund(order.id)
+  return <RefundView refund={refund} isLoading={isLoading} />
+}
+KC_FIXTURE_EOF
+
+fixture raw-fetch
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/billing/InvoiceList.tsx:1:   useEffect(() => { fetch('/api/invoices').then((r) => r.json()).then(setInvoices) }, [])
+src/billing/InvoiceList.tsx:2:   const { data } = useQuery({ queryKey: ['invoices'], queryFn: getInvoices })
+src/billing/InvoiceList.tsx:3:   axios.post('/api/invoices', body)
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/billing/InvoiceList.tsx b/src/billing/InvoiceList.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/billing/InvoiceList.tsx
+@@ -0,0 +1,6 @@
++  useEffect(() => { fetch('/api/invoices').then((r) => r.json()).then(setInvoices) }, [])
++  const { data } = useQuery({ queryKey: ['invoices'], queryFn: getInvoices })
++  axios.post('/api/invoices', body)
++  const { data } = useInvoices()
++  const prefetchInvoices = usePrefetch()
++  api.fetch('/x')
+diff --git a/src/billing/useInvoices.ts b/src/billing/useInvoices.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/billing/useInvoices.ts
+@@ -0,0 +1,1 @@
++  return useQuery({ queryKey: ['invoices'], queryFn: () => fetch('/api/invoices') })
+KC_FIXTURE_EOF

@@ -7,3 +7,4 @@ plugins/kc-reviewer/scripts/lib/capture-paths.sh sourced by check-walk-receipt.s
 plugins/kc-engineer/scripts/lib/kit-path.sh sourced by the sweeps that read kc-handbook's diff-lines.sh; scripts/tests/kit-path.test.sh runs every copy
 plugins/kc-process/scripts/lib/kit-path.sh sourced by the scripts that run reviewer files; scripts/tests/kit-path.test.sh runs every copy
 plugins/kc-reviewer/scripts/lib/kit-path.sh sourced by select-topics.sh and verify-topic-blocks.sh; scripts/tests/kit-path.test.sh runs every copy
+plugins/kc-reviewer/scripts/lib/work-dir.sh sourced by trace-uses.sh and verify-topic-blocks.sh; their tests run both with the system temp folder denied
