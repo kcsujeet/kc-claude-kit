@@ -98,8 +98,9 @@ save_verdicts() {
   if [ "$with_scope" = scope ]; then
     build_topic_block verification > "$dir/verdicts/verification.txt"
     # shellcheck disable=SC2016 # the backticks fence the block, as a pasted reply has them.
-    printf '```\nSCOPE:\nBOXES:\n- [N/A] §G1: local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: diff read whole\n%s\n```\n' \
-      "- [PASS] §G5: goal: totals; weighed one script; two are needed" > "$dir/verdicts/scope.txt"
+    printf '```\nSCOPE:\nBOXES:\n- [N/A] §G1: local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: diff read whole\n%s\n%s\n```\n' \
+      "- [PASS] §G5: goal: totals; weighed one script; two are needed" \
+      "- [PASS] §G12: read whole at the head: $(tr '\n' ' ' < "$dir/changed-files.txt")" > "$dir/verdicts/scope.txt"
   fi
 }
 
