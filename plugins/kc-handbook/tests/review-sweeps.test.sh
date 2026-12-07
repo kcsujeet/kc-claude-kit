@@ -50,6 +50,7 @@ check "§R22 sweep line names cache-updates.sh" grep -qE '^- .cache-updates\.sh.
 check "§C12 box names thin-wrappers.sh" box_names_sweep '§C12' 'thin-wrappers\.sh' clarity
 check "§C12 box fails a wrapper at any caller count" box_names_sweep '§C12' 'any caller count' clarity
 check "§P11 box no longer lets a caller count rescue a wrapper" box_names_sweep '§P11' 'any caller count' simplicity
+check "§P11 box counts checks joined by and/or as a wrapper" box_names_sweep '§P11' 'checks joined by and/or included' simplicity
 check "§N2 box covers a constant comparison in a ternary test or call argument" box_names_sweep '§N2' 'ternary test or call argument' naming
 
 output=$(run_sweep clarity thin-wrappers)
