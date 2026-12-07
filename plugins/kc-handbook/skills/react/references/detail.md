@@ -447,3 +447,12 @@ const COLUMNS = [{ key: 'name' }, { key: 'size' }]
 ### §R38
 
 - **Checklist wording (moved from SKILL.md):** Every value a render reads for what it shows or passes on comes from a subscription (a watched form field, a store selector, state, a hook's return value). A one-off read during render (`getValues()`, `getState()`, `ref.current`, a module variable that changes) FAILS: a memoizing compiler or `memo` can keep its first result, and a ref is unset on the first render; read it in an effect or event handler, or subscribe. (N/A: no render reads a form, store or ref)
+
+### §R39
+
+- A loading, saving, refetching or error flag kept in state and set true then false around an awaited call re-builds what the call's library already reports (a query's fetching flag, a mutation's pending flag), and drifts from it when the call is retried, cancelled or started elsewhere. Read the library's flag. `hand-rolled-async-flags.sh` lists each candidate; a verdict per hit (read the library's flag, or why the call has none). Examples: a refreshing flag around a refetch; a saving flag around a mutation; a loading flag around a fetch in an effect.
+
+### §R40
+
+- A hook dependency made fresh each render (an array or object literal, a mapped or filtered copy, an inline function) re-runs the effect or memo every render. A build-time compiler that memoizes hides it in the app; a test runner that skips the compiler shows it as an update loop, and so does any build without it. Correctness never rests on a transform one environment runs and another skips: memoize the value, move it out of the component, or depend on its inputs. Other differences of the same kind: an environment variable set only in one, a timezone or locale only one has, files present locally but not in CI. `unstable-deps.sh` lists each candidate.
+

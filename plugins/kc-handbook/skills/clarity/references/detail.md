@@ -186,7 +186,7 @@ export const request = async (...) => {
 
 - A helper earns its keep when **at least one** of these holds:
 - The body has multiple meaningful steps the name summarizes (e.g. `extractErrorMessage` wraps a 4-way fallback chain — the name names the *selection*, the body shows the precedence).
-- It carries knowledge its callers should not hold (an API call, a format, a domain rule; simplicity §P11). Caller count never justifies a wrapper: a body that is one comparison, one property read or one call passing its arguments straight through stays inline at 2 callers or 20, and `thin-wrappers.sh` lists each one as a finding. Where the repeated expression is a condition, the caller names a boolean in its own scope (naming §N2) instead of importing a function.
+- It carries knowledge its callers should not hold (an API call, a format, a domain rule; simplicity §P11). Caller count never justifies a wrapper: a body that is one comparison, one property read, one call passing its arguments straight through, or such checks joined by `&&`, `||` or `??` (`flag && order.status === 'paid'`) stays inline at 2 callers or 20. `thin-wrappers.sh` is built for recall: it lists every candidate, and each hit is a finding or is dismissed with the reason this body carries a rule. A sweep that skips a shape to stay quiet hides it from the reviewer, which is worse than a hit the reviewer dismisses. Where the repeated expression is a condition, the caller names a boolean in its own scope (naming §N2) instead of importing a function.
 - The body is genuinely subtle and the name encodes a non-obvious invariant.
 
 - A helper does NOT earn its keep when:

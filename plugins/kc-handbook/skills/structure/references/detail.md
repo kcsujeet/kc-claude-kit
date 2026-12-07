@@ -62,6 +62,8 @@ Code-placement and API-shape rules for the diff under review. Covers sixteen ind
 
 ### §S4. No dead wrappers
 
+- **Check the project's rules before flagging a hook that returns its inner result.** When the project makes a read hook the only way into a query or store (components never call the query layer themselves), the hook returning that query's fields is the rule, not a dead wrapper. Read the project's conventions file and cite the rule when the box passes. Examples: a resource hook returning its query's refetching flag; a store hook returning a selector's slice; a service object returning the client's response.
+
 - If a wrapper adds no semantic value over the thing it wraps, drop it and use the wrapped value directly. Wrappers earn their place by adding a transformation, a type narrowing, a side effect, a default, or documentation that the wrapped thing cannot provide on its own. A side effect every caller could attach itself (an `onSuccess` callback) does not count. If you cannot name what the wrapper adds, it is dead.
 
 - This rule is **absolute** and applies to functions, variables, arrays, objects, hooks, components — anything. Distinct shapes of the same mistake recur across a single PR; catch all of them independently, don't stop at the first.

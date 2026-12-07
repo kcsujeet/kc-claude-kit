@@ -18,16 +18,16 @@ paths:
 - [ ] Tick every box for each construct you add or change. Report each: PASS, FAIL (file:line) or N/A (why).
 
 - [ ] §P1 DRY: no knowledge duplicated that should have one source (copied logic, constant, helper, setup, comment, a new file near-copying one), tests included: `near-copies.sh`, `repeated-lines.sh`.
-- [ ] §P2 YAGNI: no unused params or props, no single-caller abstraction built for a hypothetical second, no config option nothing passes, no dead branch.
+- [ ] §P2 YAGNI: no unused params or props, no single-caller abstraction built for a hypothetical second, no config option nothing passes (`unused-options.sh`), no dead branch.
 - [ ] §P3 KISS: no materially simpler equivalent left: a lookup object beats nested conditionals, an early return beats nesting, an existing util or stdlib call beats a hand-roll.
-- [ ] §P4 Each new helper, check or pattern was searched for repo-wide (`existing-matches.sh`), with a verdict per candidate; listing what the diff reuses shows nothing about what it missed.
+- [ ] §P4 Before writing it, each new helper, check, type, state or text was searched for in the libraries and components in use and repo-wide (`existing-matches.sh`, `same-field-types.sh`), a verdict per candidate.
 - [ ] §P5 Numeric coercions are NaN-safe and keep a legitimate `0` (no bare `value ?? 0`, `Number(x) || 0`); a conversion repeated at 2+ sites is a named helper.
 - [ ] §P6 Every new construct (variable, branch, guard, helper, prop, option, type, wrapper) survives "what breaks if I delete or collapse this?"; give the simpler form; named intermediates exempt.
 - [ ] §P7 Return and param types are as narrow as their sink: no `| undefined`, `| null` or `| ''` member the consumer treats like the default; the sink's behaviour was opened or run first.
 - [ ] §P8 Where the PR or review says a new member mirrors an existing sibling, the two signatures sit side by side in the evidence; an unjustified difference is a finding.
 - [ ] §P9 No refactor leftovers: no duplicated markup or block, unused import, prop or param never read, or commented-out code. (N/A: none in the diff)
 - [ ] §P10 A prop or option added to a shared component or helper for one caller's case is questioned: could the caller own it or compose the shared piece? (N/A: no shared signature changed)
-- [ ] §P11 A new helper carries knowledge its callers should not hold (API call, format, rule, several steps); a wrapper around one plain expression FAILS at any caller count, as does proposing one.
+- [ ] §P11 A new helper carries knowledge its callers should not hold (API call, format, rule, several steps); a wrapper around one plain expression, checks joined by and/or included, FAILS at any caller count.
 - [ ] §P12 Defaults carry the everyday case: no new variant per scenario of a component, hook, util or fixture when the base unit could take a default and the differing caller passes an override.
 - [ ] §P13 Every new or reshaped unit names ~10 similar pieces read and matches their shape, name, place and wording; each difference is a finding unless explained; none exists means a `question`.
 - [ ] §P14 Every new branch, fallback or exception for a data state (blank, missing, legacy) cites the writer or query showing it can still occur; a state defaults or a backfill rule out FAILS.
@@ -53,6 +53,18 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/existing-matches.sh" <diff-file> <repo-root>
+  ```
+
+- `same-field-types.sh` (§P4): each type or interface the diff adds whose fields are mostly those of a type the repo already has, read from the repo's tracked files; give each a verdict (reuse or derive from it, or why the new one differs). Receipt: `checked same field types: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/same-field-types.sh" <diff-file> <repo-root>
+  ```
+
+- `unused-options.sh` (§P2): each optional prop, option or field the diff declares that no tracked code file passes (`name=` or `name:`); give each a verdict (drop it, or name the caller). Receipt: `checked unused options: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/unused-options.sh" <diff-file> <repo-root>
   ```
 
 - `repeated-lines.sh` (§P1): the same statement or comment added 3+ times across the diff, or twice in test files (a store reset, a mock setup, one reason commented on every unit). Receipt: `grepped repeated lines: N hits`.

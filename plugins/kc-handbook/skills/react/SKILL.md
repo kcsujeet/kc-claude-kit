@@ -57,6 +57,8 @@ paths:
 - [ ] §R36 A field that picks a record is a picker component in its own file, shaped like 2 cited pickers; a form or field fetching records and building options itself FAILS.
 - [ ] §R37 Markup shared by 2+ components is a component taking the differences as props; a hook or function returning JSX for callers to render FAILS (see §R37). (N/A: no shared markup)
 - [ ] §R38 Every value a render shows or passes on comes from a subscription (watched field, selector, state, hook return); a one-off `getValues()`, `getState()` or `ref.current` read in render FAILS.
+- [ ] §R39 A loading, saving, refetching or error flag comes from the library call it tracks, not a state set true and false around an await (`hand-rolled-async-flags.sh`); a verdict per hit.
+- [ ] §R40 A hook dependency is stable without a build-time compiler: no array, object or function made fresh each render (`unstable-deps.sh`); a test runner without the compiler shows the loop.
 
 - Examples and edge cases per box: references/detail.md (read when a box is unclear).
 
@@ -110,6 +112,18 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/forward-ref.sh" <diff-file>
+  ```
+
+- `hand-rolled-async-flags.sh` (§R39): each state the diff adds whose setter is called with true and with false around an awaited call, read from the whole changed file (pass the repo root second when not running from it). Receipt: `checked hand-rolled async flags: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/hand-rolled-async-flags.sh" <diff-file> [repo-root]
+  ```
+
+- `unstable-deps.sh` (§R40): hook dependency arrays naming a value declared in the component as a literal, a mapped or filtered copy, or an inline function, read from the whole changed file. Receipt: `checked unstable deps: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/unstable-deps.sh" <diff-file> [repo-root]
   ```
 
 - `cache-updates.sh` (§R22): added cache invalidations, refetches and patches; judge each key against the data the write changes. Receipt: `grepped cache updates: N hits`.

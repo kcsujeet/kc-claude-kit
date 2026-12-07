@@ -112,3 +112,47 @@ index 0000000..1111111
 +  render(<WidgetCard />)
 +})
 KC_FIXTURE_EOF
+fixture in-repo-mocks
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+spec/models/order_spec.rb:3:     allow_any_instance_of(Storefront).to receive(:open?).and_return(true)
+src/__tests__/OrderPage.test.tsx:1: jest.mock('@/hooks/usePermissions')
+src/__tests__/OrderPage.test.tsx:2: jest.mock('../store/cartStore', () => ({ useCart: jest.fn() }))
+tests/test_refunds.py:2: @patch("shop.refunds.notify_customer")
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/spec/models/order_spec.rb b/spec/models/order_spec.rb
+new file mode 100644
+--- /dev/null
++++ b/spec/models/order_spec.rb
+@@ -0,0 +1,4 @@
++RSpec.describe Order do
++  before do
++    allow_any_instance_of(Storefront).to receive(:open?).and_return(true)
++  end
+diff --git a/src/__tests__/OrderPage.test.tsx b/src/__tests__/OrderPage.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/__tests__/OrderPage.test.tsx
+@@ -0,0 +1,4 @@
++jest.mock('@/hooks/usePermissions')
++jest.mock('../store/cartStore', () => ({ useCart: jest.fn() }))
++jest.mock('next/navigation')
++vi.mock('axios')
+diff --git a/src/orders.ts b/src/orders.ts
+new file mode 100644
+--- /dev/null
++++ b/src/orders.ts
+@@ -0,0 +1 @@
++jest.mock('./not-a-test')
+diff --git a/tests/test_refunds.py b/tests/test_refunds.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_refunds.py
+@@ -0,0 +1,3 @@
++from unittest.mock import patch
++@patch("shop.refunds.notify_customer")
++@patch("requests.post")
+KC_FIXTURE_EOF
+write_file 'repo/shop/refunds.py' <<'KC_FIXTURE_EOF'
+def notify_customer(order): ...
+KC_FIXTURE_EOF

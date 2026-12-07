@@ -80,3 +80,61 @@ index 0000000..1111111
 @@ -0,0 +1,1 @@
 +  "planOf": "{name}'s plan",
 KC_FIXTURE_EOF
+fixture similar-locale-values
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+config/locales/en.yml:6:     refund_title: Refund this order? [similar text at config/locales/en.yml:3 "Refund order"]
+public/locales/en/orders.json:3:   "convert": "Mark as shipped", [same text at public/locales/en/common.json:2]
+public/locales/en/orders.json:4:   "managerTitle": "Storefront manager", [similar text at public/locales/en/common.json:3 "Storefront manager agent"]
+public/locales/en/orders.json:5:   "greeting": "Hello {name}!" [same text at public/locales/en/common.json:4]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/config/locales/en.yml b/config/locales/en.yml
+index 1111111..2222222 100644
+--- a/config/locales/en.yml
++++ b/config/locales/en.yml
+@@ -3,2 +3,4 @@ en:
+     refund: Refund order
+     cancel: Cancel order
++    note_hint: Shown to the storefront team
++    refund_title: Refund this order?
+diff --git a/public/locales/en/orders.json b/public/locales/en/orders.json
+new file mode 100644
+--- /dev/null
++++ b/public/locales/en/orders.json
+@@ -0,0 +1,7 @@
++{
++  "title": "Orders",
++  "convert": "Mark as shipped",
++  "managerTitle": "Storefront manager",
++  "greeting": "Hello {name}!"
++  "empty": "No orders yet"
++}
+KC_FIXTURE_EOF
+write_file 'repo/config/locales/en.yml' <<'KC_FIXTURE_EOF'
+en:
+  orders:
+    refund: Refund order
+    cancel: Cancel order
+    note_hint: Shown to the storefront team
+    refund_title: Refund this order?
+KC_FIXTURE_EOF
+write_file 'repo/public/locales/en/common.json' <<'KC_FIXTURE_EOF'
+{
+  "markAsShipped": "Mark as Shipped.",
+  "manager": "Storefront manager agent",
+  "welcome": "hello, {customerName}",
+  "count": "Orders shipped today"
+}
+KC_FIXTURE_EOF
+write_file 'repo/public/locales/en/orders.json' <<'KC_FIXTURE_EOF'
+{
+  "title": "Orders",
+  "convert": "Mark as shipped",
+  "managerTitle": "Storefront manager",
+  "greeting": "Hello {name}!"
+  "empty": "No orders yet"
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders.json' <<'KC_FIXTURE_EOF'
+{ "markAsShipped": "Mark as shipped" }
+KC_FIXTURE_EOF

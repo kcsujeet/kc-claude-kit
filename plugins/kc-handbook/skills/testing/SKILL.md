@@ -37,6 +37,7 @@ paths:
 - [ ] §T18 Unhappy paths are covered on purpose: the empty collection, the expired token, the duplicate submit, the interrupted write. (N/A: no new behavior)
 - [ ] §T19 A test that fails only in CI was reproduced locally (slow the suspected gap until it fails the way CI does) and the fix passes under the same delay. (N/A: no CI-only failure)
 - [ ] §T20 Where e2e runs in a harness or fixture app, each headline feature also has one test driving the shipped app with default configuration and seed data. (N/A: no such suite or feature)
+- [ ] §T21 A test mocks only what the project does not own (network, clock, browser, vendor SDK); its own hooks, stores and services run with real state (`in-repo-mocks.sh`), a verdict per hit.
 
 - Examples and edge cases per box: references/detail.md (read when a box is unclear).
 
@@ -48,6 +49,12 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
+  ```
+
+- `in-repo-mocks.sh` (§T21): added test lines mocking the project's own modules (a relative or alias path, any-instance stubs, a patch of a package in the repo). Receipt: `grepped in-repo mocks: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/in-repo-mocks.sh" <diff-file> [repo-root]
   ```
 
 - `class-assertions.sh` (§T2): added test lines referencing `toHaveClass`, `className` or `classList`. Receipt: `grepped class assertions: N hits`.

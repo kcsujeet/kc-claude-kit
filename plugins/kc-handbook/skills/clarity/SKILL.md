@@ -28,7 +28,7 @@ paths:
 - [ ] §C9 No inline anonymous structural type in a variable declaration (name it at module scope). (N/A: no inline structural type in diff)
 - [ ] §C10 Multi-fallback `||`/`??` chains with 3+ operands extracted to a named helper. (N/A: no such chain in diff)
 - [ ] §C11 Unhappy-path complexity not tangled into the happy path. (N/A: no error branch with 3+ inline statements)
-- [ ] §C12 No thin-wrapper helper: a body of one comparison, property read or pass-through call FAILS at any caller count; every `thin-wrappers.sh` hit is a finding (`simplicity` §P11). (N/A: sweep 0 hits)
+- [ ] §C12 No thin-wrapper helper: one plain expression (a comparison, read or pass-through call, or such joined by and/or) FAILS at any caller count; each `thin-wrappers.sh` hit is a finding or dismissed with a reason.
 - [ ] §C13 An expression with 2+ non-trivial sub-expressions, a 3+ link call chain or 3+ deep nesting extracts named locals first; one verdict per `dense-expressions.sh` hit. (N/A: sweep 0 hits)
 - [ ] §C14 No circular imports introduced (soft). A cycle through a module that does work at definition time is correctness §B6, which fails. (N/A: no cross-module import change)
 - [ ] §C15 No nested, long, multi-line or non-trivial-branch ternary (objects, calls), in any position; a fix or proposed rewrite uses an early return; one verdict per `ternaries.sh` hit. (N/A: sweep 0 hits)
@@ -86,7 +86,7 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/dense-expressions.sh" <diff-file>
   ```
 
-- `thin-wrappers.sh` (§C12): added functions (const arrow, `function`, Ruby `def`) whose whole body is one comparison, one property read or one call passing its own arguments straight through, and a new file whose only content is one. A function that adds a rule (two or more operations, a literal in a calculation, a format) is not listed. Test files are skipped. Receipt: `grepped thin wrappers: N hits`; every hit is a finding, whatever the caller count.
+- `thin-wrappers.sh` (§C12): added functions (const arrow, `function`, Ruby `def`) whose whole body is one comparison, one property read or one call passing its own arguments straight through, and a new file whose only content is one. Plain reads and checks joined by `&&`, `||`, `??` or Ruby `and`/`or` are listed too, and so is an arrow whose body starts on the next line. A function that adds a rule (arithmetic, a literal in a calculation, a format) is not listed. Test files are skipped. The sweep is built to list too much rather than too little: each hit is a finding, or dismissed with the reason this one carries knowledge its callers should not hold, whatever the caller count. Receipt: `grepped thin wrappers: N hits`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/thin-wrappers.sh" <diff-file>

@@ -22,9 +22,9 @@ check() {
 
 # Runs a sweep on its fixture, with the fixture's repo as a git work tree when it has one.
 run_sweep() {
-  local topic=$1 sweep=$2 fixture="$fixtures_dir/$1/$2" repo_copy
+  local topic=$1 sweep=${2%%.*} fixture="$fixtures_dir/$1/$2" repo_copy
   if [ -d "$fixture/repo" ]; then
-    repo_copy="$work_dir/$sweep"
+    repo_copy="$work_dir/$2"
     cp -R "$fixture/repo" "$repo_copy"
     git -C "$repo_copy" init -q
     (cd "$repo_copy" && find . -type f -not -path './.git/*' | sed 's|^\./||') | while IFS= read -r path; do
@@ -57,7 +57,22 @@ check "§C12 flags a one-comparison arrow function" grep -q 'orders.ts:1: .*isPa
 check "§C12 flags a one-property-read function declared as a Ruby def" grep -q 'cart.rb:5: .*owner_name.*one property read' <<< "$output"
 check "§C12 flags a block body that only passes its arguments on" grep -q 'orders.ts:3: .*loadOrder.*passing its arguments' <<< "$output"
 check "§C12 flags a new file holding only a thin function" grep -q 'is-active.ts:2: .*the file holds only this function' <<< "$output"
-check "§C12 passes a function that adds a rule (calculation, literal, format, default)" lacks 'orderTotal\|formatPrice\|defaultQty\|loadAll\|total_with_tax\|gift_label' "$output"
+check "§C12 passes a function that adds a rule (calculation, literal, format)" lacks 'orderTotal\|formatPrice\|loadAll\|total_with_tax\|gift_label' "$output"
+check "§C12 lists a default fallback for the reviewer to judge (built for recall)" grep -q 'defaultQty.*joined by and, or, ??' <<< "$output"
+output=$(run_sweep clarity thin-wrappers.joined)
+check "§C12 lists plain checks joined by && whose body starts on the next line" grep -q 'orders.ts:1: .*isShippable.*joined' <<< "$output"
+check "§C12 lists plain checks joined by Ruby and/not" grep -q 'invoice.rb:2: .*overdue?.*joined' <<< "$output"
+check "§C12 lists a block body of three joined comparisons" grep -q 'storefronts.ts:1: .*isOpen.*joined' <<< "$output"
+check "§C12 passes arithmetic, a template and a ternary" lacks 'total\b.*joined\|label = \|openLabel' "$output"
+check "§C12 box lets a hit be dismissed with a reason" box_names_sweep '§C12' 'dismissed with a reason' clarity
+check "§P2 box names unused-options.sh" box_names_sweep '§P2' 'unused-options\.sh' simplicity
+check "§P4 box names same-field-types.sh" box_names_sweep '§P4' 'same-field-types\.sh' simplicity
+check "§P4 box searches the libraries and components in use before writing" box_names_sweep '§P4' 'Before writing it.*libraries and components in use' simplicity
+check "§I3 box names similar-locale-values.sh" box_names_sweep '§I3' 'similar-locale-values\.sh' i18n
+check "§R39 box names hand-rolled-async-flags.sh" box_names_sweep '§R39' 'hand-rolled-async-flags\.sh' react
+check "§R40 box names unstable-deps.sh" box_names_sweep '§R40' 'unstable-deps\.sh' react
+check "§T21 box names in-repo-mocks.sh" box_names_sweep '§T21' 'in-repo-mocks\.sh' testing
+check "§S4 box lets a project rule keep a hook that returns its query's result" box_names_sweep '§S4' 'unless a project rule makes that hook the way in' structure
 check "§C12 skips test files" lacks 'orders.test.ts' "$output"
 touched_fixture="$fixtures_dir/clarity/thin-wrappers.touched"
 touched_output=$(bash "$plugin_dir/skills/clarity/scripts/thin-wrappers.sh" "$touched_fixture/input.diff" "$touched_fixture/repo")

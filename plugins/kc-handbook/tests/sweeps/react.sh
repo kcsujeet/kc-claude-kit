@@ -321,3 +321,175 @@ index 0000000..1111111
 @@ -0,0 +1,1 @@
 +  return useQuery({ queryKey: ['invoices'], queryFn: () => fetch('/api/invoices') })
 KC_FIXTURE_EOF
+fixture hand-rolled-async-flags
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/OrderList.tsx:3:   const [isRefreshing, setIsRefreshing] = useState(false) [set true and false around an awaited call]
+src/RefundButton.tsx:3:   const [saving, setSaving] = useState(false) [set true and false around an awaited call]
+src/StorefrontStats.tsx:3:   const [loading, setLoading] = React.useState(true) [set true and false around an awaited call]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/OrderList.tsx b/src/OrderList.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderList.tsx
+@@ -0,0 +1,14 @@
++export const OrderList = () => {
++  const { data, refetch } = useOrders()
++  const [isRefreshing, setIsRefreshing] = useState(false)
++  const [open, setOpen] = useState(false)
++  const refresh = async () => {
++    setIsRefreshing(true)
++    try {
++      await refetch()
++    } finally {
++      setIsRefreshing(false)
++    }
++  }
++  return <List rows={data} onRefresh={refresh} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} />
++}
+diff --git a/src/RefundButton.tsx b/src/RefundButton.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/RefundButton.tsx
+@@ -0,0 +1,10 @@
++export function RefundButton({ order }: Props) {
++  const refund = useRefundOrder()
++  const [saving, setSaving] = useState(false)
++  const onClick = async () => {
++    setSaving(true)
++    await refund.mutateAsync(order.id).catch(() => undefined)
++    setSaving(false)
++  }
++  return <Button disabled={saving} onClick={onClick} />
++}
+diff --git a/src/StorefrontStats.tsx b/src/StorefrontStats.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/StorefrontStats.tsx
+@@ -0,0 +1,9 @@
++export const StorefrontStats = ({ id }: Props) => {
++  const [stats, setStats] = React.useState<Stats>()
++  const [loading, setLoading] = React.useState(true)
++  React.useEffect(() => {
++    setLoading(true)
++    fetchStats(id).then(setStats).finally(() => setLoading(false))
++  }, [id])
++  return loading ? <Spinner /> : <Stats value={stats} />
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/OrderList.tsx' <<'KC_FIXTURE_EOF'
+export const OrderList = () => {
+  const { data, refetch } = useOrders()
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [open, setOpen] = useState(false)
+  const refresh = async () => {
+    setIsRefreshing(true)
+    try {
+      await refetch()
+    } finally {
+      setIsRefreshing(false)
+    }
+  }
+  return <List rows={data} onRefresh={refresh} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} />
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/RefundButton.tsx' <<'KC_FIXTURE_EOF'
+export function RefundButton({ order }: Props) {
+  const refund = useRefundOrder()
+  const [saving, setSaving] = useState(false)
+  const onClick = async () => {
+    setSaving(true)
+    await refund.mutateAsync(order.id).catch(() => undefined)
+    setSaving(false)
+  }
+  return <Button disabled={saving} onClick={onClick} />
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/StorefrontStats.tsx' <<'KC_FIXTURE_EOF'
+export const StorefrontStats = ({ id }: Props) => {
+  const [stats, setStats] = React.useState<Stats>()
+  const [loading, setLoading] = React.useState(true)
+  React.useEffect(() => {
+    setLoading(true)
+    fetchStats(id).then(setStats).finally(() => setLoading(false))
+  }, [id])
+  return loading ? <Spinner /> : <Stats value={stats} />
+}
+KC_FIXTURE_EOF
+fixture unstable-deps
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/OrderFilters.tsx:9:   }, [statusOptions, reset]) [statusOptions is a new value every render]
+src/RefundDialog.tsx:4:   const submit = useCallback(() => onConfirm(order.id), [onConfirm, order.id]) [onConfirm is a new value every render]
+src/StorefrontMap.tsx:4:   const pins = useMemo(() => toPins(storefronts, filters), [storefronts, filters]) [filters is a new value every render]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/OrderFilters.tsx b/src/OrderFilters.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderFilters.tsx
+@@ -0,0 +1,12 @@
++const SIZES = ['s', 'm']
++export const OrderFilters = ({ statuses }: Props) => {
++  const { reset } = useForm()
++  const statusOptions = statuses.map((status) => ({ value: status, label: status }))
++  const sizes = useMemo(() => SIZES.map((size) => ({ value: size })), [])
++  useEffect(() => {
++    reset({ status: statusOptions[0]?.value })
++    reset({ size: sizes[0]?.value })
++  }, [statusOptions, reset])
++  useEffect(() => reset({}), [sizes, SIZES])
++  return <Select options={statusOptions} />
++}
+diff --git a/src/StorefrontMap.tsx b/src/StorefrontMap.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/StorefrontMap.tsx
+@@ -0,0 +1,6 @@
++export function StorefrontMap({ storefronts, region }: Props) {
++  const filters = { region, open: true }
++  const [zoom, setZoom] = useState(3)
++  const pins = useMemo(() => toPins(storefronts, filters), [storefronts, filters])
++  return <Map pins={pins} zoom={zoom} onZoom={setZoom} />
++}
+diff --git a/src/RefundDialog.tsx b/src/RefundDialog.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/RefundDialog.tsx
+@@ -0,0 +1,6 @@
++export const RefundDialog = ({ order, refund }: Props) => {
++  const onConfirm = (id: string) => refund(id)
++  const onCancel = useCallback(() => undefined, [])
++  const submit = useCallback(() => onConfirm(order.id), [onConfirm, order.id])
++  return <Dialog onSubmit={submit} onCancel={onCancel} />
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/OrderFilters.tsx' <<'KC_FIXTURE_EOF'
+const SIZES = ['s', 'm']
+export const OrderFilters = ({ statuses }: Props) => {
+  const { reset } = useForm()
+  const statusOptions = statuses.map((status) => ({ value: status, label: status }))
+  const sizes = useMemo(() => SIZES.map((size) => ({ value: size })), [])
+  useEffect(() => {
+    reset({ status: statusOptions[0]?.value })
+    reset({ size: sizes[0]?.value })
+  }, [statusOptions, reset])
+  useEffect(() => reset({}), [sizes, SIZES])
+  return <Select options={statusOptions} />
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/StorefrontMap.tsx' <<'KC_FIXTURE_EOF'
+export function StorefrontMap({ storefronts, region }: Props) {
+  const filters = { region, open: true }
+  const [zoom, setZoom] = useState(3)
+  const pins = useMemo(() => toPins(storefronts, filters), [storefronts, filters])
+  return <Map pins={pins} zoom={zoom} onZoom={setZoom} />
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/RefundDialog.tsx' <<'KC_FIXTURE_EOF'
+export const RefundDialog = ({ order, refund }: Props) => {
+  const onConfirm = (id: string) => refund(id)
+  const onCancel = useCallback(() => undefined, [])
+  const submit = useCallback(() => onConfirm(order.id), [onConfirm, order.id])
+  return <Dialog onSubmit={submit} onCancel={onCancel} />
+}
+KC_FIXTURE_EOF

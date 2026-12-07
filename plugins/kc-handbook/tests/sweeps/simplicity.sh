@@ -277,3 +277,140 @@ new file mode 100644
 +const total = formatMoney(order.total, order.currency)
 +const total2 = formatMoney(order.total, order.currency)
 KC_FIXTURE_EOF
+fixture same-field-types
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/orders/OrderForm.tsx:1: type OrderFormValues shares its fields with Order (src/orders/types.ts:1)
+src/shop/settings.ts:1: type StorefrontDraft shares its fields with Storefront (src/orders/types.ts:8)
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/orders/OrderForm.tsx b/src/orders/OrderForm.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/orders/OrderForm.tsx
+@@ -0,0 +1,11 @@
++type OrderFormValues = {
++  status: OrderStatus
++  total: number
++  note?: string
++  lines: OrderLine[]
++}
++export type ShippingLabel = {
++  carrier: string
++  tracking: string
++  weight: number
++}
+diff --git a/src/shop/settings.ts b/src/shop/settings.ts
+new file mode 100644
+--- /dev/null
++++ b/src/shop/settings.ts
+@@ -0,0 +1,6 @@
++export interface StorefrontDraft {
++  name: string
++  opensAt: number
++  closesAt: number
++  timezone: string
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/types.ts' <<'KC_FIXTURE_EOF'
+export interface Order {
+  id: string
+  status: OrderStatus
+  total: number
+  note?: string
+  lines: OrderLine[]
+}
+export type Storefront = {
+  id: string
+  name: string
+  opensAt: number
+  closesAt: number
+  address: {
+    city: string
+    zip: string
+  }
+}
+export type Parcel = {
+  carrier: string
+  depth: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderForm.tsx' <<'KC_FIXTURE_EOF'
+type OrderFormValues = {
+  status: OrderStatus
+  total: number
+  note?: string
+  lines: OrderLine[]
+}
+export type ShippingLabel = {
+  carrier: string
+  tracking: string
+  weight: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/shop/settings.ts' <<'KC_FIXTURE_EOF'
+export interface StorefrontDraft {
+  name: string
+  opensAt: number
+  closesAt: number
+  timezone: string
+}
+KC_FIXTURE_EOF
+fixture unused-options
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/StatusBadge.tsx:3:   size?: 'small' | 'large' [nothing passes size]
+src/fetchOrders.ts:3:   retries?: number [nothing passes retries]
+src/useStorefronts.ts:2:   enabled?: boolean [nothing passes enabled]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/StatusBadge.tsx b/src/StatusBadge.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/StatusBadge.tsx
+@@ -0,0 +1,5 @@
++type StatusBadgeProps = {
++  status: OrderStatus
++  size?: 'small' | 'large'
++  tone?: 'muted'
++}
+diff --git a/src/fetchOrders.ts b/src/fetchOrders.ts
+new file mode 100644
+--- /dev/null
++++ b/src/fetchOrders.ts
+@@ -0,0 +1,4 @@
++type FetchOptions = {
++  shopId: string
++  retries?: number
++}
+diff --git a/src/useStorefronts.ts b/src/useStorefronts.ts
+new file mode 100644
+--- /dev/null
++++ b/src/useStorefronts.ts
+@@ -0,0 +1,3 @@
++type Options = {
++  enabled?: boolean
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/StatusBadge.tsx' <<'KC_FIXTURE_EOF'
+type StatusBadgeProps = {
+  status: OrderStatus
+  size?: 'small' | 'large'
+  tone?: 'muted'
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/fetchOrders.ts' <<'KC_FIXTURE_EOF'
+type FetchOptions = {
+  shopId: string
+  retries?: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/useStorefronts.ts' <<'KC_FIXTURE_EOF'
+type Options = {
+  enabled?: boolean
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/OrderRow.tsx' <<'KC_FIXTURE_EOF'
+export const OrderRow = ({ order }: Props) => <StatusBadge status={order.status} tone="muted" />
+KC_FIXTURE_EOF
+write_file 'repo/src/orders.test.ts' <<'KC_FIXTURE_EOF'
+fetchOrders({ shopId: 'ABC-1', retries: 2 })
+KC_FIXTURE_EOF
