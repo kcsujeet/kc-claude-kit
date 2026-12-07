@@ -680,7 +680,7 @@ save_fix_round() {
   save_verdicts "$1" no-scope
   build_topic_block verification > "$pass_dir/$1/verdicts/verification.txt"
   printf 'name total (shop/total.sh): 1 uses\n  shop/report.sh:3: total\n' > "$pass_dir/$1/uses.txt"
-  printf '  shop/report.sh:3: total\tfine\n' > "$pass_dir/$1/uses-verdicts.txt"
+  printf '  shop/report.sh:3: total\tfine\tread report.sh line 3, total still sums\n' > "$pass_dir/$1/uses-verdicts.txt"
 }
 save_fix_round round-2 "$round_one" "$fixed_head"
 expect_write written "a second round on round 1's fixes, a verdict per use, is written" "$fixed_head" --rounds 2 --open 0 --pass "$pass_dir"
@@ -691,6 +691,11 @@ rm -f "$KC_READY_DIR/$fixed_head"
 : > "$pass_dir/round-2/uses-verdicts.txt"
 expect_write refused "a listed use with no verdict is refused" "$fixed_head" --rounds 2 --open 0 --pass "$pass_dir"
 expect_said "it counts the unjudged uses" "1 of 1 listed use(s) have no fine, breaks or changes line"
+printf '  shop/report.sh:3: total\tfine\n' > "$pass_dir/round-2/uses-verdicts.txt"
+expect_write refused "a verdict with no reason is refused (§SC8)" "$fixed_head" --rounds 2 --open 0 --pass "$pass_dir"
+expect_said "it asks for the reason" "a verdict with no reason was not read"
+printf '  shop/report.sh:3: total\tfine\tchecked it\n' > "$pass_dir/round-2/uses-verdicts.txt"
+expect_write refused "a two-word reason is refused (§SC8)" "$fixed_head" --rounds 2 --open 0 --pass "$pass_dir"
 rm "$pass_dir/round-2/uses.txt"
 expect_write refused "a later round with no uses record is refused" "$fixed_head" --rounds 2 --open 0 --pass "$pass_dir"
 expect_said "it asks for trace-uses.sh's list" "no uses.txt and uses-verdicts.txt"
@@ -730,13 +735,13 @@ expect_contains "but is not clean: something is still open" "clean=no" "$(bash "
 rm -f "$KC_READY_DIR/$smaller_head"
 sed '$d' "$pass_dir/fixes.txt" > "$work_dir/fixes.tmp" && mv "$work_dir/fixes.tmp" "$pass_dir/fixes.txt"
 
-printf '  shop/report.sh:3: total\tbreaks\n' > "$pass_dir/round-3/uses-verdicts.txt"
+printf '  shop/report.sh:3: total\tbreaks\treport.sh line 3 reads the old total\n' > "$pass_dir/round-3/uses-verdicts.txt"
 expect_write written "a last round with a use that breaks is written" "$smaller_head" --rounds 3 --open 0 --pass "$pass_dir"
 expect_contains "but is not clean: a broken use is a finding" "clean=no" "$(bash "$scripts/ready-receipt.sh" check "$smaller_head")"
 rm -f "$KC_READY_DIR/$smaller_head"
 
 printf 'name total (shop/total.sh): 1 uses\n  shop/report.sh:3: printf "a\\\\nb"\n' > "$pass_dir/round-3/uses.txt"
-printf '  shop/report.sh:3: printf "a\\\\nb"\tfine\n' > "$pass_dir/round-3/uses-verdicts.txt"
+printf '  shop/report.sh:3: printf "a\\\\nb"\tfine\tprints the same text\n' > "$pass_dir/round-3/uses-verdicts.txt"
 expect_write written "a use line with a backslash matches its verdict as written" "$smaller_head" --rounds 3 --open 0 --pass "$pass_dir"
 rm -f "$KC_READY_DIR/$smaller_head"
 
@@ -822,7 +827,7 @@ expect_said "all at once: round 2's missing topic" "round-2: no TOPIC: testing b
 expect_said "all at once: the fix with no test" "a fix names the test that fails when it is broken"
 expect_said "all at once: the open reason" "got 'later'"
 expect_said "all at once: the unjudged use" "2 of 2 listed use(s) have no fine, breaks or changes line"
-expect_said "all at once: the malformed verdict line, with a sample" "1 line(s) of uses-verdicts.txt do not end in a TAB and exactly fine, breaks or changes"
+expect_said "all at once: the malformed verdict line, with a sample" "1 line(s) of uses-verdicts.txt are not <use line><TAB>fine|breaks|changes<TAB><why"
 expect_said "all at once: the sample is quoted" "malformed:   shop/report.sh:3: total fine"
 
 # The preflight lists the same shape problems, writes nothing, and asks the PR host nothing.
@@ -927,7 +932,7 @@ build_pass
 rm -f "$KC_READY_DIR/$fixed_head"
 save_fix_round round-2 "$round_one" "$fixed_head"
 awk 'BEGIN { print "name total (shop/total.sh): 9000 uses"; for (i = 1; i <= 9000; i++) printf "  shop/report.sh:%d: total\n", i }' > "$pass_dir/round-2/uses.txt"
-awk 'BEGIN { for (i = 1; i <= 9000; i++) printf "  shop/report.sh:%d: total\tfine\n", i }' > "$pass_dir/round-2/uses-verdicts.txt"
+awk 'BEGIN { for (i = 1; i <= 9000; i++) printf "  shop/report.sh:%d: total\tfine\tread the line, unchanged\n", i }' > "$pass_dir/round-2/uses-verdicts.txt"
 timing_start=$(date +%s)
 expect_write written "a 9,000-use round is written" "$fixed_head" --rounds 2 --open 0 --pass "$pass_dir"
 timing_seconds=$(( $(date +%s) - timing_start ))

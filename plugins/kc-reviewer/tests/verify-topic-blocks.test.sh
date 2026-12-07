@@ -40,7 +40,7 @@ build_round() {
   # The diff changes source, so the testing block carries the run its findings rest on.
   [ ! -f "$round/verdicts/testing.txt" ] || set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
   # shellcheck disable=SC2016 # the fence is part of a pasted block.
-  printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n' > "$round/verdicts/scope.txt"
+  printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n- [PASS] §G12: read whole at the head: %s\n' "$(tr '\n' ' ' < "$round/changed-files.txt")" > "$round/verdicts/scope.txt"
 }
 
 last_output=""
@@ -189,6 +189,13 @@ expect_problem "a SCOPE block without §G3" "SCOPE: marks §G3 0 time(s)"
 build_round
 printf -- '- [PASS] §G2: again\n' >> "$round/verdicts/scope.txt"
 expect_problem "§G2 marked twice" "SCOPE: marks §G2 2 time(s)"
+build_round
+sed '/§G12/d' "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
+expect_problem "§G12: a SCOPE block with no whole-file read line" "SCOPE: has no §G12 line"
+build_round
+first_changed=$(head -n 1 "$round/changed-files.txt")
+sed "/§G12/s#$first_changed##" "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
+expect_problem "§G12: a changed file the read line leaves out" "§G12 does not name $first_changed"
 build_round
 # shellcheck disable=SC2016 # the fence is part of a pasted block.
 printf '```\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: every name reads as its role\nFINDINGS:\n- none\n```\n' > "$round/verdicts/naming.txt"

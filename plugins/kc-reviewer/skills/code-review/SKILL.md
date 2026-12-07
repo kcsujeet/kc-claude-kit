@@ -17,11 +17,11 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 3. On a PR, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scope-facts.sh" <num>`: author, other open PRs, body, linked issues.
 4. On a re-review `gather-review.sh <num>` saves only the delta (`SINCE=`). Then run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-threads.sh" <num> --mine <login>` and classify each author reply: commit SHA (verify the whole class), reasoned push-back (surface it, never re-post over it), no reply (re-raise).
 5. Uses: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/trace-uses.sh" "$DIFF_FILE" > <review-dir>/uses.txt` (`--also <dir>` for a sibling repo). Run the tests it lists (and the changed tests' own command): they must run. A test command that fails to load (a missing dependency, a syntax or import error) is fixed first, then run again; no finding is given while it errors. Record `tests: <command> exit 0` in the testing block (`verify-topic-blocks.sh` fails a code diff without it).
-6. Read the changed code yourself with Read, in chunks when the diff is large.
+6. Read each changed file whole at the head with Read (in chunks when long), not only the diff or a sweep's hits; name each with its line count on the §G12 line.
 
 ### Scope checks
 
-7. Tick §G1 to §G5 yourself and write them as a `SCOPE:` block in the `BOXES:` shape of Step 2.
+7. Tick §G1 to §G5 and §G12 yourself and write them as a `SCOPE:` block in the `BOXES:` shape of Step 2.
 
 ## Step 2: select the topics and dispatch the reviewer
 
@@ -122,6 +122,7 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 - [ ] §G8 QA walked once, before the reviewer is dispatched: every state, audience, entry and first use the diff touches; one "after" shot per flow. Held by `guard-review-walk.sh`. (N/A: `WALK=not-required`)
 - [ ] §G9 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
 - [ ] §G11 The topic blocks came from `kc-reviewer:reviewer` dispatches in the shape `review-mode.sh` printed (one per topic, or one for all); this session graded none. Held by `review-mode.sh`. (N/A: never)
+- [ ] §G12 Every changed file was read whole at the head, not only searched: the `SCOPE:` line names each with its line count. A sweep finds what it searches for; reading finds the rest (a memo the code no longer needs, a cast the type already allows, one element written twice in a file). Held by `verify-topic-blocks.sh`. (N/A: never)
 - [ ] §G10 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)
 
 - Full wording of each box, and the hard rules, output examples and iteration notes: `references/detail.md`.

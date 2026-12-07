@@ -104,7 +104,8 @@
 # (gather-review.sh --branch <that head>): lines an earlier round passed are not
 # read again. Each later round also holds uses.txt (trace-uses.sh on its diff:
 # what the fixes changed and every use of it in code no diff touched) and
-# uses-verdicts.txt, one line per listed use, `<use line><TAB>fine|breaks|changes`.
+# uses-verdicts.txt, one line per listed use, `<use line><TAB>fine|breaks|changes<TAB><why>`:
+# the why (three or more words) says what was read, so a verdict stamped on every line unread shows.
 # Each round's fixes must be smaller (changed lines) than the round before's.
 # Past round 3 the fixes keep making findings: --rounds 4 is refused, and the
 # approach goes back to the user.
@@ -165,7 +166,8 @@ Pass folder, and the exact lines each file must hold:
   round-<k>/uses.txt              trace-uses.sh's output; each use is a line starting with two
                                   spaces:  "  <path>:<line>: <text>"
   round-<k>/uses-verdicts.txt     one line per use line:  <the use line copied exactly, its two
-                                  leading spaces included><TAB>fine|breaks|changes
+                                  leading spaces included><TAB>fine|breaks|changes<TAB><why, three
+                                  or more words: what was read and found>
   final.txt                       after round 3 found something, one line per finding:
                                     fixed<TAB><finding><TAB><test file the final fixes changed>
                                     dismissed<TAB><finding><TAB><reason>
@@ -451,7 +453,9 @@ check_uses_record() {
   # so a backslash stays one), then each listed use is looked up in it.
   summary=$({ grep -E '^  [^ ]' "$dir/uses.txt" || true; } | awk -F '\t' '
     FILENAME == ARGV[1] {
-      if ($2 == "fine" || $2 == "breaks" || $2 == "changes") judged[$1] = 1
+      is_verdict = $2 == "fine" || $2 == "breaks" || $2 == "changes"
+      has_reason = split($3, reason_words, " ") >= 3
+      if (is_verdict && has_reason) judged[$1] = 1
       else if (length($0) > 0) { bad++; if (bad <= 2) bad_sample[bad] = $0 }
       next
     }
@@ -463,11 +467,11 @@ check_uses_record() {
     }' "$dir/uses-verdicts.txt" -)
   IFS=$'\t' read -r _ use_count missing bad <<< "$(printf '%s\n' "$summary" | sed -n 1p)"
   if [ "$missing" -gt 0 ]; then
-    record_problem "$review: $missing of $use_count listed use(s) have no fine, breaks or changes line in uses-verdicts.txt (a line is the use line copied exactly from uses.txt, its two leading spaces included, a TAB, then fine, breaks or changes)"
+    record_problem "$review: $missing of $use_count listed use(s) have no fine, breaks or changes line in uses-verdicts.txt (a line is the use line copied exactly from uses.txt, its two leading spaces included, a TAB, fine, breaks or changes, a TAB, then why in three or more words)"
     while IFS=$'\t' read -r _ sample_line; do record_problem "  no verdict for: $sample_line"; done < <(printf '%s\n' "$summary" | grep $'^missing\t' || true)
   fi
   if [ "$bad" -gt 0 ]; then
-    record_problem "$review: $bad line(s) of uses-verdicts.txt do not end in a TAB and exactly fine, breaks or changes"
+    record_problem "$review: $bad line(s) of uses-verdicts.txt are not <use line><TAB>fine|breaks|changes<TAB><why, three or more words>: a verdict with no reason was not read"
     while IFS=$'\t' read -r _ sample_line; do record_problem "  malformed: $sample_line"; done < <(printf '%s\n' "$summary" | grep $'^bad\t' || true)
   fi
 }

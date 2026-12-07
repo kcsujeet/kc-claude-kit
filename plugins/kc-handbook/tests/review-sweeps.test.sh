@@ -72,6 +72,8 @@ check "§P4 box searches the libraries and components in use before writing" box
 check "§I3 box names similar-locale-values.sh" box_names_sweep '§I3' 'similar-locale-values\.sh' i18n
 check "§R39 box names hand-rolled-async-flags.sh" box_names_sweep '§R39' 'hand-rolled-async-flags\.sh' react
 check "§R40 box names unstable-deps.sh" box_names_sweep '§R40' 'unstable-deps\.sh' react
+check "§R41 box names repeated-jsx.sh" box_names_sweep '§R41' 'repeated-jsx\.sh' react
+check "§R42 box names repeated-reads.sh" box_names_sweep '§R42' 'repeated-reads\.sh' react
 check "§T21 box names in-repo-mocks.sh" box_names_sweep '§T21' 'in-repo-mocks\.sh' testing
 check "§S4 box lets a project rule keep a hook that returns its query's result" box_names_sweep '§S4' 'unless a project rule makes that hook the way in' structure
 check "§C12 skips test files" lacks 'orders.test.ts' "$output"

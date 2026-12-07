@@ -456,3 +456,10 @@ const COLUMNS = [{ key: 'name' }, { key: 'size' }]
 
 - A hook dependency made fresh each render (an array or object literal, a mapped or filtered copy, an inline function) re-runs the effect or memo every render. A build-time compiler that memoizes hides it in the app; a test runner that skips the compiler shows it as an update loop, and so does any build without it. Correctness never rests on a transform one environment runs and another skips: memoize the value, move it out of the component, or depend on its inputs. Other differences of the same kind: an environment variable set only in one, a timezone or locale only one has, files present locally but not in CI. `unstable-deps.sh` lists each candidate.
 
+### §R41
+
+- The same element written twice in one file (a status chip in two branches of a condition, one tooltip around two buttons, a form field copied into a second section) drifts when one copy is edited. Say it once: one element behind the condition, a variable holding it, or a small component. A hit stays when the two copies are meant to differ soon; say why in its verdict.
+
+### §R42
+
+- A data cache shows a value at once, but whether a second caller also fetches it depends on freshness: with no fresh time (on the hook, in a preset spread into it, or as the query client's default), each component that mounts fetches again. Read the app's query client setup before calling a read hook its parent already calls. Pass the value down from the component that already reads it, or mark the data fresh where it changes rarely. Examples: a mailbox field re-reading the inbox settings its panel holds; a summary re-reading the order its page holds; a profile card re-reading the profile its header holds.

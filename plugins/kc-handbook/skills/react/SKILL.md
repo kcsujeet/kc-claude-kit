@@ -59,6 +59,8 @@ paths:
 - [ ] §R38 Every value a render shows or passes on comes from a subscription (watched field, selector, state, hook return); a one-off `getValues()`, `getState()` or `ref.current` read in render FAILS.
 - [ ] §R39 A loading, saving, refetching or error flag comes from the library call it tracks, not a state set true and false around an await (`hand-rolled-async-flags.sh`); a verdict per hit.
 - [ ] §R40 A hook dependency is stable without a build-time compiler: no array, object or function made fresh each render (`unstable-deps.sh`); a test runner without the compiler shows the loop.
+- [ ] §R41 One self-closing element, props and all, is written once per file: a copy in a second branch or section is one element behind a condition, a variable or a small component (`repeated-jsx.sh`); a verdict per hit.
+- [ ] §R42 A component reads data its parent or sibling already reads only when that data is marked fresh (on the hook, by a preset, or by the query client's defaults); otherwise the data is passed down, since each mounting caller fetches again (`repeated-reads.sh`); a verdict per hit.
 
 - Examples and edge cases per box: references/detail.md (read when a box is unclear).
 
@@ -124,6 +126,18 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/unstable-deps.sh" <diff-file> [repo-root]
+  ```
+
+- `repeated-jsx.sh` (§R41): each self-closing element the diff adds that, props included, appears again in the same file, read whole. Receipt: `checked repeated jsx: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/repeated-jsx.sh" <diff-file> [repo-root]
+  ```
+
+- `repeated-reads.sh` (§R42): each data-reading hook the diff calls that a component in the same folder or the one above already calls, when nothing marks the data fresh. Receipt: `checked repeated reads: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/repeated-reads.sh" <diff-file> [repo-root]
   ```
 
 - `cache-updates.sh` (§R22): added cache invalidations, refetches and patches; judge each key against the data the write changes. Receipt: `grepped cache updates: N hits`.

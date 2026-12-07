@@ -40,6 +40,7 @@
 #   - a tagged claim, `pre-existing: path:line` (also `unchanged:`, `matches main:`, `moved:` in a box), names a line that is at
 #     the base ref and not added by the diff; a block that says pre-existing with no tag fails;
 #   - no `SCOPE:` block marking §G1 to §G5 once each (round 1);
+#   - a round-1 `SCOPE:` block whose §G12 line does not name every changed file (read whole);
 #   - when the diff changes a non-test source file (select-topics.sh prints WALK=required) and the testing
 #     topic is graded, its block has a line `tests: <command> exit 0`, in a box or on its own: a
 #     missing line, or a non-zero exit, fails with "fix the test load first" (a test command that
@@ -528,6 +529,17 @@ if ! $is_later_round; then
       scope_hits=$(awk -F '\t' -v id="$scope_box" '$1 == "B" && ($2 == id || index($2, id " ") == 1) { n++ } END { print n + 0 }' "$work/awk.txt")
       [ "$scope_hits" -eq 1 ] || problem "verdicts/: SCOPE: marks $scope_box $scope_hits time(s); one verdict per box"
     done
+    # §G12: a sweep only finds what it searches for; a file read whole shows the rest (an unneeded
+    # memo, a cast the type already allows, one element written twice). Its line names each changed file.
+    whole_read_line=$(cat "${files[@]}" | grep -E '^- \[(PASS|FAIL)\] §G12:' | head -n 1 || true)
+    if [ -z "$whole_read_line" ]; then
+      problem "verdicts/: SCOPE: has no §G12 line: read each changed file whole at the head and name it with its line count"
+    else
+      while IFS= read -r changed_path; do
+        [ -n "$changed_path" ] || continue
+        grep -qF -- "$changed_path" <<<"$whole_read_line" || problem "verdicts/: SCOPE: §G12 does not name $changed_path: read it whole at the head and name it with its line count"
+      done < "$round_dir/changed-files.txt"
+    fi
   fi
 fi
 
@@ -574,7 +586,7 @@ short_head=${head_sha:0:short_sha_length}
     echo "- [PASS] §V8: the round's \"fixes re-checked\" and \"rewrites checked\" lines are in verdicts/"
     echo "- [PASS] §V9: $rename_count rename-only lines kept, as rename-only-lines.sh lists for the round's diff; $walk_count walk-item(s) each on a Walk: line"
   else
-    echo "- [PASS] §V7: SCOPE: block marks §G1 to §G5 once each, each with evidence"
+    echo "- [PASS] §V7: SCOPE: block marks §G1 to §G5 once each, each with evidence, and §G12 names every changed file read whole"
   fi
   echo "FINDINGS:"
   echo "- none"
