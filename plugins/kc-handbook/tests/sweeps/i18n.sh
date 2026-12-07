@@ -168,3 +168,39 @@ write_file 'repo/public/locales/en/refunds.json' <<'KC_FIXTURE_EOF'
   "trackEveryRefund": "Track every refund"
 }
 KC_FIXTURE_EOF
+
+# Word forms: -ies to -y, -es, -ed, -ing and a lone -e, a stem kept at three letters or more, a
+# stopword dropped before stemming; a file nested below its language folder is compared with the
+# whole locale tree.
+fixture similar-locale-values.word-forms
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+locales/en/features/notes.json:2:   "savedNotes": "Saved notes", [similar text at locales/en/common.json:2 "Note saving"]
+locales/en/features/notes.json:3:   "copiesMade": "Copies made", [similar text at locales/en/common.json:3 "Copy made"]
+locales/en/features/notes.json:4:   "usesLeft": "Uses left" [similar text at locales/en/common.json:4 "Use left"]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/locales/en/features/notes.json b/locales/en/features/notes.json
+new file mode 100644
+--- /dev/null
++++ b/locales/en/features/notes.json
+@@ -0,0 +1,5 @@
++{
++  "savedNotes": "Saved notes",
++  "copiesMade": "Copies made",
++  "usesLeft": "Uses left"
++}
+KC_FIXTURE_EOF
+write_file 'repo/locales/en/features/notes.json' <<'KC_FIXTURE_EOF'
+{
+  "savedNotes": "Saved notes",
+  "copiesMade": "Copies made",
+  "usesLeft": "Uses left"
+}
+KC_FIXTURE_EOF
+write_file 'repo/locales/en/common.json' <<'KC_FIXTURE_EOF'
+{
+  "noteSaving": "Note saving",
+  "copyMade": "Copy made",
+  "useLeft": "Use left"
+}
+KC_FIXTURE_EOF

@@ -34,7 +34,7 @@ git -C "$repo_root" ls-files 2>/dev/null |
   KC_CODE=$KC_CODE_PATHS KC_TEST=$KC_TEST_PATHS awk '$0 ~ ENVIRON["KC_CODE"] && $0 !~ ENVIRON["KC_TEST"]' > "$work_dir/files.txt" || true
 
 # The type a line of a file belongs to: the nearest `type X =` or `interface X` above it.
-owner_type() {
+get_owner_type() {
   awk -v stop="$2" 'NR > stop { exit }
     match($0, /^[[:space:]]*(export[[:space:]]+)?(type|interface)[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*/) {
       found = substr($0, RSTART, RLENGTH); sub(/^.*[[:space:]]/, "", found)
@@ -44,7 +44,8 @@ owner_type() {
 
 # The opening `<component` tags: prints how many there are, how many set name (attribute or bare
 # name) and how many spread props in, tab-separated.
-tags_passing() {
+count_tags_passing() {
+  # shellcheck disable=SC2016 # $ in the awk program is awk's, not the shell's
   tr '\n' '\0' < "$work_dir/files.txt" | (cd "$repo_root" && xargs -0 awk -v component="$1" -v name="$2" '
     FNR == 1 { inside = 0 }
     {
@@ -68,26 +69,26 @@ tags_passing() {
 
 while IFS=$'\t' read -r path line text; do
   case "$text" in *'?:'*) ;; *) continue ;; esac
-  name=$(printf '%s\n' "$text" | sed -nE 's/^[[:space:]]*(readonly[[:space:]]+)?([A-Za-z_$][A-Za-z0-9_$]*)\?:.*$/\2/p')
-  [ -n "$name" ] || continue
-  [ -s "$work_dir/files.txt" ] || { printf '%s:%s: %s [nothing passes %s]\n' "$path" "$line" "$text" "$name"; continue; }
+  option_name=$(printf '%s\n' "$text" | sed -nE 's/^[[:space:]]*(readonly[[:space:]]+)?([A-Za-z_$][A-Za-z0-9_$]*)\?:.*$/\2/p')
+  [ -n "$option_name" ] || continue
+  [ -s "$work_dir/files.txt" ] || { printf '%s:%s: %s [nothing passes %s]\n' "$path" "$line" "$text" "$option_name"; continue; }
   owner=""
-  [ -f "$repo_root/$path" ] && owner=$(owner_type "$repo_root/$path" "$line")
+  [ -f "$repo_root/$path" ] && owner=$(get_owner_type "$repo_root/$path" "$line")
   case "$owner" in
     ?*Props)
       component=${owner%Props}
-      counts=$(tags_passing "$component" "$name")
-      IFS=$'\t' read -r tags passing spreading <<< "$counts"
+      tag_counts=$(count_tags_passing "$component" "$option_name")
+      IFS=$'\t' read -r tags passing spreading <<< "$tag_counts"
       if [ "$tags" -gt 0 ]; then
         spread_note=""
         [ "$spreading" -eq 0 ] || spread_note=", $spreading spread props in"
-        [ "$passing" -gt 0 ] || printf '%s:%s: %s [no <%s> passes %s%s]\n' "$path" "$line" "$text" "$component" "$name" "$spread_note"
+        [ "$passing" -gt 0 ] || printf '%s:%s: %s [no <%s> passes %s%s]\n' "$path" "$line" "$text" "$component" "$option_name" "$spread_note"
         continue
       fi
       ;;
   esac
-  passed=$(cd "$repo_root" && tr '\n' '\0' < "$work_dir/files.txt" |
-    xargs -0 grep -nE "(^|[^A-Za-z0-9_\$.])${name}(=|[[:space:]]*:)" 2>/dev/null |
-    grep -vE "(^|[^A-Za-z0-9_\$])${name}\?[[:space:]]*:" | grep -cv "^${path}:${line}:" || true)
-  [ "${passed:-0}" -gt 0 ] || printf '%s:%s: %s [nothing passes %s]\n' "$path" "$line" "$text" "$name"
+  other_use_count=$(cd "$repo_root" && tr '\n' '\0' < "$work_dir/files.txt" |
+    xargs -0 grep -nE "(^|[^A-Za-z0-9_\$.])${option_name}(=|[[:space:]]*:)" 2>/dev/null |
+    grep -vE "(^|[^A-Za-z0-9_\$])${option_name}\?[[:space:]]*:" | grep -cv "^${path}:${line}:" || true)
+  [ "${other_use_count:-0}" -gt 0 ] || printf '%s:%s: %s [nothing passes %s]\n' "$path" "$line" "$text" "$option_name"
 done < "$work_dir/added.tsv"

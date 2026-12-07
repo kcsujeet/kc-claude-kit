@@ -416,6 +416,71 @@ export const StorefrontStats = ({ id }: Props) => {
   return loading ? <Spinner /> : <Stats value={stats} />
 }
 KC_FIXTURE_EOF
+
+# Only the setter by its own name counts (`resetLoading` is not `setLoading`); a flag set one way only,
+# a state with no setter, and a useState line the diff does not add are not listed.
+fixture hand-rolled-async-flags.edges
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/Checkout.tsx:2:   const [paying, setPaying] = useState(false) [set true and false around an awaited call]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/Checkout.tsx b/src/Checkout.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/Checkout.tsx
+@@ -0,0 +1,15 @@
++export const Checkout = () => {
++  const [paying, setPaying] = useState(false)
++  const [loading, setLoading] = useState(false)
++  const [busy, setBusy] = useState(false)
++  const [steps] = useState(3)
++  const pay = async () => {
++    setPaying(true)
++    resetLoading(true)
++    setBusy(true)
++    await submitPayment()
++    resetLoading(false)
++    setPaying(false)
++  }
++  return <Pay onPay={pay} />
++}
+diff --git a/src/Wizard.tsx b/src/Wizard.tsx
+--- a/src/Wizard.tsx
++++ b/src/Wizard.tsx
+@@ -2,2 +2,3 @@ export const Wizard = () => {
+   const [saving, setSaving] = useState(false)
++  // Saves each step.
+   const save = async () => {
+KC_FIXTURE_EOF
+write_file 'repo/src/Checkout.tsx' <<'KC_FIXTURE_EOF'
+export const Checkout = () => {
+  const [paying, setPaying] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [steps] = useState(3)
+  const pay = async () => {
+    setPaying(true)
+    resetLoading(true)
+    setBusy(true)
+    await submitPayment()
+    resetLoading(false)
+    setPaying(false)
+  }
+  return <Pay onPay={pay} />
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/Wizard.tsx' <<'KC_FIXTURE_EOF'
+export const Wizard = () => {
+  const [saving, setSaving] = useState(false)
+  // Saves each step.
+  const save = async () => {
+    setSaving(true)
+    await saveStep()
+    setSaving(false)
+  }
+  return <Step onSave={save} />
+}
+KC_FIXTURE_EOF
 fixture unstable-deps
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/OrderFilters.tsx:9:   }, [statusOptions, reset]) [statusOptions is a new value every render]
@@ -491,5 +556,63 @@ export const RefundDialog = ({ order, refund }: Props) => {
   const onCancel = useCallback(() => undefined, [])
   const submit = useCallback(() => onConfirm(order.id), [onConfirm, order.id])
   return <Dialog onSubmit={submit} onCancel={onCancel} />
+}
+KC_FIXTURE_EOF
+
+
+# A call ending in `[x])` after a one-line hook, or after a hook with no dependency array, is not a
+# dependency array; a hook and value the diff leaves untouched are not listed.
+fixture unstable-deps.edges
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/Cart.tsx:10:   }, [items]) [items is a new value every render]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/Cart.tsx b/src/Cart.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/Cart.tsx
+@@ -0,0 +1,12 @@
++export const Cart = ({ rows, run }: Props) => {
++  const items = rows.map((row) => row.item)
++  const options = { currency: 'EUR' }
++  const total = useMemo(() => rows.length, [rows])
++  const other = compute([items])
++  useEffect(run)
++  const label = format([options])
++  useEffect(() => {
++    track(items)
++  }, [items])
++  return <Total value={total} other={other} label={label} />
++}
+diff --git a/src/Ledger.tsx b/src/Ledger.tsx
+--- a/src/Ledger.tsx
++++ b/src/Ledger.tsx
+@@ -5,2 +5,3 @@ export const Ledger = ({ rows }: Props) => {
+   }, [entries])
++  // Posted rows only.
+   return <Table rows={entries} />
+KC_FIXTURE_EOF
+write_file 'repo/src/Cart.tsx' <<'KC_FIXTURE_EOF'
+export const Cart = ({ rows, run }: Props) => {
+  const items = rows.map((row) => row.item)
+  const options = { currency: 'EUR' }
+  const total = useMemo(() => rows.length, [rows])
+  const other = compute([items])
+  useEffect(run)
+  const label = format([options])
+  useEffect(() => {
+    track(items)
+  }, [items])
+  return <Total value={total} other={other} label={label} />
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/Ledger.tsx' <<'KC_FIXTURE_EOF'
+export const Ledger = ({ rows }: Props) => {
+  const entries = rows.filter((row) => row.posted)
+  useEffect(() => {
+    sync(entries)
+  }, [entries])
+  // Posted rows only.
+  return <Table rows={entries} />
 }
 KC_FIXTURE_EOF

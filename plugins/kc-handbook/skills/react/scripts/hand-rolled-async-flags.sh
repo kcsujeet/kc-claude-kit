@@ -33,8 +33,9 @@ while IFS=$'\t' read -r path line text; do
   setter=$(printf '%s\n' "$text" | sed -nE 's/^.*\[[[:space:]]*[A-Za-z_$][A-Za-z0-9_$]*[[:space:]]*,[[:space:]]*([A-Za-z_$][A-Za-z0-9_$]*)[[:space:]]*\][[:space:]]*=[[:space:]]*(React\.)?useState.*$/\1/p')
   [ -n "$setter" ] || continue
   awk -v setter="$setter" -v path="$path" -v line="$line" -v text="$text" '
-    index($0, setter "(true)") { if (!first) first = FNR; last = FNR; on = 1 }
-    index($0, setter "(false)") { if (!first) first = FNR; last = FNR; off = 1 }
+    # The setter called by its own name: `resetLoading(true)` is not `setLoading(true)`.
+    $0 ~ ("(^|[^A-Za-z0-9_$])" setter "\\(true\\)") { if (!first) first = FNR; last = FNR; on = 1 }
+    $0 ~ ("(^|[^A-Za-z0-9_$])" setter "\\(false\\)") { if (!first) first = FNR; last = FNR; off = 1 }
     /(^|[^A-Za-z0-9_$])await[ \t(]|\.then\(/ { awaits[FNR] = 1 }
     END {
       if (!(on && off)) exit

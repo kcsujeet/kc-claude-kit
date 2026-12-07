@@ -56,14 +56,14 @@ count_round_findings() { list_round_findings "$1" | wc -l | tr -d ' '; }
 # names: its text holds, or is held by, the item's text, or both cite the same path:line.
 count_settled_items() {
   awk -F '\t' '
-    function location(text,   found) {
+    function get_location(text,   found) {
       if (!match(text, /[A-Za-z0-9_.\/-]+\.[A-Za-z0-9]+:[0-9]+/)) return ""
       found = substr(text, RSTART, RLENGTH); sub(/^(\.\/)+/, "", found)
       return found
     }
     # Two locations are one when equal or when one is the other with leading folders, so a short
     # file name and a full path settle the same finding (b.txt:1 and src/shop/b.txt:1).
-    function same_location(a, b) {
+    function is_same_location(a, b) {
       if (a == "" || b == "") return 0
       if (a == b) return 1
       if (length(a) > length(b)) return substr(a, length(a) - length(b)) == "/" b
@@ -71,9 +71,10 @@ count_settled_items() {
     }
     FNR == NR { items[++item_count] = tolower($0); next }
     $1 == "fixed" && $2 != "" {
-      fixed = tolower($2); fixed_location = location(fixed)
+      fixed = tolower($2); fixed_location = get_location(fixed)
       for (i = 1; i <= item_count; i++) {
-        if (index(items[i], fixed) > 0 || index(fixed, items[i]) > 0 || same_location(fixed_location, location(items[i]))) settled[i] = 1
+        is_text_match = index(items[i], fixed) > 0 || index(fixed, items[i]) > 0
+        if (is_text_match || is_same_location(fixed_location, get_location(items[i]))) settled[i] = 1
       }
     }
     END { print length(settled) + 0 }' "$1" "$2" 2>/dev/null || echo 0

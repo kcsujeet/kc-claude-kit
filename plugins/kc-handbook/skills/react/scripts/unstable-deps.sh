@@ -40,24 +40,32 @@ cut -f1 "$work_dir/added.tsv" | sort -u | while IFS= read -r path; do
     match($0, /^[ \t]+(const|let)[ \t]+[A-Za-z_$][A-Za-z0-9_$]*[ \t]*(:[^=]+)?=[ \t]*/) {
       name = $0; sub(/^[ \t]+(const|let)[ \t]+/, "", name); sub(/[^A-Za-z0-9_$].*$/, "", name)
       value = substr($0, RLENGTH + 1)
-      if (value ~ /^(use(Memo|Callback|Ref|State)|React\.use(Memo|Callback|Ref|State))/) { delete fresh[name] }
-      else if (value ~ /^(\[|\{|(async[ \t]+)?\([^)]*\)[^=]*=>|(async[ \t]+)?[A-Za-z_$][A-Za-z0-9_$]*[ \t]*=>|(async[ \t]+)?function[ \t(]|new[ \t])/ || value ~ /\.(map|filter|slice|concat|flatMap|reduce)\(/ || value ~ /^Object\.(keys|values|entries|assign)\(/) {
-        fresh[name] = 1; fresh_line[name] = FNR
-      } else delete fresh[name]
+      is_memoized = value ~ /^(React\.)?use(Memo|Callback|Ref|State)/
+      is_literal_or_function = value ~ /^(\[|\{|(async[ \t]+)?\([^)]*\)[^=]*=>|(async[ \t]+)?[A-Za-z_$][A-Za-z0-9_$]*[ \t]*=>|(async[ \t]+)?function[ \t(]|new[ \t])/
+      is_array_copy = value ~ /\.(map|filter|slice|concat|flatMap|reduce)\(/
+      is_object_copy = value ~ /^Object\.(keys|values|entries|assign)\(/
+      if (!is_memoized && (is_literal_or_function || is_array_copy || is_object_copy)) { fresh[name] = 1; fresh_line[name] = FNR }
+      else delete fresh[name]
     }
-    /\][ \t]*\)[ \t;]*$/ && /\[[^\]]*\][ \t]*\)[ \t;]*$/ {
-      if (!(prev_hook || $0 ~ /use(Effect|LayoutEffect|Memo|Callback|ImperativeHandle)\(/)) { prev_hook = 0; next }
+    # A hook call opens; its dependency array closes it, on this line or a later one.
+    /use(Effect|LayoutEffect|Memo|Callback|ImperativeHandle)\(/ {
+      in_hook = 1
+      closes_without_deps = $0 ~ /\)[ \t;]*$/ && $0 !~ /\][ \t]*\)[ \t;]*$/
+      if (closes_without_deps) in_hook = 0
+    }
+    in_hook && /\[[^\]]*\][ \t]*\)[ \t;]*$/ {
       deps = $0; sub(/^.*\[/, "", deps); sub(/\].*$/, "", deps)
       n = split(deps, parts, ",")
       for (i = 1; i <= n; i++) {
         d = parts[i]; gsub(/[ \t]/, "", d)
         if (d in fresh && ((FNR in added) || (fresh_line[d] in added))) {
-          text = $0
-          printf "%s:%d: %s [%s is a new value every render]\n", path, FNR, text, d
+          printf "%s:%d: %s [%s is a new value every render]\n", path, FNR, $0, d
         }
       }
-      prev_hook = 0
+      in_hook = 0
+      next
     }
-    /use(Effect|LayoutEffect|Memo|Callback|ImperativeHandle)\(/ { prev_hook = 1 }
+    # A hook that closed with no dependency array: `useEffect(run)` or `})` alone.
+    in_hook && /^[ \t]*\}?[ \t]*\)[ \t;]*$/ { in_hook = 0 }
   ' "$repo_root/$path"
 done

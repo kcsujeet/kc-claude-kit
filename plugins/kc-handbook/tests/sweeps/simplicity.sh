@@ -355,6 +355,68 @@ export interface StorefrontDraft {
   timezone: string
 }
 KC_FIXTURE_EOF
+# At the limits: 3 of 4 fields shared (75%) is listed, 3 of 5 (60%) is not; a pair of types that both
+# predate the diff is not listed.
+fixture same-field-types.limits
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/parcels/forms.ts:1: type ParcelSize shares its fields with Parcel (src/parcels/types.ts:1)
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/parcels/forms.ts b/src/parcels/forms.ts
+new file mode 100644
+--- /dev/null
++++ b/src/parcels/forms.ts
+@@ -0,0 +1,13 @@
++type ParcelSize = {
++  weight: number
++  width: number
++  height: number
++  note: string
++}
++type CarrierForm = {
++  code: string
++  label: string
++  region: string
++  priority: number
++  color: string
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/parcels/forms.ts' <<'KC_FIXTURE_EOF'
+type ParcelSize = {
+  weight: number
+  width: number
+  height: number
+  note: string
+}
+type CarrierForm = {
+  code: string
+  label: string
+  region: string
+  priority: number
+  color: string
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/parcels/types.ts' <<'KC_FIXTURE_EOF'
+type Parcel = {
+  weight: number
+  width: number
+  height: number
+  depth: number
+}
+type Carrier = {
+  code: string
+  label: string
+  region: string
+  active: boolean
+}
+type CarrierCopy = {
+  code: string
+  label: string
+  region: string
+  active: boolean
+}
+KC_FIXTURE_EOF
+
 fixture unused-options
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/StatusBadge.tsx:3:   size?: 'small' | 'large' [no <StatusBadge> passes size]
@@ -413,6 +475,35 @@ export const OrderRow = ({ order }: Props) => <StatusBadge status={order.status}
 KC_FIXTURE_EOF
 write_file 'repo/src/orders.test.ts' <<'KC_FIXTURE_EOF'
 fetchOrders({ shopId: 'ABC-1', retries: 2 })
+KC_FIXTURE_EOF
+
+# An option that non-test code passes by `name:` is not listed; a `?:` that is not a member's own
+# (an optional parameter) is skipped.
+fixture unused-options.passed
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/fetchConfig.ts:3:   retries?: number [nothing passes retries]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/fetchConfig.ts b/src/fetchConfig.ts
+new file mode 100644
+--- /dev/null
++++ b/src/fetchConfig.ts
+@@ -0,0 +1,5 @@
++type FetchConfig = {
++  timeout?: number
++  retries?: number
++}
++export const pick = (value?: number) => value
+KC_FIXTURE_EOF
+write_file 'repo/src/fetchConfig.ts' <<'KC_FIXTURE_EOF'
+type FetchConfig = {
+  timeout?: number
+  retries?: number
+}
+export const pick = (value?: number) => value
+KC_FIXTURE_EOF
+write_file 'repo/src/api.ts' <<'KC_FIXTURE_EOF'
+export const loadShipments = () => fetchJson('/shipments', { timeout: 5 })
 KC_FIXTURE_EOF
 
 # A component's prop counts as passed only where that component's tag sets it (`layout:` in another

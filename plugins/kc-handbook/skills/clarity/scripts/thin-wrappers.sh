@@ -75,7 +75,7 @@ main_awk='
   # True when body is two or more plain checks (a comparison, a property read, a name or a literal,
   # each maybe negated or in parentheses) joined by &&, ||, ?? or Ruby and/or: still one expression
   # that names nothing a caller could not read inline.
-  function plain_checks(body,    joined, n, parts, i, part) {
+  function is_plain_checks(body,    joined, n, parts, i, part) {
     joined = body
     if (joined !~ /(&&|\|\||\?\?|[ ]and[ ]|[ ]or[ ])/) return 0
     gsub(/[()]/, " ", joined)
@@ -98,7 +98,7 @@ main_awk='
     sub(/^await[ ]+/, "", body)
     if (body ~ CMP) return "one comparison"
     if (body ~ READ) return "one property read"
-    if (plain_checks(body)) return "plain reads and checks joined by and, or, ??"
+    if (is_plain_checks(body)) return "plain reads and checks joined by and, or, ??"
     if (match(body, "^" PATH "\\(")) {
       callee = substr(body, 1, RLENGTH - 1)
       if (substr(body, length(body), 1) == ")") {

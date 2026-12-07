@@ -115,8 +115,12 @@ KC_FIXTURE_EOF
 fixture in-repo-mocks
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 spec/models/order_spec.rb:3:     allow_any_instance_of(Storefront).to receive(:open?).and_return(true)
+spec/models/order_spec.rb:4:     expect_any_instance_of(Order).to receive(:ship)
 src/__tests__/OrderPage.test.tsx:1: jest.mock('@/hooks/usePermissions')
 src/__tests__/OrderPage.test.tsx:2: jest.mock('../store/cartStore', () => ({ useCart: jest.fn() }))
+src/__tests__/OrderPage.test.tsx:5: vi.mock('~/stores/session')
+src/__tests__/OrderPage.test.tsx:6: vi.mock(`./api`)
+src/__tests__/OrderPage.test.tsx:7: mock.module('#lib/billing', () => ({}))
 tests/test_refunds.py:2: @patch("shop.refunds.notify_customer")
 KC_FIXTURE_EOF
 write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
@@ -124,20 +128,25 @@ diff --git a/spec/models/order_spec.rb b/spec/models/order_spec.rb
 new file mode 100644
 --- /dev/null
 +++ b/spec/models/order_spec.rb
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,5 @@
 +RSpec.describe Order do
 +  before do
 +    allow_any_instance_of(Storefront).to receive(:open?).and_return(true)
++    expect_any_instance_of(Order).to receive(:ship)
 +  end
 diff --git a/src/__tests__/OrderPage.test.tsx b/src/__tests__/OrderPage.test.tsx
 new file mode 100644
 --- /dev/null
 +++ b/src/__tests__/OrderPage.test.tsx
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,8 @@
 +jest.mock('@/hooks/usePermissions')
 +jest.mock('../store/cartStore', () => ({ useCart: jest.fn() }))
 +jest.mock('next/navigation')
 +vi.mock('axios')
++vi.mock('~/stores/session')
++vi.mock(`./api`)
++mock.module('#lib/billing', () => ({}))
++mock.module('stripe', () => ({}))
 diff --git a/src/orders.ts b/src/orders.ts
 new file mode 100644
 --- /dev/null

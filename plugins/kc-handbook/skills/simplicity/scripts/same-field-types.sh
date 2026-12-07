@@ -40,7 +40,7 @@ git -C "$repo_root" ls-files 2>/dev/null |
 while IFS= read -r file_path; do
   [ -f "$repo_root/$file_path" ] || continue
   awk -v path="$file_path" '
-    function braces(text,   opens, closes, probe) {
+    function count_brace_depth_change(text,   opens, closes, probe) {
       probe = text; opens = gsub(/\{/, "", probe); probe = text; closes = gsub(/\}/, "", probe)
       return opens - closes
     }
@@ -56,7 +56,7 @@ while IFS= read -r file_path; do
         field = substr($0, 1, RLENGTH); sub(/^[ \t]*(readonly[ \t]+)?["\047]?/, "", field); sub(/["\047]?[?]?[ \t]*:$/, "", field)
         fields = fields (fields == "" ? "" : ",") field
       }
-      depth += braces($0)
+      depth += count_brace_depth_change($0)
       if (depth <= 0) { printf "%s:%d\t%s\t%s\n", path, start, name, fields; depth = 0 }
     }
   ' "$repo_root/$file_path"

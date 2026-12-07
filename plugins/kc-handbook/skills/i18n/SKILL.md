@@ -35,7 +35,7 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file and run `added-lines.sh` over it; `-` reads the diff from stdin. Two diff sweeps and the §I3 lookup. The diff sweeps print one `path:line: text` hit per line; give every hit its own verdict and state each receipt with its count, `0 hits` included.
+- [ ] Save the diff under review to a file and run `added-lines.sh` over it; `-` reads the diff from stdin. Three diff sweeps and two lookups (§I3, §I10). The diff sweeps print one `path:line: text` hit per line; give every hit its own verdict and state each receipt with its count, `0 hits` included.
 
 - `similar-locale-values.sh` (§I3): each message the diff adds to a locale file whose text the same locale tree already holds, the same after case, punctuation and placeholder names are set aside, or sharing most of its words; give each a verdict (reuse the key, or why the meaning differs). Receipt: `checked similar locale values: N hits`.
 

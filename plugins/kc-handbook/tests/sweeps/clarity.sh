@@ -405,6 +405,7 @@ KC_FIXTURE_EOF
 fixture thin-wrappers.joined
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 app/models/invoice.rb:2:   def overdue?(today) [thin wrapper: plain reads and checks joined by and, or, ??]
+app/models/invoice.rb:8:   def settled? [thin wrapper: plain reads and checks joined by and, or, ??]
 src/orders.ts:1: export const isShippable = (order: Order, enabled: boolean) => [thin wrapper: plain reads and checks joined by and, or, ??]
 src/orders.ts:3: export const canRefund = (order: Order) => order.paid && !order.refunded [thin wrapper: plain reads and checks joined by and, or, ??]
 src/orders.ts:4: export const hasNote = (order: Order) => (order.note ?? '') !== '' || order.flagged [thin wrapper: plain reads and checks joined by and, or, ??]
@@ -415,13 +416,16 @@ diff --git a/app/models/invoice.rb b/app/models/invoice.rb
 new file mode 100644
 --- /dev/null
 +++ b/app/models/invoice.rb
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,11 @@
 +class Invoice
 +  def overdue?(today)
 +    due_on < today and not paid
 +  end
 +  def late_fee(today)
 +    (today - due_on) * 5 if overdue?(today)
++  end
++  def settled?
++    paid or written_off
 +  end
 +end
 diff --git a/src/orders.ts b/src/orders.ts
@@ -446,6 +450,14 @@ new file mode 100644
 +export function openLabel(storefront: Storefront) {
 +  return storefront.active ? 'Open' : 'Closed'
 +}
+diff --git a/src/refunds.ts b/src/refunds.ts
+--- a/src/refunds.ts
++++ b/src/refunds.ts
+@@ -1,2 +1,4 @@
++export const canRetry = (refund: Refund) =>
+   legacyRetry(refund)
++  refund.attempts < 3 && refund.open
+ export const x = 1
 KC_FIXTURE_EOF
 fixture thin-wrappers.touched
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
