@@ -548,3 +548,60 @@ export const ShipmentList = ({ shipments, ...rest }: Props) => (
   </>
 )
 KC_FIXTURE_EOF
+
+# A repo root that is not a git work tree: no files to compare with, so nothing is listed.
+fixture same-field-types.not-git
+write_file -e 'expected.txt'
+write_file -e 'not-git'
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/Invoice.ts b/src/Invoice.ts
+new file mode 100644
+--- /dev/null
++++ b/src/Invoice.ts
+@@ -0,0 +1,5 @@
++type InvoiceLine = {
++  sku: string
++  quantity: number
++  unitPrice: number
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/Invoice.ts' <<'KC_FIXTURE_EOF'
+type InvoiceLine = {
+  sku: string
+  quantity: number
+  unitPrice: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/Order.ts' <<'KC_FIXTURE_EOF'
+type OrderLine = {
+  sku: string
+  quantity: number
+  unitPrice: number
+}
+KC_FIXTURE_EOF
+
+# A repo root that is not a git work tree: no code file is known, so every option is listed.
+fixture unused-options.not-git
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/retry.ts:2:   attempts?: number [nothing passes attempts]
+KC_FIXTURE_EOF
+write_file 'not-git' <<'KC_FIXTURE_EOF'
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/retry.ts b/src/retry.ts
+new file mode 100644
+--- /dev/null
++++ b/src/retry.ts
+@@ -0,0 +1,3 @@
++type RetryOptions = {
++  attempts?: number
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/retry.ts' <<'KC_FIXTURE_EOF'
+type RetryOptions = {
+  attempts?: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/job.ts' <<'KC_FIXTURE_EOF'
+export const runJob = () => retry(send, { attempts: 3 })
+KC_FIXTURE_EOF

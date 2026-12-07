@@ -41,19 +41,22 @@ cut -f1 "$work_dir/added.tsv" | sort -u | while IFS= read -r path; do
       name = $0; sub(/^[ \t]+(const|let)[ \t]+/, "", name); sub(/[^A-Za-z0-9_$].*$/, "", name)
       value = substr($0, RLENGTH + 1)
       is_memoized = value ~ /^(React\.)?use(Memo|Callback|Ref|State)/
-      is_literal_or_function = value ~ /^(\[|\{|(async[ \t]+)?\([^)]*\)[^=]*=>|(async[ \t]+)?[A-Za-z_$][A-Za-z0-9_$]*[ \t]*=>|(async[ \t]+)?function[ \t(]|new[ \t])/
+      is_literal_function_or_new = value ~ /^(\[|\{|(async[ \t]+)?\([^)]*\)[^=]*=>|(async[ \t]+)?[A-Za-z_$][A-Za-z0-9_$]*[ \t]*=>|(async[ \t]+)?function[ \t(]|new[ \t])/
       is_array_copy = value ~ /\.(map|filter|slice|concat|flatMap|reduce)\(/
       is_object_copy = value ~ /^Object\.(keys|values|entries|assign)\(/
-      if (!is_memoized && (is_literal_or_function || is_array_copy || is_object_copy)) { fresh[name] = 1; fresh_line[name] = FNR }
+      if (!is_memoized && (is_literal_function_or_new || is_array_copy || is_object_copy)) { fresh[name] = 1; fresh_line[name] = FNR }
       else delete fresh[name]
     }
-    # A hook call opens; its dependency array closes it, on this line or a later one.
+    # A hook call opens; its dependency array closes it, on this line or on a later line that starts
+    # by closing the callback (`}, [a])`, `), [a])`). A call in the body (`setList([a])`) is not it.
+    # A one-line call with no array (`useEffect(run)`) closes here.
     /use(Effect|LayoutEffect|Memo|Callback|ImperativeHandle)\(/ {
-      in_hook = 1
       closes_without_deps = $0 ~ /\)[ \t;]*$/ && $0 !~ /\][ \t]*\)[ \t;]*$/
-      if (closes_without_deps) in_hook = 0
+      in_hook = !closes_without_deps
+      hook_line = FNR
     }
-    in_hook && /\[[^\]]*\][ \t]*\)[ \t;]*$/ {
+    { is_callback_close = FNR == hook_line || /^[ \t]*[\})]/ }
+    in_hook && is_callback_close && /\[[^\]]*\][ \t]*\)[ \t;]*$/ {
       deps = $0; sub(/^.*\[/, "", deps); sub(/\].*$/, "", deps)
       n = split(deps, parts, ",")
       for (i = 1; i <= n; i++) {
@@ -65,7 +68,7 @@ cut -f1 "$work_dir/added.tsv" | sort -u | while IFS= read -r path; do
       in_hook = 0
       next
     }
-    # A hook that closed with no dependency array: `useEffect(run)` or `})` alone.
+    # A hook spread over lines that closed with no dependency array: `})` or `)` alone.
     in_hook && /^[ \t]*\}?[ \t]*\)[ \t;]*$/ { in_hook = 0 }
   ' "$repo_root/$path"
 done

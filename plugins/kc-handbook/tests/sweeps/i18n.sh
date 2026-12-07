@@ -204,3 +204,29 @@ write_file 'repo/locales/en/common.json' <<'KC_FIXTURE_EOF'
   "useLeft": "Use left"
 }
 KC_FIXTURE_EOF
+write_file 'repo/locales/fr/common.json' <<'KC_FIXTURE_EOF'
+{
+  "savedNotes": "Saved notes"
+}
+KC_FIXTURE_EOF
+
+# A repo root that is not a git work tree: nothing is tracked, so there is nothing to compare with.
+fixture similar-locale-values.not-git
+write_file -e 'expected.txt'
+write_file -e 'not-git'
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/locales/en/common.json b/locales/en/common.json
+--- a/locales/en/common.json
++++ b/locales/en/common.json
+@@ -1,3 +1,4 @@
+ {
++  "archiveOrder": "Archive order",
+   "orderArchive": "Archive the order"
+ }
+KC_FIXTURE_EOF
+write_file 'repo/locales/en/common.json' <<'KC_FIXTURE_EOF'
+{
+  "archiveOrder": "Archive order",
+  "orderArchive": "Archive the order"
+}
+KC_FIXTURE_EOF

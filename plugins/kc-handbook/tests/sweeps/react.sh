@@ -616,3 +616,72 @@ export const Ledger = ({ rows }: Props) => {
   return <Table rows={entries} />
 }
 KC_FIXTURE_EOF
+# A `$` in the setter's name is part of the name, not the end of the line.
+fixture hand-rolled-async-flags.dollar
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/Upload.tsx:2:   const [sending, set$Sending] = useState(false) [set true and false around an awaited call]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/Upload.tsx b/src/Upload.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/Upload.tsx
+@@ -0,0 +1,8 @@
++export function Upload({ file }) {
++  const [sending, set$Sending] = useState(false)
++  const send = async () => {
++    set$Sending(true)
++    await upload(file)
++    set$Sending(false)
++  }
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/Upload.tsx' <<'KC_FIXTURE_EOF'
+export function Upload({ file }) {
+  const [sending, set$Sending] = useState(false)
+  const send = async () => {
+    set$Sending(true)
+    await upload(file)
+    set$Sending(false)
+  }
+}
+KC_FIXTURE_EOF
+
+# A call in a hook's body that ends in `[x])` is not the hook's dependency array; the closing
+# `}, [x])` line is, and `), [x])` closes a callback that returns an expression.
+fixture unstable-deps.body-call
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/Playlist.tsx:7:   }, [settings]) [settings is a new value every render]
+src/Playlist.tsx:10:   ), [tracks]) [tracks is a new value every render]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/Playlist.tsx b/src/Playlist.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/Playlist.tsx
+@@ -0,0 +1,11 @@
++export function Playlist({ songs }) {
++  const tracks = songs.map((song) => song.id)
++  const settings = { shuffle: true }
++  useEffect(() => {
++    setQueue([tracks])
++    play()
++  }, [settings])
++  const total = useMemo(() => (
++    tracks.length
++  ), [tracks])
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/Playlist.tsx' <<'KC_FIXTURE_EOF'
+export function Playlist({ songs }) {
+  const tracks = songs.map((song) => song.id)
+  const settings = { shuffle: true }
+  useEffect(() => {
+    setQueue([tracks])
+    play()
+  }, [settings])
+  const total = useMemo(() => (
+    tracks.length
+  ), [tracks])
+}
+KC_FIXTURE_EOF

@@ -247,6 +247,9 @@ expect_contains "a fixed line and a finding with no location each stay apart" "(
 printf 'fixed\ttidy the header comment, and the footer\tb.txt\n' > "$pass/final.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") || true
 expect_contains "a fixed line whose text holds the finding's text settles it" "(clean=yes)" "$output"
+printf 'fixed\theader comment\tb.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") || true
+expect_contains "a finding whose text holds the fixed line's text is settled by it" "(clean=yes)" "$output"
 git -C "$repo" checkout -q b.txt
 make_pass long_fixed 1 1
 printf 'fixed\tsrc/shop/b.txt:1 reworded\tb.txt\n' > "$pass/final.txt"

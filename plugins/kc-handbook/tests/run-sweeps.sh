@@ -8,6 +8,7 @@
 #   repo/          optional: files the sweep reads as the repo root; the runner
 #                  copies it to a temp dir and makes it a git work tree
 #   untracked.txt  optional: paths under repo/ to leave untracked (one per line)
+#   not-git        optional, empty: leave repo/ a plain folder, not a git work tree
 #
 # Usage: run-sweeps.sh [<plugin dir>]
 #   The plugin whose skills' sweeps and fixtures are run; default is the plugin this runner is in.
@@ -57,12 +58,14 @@ for fixture_dir in "$fixtures_root"/*/*/; do
   if [ -d "$fixture_dir/repo" ]; then
     repo_copy="$work_dir/$topic-$fixture_name"
     cp -R "$fixture_dir/repo" "$repo_copy"
-    git -C "$repo_copy" init -q
-    untracked_list="$fixture_dir/untracked.txt"
-    ( cd "$repo_copy" && find . -type f -not -path './.git/*' | sed 's|^\./||' ) | while IFS= read -r repo_file; do
-      if [ -f "$untracked_list" ] && grep -qxF "$repo_file" "$untracked_list"; then continue; fi
-      git -C "$repo_copy" add -- "$repo_file"
-    done
+    if [ ! -f "$fixture_dir/not-git" ]; then
+      git -C "$repo_copy" init -q
+      untracked_list="$fixture_dir/untracked.txt"
+      ( cd "$repo_copy" && find . -type f -not -path './.git/*' | sed 's|^\./||' ) | while IFS= read -r repo_file; do
+        if [ -f "$untracked_list" ] && grep -qxF "$repo_file" "$untracked_list"; then continue; fi
+        git -C "$repo_copy" add -- "$repo_file"
+      done
+    fi
     sweep_args+=("$repo_copy")
   fi
 

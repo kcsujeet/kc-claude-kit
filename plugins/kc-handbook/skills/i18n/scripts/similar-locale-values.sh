@@ -23,10 +23,12 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then kc_require_diff_arg "$(basename "$0")" "" " [repo-root]"; fi
 kc_require_diff_arg "$(basename "$0")" "$1" " [repo-root]"
 repo_root=${2:-.}
-# A word shorter than MIN_WORD_LENGTH says nothing (to, a); MIN_SHARED_WORDS shared content words make
-# a likely duplicate; MAX_PLACES keeps a hit short.
+# A word shorter than MIN_WORD_LENGTH says nothing (to, a); MIN_SHARED_WORDS shared content words,
+# at least MIN_SHARED_PERCENT of the added message's own, make a likely duplicate (a long message
+# sharing two common words with another is not one); MAX_PLACES keeps a hit short.
 readonly MIN_WORD_LENGTH=3
 readonly MIN_SHARED_WORDS=2
+readonly MIN_SHARED_PERCENT=50
 readonly MAX_PLACES=3
 readonly LOCALE_PATH='(^|/)(locale|locales|i18n|lang|translations|messages)/.*\.(json|ya?ml)$'
 
@@ -37,10 +39,18 @@ kc_added_lines "$work_dir/review.diff" | awk -F '\t' -v locale_path="$LOCALE_PAT
 [ -s "$work_dir/added.tsv" ] || exit 0
 awk -F '\t' '{ print $1 ":" $2 }' "$work_dir/added.tsv" > "$work_dir/added-locations.txt"
 
-# The locale roots the diff touches: each path up to its locale folder, with the extension.
+# The locale roots the diff touches, with the extension: each path up to its locale folder, and one
+# folder further when the file sits below one (a language folder: locales/en/), so other languages
+# are not compared with it.
 awk -F '\t' '{
   root = $1; sub(/\/[^\/]*$/, "", root)
-  while (root != "" && root !~ /(^|\/)(locale|locales|i18n|lang|translations|messages)$/) { if (root !~ /\//) { root = ""; break } sub(/\/[^\/]*$/, "", root) }
+  child = ""
+  while (root != "" && root !~ /(^|\/)(locale|locales|i18n|lang|translations|messages)$/) {
+    if (root !~ /\//) { root = ""; break }
+    child = root
+    sub(/\/[^\/]*$/, "", root)
+  }
+  if (root != "" && child != "") root = child
   extension = $1; sub(/^.*\./, "", extension); sub(/^yml$/, "yaml", extension)
   if (root != "") print root "\t" extension
 }' "$work_dir/added.tsv" | sort -u > "$work_dir/roots.tsv"
@@ -57,7 +67,7 @@ done < "$work_dir/roots.tsv" | sort -u | while IFS= read -r locale_file; do
 done > "$work_dir/values.tsv"
 
 awk -F '\t' -v values="$work_dir/values.tsv" -v added_locations="$work_dir/added-locations.txt" \
-  -v min_word_length="$MIN_WORD_LENGTH" -v min_shared="$MIN_SHARED_WORDS" -v max_places="$MAX_PLACES" '
+  -v min_word_length="$MIN_WORD_LENGTH" -v min_shared="$MIN_SHARED_WORDS" -v min_shared_percent="$MIN_SHARED_PERCENT" -v max_places="$MAX_PLACES" '
   # The message of a locale line: a JSON "key": "value" or a YAML key: value, or "" for any other line.
   function get_message_text(text,   value) {
     if (match(text, /^[ \t]*"[^"]+"[ \t]*:[ \t]*"/)) {
@@ -102,7 +112,7 @@ awk -F '\t' -v values="$work_dir/values.tsv" -v added_locations="$work_dir/added
     return count
   }
   # Match a ranks above match b: same text first, then more shared words, then the shorter text.
-  function ranks_above(a, b) {
+  function is_ranked_above(a, b) {
     if (match_same[a] != match_same[b]) return match_same[a] > match_same[b]
     if (match_shared[a] != match_shared[b]) return match_shared[a] > match_shared[b]
     return match_length[a] < match_length[b]
@@ -112,37 +122,58 @@ awk -F '\t' -v values="$work_dir/values.tsv" -v added_locations="$work_dir/added
     for (i in s) stop[s[i]] = 1
     while ((getline line < added_locations) > 0) added[line] = 1
     while ((getline line < values) > 0) {
-      at = line; sub(/\t.*$/, "", at); if (at in added) continue
-      text = substr(line, length(at) + 2); value = get_message_text(text)
+      at = line
+      sub(/\t.*$/, "", at)
+      if (at in added) continue
+      text = substr(line, length(at) + 2)
+      value = get_message_text(text)
       if (value == "") continue
-      n++; value_at[n] = at; value_text[n] = value; value_norm[n] = normalize_value(value)
+      n++
+      value_at[n] = at
+      value_text[n] = value
+      value_norm[n] = normalize_value(value)
     }
   }
   {
-    text = $0; sub(/^[^\t]*\t[^\t]*\t/, "", text)
-    value = get_message_text(text); if (value == "") next
-    norm = normalize_value(value); word_count = collect_content_words(value, mine)
+    text = $0
+    sub(/^[^\t]*\t[^\t]*\t/, "", text)
+    value = get_message_text(text)
+    if (value == "") next
+    norm = normalize_value(value)
+    word_count = collect_content_words(value, mine)
     matches = 0
     for (i = 1; i <= n; i++) {
       is_same_text = value_norm[i] == norm && norm != ""
       if (is_same_text) {
-        matches++; match_same[matches] = 1; match_shared[matches] = 0; match_length[matches] = 0
+        matches++
+        match_same[matches] = 1
+        match_shared[matches] = 0
+        match_length[matches] = 0
         place[matches] = "same text at " value_at[i]
         continue
       }
       if (word_count < min_shared) continue
-      their_count = collect_content_words(value_text[i], theirs); shared = 0
+      their_count = collect_content_words(value_text[i], theirs)
+      shared = 0
       for (word in mine) if (word in theirs) shared++
-      shares_enough_words = shared >= min_shared && shared * 2 >= word_count
+      shares_enough_words = shared >= min_shared && shared * 100 >= word_count * min_shared_percent
       if (!shares_enough_words) continue
-      matches++; match_same[matches] = 0; match_shared[matches] = shared; match_length[matches] = their_count
+      matches++
+      match_same[matches] = 0
+      match_shared[matches] = shared
+      match_length[matches] = their_count
       place[matches] = "similar text at " value_at[i] " \"" value_text[i] "\""
     }
     # The best max_places matches, best first.
-    found = ""; split("", shown_already)
+    found = ""
+    split("", shown_already)
     for (shown = 0; shown < max_places && shown < matches; shown++) {
       best = 0
-      for (i = 1; i <= matches; i++) if (!(i in shown_already) && (best == 0 || ranks_above(i, best))) best = i
+      for (i = 1; i <= matches; i++) {
+        is_unshown = !(i in shown_already)
+        is_better = best == 0 || is_ranked_above(i, best)
+        if (is_unshown && is_better) best = i
+      }
       shown_already[best] = 1
       found = found (shown ? ", " : "") place[best]
     }

@@ -33,9 +33,15 @@ while IFS=$'\t' read -r path line text; do
   setter=$(printf '%s\n' "$text" | sed -nE 's/^.*\[[[:space:]]*[A-Za-z_$][A-Za-z0-9_$]*[[:space:]]*,[[:space:]]*([A-Za-z_$][A-Za-z0-9_$]*)[[:space:]]*\][[:space:]]*=[[:space:]]*(React\.)?useState.*$/\1/p')
   [ -n "$setter" ] || continue
   awk -v setter="$setter" -v path="$path" -v line="$line" -v text="$text" '
-    # The setter called by its own name: `resetLoading(true)` is not `setLoading(true)`.
-    $0 ~ ("(^|[^A-Za-z0-9_$])" setter "\\(true\\)") { if (!first) first = FNR; last = FNR; on = 1 }
-    $0 ~ ("(^|[^A-Za-z0-9_$])" setter "\\(false\\)") { if (!first) first = FNR; last = FNR; off = 1 }
+    # The setter called by its own name: `resetLoading(true)` is not `setLoading(true)`. A `$` in the
+    # name is escaped, or the pattern would read it as the end of the line.
+    BEGIN {
+      setter_pattern = setter
+      gsub(/\$/, "\\$", setter_pattern)
+      setter_pattern = "(^|[^A-Za-z0-9_$])" setter_pattern
+    }
+    $0 ~ (setter_pattern "\\(true\\)") { if (!first) first = FNR; last = FNR; on = 1 }
+    $0 ~ (setter_pattern "\\(false\\)") { if (!first) first = FNR; last = FNR; off = 1 }
     /(^|[^A-Za-z0-9_$])await[ \t(]|\.then\(/ { awaits[FNR] = 1 }
     END {
       if (!(on && off)) exit
