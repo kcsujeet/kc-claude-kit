@@ -375,21 +375,6 @@ expect_eq "usage: no arguments exits 2" 2 "$last_status"
 run_verify "$work_dir/none" "$repo"
 expect_eq "usage: a missing round folder exits 2" 2 "$last_status"
 
-# --- a working-tree round (MODE=worktree) ------------------------------------------
-# The review read uncommitted content: a file HEAD does not have yet. Its citation carries the head's
-# sha and resolves in the round's TREE, so the round passes; without the TREE line it is a usage error.
-build_round
-printf 'refund\nreturn\nrestock\n' > "$repo/shop/refund.sh"
-round_tree=$(cd "$repo" && bash "$scripts/tree-hash.sh")
-rm "$repo/shop/refund.sh"
-printf 'MODE=worktree\nTREE=%s\n' "$round_tree" >> "$round/meta.env"
-set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/refund.sh:3@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
-expect_clean "a worktree round's citation of an uncommitted file resolves in its TREE"
-sed -i.bak '/^TREE=/d' "$round/meta.env"
-run_verify "$round" "$repo"
-expect_eq "a worktree round with no TREE is a usage error" 2 "$last_status"
-expect_contains "it says the TREE is missing" "has MODE=worktree and names no TREE" "$last_output"
-
 # --- every box of a topic's checklist (§V13) ---------------------------------------
 checklists="$work_dir/checklists"
 mkdir -p "$checklists/naming"
@@ -417,6 +402,22 @@ printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] none: no
 expect_problem "project-conventions skips a rule of the repo" "TOPIC: project-conventions has no verdict for R1"
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_clean "project-conventions grading each rule passes"
+
+# --- a working-tree round (MODE=worktree) ------------------------------------------
+# The review read uncommitted content: a file HEAD does not have yet. Its citation carries the head's
+# sha and resolves in the round's TREE, so the round passes; without the TREE line it is a usage error.
+build_round
+printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+printf 'refund\nreturn\nrestock\n' > "$repo/shop/refund.sh"
+round_tree=$(cd "$repo" && bash "$scripts/tree-hash.sh")
+rm "$repo/shop/refund.sh"
+printf 'MODE=worktree\nTREE=%s\n' "$round_tree" >> "$round/meta.env"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/refund.sh:3@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
+expect_clean "a worktree round's citation of an uncommitted file resolves in its TREE"
+sed -i.bak '/^TREE=/d' "$round/meta.env"
+run_verify "$round" "$repo"
+expect_eq "a worktree round with no TREE is a usage error" 2 "$last_status"
+expect_contains "it says the TREE is missing" "has MODE=worktree and names no TREE" "$last_output"
 
 # --- a verdict's claim about a line must hold at the base ref (§V14) --------------------------------
 # shop/total.sh lines 1-5 are at the base; the diff adds lines 6-8. The repo's review conventions come out first,
