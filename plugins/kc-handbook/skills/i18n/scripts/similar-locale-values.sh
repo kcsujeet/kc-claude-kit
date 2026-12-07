@@ -74,12 +74,23 @@ awk -F '\t' -v values="$work_dir/values.tsv" -v added_locations="$work_dir/added
     gsub(/[^a-z0-9{} ]/, " ", out); gsub(/ +/, " ", out); gsub(/^ | $/, "", out)
     return out
   }
+  # One form per word family, so "scoring", "scores" and "score" match: -ies to -y, then one of
+  # -ing, -ed, -es, -s, -e, keeping at least min_word_length letters.
+  function stem(w,   base) {
+    if (length(w) <= min_word_length) return w
+    if (sub(/ies$/, "y", w)) return w
+    base = w
+    if (sub(/(ing|ed|es)$/, "", base) && length(base) >= min_word_length) return base
+    base = w
+    if (sub(/[se]$/, "", base) && length(base) >= min_word_length) return base
+    return w
+  }
   function content_words(value, into,   parts, n, i, w, count) {
     split("", into); count = 0
     n = split(normalized(value), parts, " ")
     for (i = 1; i <= n; i++) {
       w = parts[i]
-      if (length(w) > min_word_length) sub(/s$/, "", w)
+      w = stem(w)
       if (length(w) < min_word_length || w in stop || w == "{}") continue
       if (!(w in into)) { into[w] = 1; count++ }
     }
@@ -100,13 +111,19 @@ awk -F '\t' -v values="$work_dir/values.tsv" -v added_locations="$work_dir/added
     text = $0; sub(/^[^\t]*\t[^\t]*\t/, "", text)
     value = message(text); if (value == "") next
     norm = normalized(value); word_count = content_words(value, mine)
-    found = ""; shown = 0
-    for (i = 1; i <= n && shown < max_places; i++) {
-      if (value_norm[i] == norm && norm != "") { found = found (shown ? ", " : "") "same text at " value_at[i]; shown++; continue }
+    # Rank every match, same text first, then by shared words (the shorter text first on a tie), and show the best max_places.
+    found = ""; matches = 0
+    for (i = 1; i <= n; i++) {
+      if (value_norm[i] == norm && norm != "") { matches++; rank[matches] = 100000; place[matches] = "same text at " value_at[i]; continue }
       if (word_count < min_shared) continue
-      content_words(value_text[i], theirs); shared = 0
+      their_count = content_words(value_text[i], theirs); shared = 0
       for (w in mine) if (w in theirs) shared++
-      if (shared >= min_shared && shared * 2 >= word_count) { found = found (shown ? ", " : "") "similar text at " value_at[i] " \"" value_text[i] "\""; shown++ }
+      if (shared >= min_shared && shared * 2 >= word_count) { matches++; rank[matches] = shared * 100 - (their_count < 99 ? their_count : 99); place[matches] = "similar text at " value_at[i] " \"" value_text[i] "\"" }
+    }
+    for (shown = 0; shown < max_places && shown < matches; shown++) {
+      best = 0
+      for (i = 1; i <= matches; i++) if (rank[i] >= 0 && (best == 0 || rank[i] > rank[best])) best = i
+      found = found (shown ? ", " : "") place[best]; rank[best] = -1
     }
     if (found != "") printf "%s:%s: %s [%s]\n", $1, $2, text, found
   }

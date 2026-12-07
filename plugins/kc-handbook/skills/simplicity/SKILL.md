@@ -61,7 +61,7 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/same-field-types.sh" <diff-file> <repo-root>
   ```
 
-- `unused-options.sh` (§P2): each optional prop, option or field the diff declares that no tracked code file passes (`name=` or `name:`); give each a verdict (drop it, or name the caller). Receipt: `checked unused options: N hits`.
+- `unused-options.sh` (§P2): each optional prop, option or field the diff declares that nothing passes: for a `<X>Props` member, no `<X>` tag sets it (a spread is named in the hit); otherwise no `name=` or `name:` anywhere; give each a verdict (drop it, or name the caller). Receipt: `checked unused options: N hits`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/unused-options.sh" <diff-file> <repo-root>

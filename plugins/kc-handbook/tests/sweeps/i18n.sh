@@ -138,3 +138,33 @@ KC_FIXTURE_EOF
 write_file 'repo/src/orders.json' <<'KC_FIXTURE_EOF'
 { "markAsShipped": "Mark as shipped" }
 KC_FIXTURE_EOF
+
+# A word in another form ("Tracking" for "Track") still matches, and the closest match is listed first
+# even when three looser ones come before it in the file.
+fixture similar-locale-values.ranked
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+public/locales/en/refunds.json:2:   "trackEveryRefund": "Track every refund" [similar text at public/locales/en/payments.json:5 "Refund tracking", similar text at public/locales/en/payments.json:4 "Every refund appears on the monthly statement for the store", similar text at public/locales/en/payments.json:2 "Every refund request is reviewed by a person within a day"]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/public/locales/en/refunds.json b/public/locales/en/refunds.json
+new file mode 100644
+--- /dev/null
++++ b/public/locales/en/refunds.json
+@@ -0,0 +1,3 @@
++{
++  "trackEveryRefund": "Track every refund"
++}
+KC_FIXTURE_EOF
+write_file 'repo/public/locales/en/payments.json' <<'KC_FIXTURE_EOF'
+{
+  "a": "Every refund request is reviewed by a person within a day",
+  "b": "Refunds every week go out on Friday after the review",
+  "c": "Every refund appears on the monthly statement for the store",
+  "d": "Refund tracking"
+}
+KC_FIXTURE_EOF
+write_file 'repo/public/locales/en/refunds.json' <<'KC_FIXTURE_EOF'
+{
+  "trackEveryRefund": "Track every refund"
+}
+KC_FIXTURE_EOF

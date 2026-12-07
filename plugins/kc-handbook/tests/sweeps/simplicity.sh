@@ -357,7 +357,7 @@ export interface StorefrontDraft {
 KC_FIXTURE_EOF
 fixture unused-options
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
-src/StatusBadge.tsx:3:   size?: 'small' | 'large' [nothing passes size]
+src/StatusBadge.tsx:3:   size?: 'small' | 'large' [no <StatusBadge> passes size]
 src/fetchOrders.ts:3:   retries?: number [nothing passes retries]
 src/useStorefronts.ts:2:   enabled?: boolean [nothing passes enabled]
 KC_FIXTURE_EOF
@@ -413,4 +413,47 @@ export const OrderRow = ({ order }: Props) => <StatusBadge status={order.status}
 KC_FIXTURE_EOF
 write_file 'repo/src/orders.test.ts' <<'KC_FIXTURE_EOF'
 fetchOrders({ shopId: 'ABC-1', retries: 2 })
+KC_FIXTURE_EOF
+
+# A component's prop counts as passed only where that component's tag sets it (`layout:` in another
+# object does not), by attribute or bare name, across a tag split over lines; a spread is named in the
+# hit, not taken as passing.
+fixture unused-options.component
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/ShipmentCard.tsx:4:   layout?: 'grid' | 'list' [no <ShipmentCard> passes layout, 1 spread props in]
+src/ShipmentCard.tsx:5:   note?: string [no <ShipmentCard> passes note, 1 spread props in]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/ShipmentCard.tsx b/src/ShipmentCard.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/ShipmentCard.tsx
+@@ -0,0 +1,6 @@
++type ShipmentCardProps = {
++  shipment: Shipment
++  compact?: boolean
++  layout?: 'grid' | 'list'
++  note?: string
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/ShipmentCard.tsx' <<'KC_FIXTURE_EOF'
+type ShipmentCardProps = {
+  shipment: Shipment
+  compact?: boolean
+  layout?: 'grid' | 'list'
+  note?: string
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/ShipmentList.tsx' <<'KC_FIXTURE_EOF'
+const listConfig = { layout: 'grid' }
+export const ShipmentList = ({ shipments, ...rest }: Props) => (
+  <>
+    <ShipmentCard shipment={shipments[0]} compact />
+    <ShipmentCard
+      shipment={shipments[1]}
+      {...rest}
+    />
+    <ShipmentCardHeader layout="list" />
+  </>
+)
 KC_FIXTURE_EOF
