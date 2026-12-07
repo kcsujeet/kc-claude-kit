@@ -98,11 +98,14 @@ else
       printf "%s\t%s\t%s\n", name, kind, path
       if (name ~ /Props$/ && length(name) > 5) printf "%s\tcomponent\t%s\n", substr(name, 1, length(name) - 5), path
     }
-    # The name a definition introduces, or "" when the text defines nothing.
+    # The name a definition introduces, or "" when the text defines nothing. A qualified name
+    # (`class A::B::C`, `def Invoice.overdue`, `function util.slugify`) introduces its last
+    # segment: the namespace or receiver before it is not what changed.
     function defined_name(text,   piece) {
-      if (match(text, /(^|[^A-Za-z0-9_$.])(function[*]?|def|class|module|interface|type|enum|struct|trait|fn)[ \t]+(self[.])?[A-Za-z_$][A-Za-z0-9_$]*[?!]?/)) {
+      if (match(text, /(^|[^A-Za-z0-9_$.])(function[*]?|def|class|module|interface|type|enum|struct|trait|fn)[ \t]+([A-Za-z_$][A-Za-z0-9_$]*(::|[.]))*[A-Za-z_$][A-Za-z0-9_$]*[?!]?/)) {
         piece = substr(text, RSTART, RLENGTH)
-        sub(/^.*(function[*]?|def|class|module|interface|type|enum|struct|trait|fn)[ \t]+(self[.])?/, "", piece)
+        sub(/^.*(function[*]?|def|class|module|interface|type|enum|struct|trait|fn)[ \t]+/, "", piece)
+        sub(/^.*(::|[.])/, "", piece)
         return piece
       }
       if (match(text, /(^|[^A-Za-z0-9_])func[ \t]+(\([^)]*\)[ \t]*)?[A-Za-z_][A-Za-z0-9_]*/)) {
@@ -137,9 +140,12 @@ else
       keyword = rest
       sub(/[ \t(].*$/, "", keyword)
       # A migration call names the table first and a type after the column: keep the column (and
-      # the new name of a renamed one). Every other keyword names only fields.
+      # the new name of a renamed one). A single-field declaration (`attribute :retries, :integer`,
+      # `t.column :body, :text`) names the field first and its type after: keep the field. Every
+      # other keyword names only fields.
       wanted = 0
       if (keyword ~ /^(add_column|remove_column|change_column|add_reference|remove_reference)$/) wanted = 2
+      if (keyword ~ /^(attribute|column|t[.]column|field)$/) wanted = 1
       if (keyword == "rename_column") wanted = 23
       if (keyword == "add_index") wanted = -1
       position = 0

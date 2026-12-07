@@ -223,6 +223,37 @@ expect_eq "a test-framework name defined in a production file is not a name" "" 
 expect_contains "a production function beside them is still a name" "name lineTotal (definition, src/matchers.ts)" "$test_edit_out"
 expect_contains "the test edit ends with a summary of just that name" "summary: 1 names" "$test_edit_out"
 
+# --- a qualified definition is traced by its own name, not its namespace ---------------------
+# `class Billing::Jobs::RefundTask` defines RefundTask; tracing `Billing` lists every file in the
+# namespace, none of which uses the class. The same holds for a method defined on a named receiver
+# (`def Invoice.overdue`, `function util.slugify`).
+qualified=$(printf '%s\n' '--- a/app/jobs/refund_task.rb' '+++ /dev/null' '@@ -1,3 +0,0 @@' \
+  '-class Billing::Jobs::RefundTask < BaseTask' '-  def run; end' '-end' \
+  '--- a/app/models/invoice.rb' '+++ b/app/models/invoice.rb' '@@ -1,1 +1,1 @@' \
+  '-  def Invoice.overdue' '+  def Invoice.overdue(now)' \
+  '--- a/lib/util.lua' '+++ b/lib/util.lua' '@@ -1,1 +1,1 @@' \
+  '-function util.slugify(text)' '+function util.slugify(text, sep)' \
+  | (cd "$shop" && bash "$trace_uses" -))
+expect_contains "a namespaced class is traced by its own name" "name RefundTask (definition, app/jobs/refund_task.rb)" "$qualified"
+expect_contains "a method on a named receiver is traced by its own name" "name overdue (definition, app/models/invoice.rb)" "$qualified"
+expect_contains "a function on a table is traced by its own name" "name slugify (definition, lib/util.lua)" "$qualified"
+expect_eq "no namespace or receiver is traced as a name" "" "$(printf '%s\n' "$qualified" | grep -E '^name (Billing|Jobs|Invoice|util) ' || true)"
+
+# --- a DSL line's type argument is not a field ------------------------------------------------
+# `attribute :retries, :integer` names the field retries; `integer` is its type and has a use on
+# every typed line in the repo.
+typed=$(printf '%s\n' '--- a/app/forms/signup_form.rb' '+++ b/app/forms/signup_form.rb' '@@ -1,1 +1,2 @@' \
+  ' class SignupForm' '+  attribute :retries, :integer, default: 0' \
+  '--- a/db/migrate/003_add_note.rb' '+++ b/db/migrate/003_add_note.rb' '@@ -1,1 +1,2 @@' \
+  ' create_table :notes do |t|' '+  t.column :body, :text' \
+  | (cd "$shop" && bash "$trace_uses" -))
+expect_contains "the attribute is a name" "name retries (field, app/forms/signup_form.rb)" "$typed"
+expect_contains "the column is a name" "name body (field, db/migrate/003_add_note.rb)" "$typed"
+expect_eq "a type argument is not a name" "" "$(printf '%s\n' "$typed" | grep -E '^name (integer|text) ' || true)"
+serializer=$(printf '%s\n' '--- a/app/serializers/order_serializer.rb' '+++ b/app/serializers/order_serializer.rb' '@@ -1,1 +1,1 @@' \
+  '-  attributes :total' '+  attributes :total, :currency' | (cd "$shop" && bash "$trace_uses" -))
+expect_contains "every field an attributes list names is still a name" "name currency (field, app/serializers/order_serializer.rb)" "$serializer"
+
 # --- usage ------------------------------------------------------------------------------------
 set +e
 bash "$trace_uses" >/dev/null 2>&1; no_args=$?
