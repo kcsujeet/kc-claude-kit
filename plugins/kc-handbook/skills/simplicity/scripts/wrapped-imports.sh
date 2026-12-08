@@ -48,11 +48,13 @@ workspace_names=$(cd "$repo_root" && git ls-files -- 'package.json' '*/package.j
 # One pass over the repo's import statements:
 #   I<TAB>file<TAB>first line<TAB>last line<TAB>library<TAB>name   a name imported from a library
 #   L<TAB>module name                                 a local import, by the module it names
-(cd "$repo_root" && while IFS= read -r file_path; do
-  [ -f "$file_path" ] && awk -v file="$file_path" -v workspace_names="$workspace_names" '
+# One awk over every file (FILENAME, FNR), not one per file: a large repo has thousands.
+# A tracked file deleted in the work tree is left out, so awk never stops on a missing file.
+# shellcheck disable=SC2016  # the quoted text is an awk program run through xargs, not shell
+(cd "$repo_root" && while IFS= read -r file_path; do [ -f "$file_path" ] && printf '%s\0' "$file_path"; done < "$work_dir/files.txt" | xargs -0 awk -v workspace_names="$workspace_names" '
     function trim(text) { gsub(/^[ \t]+|[ \t]+$/, "", text); return text }
     # The module a local specifier names: its last segment without extension, or the folder of an index.
-    function module_of(specifier) {
+    function get_module(specifier) {
       sub(/\.(js|jsx|ts|tsx|mjs|cjs)$/, "", specifier)
       sub(/\/index$/, "", specifier)
       sub(/.*\//, "", specifier)
@@ -60,21 +62,21 @@ workspace_names=$(cd "$repo_root" && git ls-files -- 'package.json' '*/package.j
     }
     BEGIN { split(workspace_names, workspace_list, " "); for (i in workspace_list) is_workspace[workspace_list[i]] = 1 }
     # The package a bare specifier names: `@scope/name` or `name`, without its subpath.
-    function package_of(specifier, parts) {
+    function get_package(specifier, parts) {
       split(specifier, parts, "/")
       return specifier ~ /^@/ ? parts[1] "/" parts[2] : parts[1]
     }
-    function is_library(specifier) { return specifier !~ /^(\.|\/|@\/|~\/|#)/ && !(package_of(specifier) in is_workspace) }
+    function is_library(specifier) { return specifier !~ /^(\.|\/|@\/|~\/|#)/ && !(get_package(specifier) in is_workspace) }
     function emit_statement(statement, start, end, specifier, clause, default_name, named_list, named_count, named_index, name) {
       if (!match(statement, /from[ \t]*["\047][^"\047]+["\047]/)) return
       specifier = substr(statement, RSTART, RLENGTH)
       sub(/^from[ \t]*["\047]/, "", specifier)
       sub(/["\047]$/, "", specifier)
-      if (!is_library(specifier)) { print "L\t" module_of(specifier); return }
+      if (!is_library(specifier)) { print "L\t" get_module(specifier); return }
       clause = substr(statement, 1, RSTART - 1)
       if (clause ~ /^[ \t]*import[ \t]+type[ \t]/) return
       sub(/^[ \t]*import[ \t]+/, "", clause)
-      specifier = package_of(specifier)
+      specifier = get_package(specifier)
       default_name = clause
       sub(/[,{].*$/, "", default_name)
       default_name = trim(default_name)
@@ -90,6 +92,7 @@ workspace_names=$(cd "$repo_root" && git ls-files -- 'package.json' '*/package.j
         }
       }
     }
+    FNR == 1 { file = FILENAME; statement = ""; start = 0 }
     statement == "" && /^[ \t]*import[ \t]/ { statement = ""; start = FNR }
     start == FNR || statement != "" {
       statement = statement " " $0
@@ -98,8 +101,7 @@ workspace_names=$(cd "$repo_root" && git ls-files -- 'package.json' '*/package.j
         statement = ""
       }
     }
-  ' "$file_path"
-done < "$work_dir/files.txt") > "$work_dir/imports.tsv"
+  ' 2>/dev/null) > "$work_dir/imports.tsv"
 
 awk -F '\t' -v max_direct="$MAX_DIRECT" -v min_users="$MIN_USERS" '
   FILENAME == ARGV[1] { is_added[$1 "\t" $2] = 1; next }

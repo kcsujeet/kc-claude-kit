@@ -53,7 +53,7 @@ fi
 
 # The hook's own body: from its definition to the next hook defined in the file, so a sibling hook's
 # fresh time does not speak for it.
-hook_body() {
+get_hook_body() {
   local hook=$1 definition=$2
   awk -v hook="$hook" '
     $0 ~ "(function|const|let)[[:space:]]+use[A-Z]" { in_body = ($0 ~ "(function|const|let)[[:space:]]+" hook "([^A-Za-z0-9_]|$)") }
@@ -63,7 +63,7 @@ hook_body() {
 
 is_unmarked_read() {
   local body
-  body=$(hook_body "$1" "$2")
+  body=$(get_hook_body "$1" "$2")
   grep -Eq '(useQuery|useInfiniteQuery|useSWR|[A-Za-z]Query)\(' <<<"$body" || return 1
   ! grep -Eq 'staleTime|dedupingInterval|\.\.\.[A-Z][A-Z0-9_]*' <<<"$body"
 }
@@ -78,10 +78,10 @@ while IFS=$'\t' read -r path line text; do
     parent=$(dirname "$folder")
     # Files beside the changed one (same folder or the one above), not itself, not the hook's own file.
     also_read_in=$(KC_TEST=$KC_TEST_PATHS awk -v folder="$folder" -v parent="$parent" -v path="$path" -v definition="$definition" '
-      function folder_of(file) { if (file !~ /\//) return "."; sub(/\/[^\/]*$/, "", file); return file }
+      function get_folder(file) { if (file !~ /\//) return "."; sub(/\/[^\/]*$/, "", file); return file }
       {
         is_other_file = $0 != path && $0 != definition && $0 !~ ENVIRON["KC_TEST"]
-        is_beside = folder_of($0) == folder || folder_of($0) == parent
+        is_beside = get_folder($0) == folder || get_folder($0) == parent
         if (is_other_file && is_beside) print
       }
     ' "$work_dir/files.txt" | while IFS= read -r candidate; do

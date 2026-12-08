@@ -458,8 +458,8 @@ check_uses_record() {
   summary=$({ grep -E '^  [^ ]' "$dir/uses.txt" || true; } | awk -F '\t' -v min_reason_words="$MIN_USE_REASON_WORDS" -v min_stamped_verdicts="$MIN_VERDICTS_FOR_STAMPED_REASON" '
     FILENAME == ARGV[1] {
       is_verdict = $2 == "fine" || $2 == "breaks" || $2 == "changes"
-      has_reason = split($3, reason_words, " ") >= min_reason_words
-      if (is_verdict && has_reason) {
+      has_enough_reason_words = split($3, reason_words, " ") >= min_reason_words
+      if (is_verdict && has_enough_reason_words) {
         judged[$1] = 1
         verdicts++
         if (!($3 in seen_reason)) { seen_reason[$3] = 1; distinct_reasons++ }

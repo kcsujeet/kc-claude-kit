@@ -75,7 +75,7 @@ while IFS= read -r path; do
       in_tag = 0
     }
     # The first other element written exactly like element `i`, or 0 when it is the only one.
-    function first_copy_of(i,    j) {
+    function get_first_copy_index(i,    j) {
       for (j = 1; j <= count; j++) if (j != i && tags[j] == tags[i]) return j
       return 0
     }
@@ -99,12 +99,12 @@ while IFS= read -r path; do
     END {
       for (i = 1; i <= count; i++) {
         if (!(starts[i] in is_added)) continue
-        copy = first_copy_of(i)
+        copy_index = get_first_copy_index(i)
         # Two copies on one line would print the same hit twice.
-        hit = starts[i] SUBSEP starts[copy]
-        if (copy == 0 || hit in printed) continue
+        hit = starts[i] SUBSEP starts[copy_index]
+        if (copy_index == 0 || hit in printed) continue
         printed[hit] = 1
-        printf "%s:%s: %s [same element at line %s]\n", path, starts[i], texts[i], starts[copy]
+        printf "%s:%s: %s [same element at line %s]\n", path, starts[i], texts[i], starts[copy_index]
       }
     }
   ' "$repo_root/$path"
