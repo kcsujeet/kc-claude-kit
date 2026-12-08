@@ -413,7 +413,7 @@ round_tree=$(cd "$repo" && bash "$scripts/tree-hash.sh")
 rm "$repo/shop/refund.sh"
 printf 'MODE=worktree\nTREE=%s\n' "$round_tree" >> "$round/meta.env"
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/refund.sh:3@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
-expect_clean "a worktree round's citation of an uncommitted file resolves in its TREE"
+expect_clean "§V12: a worktree round's citation of an uncommitted file resolves in its TREE"
 sed -i.bak '/^TREE=/d' "$round/meta.env"
 run_verify "$round" "$repo"
 expect_eq "a worktree round with no TREE is a usage error" 2 "$last_status"

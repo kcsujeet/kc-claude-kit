@@ -23,7 +23,7 @@ run_hook() {
 }
 
 output=$(run_hook "$workspace/storefront-abc-1/src/cart.ts" "$workspace")
-expect_contains "a session above the repos is told to move into the edited worktree" "Move the session into $(cd "$workspace/storefront-abc-1" && pwd -P)" "$output"
+expect_contains "§DT13: a session above the repos is told to move into the edited worktree" "Move the session into $(cd "$workspace/storefront-abc-1" && pwd -P)" "$output"
 expect_contains "and to tell the person in one line" "tell the person in one line: Moved this session into" "$output"
 expect_eq "it says it once per session and repo" "" "$(run_hook "$workspace/storefront-abc-1/src/order.ts" "$workspace")"
 expect_contains "another session is told again" "Move the session into" "$(run_hook "$workspace/storefront-abc-1/src/cart.ts" "$workspace" s2)"

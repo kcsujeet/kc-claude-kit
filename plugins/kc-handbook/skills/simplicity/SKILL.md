@@ -17,7 +17,7 @@ paths:
 
 - [ ] Tick every box for each construct you add or change. Report each: PASS, FAIL (file:line) or N/A (why).
 
-- [ ] §P1 DRY: no knowledge duplicated that should have one source (copied logic, constant, helper, setup, comment, a new file near-copying one), tests included: `near-copies.sh`, `repeated-lines.sh`, `repeated-literals.sh` (a long string another file already holds).
+- [ ] §P1 DRY: no knowledge duplicated that should have one source (logic, constant, helper, setup, comment, near-copied file), tests included: `near-copies.sh`, `repeated-lines.sh`, `repeated-literals.sh`.
 - [ ] §P2 YAGNI: no unused params or props, no single-caller abstraction built for a hypothetical second, no config option nothing passes, no dead branch.
 - [ ] §P3 KISS: no materially simpler equivalent left: a lookup object beats nested conditionals, an early return beats nesting, an existing util or stdlib call beats a hand-roll.
 - [ ] §P4 Each new helper, check or pattern was searched for repo-wide (`existing-matches.sh`), with a verdict per candidate; listing what the diff reuses shows nothing about what it missed.
