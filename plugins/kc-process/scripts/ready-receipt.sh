@@ -579,7 +579,7 @@ check_fix_rounds() {
 }
 
 # Paths of test files, as the conventions' sweeps read them.
-readonly TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|e2e)/)'
+readonly TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|__mocks__|e2e)/)'
 
 # Checks fixes.txt, the record of what became of each round-1 finding, against
 # the fix commits (round 1's head to <sha>) and --open.

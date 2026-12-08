@@ -213,7 +213,7 @@ else
       if (path == "/dev/null") path = old_path
       else sub(/^b\//, "", path)
       is_code = path ~ /\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte|rb|py|swift|go|java|kt|php|cs|rs|sh)$/
-      is_test = path ~ /(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|\/)test_[^\/]*\.py$|(^|\/)(test|tests|spec|__tests__|e2e)\/)/
+      is_test = path ~ /(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|\/)test_[^\/]*\.py$|(^|\/)(test|tests|spec|__tests__|__mocks__|e2e)\/)/
       next
     }
     /^@@ / {
@@ -295,7 +295,7 @@ done < "$names_file"
 
 # Tests that cover the uses: a use that is itself in a test file, and the test files named after a
 # file holding a use (`cart.ts` -> `cart.test.ts`, `cart_spec.rb`, `test_cart.py`).
-test_paths='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|e2e)/)'
+test_paths='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|__mocks__|e2e)/)'
 tests_file="$work_dir/tests.txt"
 {
   sed 's/:[0-9][0-9]*: .*$//' "$uses_file" | sort -u > "$work_dir/use-files.txt"
