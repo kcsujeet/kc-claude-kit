@@ -21,8 +21,9 @@ Full wording, layers and examples: `references/detail.md`.
 10. Then place it by purpose: read each candidate skill's description and put the lesson where it already fits, never in the nearest box; when none fits, propose a new skill. Questions and what not to do: `references/detail.md`, "Placing a lesson by purpose".
 11. Apply the bar: it came from the person, a human reviewer or real harm; twice, or once at real cost; smaller than the problem; no rule already says it (widen that one).
 12. When the thing to fix came from your last fix, or findings stop shrinking, stop and say so.
-13. Write the lessons as one batch, not one pull request per comment.
-14. Tick the Checklist in the ledger folder's `checklist.md` (`- [x] §LBn ...`). `guard-lesson-ledger.sh` blocks `git push`, `gh pr create` and `gh pr merge` on a lesson PR until the check passes and every box is ticked.
+13. Show the person every lesson with the check that will hold it, and what is left to judgement, before building any; record their reply as `approved<TAB><their words>` in the ledger. Name the branch `lesson-...`.
+14. Write the lessons as one batch, not one pull request per comment.
+15. Tick the Checklist in the ledger folder's `checklist.md` (`- [x] §LBn ...`). `guard-lesson-ledger.sh` blocks `git push`, `gh pr create` and `gh pr merge` on a lesson PR until the check passes and every box is ticked.
 
 ## Checklist
 
@@ -34,4 +35,5 @@ Full wording, layers and examples: `references/detail.md`.
 - [ ] §LB6 A correction became one imperative line in the repo file that acts on it: `CLAUDE.md` (write, run, test), `.claude/review-conventions.md` (review flags), `.claude/hand-off-checklist.md` (PR carries).
 - [ ] §LB7 The line is specific to that repo; general advice goes in the portable rules, and a procedure goes in a skill the project file links to.
 - [ ] §LB9 Each lesson sits in the skill whose description covers it (`home:`, `purpose:`), or a new one; a topic never names a role. Held by `feedback-ledger.sh check`, `check-skill-composition.sh`.
+- [ ] §LB10 The person saw every lesson and its check and agreed before any check was built: the ledger's `approved` line quotes their typed words. Held by `feedback-ledger.sh check`, `guard-lesson-approval.sh`.
 - [ ] §LB8 Those lines were written in the look-back with the task's other lessons and mentioned in the summary; only what auto memory would not derive is written down.

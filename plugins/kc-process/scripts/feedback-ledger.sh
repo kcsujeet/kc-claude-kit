@@ -35,6 +35,12 @@
 #                                                     written would have caught it>`
 #         <id> one-off <reason>
 #         <id> not-feedback <reason>
+#       A ledger that holds a lesson (a `lesson` line, or a `covered` line whose catch is `lesson:`)
+#       also holds one line `approved<TAB><the person's words>`: the lessons were shown to the
+#       person, with each one's check, and they agreed before any check was built. With
+#       --transcript <session.jsonl> the words must be the whole of a message the person typed after
+#       the task, or of an answer they chose to a question tool call, in that transcript (as `list`
+#       reads it), so they cannot be made up. A ledger holds at most one approved line.
 #       Future rules are a check that blocks the mistake: a `lesson` (and a `covered` line's
 #       `lesson:` catch) passes only when a --diff adds or changes a script, hook, test, eval,
 #       CI workflow or lint-rule file. There is no prose-only escape; a lesson no check can hold
@@ -91,6 +97,10 @@
 #       `### §B13. ...`, `- **B13.** ...`); a line that only cites it does not. --rules defaults
 #       to the current directory, and only its Markdown files are read.
 #
+#   feedback-ledger.sh approval <ledger> [<transcript.jsonl>]
+#       The `approved` line alone, as `check` judges it: prints the problem and exits 1, or exits 0.
+#       The write guard guard-lesson-approval.sh asks this before a lesson branch builds a check.
+#
 # Needs jq for `list`. Exits 0 when the ledger is complete, 1 with one line per problem, 2 on
 # usage errors.
 set -euo pipefail
@@ -105,12 +115,29 @@ usage() {
   exit 2
 }
 
-# Turns a JSONL transcript into "<source>\t<text>" lines, in order.
+# jq: binds $question_ids to the ids of the transcript's question tool (AskUserQuestion) calls.
+# shellcheck disable=SC2016  # jq text: $question_ids is a jq variable, not a shell one
+question_ids_jq='[.[]
+      | select(.type == "assistant")
+      | .message.content[]?
+      | select(.type == "tool_use" and .name == "AskUserQuestion")
+      | .id] as $question_ids'
+
+# Prints the transcript's entries one per line, skipping a line that is not whole JSON (a session still
+# writing its last line), so one bad line never hides the rest.
+read_transcript() {
+  jq -cR 'fromjson? // empty' "$1"
+}
+
+# Turns a JSONL transcript into "<source>\t<text>" lines, in order. An answer is the result of a
+# question tool (AskUserQuestion) call, never a tool result that only reads like one.
 list_transcript() {
-  jq -L "$reviewer_lib" -r '
+  read_transcript "$1" | jq -L "$reviewer_lib" -rs '
     include "typed-message";
     def oneline: gsub("[\t\r\n]+"; " ") | sub("^ +"; "") | sub(" +$"; "");
-    if .type == "user" and (.isCompactSummary | not) then
+    '"$question_ids_jq"'
+    | .[]
+    | if .type == "user" and (.isCompactSummary | not) then
       if (.isMeta == true) then
         (message_texts[] | select(test("^Another Claude session sent a message")) | "session\t" + oneline)
       else
@@ -119,7 +146,7 @@ list_transcript() {
         (.message.content | if type == "array" then .[] else empty end
           | select(.type == "tool_result")
           | (.content | if type == "array" then map(.text? // "") | join(" ") else tostring end) as $text
-          | if ($text | test("^The user answered|^User has answered|^Your questions have been answered")) then "answer\t" + ($text | oneline)
+          | if (.tool_use_id as $id | $question_ids | index([$id])) then "answer\t" + ($text | oneline)
             elif ($text | test("^The user doesn.t want to proceed with this tool use")) then "rejected\t" + ($text | oneline)
             else empty end)
       end
@@ -127,7 +154,69 @@ list_transcript() {
       (.attachment.prompt | if type == "array" then [.[] | select(.type == "text") | .text] else [tostring] end
         | .[] | select(is_not_typed | not) | "typed\t" + oneline)
     else empty end
-  ' "$1"
+  '
+}
+
+# Prints each answer the person chose (or typed) to a question tool call, one per line, from the
+# answers the tool recorded: never from the result text, which repeats the question the agent wrote.
+list_choices() {
+  read_transcript "$1" | jq -rs '
+    def oneline: gsub("[\t\r\n]+"; " ") | sub("^ +"; "") | sub(" +$"; "");
+    '"$question_ids_jq"'
+    | .[]
+    | select(.type == "user" and (.toolUseResult | type) == "object")
+    | select([.message.content[]? | select(.type == "tool_result") | .tool_use_id] | any(. as $id | $question_ids | index([$id])))
+    | .toolUseResult.answers // {} | .[] | tostring | oneline
+  '
+}
+
+# True when <words> are a reply of the person in <transcript>: the whole of a message they typed after
+# the first (the first is the task), or the whole of an answer they chose to a question tool call.
+# Case and outer spaces are ignored. A piece of a message is never enough: any message holds a piece
+# that reads like a yes.
+is_person_reply() {
+  { list_transcript "$1" | grep '^typed'$'\t'; list_choices "$1" | sed 's/^/choice\t/'; } \
+    | approval_words=$2 awk -F'\t' '
+    BEGIN { words = tolower(ENVIRON["approval_words"]); gsub(/^[[:space:]]+|[[:space:]]+$/, "", words) }
+    words == "" { exit }
+    {
+      text_start = length($1) + 2  # past the kind and its tab
+      reply = tolower(substr($0, text_start))
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", reply)
+    }
+    $1 == "typed" && typed_count++ > 0 && reply == words { found = 1 }
+    $1 == "choice" && reply == words { found = 1 }
+    END { exit !found }'
+}
+
+# Prints what is wrong with the `approved` line of <ledger>, or nothing: none, more than one, no words,
+# or (with <transcript>) words that are not the person's reply.
+get_approval_problem() {
+  local ledger=$1 transcript=${2:-} approved_count approval_words
+  approved_count=$(awk -F'\t' '$1 == "approved" { n++ } END { print n + 0 }' "$ledger" 2>/dev/null || echo 0)
+  if [ "$approved_count" -eq 0 ]; then
+    echo "no approved line: show the person every lesson with the check that will hold it, then record their reply as approved<TAB><their words, quoted exactly> before building any check"
+    return 0
+  fi
+  if [ "$approved_count" -gt 1 ]; then
+    echo "$approved_count approved lines: keep the one line that quotes the person's reply"
+    return 0
+  fi
+  approval_words=$(awk -F'\t' '$1 == "approved" { print $2 }' "$ledger")
+  [ -n "$approval_words" ] || { echo "the approved line quotes no words: quote the person's reply"; return 0; }
+  [ -n "$transcript" ] || return 0
+  is_person_reply "$transcript" "$approval_words" \
+    || echo "\"$approval_words\" is not the person's reply in $transcript (the whole of a message they typed after the task, or of an answer they chose): quote their words, never write them; an approval given in an earlier session is asked again"
+}
+
+run_approval() {
+  [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
+  [ -r "$1" ] || { echo "$script_name: cannot read $1" >&2; exit 2; }
+  local problem
+  problem=$(get_approval_problem "$1" "${2:-}")
+  [ -n "$problem" ] || return 0
+  echo "approved: $problem"
+  return 1
 }
 
 run_list() {
@@ -174,7 +263,7 @@ readonly RULE_FILE_PATH='(^|/)(rules|\.claude)/|(^|/)(CLAUDE|AGENTS|SKILL)\.md$'
 run_check() {
   # shellcheck source=/dev/null
   . "$reviewer_lib/risk-paths.sh"
-  local feedback_list=${1:-} ledger=${2:-} diffs=() public_diffs=() rules_dirs=() repo_dir="" base_ref="" terms_file="" held_by_cache_only=false
+  local feedback_list=${1:-} ledger=${2:-} diffs=() public_diffs=() rules_dirs=() repo_dir="" base_ref="" terms_file="" held_by_cache_only=false transcript=""
   [ -n "$feedback_list" ] && [ -n "$ledger" ] || usage
   shift 2
   while [ "$#" -gt 0 ]; do
@@ -186,6 +275,7 @@ run_check() {
       --repo) [ "$#" -ge 2 ] || usage; repo_dir=$2; shift 2 ;;
       --base) [ "$#" -ge 2 ] || usage; base_ref=$2; shift 2 ;;
       --held-by-cache-only) held_by_cache_only=true; shift ;;
+      --transcript) [ "$#" -ge 2 ] || usage; transcript=$2; shift 2 ;;
       *) usage ;;
     esac
   done
@@ -198,7 +288,7 @@ run_check() {
   ! $held_by_cache_only || [ -n "$repo_dir" ] || usage
   local input_path
   [ -z "$terms_file" ] || [ -r "$terms_file" ] || { echo "$script_name: cannot read $terms_file" >&2; exit 2; }
-  for input_path in "$feedback_list" "$ledger" ${diffs[@]+"${diffs[@]}"}; do
+  for input_path in "$feedback_list" "$ledger" ${transcript:+"$transcript"} ${diffs[@]+"${diffs[@]}"}; do
     [ -r "$input_path" ] || { echo "$script_name: cannot read $input_path" >&2; exit 2; }
   done
 
@@ -229,7 +319,7 @@ run_check() {
   fi
 
   local lesson_line_tags_from=4 covered_line_tags_from=6
-  local problems=0 ledger_line item_id verdict verdict_detail why_missed what_catches_it seen=" "
+  local problems=0 ledger_line row_kind item_id verdict verdict_detail why_missed what_catches_it seen=" " has_lesson=false
   record_problem() { echo "$1"; problems=$((problems + 1)); }
   # Each rule a lesson names is added by the lesson diff: an id it defines, or a file it changes.
   check_lesson_rules() {
@@ -508,15 +598,26 @@ run_check() {
       done < "$terms_file"
     done
   }
+  # The lessons were shown and agreed before they were built: an `approved` line, its words typed by the person.
+  check_lesson_approval() {
+    "$has_lesson" || return 0
+    local approval_problem
+    approval_problem=$(get_approval_problem "$ledger" "$transcript")
+    [ -z "$approval_problem" ] || record_problem "approved: $approval_problem"
+  }
   while IFS= read -r ledger_line || [ -n "$ledger_line" ]; do
     [ -n "$ledger_line" ] || continue
     # A separator that is not whitespace, so `read` keeps an empty field instead of skipping it.
-    IFS=$'\x1f' read -r item_id verdict verdict_detail why_missed what_catches_it _ <<< "${ledger_line//$'\t'/$'\x1f'}"
+    IFS=$'\x1f' read -r row_kind verdict verdict_detail why_missed what_catches_it _ <<< "${ledger_line//$'\t'/$'\x1f'}"
+    # The approved row is judged whole by check_lesson_approval; every other row is one feedback item.
+    [ "$row_kind" != approved ] || continue
+    item_id=$row_kind
     case "$seen" in *" $item_id "*) record_problem "$item_id: listed twice in the ledger"; continue ;; esac
     seen="$seen$item_id "
     grep -q "^$item_id"$'\t' "$feedback_list" || { record_problem "$item_id: not on the feedback list"; continue; }
     case "$verdict" in
       lesson)
+        has_lesson=true
         [ -n "$verdict_detail" ] || { record_problem "$item_id: lesson names no rule id"; continue; }
         check_lesson_rules "$item_id" "$verdict_detail"
         check_lesson_record "$item_id" "$lesson_line_tags_from"
@@ -532,6 +633,7 @@ run_check() {
         [ -n "$why_missed" ] || record_problem "$item_id: covered by $verdict_detail says nothing on why it was still missed"
         case "$what_catches_it" in
           lesson:?*)
+            has_lesson=true
             check_lesson_rules "$item_id" "${what_catches_it#lesson:}"
             check_lesson_record "$item_id" "$covered_line_tags_from"
             check_lesson_is_held "$item_id" ;;
@@ -544,6 +646,7 @@ run_check() {
     esac
   done < "$ledger"
 
+  check_lesson_approval
   check_client_terms
   local listed_id
   while IFS=$'\t' read -r listed_id _; do
@@ -564,5 +667,6 @@ shift
 case "$subcommand" in
   list) run_list "$@" ;;
   check) run_check "$@" ;;
+  approval) run_approval "$@" ;;
   *) usage ;;
 esac

@@ -87,6 +87,14 @@ done
 head_sha=$(sed -nE "s/^HEAD_SHA='?([0-9a-f]{40})'?$/\1/p" "$round_dir/meta.env" | head -n 1)
 [ -n "$head_sha" ] || { echo "$script_name: $round_dir/meta.env names no HEAD_SHA" >&2; exit 2; }
 git -C "$repo_root" cat-file -e "$head_sha^{commit}" 2>/dev/null || { echo "$script_name: $head_sha is not a commit in $repo_root" >&2; exit 2; }
+# A working-tree round (gather-review.sh --worktree) reviewed content HEAD may not hold yet: its
+# citations are looked up in the tree it read (meta.env TREE), not in the head commit.
+citation_tree_args=()
+if grep -Eq "^MODE='?worktree'?$" "$round_dir/meta.env"; then
+  round_tree=$(sed -nE "s/^TREE='?([0-9a-f]{40})'?$/\1/p" "$round_dir/meta.env" | head -n 1)
+  [ -n "$round_tree" ] || { echo "$script_name: $round_dir/meta.env has MODE=worktree and names no TREE" >&2; exit 2; }
+  citation_tree_args=(--tree "$round_tree")
+fi
 
 # shellcheck source=lib/work-dir.sh
 . "$scripts_dir/lib/work-dir.sh"
@@ -437,9 +445,12 @@ if [ -f "$work/awk.txt" ]; then
     fi
     unit_locations=$(printf '%s\n' "$unit_text" | grep -Eo "$LOCATION_PATTERN" | sort -u || true)
     [ -n "$unit_locations" ] || continue
-    while IFS= read -r unit_location; do
-      printf '%s\t%s\t%s\t%s\n' "${unit_location/:L/:}" "$unit_topic" "$unit_verdict" "$unit_text" >> "$work/locations.txt"
-    done <<< "$unit_locations"
+    # A FAIL box cites the lines it passes beside the one it fails; its finding names the failing line.
+    if ! $is_claim_exempt; then
+      while IFS= read -r unit_location; do
+        printf '%s\t%s\t%s\t%s\n' "${unit_location/:L/:}" "$unit_topic" "$unit_verdict" "$unit_text" >> "$work/locations.txt"
+      done <<< "$unit_locations"
+    fi
     while IFS= read -r claim_list; do
       [ -n "$claim_list" ] || continue
       claim=${claim_list%%:*}
@@ -460,8 +471,8 @@ if [ -f "$work/awk.txt" ]; then
     done <<< "$claim_lists"
   done < <(grep '^U	' "$work/awk.txt" || true)
 fi
-# (b) One path:line passed in one topic block and failed (a FAIL box or a finding) in another, unless the
-# passing box says "see <that topic>".
+# (b) One path:line passed in one topic block and failed (a finding) in another, unless the passing box
+# says "see <that topic>" (alone or in a list: "see correctness, security and structure").
 awk -F '\t' '
   { loc = $1; topic = $2; verdict = $3; text = tolower($4)
     if (verdict == "FAIL") { fail_topics[loc] = fail_topics[loc] " " topic; next }
@@ -474,7 +485,8 @@ awk -F '\t' '
         m = split(fail_topics[loc], failers, " ")
         for (j = 1; j <= m; j++) {
           if (passers[i] == failers[j] || (loc SUBSEP passers[i] SUBSEP failers[j]) in reported) continue
-          if (index(pass_text[loc, passers[i]], "see " tolower(failers[j])) > 0) continue
+          see_list_pattern = "see ([a-z-]+(, and |, | and ))*" tolower(failers[j]) "([^a-z-]|$)"
+          if (pass_text[loc, passers[i]] ~ see_list_pattern) continue
           reported[loc, passers[i], failers[j]] = 1
           printf "verdicts/: %s is PASS in TOPIC: %s and FAIL in TOPIC: %s: a line is not both; settle it (fix the verdict, or write \"see %s\" in the passing box when they judge different things)\n", loc, passers[i], failers[j], failers[j]
         }
@@ -501,14 +513,14 @@ citation_count=0
 if [ "${#files[@]}" -gt 0 ]; then
   citation_count=$(grep -hEo '[A-Za-z0-9_./-]+:L?[0-9]+@[0-9a-fA-F]{4,40}' "${files[@]}" | sort -u | grep -c . || true)
   citation_out=$work/citations.txt
-  if ! bash "$scripts_dir/check-topic-citations.sh" "$head_sha" "$repo_root" "${files[@]}" > "$citation_out" 2>"$work/citations.err"; then
+  if ! bash "$scripts_dir/check-topic-citations.sh" ${citation_tree_args[@]+"${citation_tree_args[@]}"} "$head_sha" "$repo_root" "${files[@]}" > "$citation_out" 2>"$work/citations.err"; then
     if [ -s "$citation_out" ]; then
       while IFS= read -r citation_line; do
         cited=$(printf '%s' "$citation_line" | sed -E 's/^[^:]*: ([^:]+):L?[0-9]+@.*$/\1/')
         hint=""
         case "$cited" in
           */*) ;;
-          *) match=$(git -C "$repo_root" ls-tree -r --name-only "$head_sha" | awk -v base="$cited" '{ n = split($0, p, "/") } p[n] == base' | head -n 3 | paste -sd ' ' -)
+          *) match=$(git -C "$repo_root" ls-tree -r --name-only "${round_tree:-$head_sha}" | awk -v base="$cited" '{ n = split($0, p, "/") } p[n] == base' | head -n 3 | paste -sd ' ' -)
              [ -z "$match" ] || hint=" (cite the repo path: $match)" ;;
         esac
         problem "$citation_line$hint"

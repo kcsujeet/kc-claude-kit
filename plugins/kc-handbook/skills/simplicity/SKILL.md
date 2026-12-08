@@ -17,7 +17,7 @@ paths:
 
 - [ ] Tick every box for each construct you add or change. Report each: PASS, FAIL (file:line) or N/A (why).
 
-- [ ] §P1 DRY: no knowledge duplicated that should have one source (copied logic, constant, helper, setup, comment, a new file near-copying one), tests included: `near-copies.sh`, `repeated-lines.sh`.
+- [ ] §P1 DRY: no knowledge duplicated that should have one source (logic, constant, helper, setup, comment, near-copied file), tests included: `near-copies.sh`, `repeated-lines.sh`, `repeated-literals.sh`.
 - [ ] §P2 YAGNI: no unused params or props, no single-caller abstraction built for a hypothetical second, no config option nothing passes, no dead branch.
 - [ ] §P3 KISS: no materially simpler equivalent left: a lookup object beats nested conditionals, an early return beats nesting, an existing util or stdlib call beats a hand-roll.
 - [ ] §P4 Each new helper, check or pattern was searched for repo-wide (`existing-matches.sh`), with a verdict per candidate; listing what the diff reuses shows nothing about what it missed.
@@ -29,7 +29,7 @@ paths:
 - [ ] §P10 A prop or option added to a shared component or helper for one caller's case is questioned: could the caller own it or compose the shared piece? (N/A: no shared signature changed)
 - [ ] §P11 A new helper carries knowledge its callers should not hold (API call, format, rule, several steps); a wrapper around one plain expression FAILS at any caller count, as does proposing one.
 - [ ] §P12 Defaults carry the everyday case: no new variant per scenario of a component, hook, util or fixture when the base unit could take a default and the differing caller passes an override.
-- [ ] §P13 Every new or reshaped unit names ~10 similar pieces read and matches their shape, name, place and wording; each difference is a finding unless explained; none exists means a `question`.
+- [ ] §P13 Every new or reshaped unit matches ~10 similar pieces read; where the repo does the job more than one way, `construct-variants.sh` counts each and the person is asked, never a silent pick.
 - [ ] §P14 Every new branch, fallback or exception for a data state (blank, missing, legacy) cites the writer or query showing it can still occur; a state defaults or a backfill rule out FAILS.
 - [ ] §P15 Deferred work is done when its condition is met: grep the markers of the work this diff finishes (`once`, `after`, `remove when`); each met condition FAILS unless the code is removed.
 - [ ] §P16 The whole change is the simplest shape that works: state the goal, compare one other way; two mechanisms for one job or a redundant layer FAILS when the other is materially simpler.
@@ -59,6 +59,18 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/repeated-lines.sh" <diff-file>
+  ```
+
+- `repeated-literals.sh` (§P1): each long quoted string an added line writes that another file already holds; reference the source's name, or keep it with a reason. Receipt: `grepped repeated literals: N hits`, with a verdict per hit (the verification record recounts it).
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/repeated-literals.sh" <diff-file> <repo-root>
+  ```
+
+- `construct-variants.sh` (§P13), a lookup: one `<label>=<regex>` per way the repo might write the job; it prints the file count of each and `verdict: follow` or `verdict: ask`. On ask, recommend one with the counts and ask before writing it.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/construct-variants.sh" --in <path> '<label>=<regex>' '<label>=<regex>'
   ```
 
 - `no-precedent.sh` (§P19): tokens the added lines introduce with zero uses in the repo at the base. Receipt: `grepped no precedent: N hits`.
