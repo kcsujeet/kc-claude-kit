@@ -607,14 +607,18 @@ export const runJob = () => retry(send, { attempts: 3 })
 KC_FIXTURE_EOF
 
 
+
 # A name the diff imports straight from a library that the repo reaches through a module of its own: a
 # UI kit's switch the repo wraps, an HTTP library the repo wraps in a client instance, and a date
 # function the repo wraps in a helper, in an import spread over lines, new or with one name added. Not
 # listed: a name many files import directly (Box), one imported only by a page nothing imports (z), a
-# name no module wraps (addDays), the wrapper the diff writes itself (http.ts), and a test file.
+# name no module wraps (addDays), the wrapper the diff writes itself (http.ts), a type-only import
+# (AxiosInstance), the repo's own workspace package (@shop/types), and a test file. A same-named
+# wrapper (Tooltip.tsx) is found even when many files already import the raw one, by subpath too.
 fixture wrapped-imports
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/calendar/DayHeader.tsx:1: import { [format from date-fns is reached through src/utils/dates.ts]
+src/reports/HelpHint.tsx:1: import Tooltip from '@mui/material/Tooltip' [Tooltip from @mui/material is reached through src/components/Tooltip.tsx]
 src/reports/exportCsv.ts:1: import axios from 'axios' [axios from axios is reached through src/lib/http.ts]
 src/settings/NotifyToggle.tsx:2: import { Switch } from '@mui/material' [Switch from @mui/material is reached through src/components/inputs/Switch.tsx]
 src/users/UserCard.tsx:1: import { [format from date-fns is reached through src/utils/dates.ts]
@@ -630,9 +634,19 @@ new file mode 100644
 --- /dev/null
 +++ b/src/lib/http.ts
 @@ -0,0 +1,3 @@
-+import axios from 'axios'
++import axios, { AxiosInstance } from 'axios'
 +
 +export const http = axios.create({ baseURL: '/api', withCredentials: true })
+diff --git a/src/reports/HelpHint.tsx b/src/reports/HelpHint.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/reports/HelpHint.tsx
+@@ -0,0 +1,5 @@
++import Tooltip from '@mui/material/Tooltip'
++import type { AxiosInstance } from 'axios'
++import { Plan } from '@shop/types/plans'
++
++export const HelpHint = ({ plan }: { plan: Plan }) => <Tooltip title={plan.name}><span /></Tooltip>
 diff --git a/src/settings/NotifyToggle.tsx b/src/settings/NotifyToggle.tsx
 new file mode 100644
 --- /dev/null
@@ -693,7 +707,7 @@ import { Switch } from '@/components/inputs/Switch'
 export const AutoPay = () => <Box><Switch name="autopay" /></Box>
 KC_FIXTURE_EOF
 write_file 'repo/src/lib/http.ts' <<'KC_FIXTURE_EOF'
-import axios from 'axios'
+import axios, { AxiosInstance } from 'axios'
 
 export const http = axios.create({ baseURL: '/api', withCredentials: true })
 KC_FIXTURE_EOF
@@ -754,6 +768,56 @@ import {
 } from 'date-fns'
 
 export const UserCard = ({ user }: Props) => <p>{format(user.joined, 'PP')} ({differenceInDays(new Date(), user.joined)})</p>
+KC_FIXTURE_EOF
+write_file 'repo/package.json' <<'KC_FIXTURE_EOF'
+{ "name": "shop", "private": true }
+KC_FIXTURE_EOF
+write_file 'repo/packages/types/package.json' <<'KC_FIXTURE_EOF'
+{ "name": "@shop/types" }
+KC_FIXTURE_EOF
+write_file 'repo/src/lib/plans.ts' <<'KC_FIXTURE_EOF'
+import { Plan } from '@shop/types'
+
+export const planLabel = (plan: Plan) => plan.name
+KC_FIXTURE_EOF
+write_file 'repo/src/components/Tooltip.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip as MuiTooltip } from '@mui/material'
+
+export const Tooltip = (props: TooltipProps) => <MuiTooltip arrow enterDelay={300} {...props} />
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderBadge.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@/components/Tooltip'
+import { planLabel } from '@/lib/plans'
+
+export const OrderBadge = () => <Tooltip title="Paid"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/users/UserBadge.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@/components/Tooltip'
+import { planLabel } from '@/lib/plans'
+
+export const UserBadge = () => <Tooltip title="Admin"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/legacy/OldHint.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@mui/material'
+
+export const OldHint = () => <Tooltip title="a"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/legacy/OldNote.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@mui/material'
+
+export const OldNote = () => <Tooltip title="b"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/legacy/OldTip.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@mui/material'
+
+export const OldTip = () => <Tooltip title="c"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/reports/HelpHint.tsx' <<'KC_FIXTURE_EOF'
+import Tooltip from '@mui/material/Tooltip'
+import type { AxiosInstance } from 'axios'
+import { Plan } from '@shop/types/plans'
+
+export const HelpHint = ({ plan }: { plan: Plan }) => <Tooltip title={plan.name}><span /></Tooltip>
 KC_FIXTURE_EOF
 write_file 'repo/src/settings/NotifyToggle.test.tsx' <<'KC_FIXTURE_EOF'
 import { Switch } from '@mui/material'

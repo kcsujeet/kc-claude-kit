@@ -56,7 +56,7 @@ paths:
   ```
 
 - `same-field-types.sh` (§P4): each type or interface the diff adds whose fields are mostly those of a type the repo already has, read from the repo's tracked files; give each a verdict (reuse or derive from it, or why the new one differs). Receipt: `checked same field types: N hits`.
-- `wrapped-imports.sh` (§P4): each name the diff imports straight from a library that the repo reaches through a module of its own (few files import it directly, and one of them is what other files import); give each a verdict (use the wrapper, or why the raw import is needed). Receipt: `checked wrapped imports: N hits`.
+- `wrapped-imports.sh` (§P4): each name the diff imports straight from a library that the repo reaches through a module of its own (one other files import, named for the name or one of its few direct importers; type-only and workspace imports skipped); give each a verdict (use the wrapper, or why the raw import is needed). Receipt: `checked wrapped imports: N hits`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/same-field-types.sh" <diff-file> <repo-root>

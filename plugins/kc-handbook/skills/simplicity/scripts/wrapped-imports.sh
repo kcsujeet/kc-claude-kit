@@ -2,16 +2,20 @@
 # simplicity §P4: an import the diff adds straight from a library when the repo already reaches that
 # name through a module of its own (a shared switch over the UI kit's, an HTTP client instance over the
 # bare library, a date helper over the date library), so the new code skips the project's defaults.
-# A wrapper is told by how the repo uses it, not by a name or a lint rule: few files import the name
-# from the library directly, and one of them is what other files import.
+# A wrapper is told by how the repo uses it, not by a lint rule: a module that imports the name from the
+# library and that other files import, either named for it (`Switch.tsx` for `Switch`: found even when
+# many files already import the raw one) or one of the few direct importers (`http.ts` for axios).
 #
 # Usage: wrapped-imports.sh <diff-file|-> [repo-root]
 # Reads the `import ... from '<library>'` statements (one line or spread over lines) of every tracked
-# JavaScript or TypeScript file outside tests in repo-root (default: the current directory). A library
-# is a bare specifier: not relative, not absolute and not a path alias (`@/`, `~/`, `#`). For each name
-# a statement the diff adds imports from a library, lists the files that import the same name from the
-# same library directly when there are at most MAX_DIRECT of them and one is imported by at least
-# MIN_USERS other files (a file other files import from exports what they take). Prints `path:line: text [<name> from <library> is reached through <file>]`.
+# JavaScript or TypeScript file outside tests and stories in repo-root (default: the current directory). A library
+# is a bare specifier: not relative, not absolute, not a path alias (`@/`, `~/`, `#`) and not one of the
+# repo's own workspace packages (a tracked package.json's `name`); subpaths count as their package
+# (`@mui/material/Switch` is `@mui/material`). Type-only imports carry no defaults and are skipped. For
+# each name a statement the diff adds imports from a library, finds a file that imports the same name
+# from it directly and is imported by at least MIN_USERS other files, and whose module is named for the
+# name or is one of at most MAX_DIRECT direct importers. Prints
+# `path:line: text [<name> from <library> is reached through <file>]`.
 # Built for recall: each hit gets a verdict (use the wrapper, or why the raw import is needed here).
 # Exits 0 with or without hits, 2 on a usage error. Portable to bash 3.2 and BSD awk.
 set -euo pipefail
@@ -32,17 +36,20 @@ work_dir=$(kc_make_work_dir "$1")
 trap 'rm -rf "$work_dir"' EXIT
 cat "$1" > "$work_dir/review.diff"
 kc_added_lines "$work_dir/review.diff" |
-  KC_TEST=$KC_TEST_PATHS awk -F '\t' '$1 ~ /\.(js|jsx|ts|tsx|mjs|cjs)$/ && $1 !~ ENVIRON["KC_TEST"] { print $1 "\t" $2 }' > "$work_dir/added.tsv"
+  KC_TEST=$KC_TEST_PATHS awk -F '\t' '$1 ~ /\.(js|jsx|ts|tsx|mjs|cjs)$/ && $1 !~ ENVIRON["KC_TEST"] && $1 !~ /\.stories\./ { print $1 "\t" $2 }' > "$work_dir/added.tsv"
 [ -s "$work_dir/added.tsv" ] || exit 0
 git -C "$repo_root" ls-files 2>/dev/null |
-  KC_TEST=$KC_TEST_PATHS awk '$0 ~ /\.(js|jsx|ts|tsx|mjs|cjs)$/ && $0 !~ ENVIRON["KC_TEST"]' > "$work_dir/files.txt" || true
+  KC_TEST=$KC_TEST_PATHS awk '$0 ~ /\.(js|jsx|ts|tsx|mjs|cjs)$/ && $0 !~ ENVIRON["KC_TEST"] && $0 !~ /\.stories\./' > "$work_dir/files.txt" || true
 [ -s "$work_dir/files.txt" ] || exit 0
+# The repo's own packages, by the names other packages import them under.
+workspace_names=$(cd "$repo_root" && git ls-files -- 'package.json' '*/package.json' 2>/dev/null |
+  while IFS= read -r manifest; do sed -nE 's/.*"name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$manifest" | head -n 1; done | tr '\n' ' ')
 
 # One pass over the repo's import statements:
 #   I<TAB>file<TAB>first line<TAB>last line<TAB>library<TAB>name   a name imported from a library
 #   L<TAB>module name                                 a local import, by the module it names
 (cd "$repo_root" && while IFS= read -r file_path; do
-  [ -f "$file_path" ] && awk -v file="$file_path" '
+  [ -f "$file_path" ] && awk -v file="$file_path" -v workspace_names="$workspace_names" '
     function trim(text) { gsub(/^[ \t]+|[ \t]+$/, "", text); return text }
     # The module a local specifier names: its last segment without extension, or the folder of an index.
     function module_of(specifier) {
@@ -51,7 +58,13 @@ git -C "$repo_root" ls-files 2>/dev/null |
       sub(/.*\//, "", specifier)
       return specifier
     }
-    function is_library(specifier) { return specifier !~ /^(\.|\/|@\/|~\/|#)/ }
+    BEGIN { split(workspace_names, workspace_list, " "); for (i in workspace_list) is_workspace[workspace_list[i]] = 1 }
+    # The package a bare specifier names: `@scope/name` or `name`, without its subpath.
+    function package_of(specifier, parts) {
+      split(specifier, parts, "/")
+      return specifier ~ /^@/ ? parts[1] "/" parts[2] : parts[1]
+    }
+    function is_library(specifier) { return specifier !~ /^(\.|\/|@\/|~\/|#)/ && !(package_of(specifier) in is_workspace) }
     function emit_statement(statement, start, end, specifier, clause, default_name, named_list, named_count, named_index, name) {
       if (!match(statement, /from[ \t]*["\047][^"\047]+["\047]/)) return
       specifier = substr(statement, RSTART, RLENGTH)
@@ -59,7 +72,9 @@ git -C "$repo_root" ls-files 2>/dev/null |
       sub(/["\047]$/, "", specifier)
       if (!is_library(specifier)) { print "L\t" module_of(specifier); return }
       clause = substr(statement, 1, RSTART - 1)
-      sub(/^[ \t]*import[ \t]+(type[ \t]+)?/, "", clause)
+      if (clause ~ /^[ \t]*import[ \t]+type[ \t]/) return
+      sub(/^[ \t]*import[ \t]+/, "", clause)
+      specifier = package_of(specifier)
       default_name = clause
       sub(/[,{].*$/, "", default_name)
       default_name = trim(default_name)
@@ -69,7 +84,7 @@ git -C "$repo_root" ls-files 2>/dev/null |
         named_count = split(substr(clause, RSTART + 1, RLENGTH - 2), named_list, ",")
         for (named_index = 1; named_index <= named_count; named_index++) {
           name = trim(named_list[named_index])
-          sub(/^type[ \t]+/, "", name)
+          if (name ~ /^type[ \t]/) continue
           sub(/[ \t]+as[ \t].*$/, "", name)
           if (name != "") print "I\t" file "\t" start "\t" end "\t" specifier "\t" name
         }
@@ -114,9 +129,14 @@ awk -F '\t' -v max_direct="$MAX_DIRECT" -v min_users="$MIN_USERS" '
         sub(/\.(js|jsx|ts|tsx|mjs|cjs)$/, "", module)
         sub(/\/index$/, "", module)
         sub(/.*\//, "", module)
-        if (users[module] >= min_users && wrapper == "") wrapper = importers[j]
+        if (users[module] < min_users) continue
+        if (module == name) named_wrapper = importers[j]
+        else if (few_wrapper == "") few_wrapper = importers[j]
       }
-      if (other_count == 0 || other_count > max_direct || wrapper == "") continue
+      wrapper = named_wrapper != "" ? named_wrapper : (other_count <= max_direct ? few_wrapper : "")
+      named_wrapper = ""
+      few_wrapper = ""
+      if (wrapper == "") continue
       printf "%s\t%s\t%s from %s is reached through %s\n", file, start, name, library, wrapper
     }
   }
