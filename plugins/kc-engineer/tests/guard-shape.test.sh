@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tests hooks/guard-shape.sh: with no valid shape file for the current branch, a write to a
+# Tests hooks/guard-shape.sh: with no approved shape file for the current branch, a write to a
 # non-test source file (the Edit, Write and MultiEdit tools, a shell redirect, tee, sed -i, cp, mv,
-# a REPL write( or edit( call) is denied with the problems; a passing shape file, a trivial
+# a REPL write( or edit( call) is denied with the problem; an approved shape file, a trivial
 # declaration, a test file, a file that is not source code, a read, the default branch, a detached
 # head, a path outside any checkout, another branch's shape file, or a machine with no jq is
 # allowed silently. A design file (a skill, its references or scripts, a hook or script, the architecture
-# doc) is guarded like source; two review findings for one unit deny until the shape has a reopened line.
+# doc) is guarded like source. The guard checks only that the plan exists and was approved, not its content.
 set -u
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -27,7 +27,9 @@ git -C "$repo" checkout -q -b feature/fulfilment-mode
 shape_dir="$repo/.git/kc-shape/feature"
 mkdir -p "$shape_dir"
 awk '/^```markdown$/ { inside = 1; next } inside && /^```$/ { exit } inside' "$skill" > "$work_dir/passing.md"
-grep -v '§SH5' "$work_dir/passing.md" > "$work_dir/failing.md"
+grep -v '§SH17' "$work_dir/passing.md" > "$work_dir/unapproved.md"
+sed 's/^- \[x\] §SH17/- [ ] §SH17/' "$work_dir/passing.md" > "$work_dir/unticked.md"
+grep -v '§SH5' "$work_dir/passing.md" > "$work_dir/approved-incomplete.md"
 printf 'trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total\nexisting: search: grep -rn "roundTotal" src => 0 hits\nscope: 1 file, the total formatter\n' > "$work_dir/trivial.md"
 
 build_tool_payload() { jq -n --arg tool "$1" --arg path "$2" --arg cwd "$repo" '{tool_name: $tool, cwd: $cwd, tool_input: {file_path: $path}}'; }
@@ -119,16 +121,24 @@ expect_hook_verdict deny "a REPL edit( of a source file is denied" "$(build_repl
 expect_hook_verdict allow "a REPL read of a source file passes" "$(build_repl_payload "await file('app/orders/fulfilment.ts').text()")"
 expect_hook_verdict allow "a REPL write to a test file passes" "$(build_repl_payload "await write('app/orders/fulfilment.test.ts', 'x')")"
 
-# A failing shape file.
-cp "$work_dir/failing.md" "$shape_dir/fulfilment-mode.md"
-expect_hook_verdict deny "§SH5 missing: Edit is denied" "$(build_tool_payload Edit "$source_file")"
-if printf '%s' "$last_output" | jq -r '.hookSpecificOutput.permissionDecisionReason' | grep -qF '§SH5: missing'; then
-  echo "ok   the reason carries the checker's problem"; passes=$((passes + 1))
+# A shape file with no approval.
+cp "$work_dir/unapproved.md" "$shape_dir/fulfilment-mode.md"
+expect_hook_verdict deny "§SH17 missing: Edit is denied" "$(build_tool_payload Edit "$source_file")"
+if printf '%s' "$last_output" | jq -r '.hookSpecificOutput.permissionDecisionReason' | grep -qF 'no approval line'; then
+  echo "ok   the reason names the missing approval"; passes=$((passes + 1))
 else
-  echo "FAIL the reason does not carry the checker's problem: $last_output"; failures=$((failures + 1))
+  echo "FAIL the reason does not name the missing approval: $last_output"; failures=$((failures + 1))
 fi
-expect_hook_verdict allow "§SH5 missing: a test file still passes" "$(build_tool_payload Edit "$repo/app/orders/fulfilment.test.ts")"
-expect_hook_verdict allow "§SH5 missing: with no jq the hook reads nothing and allows" "$(build_tool_payload Edit "$source_file")" nojq
+cp "$work_dir/unticked.md" "$shape_dir/fulfilment-mode.md"
+expect_hook_verdict deny "§SH17 not ticked: Edit is denied" "$(build_tool_payload Edit "$source_file")"
+printf -- '- [x] §SH17 approval: ""\n' >> "$shape_dir/fulfilment-mode.md"
+expect_hook_verdict deny "§SH17 with empty quotes: Edit is denied" "$(build_tool_payload Edit "$source_file")"
+cp "$work_dir/unapproved.md" "$shape_dir/fulfilment-mode.md"
+expect_hook_verdict allow "§SH17 missing: a test file still passes" "$(build_tool_payload Edit "$repo/app/orders/fulfilment.test.ts")"
+expect_hook_verdict allow "§SH17 missing: with no jq the hook reads nothing and allows" "$(build_tool_payload Edit "$source_file")" nojq
+# The guard does not grade the plan: an approved plan with a box missing still passes.
+cp "$work_dir/approved-incomplete.md" "$shape_dir/fulfilment-mode.md"
+expect_hook_verdict allow "an approved plan is not graded on each edit" "$(build_tool_payload Edit "$source_file")"
 
 # Another branch's shape file does not apply.
 git -C "$repo" checkout -q -b other
@@ -156,27 +166,6 @@ expect_hook_verdict allow "no shape file: a README inside a skill folder passes"
 expect_hook_verdict allow "no shape file: a script outside a scripts or hooks folder passes" "$(build_tool_payload Edit "$repo/bin/run.sh")"
 cp "$work_dir/passing.md" "$shape_dir/fulfilment-mode.md"
 expect_hook_verdict allow "a passing shape lets a design file through" "$(build_tool_payload Edit "$repo/plugins/shop/skills/pricing/SKILL.md")"
-
-# A fix after a review finding: two findings for one unit deny until the shape has a reopened line.
-findings_file="$shape_dir/fulfilment-mode.findings"
-printf 'checkout form\tlabel missing\nreport\tone only\n' > "$findings_file"
-expect_hook_verdict allow "one finding per unit does not fire" "$(build_tool_payload Edit "$source_file")"
-printf 'checkout form\ttotal wrong\n' >> "$findings_file"
-expect_hook_verdict deny "two findings for one unit deny the next edit" "$(build_tool_payload Edit "$source_file")"
-if printf '%s' "$last_output" | jq -r '.hookSpecificOutput.permissionDecisionReason' | grep -qF 'two or more review findings'; then
-  echo "ok   the reason names the stacked findings"; passes=$((passes + 1))
-else
-  echo "FAIL the reason does not name the stacked findings: $last_output"; failures=$((failures + 1))
-fi
-expect_hook_verdict deny "two findings deny a design file too" "$(build_tool_payload Edit "$repo/plugins/shop/skills/pricing/SKILL.md")"
-expect_hook_verdict allow "two findings still let a test file through" "$(build_tool_payload Edit "$repo/app/orders/fulfilment.test.ts")"
-printf -- '- reopened: label missing and total wrong | the order model computes the total | approval: "yes, move the total to the model"\n' >> "$shape_dir/fulfilment-mode.md"
-expect_hook_verdict allow "a reopened line with the person's words lets the edit through" "$(build_tool_payload Edit "$source_file")"
-cp "$work_dir/trivial.md" "$shape_dir/fulfilment-mode.md"
-expect_hook_verdict deny "stacked findings reject a trivial declaration" "$(build_tool_payload Edit "$source_file")"
-rm -f "$findings_file"
-expect_hook_verdict allow "with no findings file the trivial declaration passes" "$(build_tool_payload Edit "$source_file")"
-rm -f "$shape_dir/fulfilment-mode.md"
 
 # Never denied: default branch, detached head.
 rm -f "$shape_dir/fulfilment-mode.md"

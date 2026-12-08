@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016 # single-quoted text holds literal Markdown backticks, not expansions
+# Holds kc-process:ready-for-human-review §H10 (a PR description that reads in under a minute) as a
+# check, run before a description goes out. Two ways in:
+#
+#   check-pr-body.sh check <body-file>   prints one line per problem; exits 1 when there is any
+#   check-pr-body.sh                     PreToolUse hook for Bash: reads the payload on stdin and
+#                                        denies `gh pr create` or `gh pr edit` whose --body-file
+#                                        (-F) fails the check
+#
+# A problem is:
+#   - more bullets than the cap (KC_PR_BODY_MAX_BULLETS, default 15): the reader skims past them
+#   - a list of file paths (3 or more bullets that open with a path): the diff already lists files
+#   - a code block restating the diff (a `diff` block, a block in a source language, or lines
+#     starting with + or -); a shell or text block of commands to run for testing is fine
+#   - an essay section: a heading on risk, why it is safe, rationale or background
+#   - a pull request listed under a Dependencies or Merge order heading that is already merged
+#     (asked of gh; skipped when gh is missing or cannot answer)
+#
+# A hook never blocks what it can't read: no jq, an inline --body, a missing file exits 0.
+# Hook schema: https://code.claude.com/docs/en/hooks
+set -u
+
+max_bullets=${KC_PR_BODY_MAX_BULLETS:-15}
+readonly PATH_TOKEN='`?[A-Za-z0-9_.@-]*/[A-Za-z0-9_./@-]*\.[A-Za-z0-9]+`?'
+readonly SOURCE_FENCE='^[[:space:]]*```[[:space:]]*(diff|patch|rb|ruby|ts|tsx|js|jsx|javascript|typescript|py|python|go|java|kt|kotlin|swift|php|cs|rs|rust|erb|css|scss|html|vue|svelte)[[:space:]]*$'
+readonly ESSAY_HEADING='^#{1,6}[[:space:]]+.*([Rr]isks?|[Ww]hy (it|this).{0,4}safe|[Ww]hy safe|[Ss]afety|[Rr]ationale|[Bb]ackground)'
+
+# check_body <file>: prints the problems, one per line.
+check_body() {
+  local body_file=$1 bullet_count path_bullets
+  bullet_count=$(grep -cE '^[[:space:]]*[-*+][[:space:]]' "$body_file" || true)
+  if [ "$bullet_count" -gt "$max_bullets" ]; then
+    echo "$bullet_count bullets (cap $max_bullets): keep what changed and why, how to test, the evidence"
+  fi
+
+  path_bullets=$(grep -cE "^[[:space:]]*[-*+][[:space:]]+(\[[ xX]\][[:space:]]+)?$PATH_TOKEN([[:space:]:,]|$)" "$body_file" || true)
+  if [ "$path_bullets" -ge 3 ]; then
+    echo "a list of $path_bullets file paths: the diff lists the files; say what changed in words"
+  fi
+
+  awk -v source_fence="$SOURCE_FENCE" '
+    /^[[:space:]]*```/ {
+      if (!in_block) { in_block = 1; start = FNR; source = ($0 ~ source_fence); diff_lines = 0; next }
+      if (source || diff_lines > 0) printf "a code block at line %d restates the diff: describe the change, the diff shows the code\n", start
+      in_block = 0; next
+    }
+    in_block && /^[+-][^+-]/ { diff_lines++ }
+  ' "$body_file"
+
+  grep -nE "$ESSAY_HEADING" "$body_file" | while IFS=: read -r line_number heading; do
+    echo "an essay section at line $line_number (\"$heading\"): drop it; a real risk is one line under what changed"
+  done
+
+  check_merged_dependencies "$body_file"
+}
+
+# check_merged_dependencies <file>: a PR under a Dependencies or Merge order heading that gh says
+# is merged is no dependency.
+# One gh call per listed pull request, one after another, inside the hook's timeout: check at most this many.
+readonly MAX_DEPENDENCY_LOOKUPS=5
+check_merged_dependencies() {
+  local body_file=$1 reference state
+  command -v gh >/dev/null 2>&1 || return 0
+  awk '
+    /^#{1,6}[[:space:]]/ { in_dependencies = ($0 ~ /[Dd]ependenc|[Mm]erge order|[Dd]epends on/); next }
+    /^\*\*[^*]*([Dd]ependenc|[Mm]erge order|[Dd]epends on)/ { in_dependencies = 1 }
+    in_dependencies { print }
+  ' "$body_file" \
+    | grep -oE 'https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+|#[0-9]+' \
+    | sort -u \
+    | head -n "$MAX_DEPENDENCY_LOOKUPS" \
+    | while IFS= read -r reference; do
+        state=$(gh pr view "${reference#\#}" --json state --jq .state 2>/dev/null) || continue
+        [ "$state" = MERGED ] && echo "$reference is listed as a dependency but is already merged: drop it"
+      done
+}
+
+if [ "${1:-}" = check ]; then
+  [ "$#" -eq 2 ] && [ -r "$2" ] || { echo "usage: check-pr-body.sh check <body-file>" >&2; exit 2; }
+  problems=$(check_body "$2")
+  [ -z "$problems" ] && exit 0
+  printf '%s\n' "$problems"
+  exit 1
+fi
+
+# Hook mode.
+scripts_dir=$(dirname "$0")
+# shellcheck source=lib/hook-input.sh
+. "$scripts_dir/lib/hook-input.sh"
+command -v jq >/dev/null 2>&1 || exit 0
+payload=$(cat)
+command_text=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
+printf '%s' "$command_text" | grep -Eq 'gh[[:space:]]+pr[[:space:]]+(create|edit)([[:space:]]|$)' || exit 0
+working_dir=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)
+
+body_file=$(printf '%s\n' "$command_text" | tr ' ' '\n' | awk '
+  take { gsub(/^["\047]|["\047]$/, ""); print; exit }
+  /^(--body-file|-F)$/ { take = 1; next }
+  /^--body-file=/ { sub(/^--body-file=/, ""); gsub(/^["\047]|["\047]$/, ""); print; exit }')
+[ -n "$body_file" ] || exit 0
+case "$body_file" in /*) ;; *) [ -z "$working_dir" ] || body_file="$working_dir/$body_file" ;; esac
+[ -f "$body_file" ] || exit 0
+
+problems=$(check_body "$body_file")
+[ -n "$problems" ] || exit 0
+print_pretooluse_deny "Blocked by the kc-process plugin: the PR description fails kc-process:ready-for-human-review §H10 (it should read in under a minute): $(printf '%s' "$problems" | tr '\n' ';' | sed 's/;$//; s/;/; /g'). Fix $body_file, read it, then run the command again."
+exit 0

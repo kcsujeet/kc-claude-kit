@@ -13,8 +13,9 @@ Bug rules for the diff under review. Covers eight independent failure modes: log
 - **Inverted condition:** a negation that flips the branch, an early return guarding the wrong case.
 - **Stale state or closure:** an effect, callback, timer or event handler that captured a value and keeps reading it after it changed; a state update computed from the previous render's value where the functional form was needed.
 - **Wrong dependency array:** a value the body reads is missing, so the effect or memo runs against a stale value; or a listed value is a new object every render, so it runs every time.
+- **A memoized value read after a write:** a value cached on first read (`@total ||= items.sum(&:price)`, `useMemo`, a cached getter, a module-level cache) and read again later in the same object, request or render after a write that changes its inputs returns the old value. Examples: an order's `@total ||=` read once to check a limit, then again after a line was added, to charge; a `useMemo` whose input was mutated in place, so its dependency stayed the same; a getter caching "the latest message" read again after a reply was saved. Reset or recompute the value after the write, or don't memoize it.
 
-- **Checklist wording (moved from SKILL.md):** Logic: no off-by-one, wrong operator, inverted condition, stale state or closure (an effect, callback or handler reading a value captured before it changed), or wrong dependency array (a value the body reads is missing, or a listed value changes every render). (N/A: the diff adds or changes no condition, loop, index or range arithmetic, state update, closure, or dependency array)
+- **Checklist wording (moved from SKILL.md):** Logic: no off-by-one, wrong operator, inverted condition, stale state or closure (an effect, callback or handler reading a value captured before it changed, or a memoized value such as `@x ||=`, `useMemo` or a cached getter read after a write that changes it), or wrong dependency array (a value the body reads is missing, or a listed value changes every render). (N/A: the diff adds or changes no condition, loop, index or range arithmetic, state update, closure, or dependency array)
 
 ### §B2. Edge cases
 
@@ -100,7 +101,9 @@ Bug rules for the diff under review. Covers eight independent failure modes: log
 
 - A class body rarely shows every write. An included module can set a field in a `before_create` callback, a factory or seed can fill it, and a database default can apply on insert. A spec once blamed a flaky tie on a `position` column "always blank", read off the model and its factory; an included ordering concern numbered positions within each parent group, so rows from two groups both sat at position 0, and the real cause was that tie. Grep for the field's name across the model's included modules, the callbacks they register, factories, seeds and migrations before writing down what it holds.
 
-- **Checklist wording (moved from SKILL.md):** A claim about a value's contents, in a comment, a commit message or a test's reasoning ("positions are blank", "this is the only writer"), was checked against every writer: the class body, each included module or concern and its callbacks, factories and seeds. One that read only the visible class body FAILS. (N/A: the diff states nothing about what a value holds)
+- **Every place a claim is written, every return that produces the value.** The claim can sit in a comment, a commit message, a test's reasoning, an LLM prompt, UI copy or docs, and each is checked the same way. When the value comes from a function rather than a column, read every return of that function, early returns and fallbacks included. A prompt telling a model "the order's notes are always in English", while one branch of the code building those notes returns the customer's raw text, is the same finding as a wrong comment; so is help text promising "a refund always goes back to the card" while one return path issues store credit.
+
+- **Checklist wording (moved from SKILL.md):** A claim about a value's contents, in a comment, a commit message, a test's reasoning, an LLM prompt, UI copy or docs ("positions are blank", "this is the only writer"), was checked against every writer (the class body, each included module or concern and its callbacks, factories and seeds) and every return of the code that produces the value. One that read only the visible class body, or only one return, FAILS. (N/A: the diff states nothing about what a value holds)
 
 ### §B10. A fix covers its whole class
 
@@ -203,3 +206,35 @@ Bug rules for the diff under review. Covers eight independent failure modes: log
 - **How to check.** List everything that references the record (foreign keys, polymorphic references, join tables, jobs, search indexes, caches) and give each a verdict: moved with it, kept on purpose (history stays with the old owner, and why), or refused.
 
 - **Checklist wording (moved from SKILL.md):** When records move or are reassigned to a new owner, parent or account, every other row that points at them (logs, activities, attachments, notes, child items, jobs, indexes) is listed from the schema and given a verdict: moved with the record, kept on purpose with the reason, or refused. A reference nobody listed FAILS. (N/A: the diff moves or reassigns no record)
+
+### §B21. A check that a write depends on runs under the write's lock
+
+- Two kinds of read go stale before the write that relies on them. A check-then-act on shared state (is there a row yet, is the balance enough, is this the first one) lets two requests both pass the check before either writes. A state read before a slow call (an LLM request, an outgoing HTTP call, a queued job's wait) can change while the call runs: another request answers the message, the record is archived, the person edits it. In both, re-read the state under the lock or transaction that writes, and act only if it still holds; when no lock can be taken, the race is an open finding with what each interleaving does.
+
+- Examples: a reply generator that read "no reply yet" before a minute-long model call and saves its draft after a person already replied; a coupon created only if its code does not exist, checked outside any lock; a validator that checks a limit before the command takes its lock; a webhook handler that reads an order's status, calls the payment provider, then writes a status the order no longer has.
+
+```ruby
+@first = !shop.storefronts.exists?        # FAIL: checked before the lock, so two creates both see none
+shop.with_lock { record.save! }
+
+shop.with_lock do                         # PASS: lock, then check, then write
+  @first = !shop.storefronts.exists?
+  record.save!
+end
+```
+
+- **Slow call.** Read what the call needs, make the call outside any lock, then take the lock, re-read the state the decision rests on, and write only when it still holds:
+
+```ruby
+draft = model.reply_to(message.body)        # slow, no lock held
+message.with_lock do
+  next if message.replied?                  # re-checked under the write's lock
+  message.update!(draft_reply: draft)
+end
+```
+
+- **Rails how-to.** `record.lock!` or `record.with_lock { }` takes a row lock inside a transaction; `Model.lock.find(id)` reads and locks at once; `create_or_find_by` with a unique index, or `first_or_create` / `find_or_create_by` backed by a unique index and a rescue of the unique violation, closes a create race. A contract or validator runs before any lock, so a check that must see committed state belongs after the lock in the write (rails §RL3b). Other stacks: `SELECT ... FOR UPDATE`, a conditional `UPDATE ... WHERE status = 'pending'` whose row count says who won, an optimistic version column.
+
+- **How to check.** Enumerate the added lines for `exists?`, `lock`, `with_lock`, `first_or_create`, `find_or_create`, `count`, and every call to a model, HTTP client or queue; for each check or read a write depends on, name the lock or transaction it runs under, or state the race.
+
+- **Checklist wording (moved from SKILL.md):** Every check-then-act on shared state, and every state read before a slow call (an LLM request, an HTTP call, a queue), is re-checked under the lock or transaction that writes; one that is not is an open finding naming the interleaving. (N/A: no check-then-act and no state read before a slow call)

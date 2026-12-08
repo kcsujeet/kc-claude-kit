@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# kaizen §KZ6: an existing unit the change touches that grows its surface: a member added to an
+# kc-reviewer:skeptic: an existing unit the change touches that grows its surface: a member added to an
 # existing props or options type, or a parameter added to an existing function. A unit that grows for
 # one caller's case is reshaped instead (the caller passes an override, or the state moves to its
 # owner); each hit gets a verdict: the unit's own job, or reshape it. New files are left out.
@@ -11,8 +11,8 @@
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
-# shellcheck source=../../../scripts/lib/kit-path.sh
-. "$script_dir/../../../scripts/lib/kit-path.sh"
+# shellcheck source=lib/kit-path.sh
+. "$script_dir/lib/kit-path.sh"
 # shellcheck source=/dev/null
 . "$(kit_plugin_root kc-handbook)/scripts/lib/diff-lines.sh"
 

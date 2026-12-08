@@ -12,7 +12,7 @@ Applies to whoever made the claim: you, a review agent or a subagent. Check the 
 1. Before saying what code does, grep for the real call site; reasoning from a snippet you wrote is not evidence about the path the code takes.
 2. Before saying where something came from (environment, account, version), read it from the material itself (address bar, host name, timestamp) or ask; never infer it from who sent it.
 3. Check the facts a question is offered on before asking; the person decides on them.
-4. Before planning around what a tool, platform or runtime can do, check that the version that will run it has it, in its docs or by trying it there.
+4. Before stating or planning around what a tool, library, platform or runtime does or can do, check the version that will run it, in its current docs, its code or by trying it there; memory of it is not a source.
 5. Before handing the person a command to run, check the access it runs with (CLI login, keys, account) with a read-only command and fix what is missing.
 6. Before saying what instructions require (the kit's rules, a CLAUDE.md, a checklist), read the rule and cite it.
 7. Before saying "I can't confirm" or "I don't know", check every source that could settle it and cite what you found; a partial search is unfinished work. a hook names such a reply at the start of the next turn.

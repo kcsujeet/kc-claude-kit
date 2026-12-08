@@ -5,7 +5,7 @@ description: "Verify a UI change visually before calling it done, across states,
 
 # Verifying a UI change
 
-A green test suite says nothing about whether a screen looks right: tests assert values, not that a heading is clipped, an empty state never renders or the total sits under a sticky footer. So look at it, once, deliberately, before saying it is done. This skill checks that it looks right. The full wording of every rule and step is in `references/detail.md`: read the matching `### ` section when a line here is unclear.
+A green test suite says nothing about whether a screen looks right: tests assert values, not that a heading is clipped, an empty state never renders or the total sits under a sticky footer. So look at it, once, deliberately, before saying it is done. This skill checks that it looks right. The full wording of every rule and step is in `references/detail.md`: read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole.
 
 ## Hard rules
 

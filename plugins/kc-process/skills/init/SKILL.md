@@ -41,4 +41,3 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/install-rules.sh"
 
 - The machine-wide copy is not this skill's job: the hook runs `install-rules.sh --dest ~/.claude/rules` when that copy is missing (and no project copy exists) or stale, and prints one line saying so. Set `KC_PROCESS_AUTO_INSTALL=0` in the environment or in `~/.claude/settings.json` `env` to turn that off; the hook then only reports, with the command to run.
 
-- `KC_REVIEW_MODE=parallel|sequential` is the other kit setting, read the same way (environment or a settings file's `env`, a project's over the user's): `kc-reviewer:code-review` dispatches one reviewer per topic (`parallel`, the default) or one reviewer for every topic (`sequential`). Nothing is installed for it.

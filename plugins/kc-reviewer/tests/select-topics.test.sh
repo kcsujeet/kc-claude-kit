@@ -35,7 +35,7 @@ topics_for() {
 make_case "$work_dir/ruby" '  def total = items.sum(&:price)' app/models/order.rb
 ruby_output=$(select_topics_output "$work_dir/ruby")
 expect_eq "ruby: rails runs, react, datetime and i18n don't" \
-  "TOPICS=naming,clarity,structure,simplicity,rails,testing,correctness" "$(printf '%s\n' "$ruby_output" | sed -n 1p)"
+  "TOPICS=naming,clarity,structure,simplicity,rails,testing,correctness,security,performance" "$(printf '%s\n' "$ruby_output" | sed -n 1p)"
 expect_contains "ruby: react's N/A reason is printed" \
   "react: N/A (no .jsx or .tsx file, and no changed JS or TS file imports React or a React library or defines a hook)" "$ruby_output"
 expect_contains "ruby: rails names the file that triggered it" "rails: run (app/models/order.rb)" "$ruby_output"
@@ -43,35 +43,35 @@ expect_contains "ruby: rails names the file that triggered it" "rails: run (app/
 # --- a React change ----------------------------------------------------------
 make_case "$work_dir/tsx" '  return <OrderList orders={orders} />' src/orders/OrderList.tsx
 expect_eq "tsx: react runs, rails doesn't" \
-  "TOPICS=naming,clarity,structure,simplicity,react,testing,correctness" "$(topics_for "$work_dir/tsx")"
+  "TOPICS=naming,clarity,structure,simplicity,react,testing,correctness,security,performance" "$(topics_for "$work_dir/tsx")"
 
 # A hook in a .ts file is React code too.
 make_case "$work_dir/hook" "import { useState } from 'react'" src/orders/useOrders.ts
 expect_eq "ts hook importing react: react runs" \
-  "TOPICS=naming,clarity,structure,simplicity,react,testing,correctness" "$(topics_for "$work_dir/hook")"
+  "TOPICS=naming,clarity,structure,simplicity,react,testing,correctness,security,performance" "$(topics_for "$work_dir/hook")"
 
 # A plain .ts module is not.
 make_case "$work_dir/plain-ts" 'export const sum = (a: number, b: number) => a + b' src/math.ts
 expect_eq "plain ts: react doesn't run" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(topics_for "$work_dir/plain-ts")"
+  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(topics_for "$work_dir/plain-ts")"
 
 # A read hook built on a React data library imports nothing from 'react' itself.
 make_case "$work_dir/query-hook" "import { useQuery } from '@tanstack/react-query'" src/orders/useOrders.ts
 expect_eq "hook on @tanstack/react-query: react runs" \
-  "TOPICS=naming,clarity,structure,simplicity,react,testing,correctness" "$(topics_for "$work_dir/query-hook")"
+  "TOPICS=naming,clarity,structure,simplicity,react,testing,correctness,security,performance" "$(topics_for "$work_dir/query-hook")"
 
 # A hook that only calls other hooks imports no React library at all; in a React repo it is
 # still React code.
 make_case "$work_dir/composed-hook" 'export function useOrderCount() { return useOrders().data?.length ?? 0 }' src/orders/useOrderCount.ts
 printf '{ "dependencies": { "react": "^19.1.0" } }\n' > "$work_dir/composed-hook/repo/package.json"
 expect_eq "hook composing other hooks in a React repo: react runs" \
-  "TOPICS=naming,clarity,structure,simplicity,react,testing,correctness" "$(topics_for "$work_dir/composed-hook")"
+  "TOPICS=naming,clarity,structure,simplicity,react,testing,correctness,security,performance" "$(topics_for "$work_dir/composed-hook")"
 
 # The same shape in a Vue repo is a composable, not React.
 make_case "$work_dir/vue-composable" 'export function useOrderCount() { return computed(() => orders.value.length) }' src/composables/useOrderCount.ts
 printf '{ "dependencies": { "vue": "^3.5.0" } }\n' > "$work_dir/vue-composable/repo/package.json"
 expect_eq "use… function in a Vue repo: react doesn't run" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(topics_for "$work_dir/vue-composable")"
+  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(topics_for "$work_dir/vue-composable")"
 
 # --- dates, translations, locale files, the repo's own conventions -----------
 make_case "$work_dir/dates" '  expires_at = 30.days.from_now' lib/orders/expiry.py
@@ -88,7 +88,7 @@ make_case "$work_dir/conventions" '  def total = 0' app/models/order.rb
 mkdir -p "$work_dir/conventions/repo/.claude"
 printf '# Conventions\n' > "$work_dir/conventions/repo/.claude/review-conventions.md"
 expect_contains "review-conventions.md runs project-conventions" \
-  "correctness,project-conventions" "$(topics_for "$work_dir/conventions")"
+  "performance,project-conventions" "$(topics_for "$work_dir/conventions")"
 
 # --- security: request handling runs it, and nothing else does -----------------
 # (lib/risk-paths.sh is sourced here and by pass-size.sh, so both tests run its code.)
@@ -113,10 +113,8 @@ expect_contains "an express route added to a plain file runs security" ",securit
 
 make_case "$work_dir/model-only" '  def total = items.sum(&:price)' app/models/order.rb
 model_only=$(select_topics_output "$work_dir/model-only")
-expect_contains "a model with no request input skips security, with a reason" \
-  "security: N/A (no controller, route, handler, middleware or auth file changed and no added line reads request input)" "$model_only"
-expect_eq "a model with no request input: security is not in TOPICS" \
-  "TOPICS=naming,clarity,structure,simplicity,rails,testing,correctness" "$(printf '%s\n' "$model_only" | sed -n 1p)"
+expect_contains "AI: a model with no request input still runs security, naming the file (fails safe)" \
+  "security: run (app/models/order.rb adds code (any input it handles may be untrusted))" "$model_only"
 
 make_case "$work_dir/controller-spec" '  get "/orders", params: { id: 1 }' spec/controllers/orders_controller_spec.rb
 expect_eq "a controller spec alone does not run security" \
@@ -129,7 +127,7 @@ expect_eq "prose that mentions params does not run security" \
 make_case "$work_dir/security-and-conventions" '  def show; end' app/controllers/orders_controller.rb
 mkdir -p "$work_dir/security-and-conventions/repo/.claude"
 printf '# Conventions\n' > "$work_dir/security-and-conventions/repo/.claude/review-conventions.md"
-expect_contains "security sits between correctness and project-conventions" "correctness,security,project-conventions" \
+expect_contains "security sits between correctness and project-conventions" "correctness,security,performance,project-conventions" \
   "$(topics_for "$work_dir/security-and-conventions")"
 
 # In the plugin cache layout (cache/<marketplace>/<plugin>/<version>) kc-handbook is not a
@@ -330,7 +328,7 @@ expect_eq "a diff with no added line still selects its topics" \
 make_case "$work_dir/mixed" "import { useState } from 'react'" src/orders/Orders.tsx db/migrate/1_add_orders.rb
 printf -- '--- a/x\n+++ b/x\n@@ -0,0 +1 @@\n+  placed_at: Time.current\n' >> "$work_dir/mixed/review.diff"
 expect_eq "mixed: react, rails and datetime all run, in table order" \
-  "TOPICS=naming,clarity,structure,simplicity,datetime,react,rails,testing,correctness" "$(topics_for "$work_dir/mixed")"
+  "TOPICS=naming,clarity,structure,simplicity,datetime,react,rails,testing,correctness,security,performance" "$(topics_for "$work_dir/mixed")"
 
 # --- later rounds: the always-run topics follow the delta -----------------------
 later_topics_for() {
@@ -361,7 +359,7 @@ expect_eq "later round, tests only: a trigger topic still runs on its trigger" "
 # A test and a source file together: the full set.
 make_case "$work_dir/later-mixed" '  def total = items.sum(&:price)' app/models/order.rb spec/models/order_spec.rb
 expect_eq "later round, source and test: every always topic runs" \
-  "TOPICS=naming,clarity,structure,simplicity,rails,testing,correctness" "$(later_topics_for "$work_dir/later-mixed")"
+  "TOPICS=naming,clarity,structure,simplicity,rails,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-mixed")"
 expect_not_contains "later round, full delta: no round line" "round:" "$(later_output_for "$work_dir/later-mixed")"
 
 # Renames only: just naming.
@@ -375,23 +373,101 @@ expect_contains "later round, renames only: the round line names the case" "roun
 # A rename beside a changed line is not renames only.
 printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,2 +1,3 @@\n-const cartTotal = sum(items)\n-export default cartTotal\n+const orderTotal = sum(items)\n+export default orderTotal\n+log(orderTotal)\n' > "$work_dir/later-rename/review.diff"
 expect_eq "later round, a rename plus a new line: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(later_topics_for "$work_dir/later-rename")"
+  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-rename")"
 printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,3 +1,2 @@\n-const cartTotal = sum(items)\n-export default cartTotal\n-log(cartTotal)\n+const orderTotal = sum(items)\n+export default orderTotal\n' > "$work_dir/later-rename/review.diff"
 expect_eq "later round, a rename plus a removed line: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(later_topics_for "$work_dir/later-rename")"
+  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-rename")"
 printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1 +1 @@\n-const cartTotal = sum(items)\n+const cartTotal = sum(items, 2)\n' > "$work_dir/later-rename/review.diff"
 expect_eq "later round, a changed argument is not a rename: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(later_topics_for "$work_dir/later-rename")"
+  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-rename")"
 
 # A rename in one hunk and a removed line in another is not renames only.
 printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1 +1 @@\n-const cartTotal = sum(items)\n+const orderTotal = sum(items)\n@@ -9,2 +9 @@\n-log(cartTotal)\n keep()\n' > "$work_dir/later-rename/review.diff"
 expect_eq "later round, a rename hunk plus a removal hunk: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(later_topics_for "$work_dir/later-rename")"
+  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-rename")"
 
 # An empty delta has nothing to narrow by: the full set.
 : > "$work_dir/later-empty.diff"; : > "$work_dir/later-empty.txt"
 expect_eq "later round, an empty delta: the full set" \
   "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(bash "$select_topics" --later-round "$work_dir/later-empty.diff" "$work_dir/later-empty.txt" "$work_dir/ruby/repo" | sed -n 1p)"
+
+# --- AI: one "not code" list, and the triggers that read code -------------------
+# Writes <diff-text> (printf escapes expanded) as the diff of <path> in <case-dir>.
+make_raw_case() {
+  mkdir -p "$1/repo"
+  printf '%s\n' "$2" > "$1/changed-files.txt"
+  printf -- '--- a/%s\n+++ b/%s\n%b' "$2" "$2" "$3" > "$1/review.diff"
+}
+get_topic_line() { select_topics_output "$1" | grep "^$2: "; }
+
+# shellcheck disable=SC2016 # literal diff or source text, not an expansion
+make_raw_case "$work_dir/ai-heredoc" tests/t.sh '@@ -0,0 +1,5 @@\n+cat > "$dir/x.ts" <<'"'"'EOF'"'"'\n+import { format } from "date-fns"\n+EOF\n+echo done\n'
+expect_contains "AI: a date-fns import inside a shell heredoc: datetime N/A" "datetime: N/A" "$(get_topic_line "$work_dir/ai-heredoc" datetime)"
+make_raw_case "$work_dir/ai-heredoc-tabs" tests/t.sh '@@ -0,0 +1,4 @@\n+\tcat <<-END\n+\tconst at = new Date()\n+\tEND\n+const later = new Date()\n'
+expect_contains "AI: a line after a <<- heredoc closes is read again: datetime runs" "datetime: run (an added line has date or time code: const later = new Date())" "$(get_topic_line "$work_dir/ai-heredoc-tabs" datetime)"
+# shellcheck disable=SC2016 # literal diff or source text, not an expansion
+make_raw_case "$work_dir/ai-herestring" tests/t.sh '@@ -0,0 +1,2 @@\n+read -r x <<< "$y"\n+stamp=$(date -u +%%s); at=new Date()\n'
+expect_contains "AI: a here-string is not a heredoc: datetime runs" "datetime: run" "$(get_topic_line "$work_dir/ai-herestring" datetime)"
+make_case "$work_dir/ai-date-source" 'import { format } from "date-fns"' src/orders/format.ts
+expect_contains "AI: the same import in real source: datetime runs" "datetime: run" "$(get_topic_line "$work_dir/ai-date-source" datetime)"
+make_case "$work_dir/ai-date-fixture" 'import { format } from "date-fns"' plugins/x/tests/sweeps/dates/repo/src/a.ts
+expect_contains "AI: the same import in a sweep fixture repo: datetime N/A" "datetime: N/A" "$(get_topic_line "$work_dir/ai-date-fixture" datetime)"
+make_case "$work_dir/ai-i18n-prose" "Call t('orders.title') to translate." docs/i18n.md
+expect_contains "AI: a translation call in prose: i18n N/A" "i18n: N/A" "$(get_topic_line "$work_dir/ai-i18n-prose" i18n)"
+
+make_case "$work_dir/ai-command" '    subject = "Re: #{inbound_message.subject}"' app/commands/inbound/reply.rb
+expect_contains "AI: a command building a reply subject from an inbound message: security runs" "security: run (app/commands/inbound/reply.rb adds code" "$(get_topic_line "$work_dir/ai-command" security)"
+expect_contains "AI: the same command: performance runs" "performance: run (app/commands/inbound/reply.rb adds code)" "$(get_topic_line "$work_dir/ai-command" performance)"
+make_case "$work_dir/ai-unknown-ext" 'run = 1' tools/build.zig
+expect_contains "AI: an unknown extension is code: security runs (fails safe)" "security: run" "$(get_topic_line "$work_dir/ai-unknown-ext" security)"
+# shellcheck disable=SC2016 # literal diff or source text, not an expansion
+make_case "$work_dir/ai-workflow" 'run: echo "${{ github.event.issue.title }}"' .github/workflows/ci.yml
+expect_contains "AI: a CI workflow is code: security runs" "security: run (.github/workflows/ci.yml adds code" "$(get_topic_line "$work_dir/ai-workflow" security)"
+make_case "$work_dir/ai-not-code" 'x: 1' docs/guide.md config/settings.yml data/rows.csv notes.txt package-lock.json public/locales/en/a.json public/logo.svg plugins/x/tests/lookups/a/repo/app/c.rb
+expect_contains "AI: prose, data, lockfiles, locale files, images and fixtures only: security N/A" "security: N/A (no non-test file adds code" "$(get_topic_line "$work_dir/ai-not-code" security)"
+expect_contains "AI: the same: performance N/A" "performance: N/A" "$(get_topic_line "$work_dir/ai-not-code" performance)"
+make_case "$work_dir/ai-spec-only" '  expect(total).to eq(3)' spec/models/order_spec.rb
+expect_contains "AI: a spec alone: performance N/A" "performance: N/A" "$(get_topic_line "$work_dir/ai-spec-only" performance)"
+
+for type_case in 'const order = data as Order' 'function load(raw: any) {}' '// @ts-ignore' 'const id = user!.id'; do
+  type_dir="$work_dir/ai-type-$RANDOM$RANDOM"
+  make_case "$type_dir" "$type_case" src/orders/load.ts
+  expect_contains "AI: type-safety runs on: $type_case" "type-safety: run" "$(get_topic_line "$type_dir" type-safety)"
+done
+make_case "$work_dir/ai-type-ruby" 'value = T.unsafe(order).total' app/models/order.rb
+expect_contains "AI: type-safety runs on a Sorbet T.unsafe" "type-safety: run" "$(get_topic_line "$work_dir/ai-type-ruby" type-safety)"
+for clean_case in "import * as React from 'react'" "import { format as formatDate } from 'date-fns'" 'if (a !== b) return total'; do
+  type_dir="$work_dir/ai-type-clean-$RANDOM$RANDOM"
+  make_case "$type_dir" "$clean_case" src/orders/load.ts
+  expect_contains "AI: type-safety N/A on: $clean_case" "type-safety: N/A" "$(get_topic_line "$type_dir" type-safety)"
+done
+make_case "$work_dir/ai-type-bang" '  expect(order.save!).to be(true)' app/models/order.rb
+expect_contains "AI: a Ruby bang method is no non-null assertion: type-safety N/A" "type-safety: N/A" "$(get_topic_line "$work_dir/ai-type-bang" type-safety)"
+# shellcheck disable=SC2016 # literal diff or source text, not an expansion
+make_case "$work_dir/ai-type-prose" 'Never write `x as any`.' docs/types.md
+expect_contains "AI: a cast in prose: type-safety N/A" "type-safety: N/A" "$(get_topic_line "$work_dir/ai-type-prose" type-safety)"
+
+for error_case in '  rescue ActiveRecord::RecordNotFound => e' '  raise ArgumentError, "no order"'; do
+  error_dir="$work_dir/ai-error-$RANDOM$RANDOM"
+  make_case "$error_dir" "$error_case" app/services/pricing.rb
+  expect_contains "AI: error-handling runs on: $error_case" "error-handling: run" "$(get_topic_line "$error_dir" error-handling)"
+done
+make_case "$work_dir/ai-error-js" '  } catch (error) {' src/orders/load.ts
+expect_contains "AI: error-handling runs on a catch" "error-handling: run" "$(get_topic_line "$work_dir/ai-error-js" error-handling)"
+make_case "$work_dir/ai-error-comment" '  # try the cached total first' app/services/pricing.rb
+expect_contains "AI: a comment line: error-handling N/A" "error-handling: N/A" "$(get_topic_line "$work_dir/ai-error-comment" error-handling)"
+make_case "$work_dir/ai-error-plain" '  def total = items.sum(&:price)' app/services/pricing.rb
+expect_contains "AI: plain code: error-handling N/A" "error-handling: N/A" "$(get_topic_line "$work_dir/ai-error-plain" error-handling)"
+
+for manifest in package.json Gemfile Gemfile.lock pnpm-lock.yaml go.mod services/api/Cargo.toml; do
+  manifest_dir="$work_dir/ai-deps-$RANDOM$RANDOM"
+  make_case "$manifest_dir" '"left-pad": "1.3.0"' "$manifest"
+  expect_contains "AI: dependencies runs on $manifest" "dependencies: run ($manifest)" "$(get_topic_line "$manifest_dir" dependencies)"
+done
+make_case "$work_dir/ai-deps-none" 'x = 1' src/package.ts
+expect_contains "AI: no manifest changed: dependencies N/A" "dependencies: N/A" "$(get_topic_line "$work_dir/ai-deps-none" dependencies)"
+make_case "$work_dir/ai-deps-fixture" '{}' plugins/x/tests/sweeps/a/repo/package.json
+expect_contains "AI: a manifest in a fixture repo: dependencies N/A" "dependencies: N/A" "$(get_topic_line "$work_dir/ai-deps-fixture" dependencies)"
 
 # --- usage errors -------------------------------------------------------------
 check_status() {

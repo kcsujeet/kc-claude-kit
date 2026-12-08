@@ -15,6 +15,8 @@ note_miss() { mkdir -p "$CLAUDE_PLUGIN_DATA/reply-misses"; printf '%s\n' "$2" >>
 
 reminder_without_misses=$(run_hook s)
 expect_contains "a turn with no misses gets the rules" "Reply rules for this turn: answer first, under 180 words" "$reminder_without_misses"
+expect_contains "the rules say to read the current source of anything that can change, answers included" "Before answering, stating or proposing anything about what can change" "$reminder_without_misses"
+expect_contains "the rule names what does not count" "read its source this turn and cite it, not memory" "$reminder_without_misses"
 expect_eq "a turn with no misses names none" "" "$(printf '%s\n' "$reminder_without_misses" | grep 'last reply' || true)"
 
 note_miss s "It ran too long."

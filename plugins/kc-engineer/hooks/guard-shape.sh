@@ -1,17 +1,14 @@
 #!/usr/bin/env bash
 # PreToolUse guard (kc-engineer:shape-the-change): denies a write to a non-test source file on a branch whose
-# shape file ($(git rev-parse --git-path kc-shape)/<branch>.md) is missing or fails check-shape.sh.
+# shape file ($(git rev-parse --git-path kc-shape)/<branch>.md) is missing, or holds neither the person's
+# approval line (`- [x] §SH17 approval: "<their words>"`) nor a first line starting with `trivial:`.
+# It checks only that the plan exists and was approved; check-shape.sh grades the plan once, before approval.
 # Reads the Edit, Write and MultiEdit tools, and best effort the text of a Bash command or REPL
 # script (redirects, tee, sed -i, cp, mv, install, rsync, write( and edit( calls), never what a
 # script it starts writes. Never denies the default branch, a detached head, a path outside a
 # checkout, a test file or a file that is neither source nor design (a skill, a skill's references or scripts,
-# a hook or script, the architecture doc). With a <branch>.findings file beside the shape file (see
-# skills/shape-the-change/scripts/note-finding.sh) the checker also requires a reopened line for a unit with two
-# findings. Without jq it allows. Prints the deny JSON or nothing.
+# a hook or script, the architecture doc). Without jq it allows. Prints the deny JSON or nothing.
 set -u
-
-hook_dir=$(cd "$(dirname "$0")" && pwd)
-checker="$hook_dir/../skills/shape-the-change/scripts/check-shape.sh"
 
 readonly SOURCE_EXTENSIONS='(ts|tsx|js|jsx|mjs|cjs|rb|py|swift|go|java|kt|php|cs|rs)'
 readonly TEST_PATH_PATTERN='(^|/)(tests?|specs?|__tests__|__mocks__|e2e|fixtures|testdata)/|\.(test|spec)\.[a-z]+$|_(test|spec)\.[a-z]+$|(^|/)test_[^/]*\.py$|(Test|Tests|Spec)\.(java|kt|swift|cs)$'
@@ -127,12 +124,10 @@ get_required_shape_file() {
   (cd "$folder" && git rev-parse --path-format=absolute --git-path "kc-shape/$branch.md" 2>/dev/null)
 }
 
-# Runs the checker on the shape file from the top of the path's checkout, with the findings file when one exists.
-run_checker() {
-  local top findings_args=()
-  top=$(git -C "$(get_existing_folder "$1")" rev-parse --show-toplevel 2>/dev/null) || top=$PWD
-  [ ! -f "${2%.md}.findings" ] || findings_args=(--findings "${2%.md}.findings")
-  (cd "$top" && bash "$checker" "$2" --root "$top" "${findings_args[@]+"${findings_args[@]}"}" 2>&1)
+# Succeeds when the shape file starts with a trivial: line or holds a ticked approval line with quoted words.
+has_approval() {
+  head -n 1 "$1" | grep -Eiq '^trivial:' && return 0
+  grep -Eq '^[[:space:]]*- \[[xX]\] §SH17 approval: "[^"]*[^"[:space:]][^"]*"' "$1"
 }
 
 # Reads the payload, collects the files it writes and prints the deny JSON for the first source,
@@ -171,15 +166,17 @@ handle_shape_hook() {
     case "$path" in /*) ;; \~/*) path=$HOME/${path#\~/} ;; *) path=$dir/$path ;; esac
     shape_file=$(get_required_shape_file "$path")
     [ -n "$shape_file" ] || continue
-    if [ -f "$shape_file" ]; then
-      problems=$(run_checker "$path" "$shape_file") && continue
-    else
+    if [ ! -f "$shape_file" ]; then
       problems="no shape file at $shape_file"
+    elif has_approval "$shape_file"; then
+      continue
+    else
+      problems="no approval line (- [x] §SH17 approval: \"<the persons words>\") and no first line starting with trivial:"
     fi
     escaped_path=$(escape_json "$path")
     escaped_shape_file=$(escape_json "$shape_file")
     escaped_problems=$(escape_json "$problems")
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-engineer plugin: this writes source or design code (%s) on a branch whose shape is not written down. Write the shape file (%s) with kc-engineer:shape-the-change: where each fact lives, two shapes compared, rollout, failure modes and the persons approval words; or, for a change with no new storage, no new unit and no behaviour move, make its first line one that starts with trivial: and says so. Test files are never blocked. Problems:\\n%s"}}\n' \
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-engineer plugin: this writes source or design code (%s) on a branch whose shape is not written down. Write the shape file (%s) with kc-engineer:shape-the-change and add the persons approval words on its §SH17 line; or, for a change with no new storage, no new unit and no behaviour move, make its first line one that starts with trivial: and says so. Test files are never blocked. Problems:\\n%s"}}\n' \
       "$escaped_path" "$escaped_shape_file" "$escaped_problems"
     exit 0
   done <<< "$targets"

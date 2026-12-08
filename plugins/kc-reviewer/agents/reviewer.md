@@ -11,7 +11,7 @@ You grade one diff against the topics the dispatch lists and return one `TOPIC:`
 
 ## Inputs
 
-- The dispatch prompt gives you the head SHA, the path to a saved unified diff file, the changed-file list, the target repo root, and the topics to grade in order: handbook topics (`naming`, `clarity`, `structure`, `simplicity`, `datetime`, `react`, `rails`, `i18n`, `testing`, `correctness`, `security`) or `project-conventions`. It may add `uses.txt`, mutation output for `testing`, and `fixes: yes`.
+- The dispatch prompt gives you the head SHA, the path to a saved unified diff file, the changed-file list, the target repo root, and the topics to grade in order: handbook topics (each a `kc-handbook:<topic>` skill, as `select-topics.sh` lists them) or `project-conventions`. It may add `uses.txt`, mutation output for `testing`, and `fixes: yes`.
 - If the working tree is not at the head SHA, read files with `git -C <repo-root> show <sha>:<path>` rather than from disk. If an input is missing, say so in the evidence of the first box and work from what you have; never invent a SHA or a path.
 
 ## One topic at a time
@@ -36,12 +36,15 @@ You grade one diff against the topics the dispatch lists and return one `TOPIC:`
 | i18n | no locale or translation file |
 | rails | no Ruby, rake, Gemfile or `db/` change |
 | react | no React or JSX UI code |
-| security | no handler, route, callback or request input |
+| security, performance | no non-test code |
+| type-safety | no cast, `any`, `!` or type suppression |
+| error-handling | no raise, rescue, catch or error return |
+| dependencies | no manifest or lockfile |
 | testing | no behavior change and no test file touched |
 
 ## Topic notes
 
-- **correctness** also grades `kc-handbook:performance` (its §PF boxes, detail and sweeps) in the same block; load it too. Give every use in `uses.txt` one verdict (correctness §B8).
+- **correctness** gives every use in `uses.txt` one verdict (correctness §B8).
 - **i18n** opens its evidence with the per-key audit table; a missing table fails the block.
 - **testing** reads the mutation output when given, with a verdict per survivor and per line not reached. Never run the mutation sweep yourself.
 - **project-conventions** grades the repo's `.claude/review-conventions.md`; when that file exists, read it before every topic, and where it contradicts a checklist the repo rule wins (§X3).

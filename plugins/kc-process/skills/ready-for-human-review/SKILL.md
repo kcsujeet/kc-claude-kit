@@ -5,7 +5,7 @@ description: "Is this change ready for a human reviewer? Confirms the self-corre
 
 # Ready for human review
 
-Answers one question: is this change ready for a human reviewer? It does not review the code (`kc-process:self-correct` does, and records the content it reviewed); it confirms that record matches the content being handed over, grades the hand-off and writes the receipt `guard-hand-off.sh` and `guard-merge.sh` check. A PR merges only on a clean receipt. Full wording of each step: `${CLAUDE_PLUGIN_ROOT}/skills/ready-for-human-review/references/detail.md` (read the matching `### ` section when a line here is unclear).
+Answers one question: is this change ready for a human reviewer? It does not review the code (`kc-process:self-correct` does, and records the content it reviewed); it confirms that record matches the content being handed over, grades the hand-off and writes the receipt `guard-hand-off.sh` and `guard-merge.sh` check. A PR merges only on a clean receipt. Full wording of each step: `${CLAUDE_PLUGIN_ROOT}/skills/ready-for-human-review/references/detail.md` (read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole).
 
 ## Size
 
@@ -26,18 +26,17 @@ Answers one question: is this change ready for a human reviewer? It does not rev
 
 ## Receipt
 
-1. `ready-receipt.sh write <sha> --preflight --rounds <k> --open <n> --pass <pass>` first; it lists every missing item and writes nothing (`ready-receipt.sh help` prints the line formats).
-2. Write the receipt, from the repo root:
+1. Write the receipt, from the repo root. It checks only that the pushed content has a self-correct record and that nothing is open: the round close (`self-correct-record.sh write`) already checked the pass folder.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> --rounds <1-3> --open <count> --size <small|full> --pass <pass-folder> [--scope-approved "<the person's words>"] [--verdicts <pass-folder>/checklist.md] [--task <ticket key>]
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> [--verdicts <pass-folder>/checklist.md] [--task <ticket key>]
 ```
 
-3. Open the PR from the body file (`--title` its first line, `--body-file` the rest); check `gh pr view --json headRefOid` is the commit. A stuck PR head: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=<base>`. Retry a server-side push error once.
-4. Never write a block yourself to get past the receipt; run what is missing.
-5. Content changed since the receipt (a fix, a reviewer's change): `kc-process:self-correct` on the delta, then `ready-receipt.sh write <new-sha> --rounds <k>`. `--after <receipt-sha>` only keeps the PR in review: it needs a clean record for the pushed content, and grades the checklist and body only with `--body-changed --verdicts <file>`. Answer every PR comment, bot reviewers included.
-6. The person says skip: prefix the command with `KC_READY_SKIP=1`. When they say to skip it for all of a branch's PRs, `KC_READY_SKIP=branch` once: `branch-skip.sh` records it and the branch's later pushes and hand-offs pass with no token. Never on your own.
-7. A guard still needs the person's words: `approvals-needed.sh` lists them; ask in one message.
+2. Open the PR from the body file (`--title` its first line, `--body-file` the rest); check `gh pr view --json headRefOid` is the commit. A stuck PR head: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=<base>`. Retry a server-side push error once.
+3. Never write a record yourself to get past the receipt; run what is missing.
+4. Content changed since the receipt (a fix, a reviewer's change): `kc-process:self-correct` on the delta, then `ready-receipt.sh write <new-sha>`. `--after <receipt-sha>` only keeps the PR in review: it needs a clean record for the pushed content, and grades the checklist and body only with `--body-changed --verdicts <file>`. Answer every PR comment, bot reviewers included.
+5. The person says skip: prefix the command with `KC_READY_SKIP=1`. When they say to skip it for all of a branch's PRs, `KC_READY_SKIP=branch` once: `branch-skip.sh` records it and the branch's later pushes and hand-offs pass with no token. Never on your own.
+6. A guard still needs the person's words: `approvals-needed.sh` lists them; ask in one message.
 
 ## After the reviewer comments
 
@@ -69,5 +68,5 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> --rounds 
 - [ ] §H7 Every hand-off box has a verdict (`--verdicts`); no hand-off action ran while one was FAIL or unrecorded. Held by `guard-hand-off.sh`, `guard-tracker-transition.sh`. (N/A: no hand-off checklist)
 - [ ] §H12 A user's skip is recorded once per branch (`KC_READY_SKIP=branch`) and honoured on later pushes; a push's redirections (`2>&1`) are not read as a remote or branch. Held by `guard-hand-off.sh`. (N/A: no skip)
 - [ ] §H13 A push after a review comment needs a clean record for its content and a reply on every comment; the checklist and body are graded only when they changed. Held by `ready-receipt.sh`. (N/A: first hand-off)
-- [ ] §H10 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
+- [ ] §H10 The PR description is short: what changed and why, how to test, evidence; no process notes or word counts; `check-pr-body.sh check <file>` passes (the hook runs it on `gh pr create`/`edit`). (N/A: never)
 - [ ] §H9 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)

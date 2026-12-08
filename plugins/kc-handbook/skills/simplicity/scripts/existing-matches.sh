@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# simplicity §P4: what the repo already has for each thing the diff writes by hand, so a reuse is
+# The reuse search (kc-reviewer skeptic §SK2, run from here): what the repo already has for each thing the diff writes by hand, so a reuse is
 # searched for, not assumed. A box that lists what the diff reuses cannot show what it missed; this
 # sweep lists the candidates, and each hit gets a verdict (reuse it, or why the new one differs).
 #

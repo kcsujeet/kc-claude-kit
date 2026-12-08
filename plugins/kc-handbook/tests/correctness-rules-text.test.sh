@@ -29,6 +29,27 @@ box_has correctness §B20 'logs, activities, attachments' || fail "§B20 box mus
 box_has performance §PF3 'callers that never use it' || fail "§PF3 box must name callers that never use the new work"
 box_has performance §PF3 'runs only for those that ask' || fail "§PF3 detail must make the work opt-in"
 
+# §B1 names a memoized value read after a write; §B9 every place a claim is written and every return.
+box_has correctness §B1 'memoized value read after a write' || fail "§B1 box must name a memoized value read after a write"
+box_has correctness §B1 '@x \|\|=.*useMemo.*cached getter' || fail "§B1 box must name @x ||=, useMemo and a cached getter"
+for place in 'LLM prompt' 'UI copy' 'docs' 'every return of the code that produces it'; do
+  box_has correctness §B9 "$place" || fail "§B9 box must name: $place"
+done
+# §B21 is the one home of the race rule: check-then-act and a read before a slow call, re-checked under the write's lock.
+box_has correctness §B21 'check-then-act on shared state' || fail "§B21 box must name check-then-act on shared state"
+box_has correctness §B21 'slow call \(LLM, HTTP, queue\)' || fail "§B21 box must name a state read before a slow call"
+box_has correctness §B21 'under the lock or transaction that writes' || fail "§B21 box must re-check under the writing lock"
+box_has correctness §B21 'open finding' || fail "§B21 box must make an unguarded race an open finding"
+box_has correctness §B21 'with_lock.*first_or_create' || fail "§B21 detail must carry the Rails how-to (with_lock, lock, first_or_create)"
+rails_skill=$plugin_dir/skills/rails/SKILL.md
+! grep -qE '^- \[ \] §RL3e ' "$rails_skill" || fail "the race rule lives in correctness §B21 only: rails §RL3e must stay removed"
+! grep -qE '^### §RL3e' "$plugin_dir/skills/rails/references/detail.md" || fail "rails §RL3e detail must stay removed"
+# §PF3 counts every per-record load, cached ones included; rails §RL4c is folded into it.
+box_has performance §PF3 'association and cached' || fail "§PF3 box must count association and cached loads"
+box_has performance §PF3 'skips cached queries proves nothing' || fail "§PF3 box must reject a counter that skips cached queries"
+box_has performance §PF3 'if: proc' || fail "§PF3 detail must carry the serializer if: proc example"
+! grep -qE '^- \[ \] §RL4c ' "$rails_skill" || fail "per-record serializer queries live in performance §PF3 only: rails §RL4c must stay removed"
+
 for grader in flags-first-use-path flags-in-flight-write flags-ambient-context flags-moved-records-left-behind ; do
   [ -f "$evals_dir/graders/$grader.md" ] || fail "the correctness-boxes eval has no grader $grader"
 done

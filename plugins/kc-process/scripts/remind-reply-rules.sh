@@ -33,7 +33,7 @@ set -u
 
 input="$(cat)"
 
-echo "Reply rules for this turn: answer first, under $REPLY_MAX_WORDS words of prose (code blocks and tables don't count), with no recap, background or explanation nobody asked for. Before saying what instructions require, read them this turn and cite the file and line. Before handing over an account CLI's command, check its access."
+echo "Reply rules for this turn: answer first, under $REPLY_MAX_WORDS words of prose (code blocks and tables don't count), with no recap, background or explanation nobody asked for. Before answering, stating or proposing anything about what can change (code, rules, libraries, docs), read its source this turn and cite it, not memory. Before handing over an account CLI's command, check its access."
 
 if is_question "$(extract_field "$input" prompt)"; then
   echo "This prompt is a question: your first sentence answers exactly that question in its own terms (a \"when\" gets a time, a \"why\" the cause, a yes/no question a yes or no), and no tool work or other action starts before it unless answering needs a lookup."

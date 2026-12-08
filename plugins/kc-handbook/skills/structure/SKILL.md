@@ -41,7 +41,7 @@ paths:
 - [ ] §S23 A unit of several files (its component, hook, helpers, tests) gets its own folder, not loose in a crowded one; one verdict per `crowded-folders.sh` hit. (N/A: sweep 0 hits)
 - [ ] §S22 Dependencies flow one way: shared code is used anywhere, features import only from shared, the app imports both; shared code lives at the app level. (N/A: no new import between layers)
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

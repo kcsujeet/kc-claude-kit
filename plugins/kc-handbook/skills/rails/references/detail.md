@@ -46,18 +46,7 @@ raise CommandInvalid, 'has orders' if @record.orders.exists?   # command, after 
 raise CommandInvalid, 'has orders' if @record.orders.exists?
 ```
 
-- [ ] Take a race's lock before its check:
-
-```ruby
-# FAIL: the "first record" check runs before the lock, so two creates can both see none
-@first = !shop.storefronts.exists?
-shop.with_lock { record.save! }
-
-# PASS
-shop.lock!
-@first = !shop.storefronts.exists?
-record.save!
-```
+- A race (a check-then-act, or a state read before a slow call) is correctness §B21; its Rails how-to (`with_lock`, `lock`, `first_or_create`) is there.
 
 ### §RL4. Per-record queries and N+1s
 
@@ -65,7 +54,7 @@ record.save!
 
 - [ ] Install the bulk pass where every caller passes, typically the method that renders records for the API, and ask which callers still miss it. A pass called only from `#index` leaves `create`, `update` and `show` still querying per record. Note that records reached through nested includes may skip the seam.
 
-- A computed serializer attribute that calls another computed attribute doubles the cost. Measure before claiming: state query counts and timings produced in the session, with the environment named.
+- A computed serializer attribute that calls another computed attribute doubles the cost. Measure before claiming: state query counts and timings produced in the session, with the environment named. Counting per-record queries a serializer runs, cached ones included, is performance §PF3.
 
 - **§RL4d. The client asks for what it needs.** The server serves each record's own fields and the relationships to reach the rest; the client includes the related records it needs, so each screen pays only for what it reads. Copying an associated record's fields onto a serializer (`attribute :currency do |order| order.store.currency end`) works once and then spreads: the next screen needs one more field, the same values appear in two serializers that drift, and the client can no longer tell which record a value belongs to or cache it once. Expose the value on its own model's serializer, add the relationship if it is missing (`belongs_to :store`), and have the client include it (`?include=store`). When a field must stay hidden from some callers, guard it on that model's serializer, not by copying a safe subset elsewhere. An association's ids as an attribute (`attribute :tag_ids do |post| post.taggings.map(&:tag_id) end`) is the same copy: the relationship already carries the ids, and the attribute needs a preload on every render path or it queries per record. The same holds for which records come back: a serializer that drops some of a relationship's records (`has_many :comments do |post| post.comments.reject(&:hidden?) end`) hides a rule the client can't see or turn off, applies to every caller of that serializer, and returns a different set from the same request depending on context. Make it a filter the client sends and the query applies, so each screen asks for the set it shows; a flag that topics the behaviour is checked where the query applies that filter.
 
@@ -104,10 +93,6 @@ record.save!
 ### §RL3c
 
 - **Checklist wording (moved from SKILL.md):** No dead hooks or options: every override point, callback hook and contract or form option added is used by something today. Enumerate added `option :`, `attr_reader`, and methods that only call `super`. (N/A: none added)
-
-### §RL3e
-
-- **Checklist wording (moved from SKILL.md):** Races: every check-then-act on shared state takes its lock or transaction before the check, or the race is stated. Enumerate added `exists?|lock|with_lock|first_or_create|find_or_create`. (N/A: no check-then-act)
 
 ### §RL4a
 

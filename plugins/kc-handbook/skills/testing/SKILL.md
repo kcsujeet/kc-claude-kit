@@ -26,7 +26,7 @@ paths:
 - [ ] §T7 A submit is tested per field state that behaves differently (at least clearing a saved value, §B5), asserting the request body sent, not only success.
 - [ ] §T8 Every test of an added or changed output (response, page, export, message) asserts a value the change is responsible for; status-code-only or "rendered" assertions FAIL.
 - [ ] §T9 Expected records in a test are named, not re-derived: no `first`/`last`/`take`/`[0]` over an order that can tie; list each hit with the ordering columns.
-- [ ] §T10 Time-dependent behaviour is tested at a frozen time, and code reads now from that clock, not `CURRENT_TIMESTAMP`/`NOW()`/`CURRENT_DATE`; one verdict per grep hit.
+- [ ] §T10 Time-dependent behaviour is tested at a time frozen at the precision the store keeps, or compared with a tolerance; code reads now from that clock, not `NOW()` (see §T10); one verdict per grep hit.
 - [ ] §T11 Records built in a test set every attribute the code branches on (named factory, confirmed set or fixed); data from older code or another client is built in its real shape.
 - [ ] §T12 In UI tests every `await` between first action and last assertion is the testing library's (`user.`, `findBy*`, `waitFor`); bare awaits and leftover hover/focus FAIL; one verdict per hit.
 - [ ] §T13 When a value (enum member, type, status, config key, constant) is moved or renamed, every test, factory and setup hard-coding the old one is updated; grep each removed literal.
@@ -39,7 +39,7 @@ paths:
 - [ ] §T20 Where e2e runs in a harness or fixture app, each headline feature also has one test driving the shipped app with default configuration and seed data. (N/A: no such suite or feature)
 - [ ] §T21 A test mocks only what the project does not own (network, clock, browser, vendor SDK); its own hooks, stores and services run with real state (`in-repo-mocks.sh`), a verdict per hit.
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

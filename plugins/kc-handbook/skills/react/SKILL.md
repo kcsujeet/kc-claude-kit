@@ -62,7 +62,7 @@ paths:
 - [ ] §R41 A self-closing element, props and all, is written once per file: a copy elsewhere in it becomes one element behind a condition, variable or small component (`repeated-jsx.sh`); a verdict per hit.
 - [ ] §R42 A component re-reads data its parent or sibling reads only when that data is marked fresh (hook, preset or client defaults); else it is passed down (`repeated-reads.sh`); a verdict per hit.
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

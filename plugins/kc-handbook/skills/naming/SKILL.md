@@ -32,7 +32,7 @@ paths:
 - [ ] §N13 Casing follows the language and the siblings: `snake_case` SQL columns and plural tables, `UpperCamelCase` types, `kebab-case` plural route nouns and file names. (N/A: nothing new named)
 - [ ] §N14 Names in one scope sharing a word (`hasFailedPayment`, `hasPaymentError`) each say what they test, so a reader tells them apart; `near-synonym-names.sh`, one verdict per group.
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

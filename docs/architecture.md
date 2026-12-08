@@ -21,7 +21,7 @@ kc-claude-kit/
     │   ├── tests/                          # sweep and lookup fixtures, their runners, the rule-text tests
     │   └── evals/
     ├── kc-engineer/                        # builds; depends on kc-handbook
-    │   ├── skills/                         # staff-frontend-engineer, staff-rails-engineer, assess, shape-the-change, investigate, check-claims, kaizen
+    │   ├── skills/                         # staff-frontend-engineer, staff-rails-engineer, assess, shape-the-change, investigate, check-claims
     │   ├── hooks/                          # PreToolUse guards: source writes with no shape file, investigation write-ups
     │   ├── scripts/lib/kit-path.sh         # finds kc-handbook
     │   └── tests/
@@ -29,8 +29,9 @@ kc-claude-kit/
     │   ├── skills/code-review/             # orchestrator as numbered steps and a checklist; references/ hold the long wording
     │   ├── skills/post-review/             # drafting and posting comments, posted only on the user's signal
     │   ├── agents/reviewer.md              # the one place that says how a topic is graded: loads each handbook topic, returns one TOPIC: block per topic
+│   ├── agents/skeptic.md               # runs before the topics: questions every unit the diff adds and every file it grows, returns one SKEPTIC: block
     │   ├── hooks/hooks.json                # the guard on GitHub posts, and the walk guard that holds the verification record
-    │   ├── scripts/                        # gather-review, select-topics, trace-uses, verify-topic-blocks, verify-topic-receipts, check-topic-citations, check-topic-fixes, check-review-report, check-report-findings, check-walk-receipt, review-mode, review-threads, scope-facts, rename-only-lines, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
+    │   ├── scripts/                        # gather-review, select-topics, trace-uses, verify-topic-blocks, verify-topic-receipts, check-topic-citations, check-topic-fixes, check-review-report, check-report-findings, check-walk-receipt, skeptic-units, touched-units, unit-surface-growth, review-threads, scope-facts, rename-only-lines, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
     │   ├── tests/
     │   └── evals/                          # one fixture per topic group, run with and without the plugin
     ├── kc-qa/                              # sees it work; depends on nothing
@@ -72,7 +73,7 @@ kc-claude-kit/
 | type-safety, error-handling, dependencies | no (rules only); the autopilot lens reviewers use them |
 
 - One more topic has no handbook skill: `project-conventions`, graded from the target repo's `.claude/review-conventions.md`.
-- One reviewer agent, `kc-reviewer:reviewer`, grades them all: given the diff file, changed files, head sha, repo root, `uses.txt` and a list of topics, it loads each topic's skill and returns one `TOPIC:` block per topic, a verdict and evidence for every box. `review-mode.sh` picks only the dispatch shape: sequential is one dispatch given every topic, parallel is one dispatch per topic. The session grades no topic itself. `verify-topic-blocks.sh` output is the verification record in both shapes; there is no verification agent.
+- One reviewer agent, `kc-reviewer:reviewer`, grades them all: given the diff file, changed files, head sha, repo root, `uses.txt` and a list of topics, it loads each topic's skill and returns one `TOPIC:` block per topic, a verdict and evidence for every box, one dispatch per topic. The session grades no topic itself. `verify-topic-blocks.sh` output is the verification record; there is no verification agent. Before the topics, `kc-reviewer:skeptic` questions every unit the diff adds (listed by `skeptic-units.sh`) and every existing file it touches; `skeptic-units.sh check` fails a SKEPTIC: block that leaves one out.
 
 - Autopilot agents, at `plugins/kc-autopilot/agents/<role>.md`, dispatched by `workflows/deliver.js` as `agentType: 'kc-autopilot:<role>'`:
 
@@ -91,9 +92,9 @@ kc-claude-kit/
 
 - A topic skill's body has these sections, in this order:
 
-1. `## Review checklist`: the `- [ ] §<id> ... (N/A: ...)` boxes, ticked when writing and by the reviewer when reviewing, then one line pointing to `references/detail.md` (examples and edge cases per box, read when a box is unclear). When that file nears 500 lines, a cluster moves to `references/<cluster>.md`, linked by its `${CLAUDE_PLUGIN_ROOT}` path; topics read it from there. Topics with no checklist (dependencies, error-handling, type-safety) keep their `## Rules` as the body.
+1. `## Review checklist`: the `- [ ] §<id> ... (N/A: ...)` boxes, ticked when writing and by the reviewer when reviewing, then one line pointing to `references/detail.md` (examples and edge cases per box; the detail of each box that applies is read before acting, and a file under ~200 lines is read whole). When that file nears 500 lines, a cluster moves to `references/<cluster>.md`, linked by its `${CLAUDE_PLUGIN_ROOT}` path; topics read it from there. Topics with no checklist (dependencies, error-handling, type-safety) keep their `## Rules` as the body.
 
-- A process or review skill (`kc-engineer:assess`, `kc-process:look-back`, `kc-reviewer:code-review`, `kc-process:self-correct`, `kc-process:ready-for-human-review`, `kc-qa:ui`, and the like) is numbered steps, each one action or script call, ending in a checklist of boxes to tick. Its long wording and examples live in `references/detail.md` under `### Step N` or `### §<id>`, read when a step is unclear; target at most 2,000 words in the `SKILL.md`.
+- A process or review skill (`kc-engineer:assess`, `kc-process:look-back`, `kc-reviewer:code-review`, `kc-process:self-correct`, `kc-process:ready-for-human-review`, `kc-qa:ui`, and the like) is numbered steps, each one action or script call, ending in a checklist of boxes to tick. Its long wording and examples live in `references/detail.md` under `### Step N` or `### §<id>`, the section of each step that applies read before acting (a file under ~200 lines read whole); target at most 2,000 words in the `SKILL.md`.
 2. `## Sweeps`: the bundled scripts, each run as `bash "${CLAUDE_PLUGIN_ROOT}/skills/<topic>/scripts/<name>.sh" <diff-file>`, printing one `file:line: text` hit per line and nothing else. A lookup, which takes a name or a key instead of a diff (`naming/scripts/name-collisions.sh`, `i18n/scripts/locale-duplicates.sh`), is listed there too and says so. kc-engineer's two sweeps run through kc-handbook's runner (`run-sweeps.sh plugins/kc-engineer`). A sweep is built for recall, not precision: it lists every candidate of its class, loose matches included, and the topic gives each hit a verdict (a finding, or dismissed with its reason). A shape left out to keep a sweep quiet never reaches the reviewer; a hit the reviewer dismisses costs one line.
 
 - Posting approval token: a GitHub write passes the kc-reviewer guard only when the same Bash command contains `KC_REVIEW_POST_APPROVED=1`, typed after the user's explicit post signal.

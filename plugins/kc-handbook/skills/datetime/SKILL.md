@@ -25,7 +25,7 @@ paths:
 - [ ] §D6 Timezone, week start and 12/24-hour format come from user/app settings, never hardcoded or inferred from locale alone; earliest/latest uses the library's `max`/`min`.
 - [ ] §D7 No locale formatter (`Intl.DateTimeFormat`, `toLocaleString`, `toLocaleDateString`) runs without an explicit time zone when the app has one configured.
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

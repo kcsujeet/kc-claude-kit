@@ -16,7 +16,7 @@
     {
       "name": "kc-engineer",
       "source": "./plugins/kc-engineer",
-      "description": "Builds: staff frontend and Rails engineer roles, assess, shape the change, investigate, check claims, kaizen"
+      "description": "Builds: staff frontend and Rails engineer roles, assess, shape the change, investigate, check claims"
     },
     {
       "name": "kc-reviewer",

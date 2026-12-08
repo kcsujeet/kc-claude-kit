@@ -28,7 +28,11 @@ require_box_text §SEC6 'stay out of responses, logs, error messages and URLs'
 require_box_text §SEC6 'N/A: the diff adds or changes no response, log line, error message or URL'
 require_box_text §SEC7 'never by prefix or substring'
 require_box_text §SEC7 'N/A: the diff adds or changes no redirect'
-require_box_text §SEC8 'joining strings with request input'
+require_box_text §SEC8 'joining strings with untrusted input'
+# §SEC8 covers every untrusted source, the stored field a renderer reads later included.
+for source in 'inbound email' 'webhook' 'third-party API' 'LLM output' 'stored field'; do
+  require_box_text §SEC8 "$source"
+done
 require_box_text §SEC8 'N/A: no query, command, markup or template built from input'
 require_box_text §SEC9 'request-surface.sh'
 require_box_text §SEC9 'grepped request surface: 0 hits'

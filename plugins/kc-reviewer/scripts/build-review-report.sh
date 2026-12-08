@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the part of a code review's report a script can hold: the head and verdict line, the topic
 # status table, every finding the topics confirmed with the box ids that fail on its line, and the
-# findings dropped on purpose. The session writes only what needs judgment around it (the title,
+# findings dropped on purpose, and the skeptic's findings (<round-dir>/skeptic.txt, when there is one), which fail it too. The session writes only what needs judgment around it (the title,
 # Does it work, Approach, Checklist, Overall), so no finding is lost, reworded or merged on the way
 # from a topic's block to the report (kc-reviewer:code-review Step 4).
 #
@@ -61,7 +61,7 @@ for verdict_file in "$round_dir"/verdicts/*.txt; do
   topic_files+=("$verdict_file")
 done
 
-awk -v head_sha="${head_sha:0:7}" -v scope_file="$round_dir/verdicts/scope.txt" '
+awk -v head_sha="${head_sha:0:7}" -v scope_file="$round_dir/verdicts/scope.txt" -v skeptic_file="$round_dir/skeptic.txt" '
   function trim(text) { sub(/^[[:space:]]+/, "", text); sub(/[[:space:]]+$/, "", text); return text }
   function base_name(path) { sub(/.*\//, "", path); return path }
   # "src/a.ts:4@abc", "`src/a.ts:L4`" -> "a.ts:4"; "" when the text holds no path:line.
@@ -111,7 +111,7 @@ awk -v head_sha="${head_sha:0:7}" -v scope_file="$round_dir/verdicts/scope.txt" 
     next
   }
   END {
-    split("naming clarity structure simplicity datetime react rails i18n testing correctness security project-conventions", order, " ")
+    split("naming clarity structure simplicity datetime react rails i18n testing correctness security performance type-safety error-handling dependencies project-conventions", order, " ")
     for (i = 1; i in order; i++) { listed[order[i]] = 1; shown_topics[++shown_count] = order[i] }
     for (name in topics) if (!(name in listed)) shown_topics[++shown_count] = name
     for (t = 1; t <= shown_count; t++) {
@@ -134,9 +134,16 @@ awk -v head_sha="${head_sha:0:7}" -v scope_file="$round_dir/verdicts/scope.txt" 
 
     scope_fails = 0
     while ((getline scope_line < scope_file) > 0) if (scope_line ~ /^- \[FAIL\]/) scope_fails++
+    # The skeptic block (kc-reviewer:skeptic): each line under FINDINGS: other than "- none" is a finding.
+    skeptic_count = 0; in_skeptic_findings = 0
+    while ((getline skeptic_line < skeptic_file) > 0) {
+      if (skeptic_line ~ /^FINDINGS:/) { in_skeptic_findings = 1; continue }
+      if (skeptic_line ~ /^[A-Z][A-Z ]*:/) { in_skeptic_findings = 0; continue }
+      if (in_skeptic_findings && skeptic_line ~ /^- / && trim(skeptic_line) != "- none") skeptic_finding[++skeptic_count] = skeptic_line
+    }
     failing = 0
     for (t = 1; t <= shown_count; t++) if (kept[shown_topics[t]] > 0) failing++
-    verdict = (failing == 0 && scope_fails == 0) ? "✅ PASSED" : "❌ FAILED (" failing " topic(s) failing" (scope_fails ? ", " scope_fails " scope box(es) FAIL" : "") ")"
+    verdict = (failing == 0 && scope_fails == 0 && skeptic_count == 0) ? "✅ PASSED" : "❌ FAILED (" failing " topic(s) failing" (skeptic_count ? ", " skeptic_count " skeptic finding(s)" : "") (scope_fails ? ", " scope_fails " scope box(es) FAIL" : "") ")"
     print "**Head:** `" head_sha "` · **Verdict:** " verdict
     print ""
     print "**Topic status:**"
@@ -156,6 +163,7 @@ awk -v head_sha="${head_sha:0:7}" -v scope_file="$round_dir/verdicts/scope.txt" 
       print ""; print "**" toupper(substr(name, 1, 1)) substr(name, 2) ":**"
       for (k = 1; k <= kept[name]; k++) print kept_line[name, k]
     }
+    if (skeptic_count) { print ""; print "**Skeptic:**"; for (k = 1; k <= skeptic_count; k++) print skeptic_finding[k] }
     if (dropped_lines) { print ""; for (d = 1; d <= dropped_lines; d++) print dropped_line[d] }
   }
 ' dropped_path="$dropped_file" "$dropped_file" ${topic_files[@]+"${topic_files[@]}"}
