@@ -122,7 +122,7 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 - [ ] §G8 QA walked once, before the reviewer is dispatched: every state, audience, entry and first use the diff touches; one "after" shot per flow. Held by `guard-review-walk.sh`. (N/A: `WALK=not-required`)
 - [ ] §G9 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
 - [ ] §G11 The topic blocks came from `kc-reviewer:reviewer` dispatches in the shape `review-mode.sh` printed (one per topic, or one for all); this session graded none. Held by `review-mode.sh`. (N/A: never)
-- [ ] §G12 Every changed file was read whole at the head, not only searched: the `SCOPE:` line names each with its line count. A sweep finds what it searches for; reading finds the rest (a memo the code no longer needs, a cast the type already allows, one element written twice in a file). Held by `verify-topic-blocks.sh`. (N/A: never)
+- [ ] §G12 Every changed file was read whole at the head, not only searched: the `SCOPE:` line names each with its line count. Held by `verify-topic-blocks.sh`. (N/A: never)
 - [ ] §G10 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)
 
 - Full wording of each box, and the hard rules, output examples and iteration notes: `references/detail.md`.

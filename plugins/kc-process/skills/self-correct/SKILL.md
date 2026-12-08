@@ -73,4 +73,4 @@ Reviews your own change with `kc-reviewer:code-review` (its topics and its QA wa
 - [ ] §SC5 The record names the content reviewed (the tree hash), not a commit, and the last round read that content. Held by `self-correct-record.sh`. (N/A: never)
 - [ ] §SC6 After round 3 no round runs: each file changed since it is named by a `final.txt` `fixed` line. Held by `self-correct-record.sh`. (N/A: round 3 found nothing)
 - [ ] §SC7 A later round was judged by an agent other than the one that wrote its fixes, and a limit on rounds is recorded with the person's words. Held by `self-correct-record.sh`. (N/A: one round)
-- [ ] §SC8 Each use a later round lists was read and its verdict says why in three or more words (what was read, what was found); a verdict written to every line by a script is no verdict. Held by `ready-receipt.sh`. (N/A: one round)
+- [ ] §SC8 Each use a later round lists was read; its verdict says why in three or more words (what was read, what was found), never one reason stamped on all. Held by `ready-receipt.sh`. (N/A: one round)

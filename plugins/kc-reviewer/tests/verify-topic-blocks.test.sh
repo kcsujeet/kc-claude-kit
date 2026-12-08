@@ -311,23 +311,23 @@ expect_problem "dense expressions: a hit counted where the script finds none" "b
 build_round
 expect_clean "dense expressions: no receipt and no hit passes"
 
-# --- a sweep line that names a per-hit field needs it in each hit's verdict (§SEC1 gates:) ----------
+# --- a sweep line that names a per-hit field needs it in each hit's verdict (§SEC1 conditions:) ----------
 build_round
 printf 'diff --git a/shop/refund.ts b/shop/refund.ts\n--- a/shop/refund.ts\n+++ b/shop/refund.ts\n@@ -0,0 +1,2 @@\n+const orderId = req.params.orderId\n+const reason = req.body.reason\n' > "$round/review.diff"
 set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 order id checked against the caller; shop/refund.ts:2 free text, stored escaped\nFINDINGS:\n- none\n"
 run_verify --topics security "$round" "$repo"
-expect_contains "gates: a request hit with no gates list is refused" "request surface hit shop/refund.ts:1 has no gates: in its verdict (security §SEC9)" "$last_output"
-expect_contains "gates: each hit is held on its own" "request surface hit shop/refund.ts:2 has no gates: in its verdict" "$last_output"
-set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 gates: signed in (auth middleware), order owner (RefundPolicy#create), order not archived (Refund.create guard); shop/refund.ts:2 free text, stored escaped\nFINDINGS:\n- none\n"
+expect_contains "conditions: a request hit with no conditions list is refused" "request surface hit shop/refund.ts:1 has no conditions: in its verdict (security §SEC9)" "$last_output"
+expect_contains "conditions: each hit is held on its own" "request surface hit shop/refund.ts:2 has no conditions: in its verdict" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 conditions: signed in (auth middleware), order owner (RefundPolicy#create), order not archived (Refund.create guard); shop/refund.ts:2 free text, stored escaped\nFINDINGS:\n- none\n"
 run_verify --topics security "$round" "$repo"
-expect_not_contains "gates: a hit with its gates passes" "shop/refund.ts:1 has no gates:" "$last_output"
-expect_contains "gates: a gates list on one hit does not cover the next" "shop/refund.ts:2 has no gates: in its verdict" "$last_output"
-set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 gates: signed in (auth middleware), order owner (RefundPolicy#create); shop/refund.ts:2 gates: same action as line 1, same gates\nFINDINGS:\n- none\n"
+expect_not_contains "conditions: a hit with its conditions passes" "shop/refund.ts:1 has no conditions:" "$last_output"
+expect_contains "conditions: a conditions list on one hit does not cover the next" "shop/refund.ts:2 has no conditions: in its verdict" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 conditions: signed in (auth middleware), order owner (RefundPolicy#create); shop/refund.ts:2 conditions: same action as line 1, same conditions\nFINDINGS:\n- none\n"
 run_verify --topics security "$round" "$repo"
-expect_not_contains "gates: every hit with its gates passes" "has no gates:" "$last_output"
-set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:12 gates: signed in (auth middleware) on a line outside the diff; shop/refund.ts:1 free text, stored escaped; shop/refund.ts:2 gates: signed in (auth middleware), order owner (RefundPolicy#create)\nFINDINGS:\n- none\n"
+expect_not_contains "conditions: every hit with its conditions passes" "has no conditions:" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:12 conditions: signed in (auth middleware) on a line outside the diff; shop/refund.ts:1 free text, stored escaped; shop/refund.ts:2 conditions: signed in (auth middleware), order owner (RefundPolicy#create)\nFINDINGS:\n- none\n"
 run_verify --topics security "$round" "$repo"
-expect_contains "gates: a longer location that starts with the hit's does not lend it its gates" "shop/refund.ts:1 has no gates: in its verdict" "$last_output"
+expect_contains "conditions: a longer location that starts with the hit's does not lend it its conditions" "shop/refund.ts:1 has no conditions: in its verdict" "$last_output"
 build_round
 
 # --- every sweep a graded topic lists is run again --------------------------------

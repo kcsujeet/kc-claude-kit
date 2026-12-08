@@ -270,7 +270,7 @@ done
 
 # True when <text> names <path>:<line> or <path>:L<line> as a whole token: no name character
 # before the path and no digit after the line, and every character of the path taken literally.
-# Given a <field> (`gates:`), that mention's verdict, the text up to the next path:line, must also name it.
+# Given a <field> (`conditions:`), that mention's verdict, the text up to the next path:line, must also name it.
 is_location_named() {
   KC_TEXT=$1 awk -v path="$2" -v line="$3" -v field="${4-}" '
     BEGIN {
@@ -303,7 +303,7 @@ is_field_in_verdict() {
 # `checked <label>`) is run again over review.diff for each topic graded this round. The receipt's
 # count must be what the script finds, and every hit it lists is named, as path:line, in the
 # receipt's box; a sweep line that says `Per hit: \`<field>:\`` also needs that field in each hit's
-# verdict (who may act and where each gate is held, for a request surface). A receipt is required once the script finds a hit: a box that says "none" or lists
+# verdict (who may act and where each condition is held, for a request surface). A receipt is required once the script finds a hit: a box that says "none" or lists
 # only what the diff got right, with the search never run, is how a missed reuse or copy passes. A
 # repo whose kc-handbook has no such script is not held to it.
 conventions_root=$(kit_plugin_root kc-handbook || true)

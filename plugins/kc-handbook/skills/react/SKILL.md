@@ -59,8 +59,8 @@ paths:
 - [ ] §R38 Every value a render shows or passes on comes from a subscription (watched field, selector, state, hook return); a one-off `getValues()`, `getState()` or `ref.current` read in render FAILS.
 - [ ] §R39 A loading, saving, refetching or error flag comes from the library call it tracks, not a state set true and false around an await (`hand-rolled-async-flags.sh`); a verdict per hit.
 - [ ] §R40 A hook dependency is stable without a build-time compiler: no array, object or function made fresh each render (`unstable-deps.sh`); a test runner without the compiler shows the loop.
-- [ ] §R41 One self-closing element, props and all, is written once per file: a copy in a second branch or section is one element behind a condition, a variable or a small component (`repeated-jsx.sh`); a verdict per hit.
-- [ ] §R42 A component reads data its parent or sibling already reads only when that data is marked fresh (on the hook, by a preset, or by the query client's defaults); otherwise the data is passed down, since a caller mounting after the first fetch fetches again (`repeated-reads.sh`); a verdict per hit.
+- [ ] §R41 A self-closing element, props and all, is written once per file: a copy elsewhere in it becomes one element behind a condition, variable or small component (`repeated-jsx.sh`); a verdict per hit.
+- [ ] §R42 A component re-reads data its parent or sibling reads only when that data is marked fresh (hook, preset or client defaults); else it is passed down (`repeated-reads.sh`); a verdict per hit.
 
 - Examples and edge cases per box: references/detail.md (read when a box is unclear).
 
