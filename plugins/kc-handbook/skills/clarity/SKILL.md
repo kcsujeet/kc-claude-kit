@@ -38,7 +38,7 @@ paths:
 - [ ] §C19 No conditional spread, inline or built first (`...(flagA ? { key } : {})`, `const extra = flagA && { key }`); give the key a permanent slot set to `undefined`.
 - [ ] §C20 A comment stating another unit's behaviour (a caller, a reader, a response) was checked against that unit, named in the evidence; enumerate such comments. (N/A: none added or edited)
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

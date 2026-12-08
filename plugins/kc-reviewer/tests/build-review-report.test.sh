@@ -109,6 +109,13 @@ FINDINGS:
 EOF
 rm "$round/verdicts/naming.txt"
 expect_contains "a clean round passes" '**Verdict:** ✅ PASSED' "$(run_build)"
+printf 'SKEPTIC:\nUNITS:\n- new function src/shop/badges.ts:1 isOnSale: keep: used by both carts\nFINDINGS:\n- none\n' > "$round/skeptic.txt"
+expect_contains "a skeptic block with no findings still passes" '**Verdict:** ✅ PASSED' "$(run_build)"
+printf 'SKEPTIC:\nUNITS:\n- new function src/shop/badges.ts:1 isOnSale: finding: one expression\nFINDINGS:\n- `src/shop/badges.ts:L1` (§SK2) delete: a wrapper around one comparison.\n' > "$round/skeptic.txt"
+skeptic_report=$(run_build)
+expect_contains "a skeptic finding fails the review" '❌ FAILED (0 topic(s) failing, 1 skeptic finding(s))' "$skeptic_report"
+expect_contains "a skeptic finding is listed under Skeptic:" '- `src/shop/badges.ts:L1` (§SK2) delete: a wrapper around one comparison.' "$skeptic_report"
+rm "$round/skeptic.txt"
 printf -- '- [FAIL] §G2: the diff also renames the cart\n' >> "$round/verdicts/scope.txt"
 expect_contains "a failing scope box fails the review" '❌ FAILED (0 topic(s) failing, 1 scope box(es) FAIL)' "$(run_build)"
 

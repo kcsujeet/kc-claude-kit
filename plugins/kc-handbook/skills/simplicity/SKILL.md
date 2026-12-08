@@ -20,14 +20,12 @@ paths:
 - [ ] §P1 DRY: no knowledge duplicated that should have one source (logic, constant, helper, setup, comment, near-copied file), tests included: `near-copies.sh`, `repeated-lines.sh`, `repeated-literals.sh`.
 - [ ] §P2 YAGNI: no unused params or props, no single-caller abstraction built for a hypothetical second, no config option nothing passes (`unused-options.sh`), no dead branch.
 - [ ] §P3 KISS: no materially simpler equivalent left: a lookup object beats nested conditionals, an early return beats nesting, an existing util or stdlib call beats a hand-roll.
-- [ ] §P4 Before writing it, each new helper, type, text or import was searched for in the libraries and components in use and repo-wide (`existing-matches.sh`, `same-field-types.sh`, `wrapped-imports.sh`).
 - [ ] §P5 Numeric coercions are NaN-safe and keep a legitimate `0` (no bare `value ?? 0`, `Number(x) || 0`); a conversion repeated at 2+ sites is a named helper.
 - [ ] §P6 Every new construct (variable, branch, guard, helper, prop, option, type, wrapper) survives "what breaks if I delete or collapse this?"; give the simpler form; named intermediates exempt.
 - [ ] §P7 Return and param types are as narrow as their sink: no `| undefined`, `| null` or `| ''` member the consumer treats like the default; the sink's behaviour was opened or run first.
 - [ ] §P8 Where the PR or review says a new member mirrors an existing sibling, the two signatures sit side by side in the evidence; an unjustified difference is a finding.
 - [ ] §P9 No refactor leftovers: no duplicated markup or block, unused import, prop or param never read, or commented-out code. (N/A: none in the diff)
 - [ ] §P10 A prop or option added to a shared component or helper for one caller's case is questioned: could the caller own it or compose the shared piece? (N/A: no shared signature changed)
-- [ ] §P11 A new helper carries knowledge its callers should not hold (API call, format, rule, several steps); a wrapper around one plain expression, checks joined by and/or included, FAILS at any caller count.
 - [ ] §P12 Defaults carry the everyday case: no new variant per scenario of a component, hook, util or fixture when the base unit could take a default and the differing caller passes an override.
 - [ ] §P13 Every new or reshaped unit matches ~10 similar pieces read; where the repo does the job more than one way, `construct-variants.sh` counts each and the person is asked, never a silent pick.
 - [ ] §P14 Every new branch, fallback or exception for a data state (blank, missing, legacy) cites the writer or query showing it can still occur; a state defaults or a backfill rule out FAILS.
@@ -37,7 +35,7 @@ paths:
 - [ ] §P19 New code has precedent: each `no-precedent.sh` hit (a package, CSS property, global or config pattern no other code uses) FAILS unless the repo's way is used or a comment says why.
 - [ ] §P18 A value a shared unit derives by convention (a name from a name, a default from a pattern) is not made cleverer for one caller; that caller passes an optional override.
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 
@@ -47,24 +45,6 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/near-copies.sh" <diff-file> <repo-root>
-  ```
-
-- `existing-matches.sh` (§P4): each new top-level helper or constant whose name shares two content words with one already in the repo, each field compared with a literal or enum member the repo already compares, and each regex the repo already holds; give each a verdict (reuse it, or why the new one differs). Receipt: `grepped existing matches: N hits`.
-
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/existing-matches.sh" <diff-file> <repo-root>
-  ```
-
-- `same-field-types.sh` (§P4): each type or interface the diff adds whose fields are mostly those of a type the repo already has, read from the repo's tracked files; give each a verdict (reuse or derive from it, or why the new one differs). Receipt: `checked same field types: N hits`.
-
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/same-field-types.sh" <diff-file> <repo-root>
-  ```
-
-- `wrapped-imports.sh` (§P4): each name the diff imports straight from a library that the repo reaches through a module of its own (one other files import, named for the name or one of its few direct importers; type-only and workspace imports skipped); give each a verdict (use the wrapper, or why the raw import is needed). Receipt: `checked wrapped imports: N hits`.
-
-  ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/wrapped-imports.sh" <diff-file> <repo-root>
   ```
 
 - `unused-options.sh` (§P2): each optional prop, option or field the diff declares that nothing passes: for a `<X>Props` member, no `<X>` tag sets it (a spread is named in the hit); otherwise no `name=` or `name:` anywhere; give each a verdict (drop it, or name the caller). Receipt: `checked unused options: N hits`.

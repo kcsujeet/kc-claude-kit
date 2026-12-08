@@ -24,11 +24,11 @@ paths:
 - [ ] §SEC5 Server-owned values (amount, total, role, owner or tenant id, status, timestamp) are recomputed or validated server-side, never taken from the client; writes take a field allowlist.
 - [ ] §SEC6 Secrets and personal data stay out of responses, logs, errors and URLs: responses name their fields (no whole-user serializer), no token or key in logs or query strings.
 - [ ] §SEC7 A redirect, return or callback target taken from input is matched against an allowlist by exact value or parsed host, never prefix or substring (`redirect_to params[:return_to]`).
-- [ ] §SEC8 Input never becomes code: no SQL, shell, HTML or template built by joining strings with request input; use parameters, argument arrays or escaping (`where("name = '#{params[:name]}'")`).
+- [ ] §SEC8 Untrusted input (request, inbound email, webhook, third-party API, LLM output, a stored field a renderer reads later) never becomes SQL, shell, HTML or template: parameters, argument arrays, escaping.
 - [ ] §SEC9 Every hit of the `request-surface.sh` sweep has a verdict on §SEC1 to §SEC8 and the counts equal; an unjudged hit FAILS. (N/A: 0 hits, stated as `grepped request surface: 0 hits`)
 - [ ] §SEC10 Raw request input (whole params, body, form) never reaches a job, log, cache or event: only the validated, allowlisted output or ids, named in the evidence; `boundary-payloads.sh` swept.
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

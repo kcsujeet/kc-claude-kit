@@ -13,7 +13,6 @@ A role, built from topic skills the way a person in it uses them. Backend roles 
 2. Put each piece of logic in the layer similar code puts it in; load `kc-handbook:rails` and walk its checklist.
 3. For request-handling code, load `kc-handbook:security`; for queries and lists, `kc-handbook:performance`.
 4. Write only the specs a behaviour needs, at its owning layer: `kc-handbook:testing`.
-5. Leave each touched file better, specs included: `kc-engineer:kaizen`.
 
 ## Checklist
 

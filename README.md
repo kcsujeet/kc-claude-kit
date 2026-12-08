@@ -63,7 +63,6 @@
 | [`shape-the-change`](plugins/kc-engineer/skills/shape-the-change/SKILL.md) | Write and compare the design before code (a hook blocks edits until it passes) |
 | [`investigate`](plugins/kc-engineer/skills/investigate/SKILL.md) | Find the cause of a production problem from existing records |
 | [`check-claims`](plugins/kc-engineer/skills/check-claims/SKILL.md) | Check something is true before saying it |
-| [`kaizen`](plugins/kc-engineer/skills/kaizen/SKILL.md) | Leave what you touched better |
 | [`staff-frontend-engineer`](plugins/kc-engineer/skills/staff-frontend-engineer/SKILL.md), [`staff-rails-engineer`](plugins/kc-engineer/skills/staff-rails-engineer/SKILL.md) | Build like a staff engineer in that stack |
 
 ### kc-reviewer: reviews
@@ -73,7 +72,7 @@
 | [`code-review`](plugins/kc-reviewer/skills/code-review/SKILL.md) | Review a PR, branch or local change; one PASSED or FAILED |
 | [`post-review`](plugins/kc-reviewer/skills/post-review/SKILL.md) | Draft PR comments and replies; post only on your word |
 
-- The [`reviewer`](plugins/kc-reviewer/agents/reviewer.md) agent grades each topic. By default one runs per topic at once; set `KC_REVIEW_MODE=sequential` for one agent doing all topics (cheaper, slower).
+- The [`skeptic`](plugins/kc-reviewer/agents/skeptic.md) agent runs first and asks of every unit the diff adds or grows whether it is needed, belongs there and already exists; then the [`reviewer`](plugins/kc-reviewer/agents/reviewer.md) agent grades each topic, one dispatch per topic at once.
 
 ### kc-qa: tries it out
 

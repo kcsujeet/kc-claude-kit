@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lints the kit's rules as data, so prose that drifts fails CI instead of a review months later.
 # Run from the repo root (CI does, on every PR). Checks the tracked Markdown and shell files,
-# leaving out evals/ fixtures and CHANGELOG.md, whose history may name what no longer exists:
+# leaving out evals/ fixtures and every CHANGELOG.md, whose history may name what no longer exists:
 #
 #   1. A checklist box id (`- [ ] §T1`) is used once per file. A reference file's sub-boxes may
 #      repeat their parent's id (references/ files are skipped).
@@ -15,6 +15,9 @@
 #      of the repos that install it, so the backticked form is checked outside plugins/ only).
 #   6. A citation of kc-process:do-a-task's step ("kc-process:do-a-task step 6", "working agreement's step 6",
 #      "Order of work on a task, step 6") names a step in that skill's "Order of work" numbered list.
+#   7. No Markdown file tells the reader to open a rule's detail only when a box, line or step is
+#      unclear: the detail of each box that applies is read before acting (a file under ~200
+#      lines, whole), so the old "read when a box is unclear" wording fails.
 #
 # Prints one line per problem and exits 1 when there is any, 0 otherwise.
 set -euo pipefail
@@ -29,7 +32,7 @@ report() {
 work_file=$(mktemp)
 trap 'rm -f "$work_file"' EXIT
 
-markdown_files=$(git ls-files '*.md' | grep -vE '(^|/)evals/|^CHANGELOG\.md$' || true)
+markdown_files=$(git ls-files '*.md' | grep -vE '(^|/)evals/|(^|/)CHANGELOG\.md$' || true)
 shell_files=$(git ls-files '*.sh' | grep -vE '(^|/)evals/' || true)
 
 box_ids_in() {
@@ -123,6 +126,12 @@ if [ -f "$agreement" ]; then
     fi
   done
 fi
+
+# 7. The retired "read the detail only when unclear" wording.
+# shellcheck disable=SC2086  # one path per word; tracked paths have no spaces
+while IFS= read -r hit; do
+  [ -n "$hit" ] && report "$hit: reads the detail only when unclear; say \"read the detail of each box that applies before acting; a file under ~200 lines, read whole\""
+done < <(grep -inE 'when (a|the|one) [a-z ]{0,30}is unclear|only when unclear' $markdown_files 2>/dev/null | cut -d: -f1-2 || true)
 
 if [ "$problems" -gt 0 ]; then
   echo "$problems problem(s)" >&2

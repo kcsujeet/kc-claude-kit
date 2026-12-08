@@ -13,7 +13,8 @@
 #                    assertion is exact); a delta whose every added line is a rename (see
 #                    rename-only-lines.sh) and whose removed lines are the same count runs only the
 #                    naming topic; any other delta runs the topics round 1 runs. The trigger topics
-#                    (datetime, react, rails, i18n, security, project-conventions) pick themselves
+#                    (datetime, react, rails, i18n, security, performance, type-safety, error-handling,
+#                    dependencies, project-conventions) pick themselves
 #                    by their own triggers in every round. A `round:` line says which case applied.
 #                    Without the flag (round 1) nothing changes.
 #
@@ -76,11 +77,62 @@ pattern_lib=$handbook_root/scripts/lib/request-surface-pattern.sh
 # shellcheck source=/dev/null
 . "$pattern_lib"
 
-# The diff's added lines, without the `+++ b/path` headers or the `+`.
-added_lines=$(grep -E '^\+' "$diff_file" | grep -vE '^\+\+\+ ' | sed 's/^+//' || true)
+# Not code: prose, data, lockfiles, images, locale files and test fixture folders. No trigger reads
+# their added lines, and security and performance run on any added line outside them. A CI workflow
+# is code (it runs), so .github/workflows/ is kept. Any other path, an unknown extension included,
+# is code: a trigger that cannot tell fails safe and runs.
+fixture_paths='(^|/)tests?/(sweeps|lookups)/[^/]+/repo/|(^|/)(tests?|spec)/(.*/)?(fixtures|__fixtures__|testdata)/'
+not_code_paths="\\.(md|markdown|txt|json|ya?ml|csv|png|jpe?g|gif|svg|webp|ico|bmp|avif|lock|lockb)\$|(^|/)(package-lock\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|Gemfile\\.lock|Cargo\\.lock|poetry\\.lock|composer\\.lock|go\\.sum|Package\\.resolved|Podfile\\.lock|uv\\.lock)\$|$fixture_paths|$KC_RISK_LOCALE_PATHS"
+code_kept_paths='(^|/)\.github/workflows/'
+
+# Prints `<path><TAB><line>` for each added line of a code file (not on the not-code list above), with
+# the body of each shell heredoc dropped: a heredoc in a .sh file is fixture text (a diff, a source file
+# a test writes), not code the script runs.
+list_added_code_lines() {
+  KC_NOT_CODE=$not_code_paths KC_KEPT=$code_kept_paths awk '
+    /^\+\+\+ / {
+      path = substr($0, 5); sub(/^b\//, "", path)
+      is_code = (path != "/dev/null" && (path !~ ENVIRON["KC_NOT_CODE"] || path ~ ENVIRON["KC_KEPT"]))
+      is_shell = (path ~ /\.(sh|bash|zsh|bats)$/)
+      heredoc_end = ""
+      next
+    }
+    /^@@/ { heredoc_end = ""; next }
+    /^[ +]/ {
+      line = substr($0, 2)
+      if (is_shell && heredoc_end != "") {
+        closing = line
+        if (strips_tabs) sub(/^\t+/, "", closing)
+        if (closing == heredoc_end) heredoc_end = ""
+        next
+      }
+      if (is_shell && line !~ /\(\(|\$\[/ && match(line, /<<-?[[:space:]]*[\x27"]?[A-Za-z_][A-Za-z0-9_]*[\x27"]?/) && substr(line, RSTART - 1, 1) != "<") {
+        heredoc_end = substr(line, RSTART, RLENGTH)
+        strips_tabs = (heredoc_end ~ /^<<-/)
+        sub(/^<<-?[[:space:]]*/, "", heredoc_end); gsub(/[\x27"]/, "", heredoc_end)
+      }
+      if (substr($0, 1, 1) == "+" && is_code) print path "\t" line
+    }' "$diff_file"
+}
+added_code_lines=$(list_added_code_lines)
+
+# get_code_lines_of [<path-ERE>] [<excluded path-ERE>]: the added code lines (without their path) of files
+# matching <path-ERE> (default: every code file) and not <excluded path-ERE>.
+get_code_lines_of() {
+  printf '%s\n' "$added_code_lines" | KC_ONLY=${1:-} KC_NOT=${2:-} awk -F '\t' '
+    NF >= 2 && (ENVIRON["KC_ONLY"] == "" || $1 ~ ENVIRON["KC_ONLY"]) && (ENVIRON["KC_NOT"] == "" || $1 !~ ENVIRON["KC_NOT"]) {
+      sub(/^[^\t]*\t/, ""); print
+    }'
+}
+
+# The added code lines, tests included.
+added_lines=$(get_code_lines_of)
 
 # Added lines of non-test source files, for the checks that read code and not prose.
-added_source=$(kc_added_code "$diff_file" "$KC_RISK_SOURCE_PATHS")
+added_source=$(get_code_lines_of "$KC_RISK_SOURCE_PATHS" "$KC_RISK_TEST_PATHS")
+
+# The first non-test file with an added code line, or nothing: security and performance run on it.
+first_code_path=$(printf '%s\n' "$added_code_lines" | cut -f1 | grep -vE "$KC_RISK_TEST_PATHS" | grep . | head -n 1 || true)
 
 # Prints `<path><TAB><dimension>` for each dimension the added lines of a UI file vary along:
 # viewport (size, position, spacing or font style), locale, print, data-size (lists, tables) and
@@ -261,12 +313,59 @@ if [ -n "$security_path" ]; then
   run_topic security "$security_path"
 else
   # shellcheck disable=SC2154 # request_surface_pattern comes from kc-handbook's request-surface-pattern.sh
-security_hit=$(first_added_line "$request_surface_pattern" "$added_source")
+  security_hit=$(first_added_line "$request_surface_pattern" "$added_source")
   if [ -n "$security_hit" ]; then
     run_topic security "an added line reads request input or declares a handler: $security_hit"
+  elif [ "$delta_kind" = renames ] && [ -n "$first_code_path" ]; then
+    skip_topic security "$delta_reason, no behaviour changed"
+  elif [ -n "$first_code_path" ]; then
+    run_topic security "$first_code_path adds code (any input it handles may be untrusted)"
   else
-    skip_topic security "no controller, route, handler, middleware or auth file changed and no added line reads request input"
+    skip_topic security "no non-test file adds code (prose, data, lockfiles, locale files and fixtures skip it)"
   fi
+fi
+
+if [ "$delta_kind" = renames ] && [ -n "$first_code_path" ]; then
+  skip_topic performance "$delta_reason, no behaviour changed"
+elif [ -n "$first_code_path" ]; then
+  run_topic performance "$first_code_path adds code"
+else
+  skip_topic performance "no non-test file adds code (prose, data, lockfiles, locale files and fixtures skip it)"
+fi
+
+# Casts, `any`, non-null assertions and type-check suppressions, in typed files. The non-null `x!` is
+# read only where `!` after a name means it (TypeScript, Swift, Kotlin, C#): elsewhere it is a bang
+# method or a macro. Import lines (`import * as React`, `import { a as b }`) are not casts.
+typed_paths='\.(ts|tsx|mts|cts|swift|kt|kts|cs|go|rs|java|py|pyi|rb)$'
+non_null_paths='\.(ts|tsx|mts|cts|swift|kt|kts|cs)$'
+import_line_pattern='^[[:space:]]*(import|export|from|use)[[:space:]]|\*[[:space:]]+as[[:space:]]'
+cast_pattern='(^|[^A-Za-z0-9_])as[!?]?[[:space:]]+(const|any|unknown|never|string|number|boolean|object|[A-Z][A-Za-z0-9_.]*|[ui](8|16|32|64|128|size)|f(32|64))([^A-Za-z0-9_]|$)'
+any_pattern='(:|<|\||,)[[:space:]]*any([^A-Za-z0-9_]|$)|any\[\]|interface\{\}'
+suppression_pattern='@ts-(ignore|expect-error|nocheck)|eslint-disable|type:[[:space:]]*ignore|pyright:[[:space:]]*ignore|nolint|@Suppress(Warnings)?\(|#pragma warning disable|T\.(unsafe|cast|must|untyped)|steep:ignore|try!|\.unwrap\(\)|transmute|\.\([*A-Za-z][A-Za-z0-9_.*]*\)'
+non_null_pattern='[A-Za-z0-9_)]!(!|\.|\)|,|;|$)'
+type_hit=$(first_added_line "$cast_pattern|$any_pattern|$suppression_pattern" "$(get_code_lines_of "$typed_paths" | grep -vE "$import_line_pattern" || true)")
+[ -n "$type_hit" ] || type_hit=$(first_added_line "$non_null_pattern" "$(get_code_lines_of "$non_null_paths")")
+if [ -n "$type_hit" ]; then
+  run_topic type-safety "an added line casts, uses any, asserts non-null or suppresses a type check: $type_hit"
+else
+  skip_topic type-safety "no added line in a typed file casts, uses any, asserts non-null or suppresses a type check"
+fi
+
+# Raising, rescuing, catching or logging an error, or returning one; comment lines are prose.
+error_pattern='(^|[^A-Za-z0-9_.])(rescue|rescue_from|retry_on|discard_on|raise|catch|throw|throws|try|except|finally|ensure|panic|recover)([^A-Za-z0-9_]|$)|\.catch\(|Promise\.reject|Err\(|errors\.(New|Is|As|Wrap)|fmt\.Errorf|err[[:space:]]*!=[[:space:]]*nil|errors\.add|on[A-Z]?[Ee]rror|(console|logger|log|Logger)\.(error|warn)([^A-Za-z0-9_]|$)'
+error_hit=$(first_added_line "$error_pattern" "$(printf '%s\n' "$added_lines" | grep -vE '^[[:space:]]*(#|//|/?\*)' || true)")
+if [ -n "$error_hit" ]; then
+  run_topic error-handling "an added line raises, rescues, catches, logs or returns an error: $error_hit"
+else
+  skip_topic error-handling "no added line raises, rescues, catches, logs or returns an error"
+fi
+
+dependency_path_pattern='(^|/)(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|pnpm-workspace\.yaml|bun\.lockb?|Gemfile|Gemfile\.lock|[^/]+\.gemspec|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|Pipfile(\.lock)?|uv\.lock|go\.mod|go\.sum|Cargo\.toml|Cargo\.lock|Package\.swift|Package\.resolved|Podfile(\.lock)?|[^/]+\.podspec|build\.gradle(\.kts)?|libs\.versions\.toml|pom\.xml|composer\.(json|lock)|mix\.(exs|lock))$'
+dependency_hit=$(grep -E "$dependency_path_pattern" "$changed_files" | grep -vE "$fixture_paths" | head -n 1 || true)
+if [ -n "$dependency_hit" ]; then
+  run_topic dependencies "$dependency_hit"
+else
+  skip_topic dependencies "no package manifest or lockfile changed"
 fi
 
 if [ -f "$repo_root/.claude/review-conventions.md" ]; then

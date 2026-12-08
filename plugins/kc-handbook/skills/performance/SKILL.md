@@ -14,12 +14,12 @@ paths:
 
 - [ ] §PF1 Data crossing a boundary (enqueue, cache write, log line, event, request, response) passes ids or fields the receiver reads, not a whole record or raw input; `boundary-payloads.sh` swept.
 - [ ] §PF2 Filter, sort, aggregate and paginate in the data layer: no rows loaded to filter in app code; list endpoints have a default page size and hard maximum; no `select *`.
-- [ ] §PF3 No N+1 (one query per request path), and no cost added to callers that never use it: a new parameter or lookup on a shared path runs only when asked. (N/A: no per-row read or shared-path change)
+- [ ] §PF3 No N+1: count every per-record load, association and cached; a query counter that skips cached queries proves nothing. No cost added to callers that never use it (see §PF3).
 - [ ] §PF4 A new query pattern ships with its index in the same change. (N/A: no new query)
 - [ ] §PF5 A feature that reads data got a deliberate pass at the end, stating what was measured, not that it was looked at. (N/A: no data read)
 - [ ] §PF6 Client work stays cheap: nothing heavy off the render path on the main thread, long lists virtualized, images sized before they render. (N/A: no list or image added)
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

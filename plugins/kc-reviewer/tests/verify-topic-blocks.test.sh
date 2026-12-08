@@ -353,13 +353,32 @@ set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: ch
 run_verify --topics simplicity "$round" "$repo"
 expect_not_contains "sweeps: a topic not graded this round is not held to its sweeps" "ternaries" "$last_output"
 
+# AF: a PASS box resting only on "matches an existing pattern" fails; one that also says what was checked passes.
+build_round
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: matches the existing pattern in shop/total.sh:7@$short_sha\nFINDINGS:\n- none\n"
+expect_problem "AF: a PASS box whose only evidence is the existing pattern" "§X1 passes on \"matches an existing pattern\" alone"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: existing pattern\nFINDINGS:\n- none\n"
+expect_problem "AF: a PASS box saying only existing pattern" "passes on \"matches an existing pattern\" alone"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read every name in shop/total.sh:7@$short_sha, each says its role; matches the existing pattern\nFINDINGS:\n- none\n"
+expect_clean "AF: a PASS box with its own evidence beside the existing pattern passes"
+
+# AH: two topic blocks from one reviewer dispatch fail; distinct ids, and a stamped scope block, pass.
+build_round
+for stamped_topic in naming clarity; do
+  { printf 'REVIEWER: reviewer-1\n'; cat "$round/verdicts/$stamped_topic.txt"; } > "$work_dir/stamped" && mv "$work_dir/stamped" "$round/verdicts/$stamped_topic.txt"
+done
+expect_problem "AH: two topic verdict files with the same REVIEWER: id" "clarity.txt, naming.txt carry the same REVIEWER: reviewer-1"
+sed -i.bak 's/^REVIEWER: reviewer-1$/REVIEWER: reviewer-2/' "$round/verdicts/clarity.txt" && rm -f "$round/verdicts/clarity.txt.bak"
+{ printf 'REVIEWER: reviewer-1\n'; cat "$round/verdicts/scope.txt"; } > "$work_dir/stamped" && mv "$work_dir/stamped" "$round/verdicts/scope.txt"
+expect_clean "AH: one REVIEWER: id per topic block passes, a scope block is not a topic block"
+
 # An agent's verification block is read like any topic's.
 build_round
 set_topic verification "TOPIC: verification\nSTATUS: PASS\nBOXES:\n- [FAIL] §V3: PASS\nFINDINGS:\n- none\n"
 expect_problem "an agent's verification block with a contradiction" "§V3 is marked FAIL but its text says PASS"
 
 # --- a later round -----------------------------------------------------------
-# The delta renames one line, so only naming is listed; the receipt lines and walk-items are needed.
+# The delta renames one line, so only naming is listed; the receipt lines are needed, no Walk: line (AG).
 printf 'f\ng\nh2\n' > "$repo/shop/total.sh"
 run_git add -A && run_git commit -q -m rename
 later_head=$(run_git rev-parse HEAD)
@@ -370,7 +389,7 @@ build_later() {
   printf 'shop/total.sh\n' > "$round/changed-files.txt"
   printf 'HEAD_SHA=%s\nBASE=%s\n' "$later_head" "$head_sha" > "$round/meta.env"
   printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:3@%s and every name reads true\nFINDINGS:\n- none\n' "$(run_git rev-parse --short "$later_head")" > "$round/verdicts/naming.txt"
-  printf '2 fixes re-checked\n0 rewrites checked\n1 rename-only lines kept\nWalk: shop/total.sh printed the same total\n' > "$round/verdicts/checklist.txt"
+  printf '2 fixes re-checked\n0 rewrites checked\n1 rename-only lines kept\n' > "$round/verdicts/checklist.txt"
 }
 build_later
 run_verify --later-round "$round" "$repo"
@@ -381,13 +400,10 @@ rm "$round/verdicts/checklist.txt"
 expect_problem "a later round with no receipt lines" "no \"<n> fixes re-checked\" line" --later-round
 expect_contains "it also asks for rewrites" "no \"<n> rewrites checked\" line" "$last_output"
 expect_contains "and rename-only lines" "no \"<n> rename-only lines kept\" line" "$last_output"
-expect_contains "and the walk" "walk-item shop/total.sh has no \"Walk:\" line" "$last_output"
+expect_not_contains "AG: no Walk: line is asked of a later round" "Walk:" "$last_output"
 build_later
-printf '2 fixes re-checked\n0 rewrites checked\n3 rename-only lines kept\nWalk: shop/total.sh printed the same total\n' > "$round/verdicts/checklist.txt"
+printf '2 fixes re-checked\n0 rewrites checked\n3 rename-only lines kept\n' > "$round/verdicts/checklist.txt"
 expect_problem "a rename-only count that is not the script's" "\"3 rename-only lines kept\" but rename-only-lines.sh lists 1" --later-round
-build_later
-printf '2 fixes re-checked\n0 rewrites checked\n1 rename-only lines kept\n' > "$round/verdicts/checklist.txt"
-expect_problem "a walk-item with no Walk: line" "walk-item shop/total.sh has no \"Walk:\" line" --later-round
 build_later
 expect_problem "round 1's rules on a later round's folder (no flag) ask for a SCOPE block" "no SCOPE: block"
 

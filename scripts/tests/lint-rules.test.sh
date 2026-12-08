@@ -55,6 +55,11 @@ EOF
 new_kit "$work_dir/clean"
 check "lint: sub-boxes, a reference sub-checklist and resolved citations are clean" lint-rules.sh "$work_dir/clean" clean
 
+new_kit "$work_dir/changelog"
+# shellcheck disable=SC2016  # backticks are literal Markdown
+printf -- '- Removed `review-mode.sh` and box %sZQ9.\n' '§' > "$work_dir/changelog/plugins/kit-a/CHANGELOG.md"
+check "lint: a plugin CHANGELOG naming a removed script or box is history, not drift" lint-rules.sh "$work_dir/changelog" clean
+
 new_kit "$work_dir/dup"
 printf -- '- [ ] §T1 A value derived by convention is passed by a caller it misses.\n' >> "$work_dir/dup/plugins/kit-a/skills/testing/SKILL.md"
 check "lint: a new rule reusing an existing box id is flagged" lint-rules.sh "$work_dir/dup" "box id §T1 is used for more than one box"
@@ -66,6 +71,14 @@ check "lint: a topic citing a rule that was renumbered away is flagged" lint-rul
 new_kit "$work_dir/no-box"
 printf '### §T2. Exact assertions when the value is known\n' >> "$work_dir/no-box/plugins/kit-a/skills/testing/SKILL.md"
 check "lint: a rule added with a detail heading but no box is flagged" lint-rules.sh "$work_dir/no-box" "rule §T2 has a detail heading but no checklist box"
+
+new_kit "$work_dir/read-when-unclear"
+printf -- '- Examples and edge cases per box: references/detail.md (read when a box is unclear).\n' >> "$work_dir/read-when-unclear/plugins/kit-a/skills/testing/SKILL.md"
+check "lint: the retired read-the-detail-only-when-unclear wording is flagged" lint-rules.sh "$work_dir/read-when-unclear" "reads the detail only when unclear"
+
+new_kit "$work_dir/read-before-acting"
+printf -- '- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).\n' >> "$work_dir/read-before-acting/plugins/kit-a/skills/testing/SKILL.md"
+check "lint: the read-before-acting wording is clean" lint-rules.sh "$work_dir/read-before-acting" clean
 
 new_kit "$work_dir/renamed-script"
 # shellcheck disable=SC2016  # backticks are literal Markdown

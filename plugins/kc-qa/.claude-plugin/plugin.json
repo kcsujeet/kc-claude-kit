@@ -1,7 +1,7 @@
 {
   "name": "kc-qa",
   "description": "Sees it work: look at the UI, check a person can use it and drive a change end to end before calling it done, across the states and viewports that actually break",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": {
     "name": "Sujeet Kc"
   }

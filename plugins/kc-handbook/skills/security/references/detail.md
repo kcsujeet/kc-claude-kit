@@ -101,7 +101,9 @@ redirect_to return_to
 
 - A string built from input and handed to an interpreter (a SQL engine, a shell, a browser, a template engine) is a program the caller wrote. Use bound parameters, argument arrays, the framework's escaping, and for raw markup an allowlist sanitizer. A column or sort name taken from input is matched against a fixed list.
 
-- **Checklist wording (moved from SKILL.md):** Input never becomes code: no SQL, shell command, HTML or template is built by joining strings with request input; each uses parameters, argument arrays or the framework's escaping. Example: `where("name = '#{params[:name]}'")`. (N/A: no query, command, markup or template built from input)
+- **Untrusted is wider than the request.** Anything the code did not write itself is input: the request, an inbound email's subject, body or headers, a webhook payload, a third-party API's response, a model's output, and a stored field one of those filled, read later by a renderer, a mailer, a template or a query. The stored case is the one missed: the write path looks safe because it only saves, and the reader trusts the column because it came from the database. Examples: an inbound email's subject saved on a ticket, then put unescaped into the staff notification's HTML; an LLM's draft reply rendered as raw HTML in the editor; a partner API's product name joined into a search query; a webhook's `return_url` used in a template.
+
+- **Checklist wording (moved from SKILL.md):** Input never becomes code: no SQL, shell command, HTML or template is built by joining strings with untrusted input (the request, an inbound email, a webhook, a third-party API's response, LLM output, or a stored field any of those filled that a renderer reads later); each uses parameters, argument arrays or the framework's escaping. Example: `where("name = '#{params[:name]}'")`. (N/A: no query, command, markup or template built from input)
 
 ### §SEC9. Every request-surface hit has a verdict
 

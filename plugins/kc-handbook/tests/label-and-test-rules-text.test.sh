@@ -49,5 +49,9 @@ post_review="$plugin_dir/../kc-reviewer/skills/post-review/references/detail.md"
 grep -q 'a fixed label is a plain key' "$post_review" || fail "kc-reviewer:post-review translation example must carry the plain-label why"
 grep -q 'countable nouns are ICU plurals' "$post_review" && fail "kc-reviewer:post-review must not say countable nouns are ICU plurals"
 
+# §T10 freezes time at the precision the store keeps, or compares with a tolerance.
+box_has testing §T10 'frozen at the precision the store keeps' || fail "§T10 box must freeze time at the store's precision"
+box_has testing §T10 'compared with a tolerance' || fail "§T10 box must allow a tolerance instead"
+
 [ "$failures" -eq 0 ] && echo "ok   label and test rules text"
 exit "$failures"

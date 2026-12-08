@@ -4,27 +4,33 @@
 # later commit of the same content matches it. kc-process:ready-for-human-review and the hand-off guard
 # read it. One file per tree under ${KC_SELF_CORRECT_DIR:-$HOME/.claude/self-correct}.
 #
-#   self-correct-record.sh write --rounds <1-3> --open <n> --pass <dir> [--size small|full] [--tree <hash>] [--rounds-limited "<the person's words>"]
+#   self-correct-record.sh write --rounds <1-2> --open <n> --pass <dir> [--size small|full] [--tree <hash>] [--rounds-limited "<the person's words>"]
 #       Records that the pass folder's rounds reviewed the content (default: the working tree as it
-#       is now). Refused unless every round has verdict blocks, rounds after the first have fixes.txt,
-#       and the last round's meta.env TREE (when it has one) is this content: content that changed
-#       after the last round needs another round on the delta, except after round 3 (the last
-#       review round): with final.txt present, every file changed since round 3's TREE must be the
+#       is now). This is the round close: every check of the pass folder runs here, once, and
+#       ready-receipt.sh only asks whether a clean record names the pushed content. Refused unless every
+#       round has verdict blocks and the verifier's passing output (verdicts/verification.txt), rounds after the first (or an open finding) have a well-formed fixes.txt
+#       (below), and the last round's meta.env TREE (when it has one) is this content: content that changed
+#       after the last round needs another round on the delta, except after the last round (round 2):
+#       with final.txt present, every file changed since the last round's TREE must be the
 #       third field of a final.txt `fixed` line (fixed<TAB>finding<TAB>file, one line per file); the
-#       record then says settled_from=<round 3's TREE>. No further review round runs. The record says clean=yes only when
-#       nothing is open and the last round found nothing (or final.txt settles what round 3 found).
-#       Also refused without <pass>/kaizen.txt: the line `grepped unit surface growth: N hits` and, for every
-#       unit touched-units.sh lists for round-1/review.diff, a line `<path><TAB>tidied: <what>` or
-#       `<path><TAB>fine: <why, three or more words>` (kc-engineer:kaizen §KZ8).
+#       record then says settled_from=<the last round's TREE>. No further review round runs. The record says clean=yes only when
+#       nothing is open and the last round found nothing (or final.txt settles what the last round found).
+#       fixes.txt, one tab-separated line per finding, each line one of:
+#         fixed<TAB><finding><TAB><test file changed since round 1's content>
+#         mechanical<TAB><finding>                     a rename, deletion, move or comment
+#         dismissed<TAB><finding><TAB><reason>         settled, not fixed: the reason cites a rule or
+#                                                      convention (a box id, or an R<n> of .claude/review-conventions.md)
+#         open<TAB><finding><TAB>fails safe | needs a decision | pre-existing   (they number --open)
+#         writer<TAB><round><TAB><id>                  the agent that wrote the fixes that round reviews
+#       Round 2 also needs uses.txt (trace-uses.sh on its diff) and uses-verdicts.txt, a line per listed use:
+#       `<use line><TAB>fine|breaks|changes<TAB><why, three or more words>`, never one reason stamped on all.
 #       A fresh judge: every round after the first is refused unless each of its verdict files carries a
 #       line `REVIEWER: <dispatch id>`, fixes.txt carries a line `writer<TAB><round><TAB><id>` for that
 #       round (the agent that wrote the fixes the round reviews), and no REVIEWER id of the round is that
 #       writer's: an author does not grade its own fixes.
 #       --rounds-limited "<the person's words>": the person said to stop reviewing before the round limit.
 #       The words are recorded (rounds_limited=); content changed after the last round is then settled as
-#       after round 3 (final.txt names every file changed since), with no further review round.
-#       The record also says review_mode=parallel|sequential, the last round's meta.env REVIEW_MODE
-#       (parallel when it has none; any other value is refused): both modes leave the same blocks.
+#       after the last round (final.txt names every file changed since), with no further review round.
 #   self-correct-record.sh check <tree> [--clean]
 #       Prints the record and exits 0 when one exists for that tree (with --clean, a clean one);
 #       exits 1 otherwise.
@@ -35,9 +41,8 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/kit-path.sh
 . "$scripts_dir/lib/kit-path.sh"
 reviewer_scripts=$(kit_plugin_root kc-reviewer || echo /nonexistent)/scripts
-touched_units=$(kit_plugin_root kc-engineer || echo /nonexistent)/skills/kaizen/scripts/touched-units.sh
 records_dir=${KC_SELF_CORRECT_DIR:-$HOME/.claude/self-correct}
-readonly MAX_ROUNDS=3
+readonly MAX_ROUNDS=2
 
 usage() {
   awk '/^#   self-correct-record.sh/ { show = 1 } show && /^#$/ { exit } show { sub(/^# ?/, ""); print }' "$0" >&2
@@ -80,26 +85,82 @@ count_settled_items() {
     END { print length(settled) + 0 }' "$1" "$2" 2>/dev/null || echo 0
 }
 
-# Adds to problems a line for each part of <pass>/kaizen.txt that is missing (kc-engineer:kaizen §KZ8).
-check_kaizen() {
-  local pass_dir=$1 kaizen_file=$1/kaizen.txt unit missing=""
-  if [ ! -f "$kaizen_file" ]; then
-    problems+=("no kaizen.txt: run kc-engineer:kaizen and write <pass>/kaizen.txt, a line per unit touched-units.sh lists (<path><TAB>tidied: <what> or <path><TAB>fine: <why, three or more words>) and the line 'grepped unit surface growth: N hits'")
+# Paths of test files: the same rule select-topics.sh and pass-size.sh read (KC_RISK_TEST_PATHS).
+# shellcheck source=/dev/null
+. "$reviewer_scripts/lib/risk-paths.sh"
+# A dismissal's reason cites a rule: a box id, or a rule of the repo's .claude/review-conventions.md.
+readonly RULE_CITATION='(§[A-Z]{1,3}[0-9]+|(^|[^A-Za-z0-9])R[0-9]+([^0-9]|$)|review-conventions\.md)'
+
+# Adds to problems a line for each malformed line of <pass>/fixes.txt, the record of what became of each
+# finding; $2 is --open, $3 the content recorded. A fixed line names a test file changed since round 1's
+# content (its meta.env TREE, else HEAD_SHA), when git has that content.
+check_fixes_record() {
+  local pass_dir=$1 open=$2 tree=$3 record=$1/fixes.txt round_one_ref fix_files="" can_diff=false line_number=0 open_lines=0 status finding detail
+  [ -f "$record" ] || return 0
+  round_one_ref=$(sed -n 's/^TREE=//p' "$pass_dir/round-1/meta.env" 2>/dev/null | head -n 1 || true)
+  [ -n "$round_one_ref" ] || round_one_ref=$(sed -nE "s/^HEAD_SHA='?([0-9a-f]{40})'?$/\1/p" "$pass_dir/round-1/meta.env" 2>/dev/null | head -n 1 || true)
+  if [ -n "$round_one_ref" ] && fix_files=$(git -c core.quotePath=false diff --name-only "$round_one_ref" "$tree" 2>/dev/null); then can_diff=true; fi
+  while IFS=$'\t' read -r status finding detail || [ -n "$status" ]; do
+    line_number=$((line_number + 1))
+    [ -n "$status" ] || continue
+    if [ -z "$finding" ]; then
+      problems+=("fixes.txt line $line_number: no finding after '$status'")
+      continue
+    fi
+    case "$status" in
+      fixed)
+        if [ -z "$detail" ]; then
+          problems+=("fixes.txt line $line_number: a fix names the test that fails when it is broken")
+        elif ! printf '%s\n' "$detail" | grep -Eq "$KC_RISK_TEST_PATHS"; then
+          problems+=("fixes.txt line $line_number: $detail is not a test file")
+        elif $can_diff && ! printf '%s\n' "$fix_files" | grep -qxF -- "$detail"; then
+          problems+=("fixes.txt line $line_number: the fixes since round 1 don't add or change $detail")
+        fi ;;
+      mechanical | writer) ;;
+      dismissed)
+        printf '%s' "$detail" | grep -Eq "$RULE_CITATION" \
+          || problems+=("fixes.txt line $line_number: a dismissal's reason cites the rule or convention it rests on (a box id, or an R<n> of .claude/review-conventions.md); got '$detail'") ;;
+      open)
+        open_lines=$((open_lines + 1))
+        case "$detail" in
+          'fails safe' | 'needs a decision' | 'pre-existing') ;;
+          *) problems+=("fixes.txt line $line_number: an open finding's reason is exactly one of: fails safe | needs a decision | pre-existing; got '$detail'") ;;
+        esac ;;
+      *) problems+=("fixes.txt line $line_number: '$status' is not fixed, mechanical, dismissed, open or writer") ;;
+    esac
+  done < "$record"
+  [ "$open_lines" = "$open" ] || problems+=("fixes.txt has $open_lines open line(s), --open says $open")
+}
+
+# A use verdict's reason is at least this many words: "fine" alone says the use was not read.
+readonly MIN_USE_REASON_WORDS=3
+# With this many verdicts or more, one reason shared by all of them was stamped, not written per use.
+readonly MIN_VERDICTS_FOR_STAMPED_REASON=3
+
+# Adds to problems a line for each gap in round $2's record of the uses of what its fixes changed: every use
+# line of uses.txt (trace-uses.sh's, indented) has one `<use line><TAB>fine|breaks|changes<TAB><why, three or
+# more words>` line in uses-verdicts.txt, and the reasons are not one stamped on all.
+check_uses_record() {
+  local dir=$1/round-$2 summary use_count missing bad has_one_stamped_reason
+  if [ ! -f "$dir/uses.txt" ] || [ ! -f "$dir/uses-verdicts.txt" ]; then
+    problems+=("round-$2: no uses.txt and uses-verdicts.txt (trace-uses.sh on the round's diff, and a verdict per use)")
     return 0
   fi
-  grep -Eqx 'grepped unit surface growth: [0-9]+ hits' "$kaizen_file" || problems+=("kaizen.txt has no receipt line 'grepped unit surface growth: N hits' (run unit-surface-growth.sh from kc-engineer:kaizen)")
-  [ -f "$pass_dir/round-1/review.diff" ] || return 0
-  if [ ! -f "$touched_units" ]; then
-    problems+=("kc-engineer is not installed, so touched-units.sh cannot list the units that need a kaizen.txt verdict")
-    return 0
-  fi
-  while IFS= read -r unit; do
-    [ -n "$unit" ] || continue
-    awk -F '\t' -v unit="$unit" '$1 == unit && ($2 ~ /^tidied: ./ || $2 ~ /^fine: [^ ]+ [^ ]+ [^ ]+/) { found = 1 } END { exit !found }' "$kaizen_file" || missing="$missing $unit"
-  done < <(bash "$touched_units" "$pass_dir/round-1/review.diff" . 2>/dev/null || true)
-  if [ -n "$missing" ]; then
-    problems+=("kaizen.txt has no verdict for:$missing (add <path><TAB>tidied: <what> or <path><TAB>fine: <why, three or more words> for each unit touched-units.sh lists)")
-  fi
+  summary=$({ grep -E '^  [^ ]' "$dir/uses.txt" || true; } | awk -F '\t' -v min_reason_words="$MIN_USE_REASON_WORDS" -v min_stamped_verdicts="$MIN_VERDICTS_FOR_STAMPED_REASON" '
+    FILENAME == ARGV[1] {
+      is_verdict = $2 == "fine" || $2 == "breaks" || $2 == "changes"
+      if (is_verdict && split($3, reason_words, " ") >= min_reason_words) {
+        judged[$1] = 1; verdicts++
+        if (!($3 in seen_reason)) { seen_reason[$3] = 1; distinct_reasons++ }
+      } else if (length($0) > 0) bad++
+      next
+    }
+    { uses++; if (!($0 in judged)) missing++ }
+    END { printf "%d\t%d\t%d\t%d\n", uses, missing, bad, (verdicts >= min_stamped_verdicts && distinct_reasons == 1) }' "$dir/uses-verdicts.txt" -)
+  IFS=$'\t' read -r use_count missing bad has_one_stamped_reason <<< "$summary"
+  [ "$missing" -eq 0 ] || problems+=("round-$2: $missing of $use_count listed use(s) have no line in uses-verdicts.txt (<the use line copied exactly><TAB>fine|breaks|changes<TAB><why, three or more words>)")
+  [ "$bad" -eq 0 ] || problems+=("round-$2: $bad line(s) of uses-verdicts.txt are not <use line><TAB>fine|breaks|changes<TAB><reason, three or more words>")
+  [ "$has_one_stamped_reason" = 0 ] || problems+=("round-$2: every line of uses-verdicts.txt gives the same reason: say what each use does with the change")
 }
 
 # Adds to problems a line for each part of round $2's fresh-judge stamps that is missing or shows the round's
@@ -127,7 +188,7 @@ check_fresh_judge() {
 }
 
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" review_mode round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count
+  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -158,18 +219,18 @@ write_record() {
     if [ -z "$(ls -A "$dir/verdicts" 2>/dev/null)" ]; then
       problems+=("round-$round: no verdict blocks in round-$round/verdicts/")
     fi
+    if ! grep -qs '^SOURCE: verify-topic-blocks.sh' "$dir/verdicts/verification.txt"; then
+      problems+=("round-$round: no verdicts/verification.txt from verify-topic-blocks.sh: run it on the round and save its passing output there")
+    fi
   done
   if { [ "$rounds" -gt 1 ] || [ "$open" -gt 0 ]; } && [ ! -f "$pass_dir/fixes.txt" ]; then
-    problems+=("no fixes.txt: a line per finding (fixed, mechanical or open) is the record of what the rounds fixed")
+    problems+=("no fixes.txt: a line per finding (fixed, mechanical, dismissed or open) is the record of what the rounds fixed")
   fi
-  check_kaizen "$pass_dir"
-  for ((round = 2; round <= rounds; round++)); do check_fresh_judge "$pass_dir" "$round"; done
-  review_mode=$(sed -n 's/^REVIEW_MODE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
-  [ -n "$review_mode" ] || review_mode=parallel
-  case "$review_mode" in
-    parallel | sequential) ;;
-    *) problems+=("round-$rounds/meta.env: REVIEW_MODE=$review_mode is neither parallel nor sequential (review-mode.sh prints the mode)") ;;
-  esac
+  check_fixes_record "$pass_dir" "$open" "$tree"
+  for ((round = 2; round <= rounds; round++)); do
+    check_fresh_judge "$pass_dir" "$round"
+    check_uses_record "$pass_dir" "$round"
+  done
   meta_tree=$(sed -n 's/^TREE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
   if [ -n "$meta_tree" ] && [ "$meta_tree" != "$tree" ]; then
     if $rounds_exhausted && [ -f "$pass_dir/final.txt" ]; then
@@ -180,7 +241,7 @@ write_record() {
         printf '%s\n' "$listed" | grep -qxF -- "$changed_file" || problems+=("$changed_file changed after round $rounds but no final.txt fixed line names it (fixed<TAB>finding<TAB>$changed_file): round $rounds is the last review round, so every edit since must settle a finding listed there")
       done < <(git -c core.quotePath=false diff --name-only "$meta_tree" "$tree")
     else
-    problems+=("the content changed after round $rounds reviewed it (its TREE is $meta_tree, the content is $tree): review the delta as another round, within the $MAX_ROUNDS-round limit; after round $MAX_ROUNDS, settle the findings in final.txt instead")
+    problems+=("the content changed after round $rounds reviewed it (its TREE is $meta_tree, the content is $tree): review the delta as another round, within the $MAX_ROUNDS-round limit; after the last round, settle the findings in final.txt instead")
     fi
   fi
   if [ "${#problems[@]}" -gt 0 ]; then
@@ -210,7 +271,6 @@ write_record() {
   mkdir -p "$records_dir"
   {
     printf 'tree=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\n' "$tree" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "$open" "$clean" "$pass_dir"
-    printf 'review_mode=%s\n' "$review_mode"
     [ -z "$size" ] || printf 'size=%s\n' "$size"
     [ -z "$settled_from" ] || printf 'settled_from=%s\n' "$settled_from"
     [ -z "$rounds_limited" ] || printf 'rounds_limited=%s\n' "$rounds_limited"

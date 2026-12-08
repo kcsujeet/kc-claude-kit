@@ -31,7 +31,7 @@ paths:
 - [ ] §I9 No grammar attached to a placeholder (`{name}'s`, `{count}th`); the placeholder stands alone or an ordinal is `selectordinal`; swept by `placeholder-grammar.sh`.
 - [ ] §I10 One term, one spelling across the source locale (no `Addons` beside `Add-ons`), touched or not; each word from `term-spellings.sh` gets a verdict. (N/A: no message value added or changed)
 
-- Examples and edge cases per box: references/detail.md (read when a box is unclear).
+- Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
 ## Sweeps
 

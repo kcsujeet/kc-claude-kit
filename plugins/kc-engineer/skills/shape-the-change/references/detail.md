@@ -19,7 +19,7 @@
 7. **Compatibility (§SH8):** what moves (migration, backfill) and how live callers keep working while it does (old and new side by side, removal last). One flag line per change: yes or no, the reason, who decided. A flag is a product rollout decision (who sees it, when, with what announcement) and the person's to make. A flag is never cover for a data or deploy gap (rows not yet backfilled, code that must ship before the migration): fix those with compatibility and order. Examples: a flag so a new notification default reaches customers gradually (product reason); a flag that hides a new column's readers until a backfill finishes (gap, so no flag: make the readers tolerate empty rows).
 8. **Failure (§SH11):** each way it breaks and the signal that would show it (an error, a count, a log line).
 9. **Approval (§SH17).** Show the person the shape and quote their approval words. Then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/shape-the-change/scripts/check-shape.sh" <file>` and build.
-10. **Reopen it when fixes stack.** A second review finding or fix for the same unit for the same reason means the shape is wrong. Record each finding with `note-finding.sh "<unit>" "<reason>"` (it appends to `<branch>.findings` beside the shape file); `guard-shape.sh` passes that file to `check-shape.sh --findings`, which fails a unit with two findings until the shape has `- reopened: <finding> | <what the shape now says> | approval: "<the person's words>"`, and fails a trivial declaration. Then compare again, get approval, change code.
+10. **Reopen it when fixes stack.** A second review finding or fix for the same unit for the same reason means the shape is wrong. Record each finding with `note-finding.sh "<unit>" "<reason>"` (it appends to `<branch>.findings` beside the shape file); run `check-shape.sh <shape file> --findings <branch>.findings`, which fails a unit with two findings until the shape has `- reopened: <finding> | <what the shape now says> | approval: "<the person's words>"`, and fails a trivial declaration. Then compare again, get approval, change code.
 
 #### A trivial change
 
@@ -33,7 +33,7 @@ scope: 1 file, the total formatter
 
 #### Guard
 
-- `guard-shape.sh` denies an edit or write (Edit, Write, MultiEdit, a shell redirect, `sed -i`, `tee`, `cp`, `mv`, a REPL `write(` or `edit(` call) to a non-test source file or a design file (skills' SKILL.md, references and scripts, hook scripts and hooks.json, docs/architecture) on a branch whose shape file is missing or fails `check-shape.sh`, with the problems in the reason. The default branch, a detached head, test files and files that are not source code are never blocked. Shell and REPL detection is best effort: it reads the command text, not what a script it starts will write.
+- `guard-shape.sh` denies an edit or write (Edit, Write, MultiEdit, a shell redirect, `sed -i`, `tee`, `cp`, `mv`, a REPL `write(` or `edit(` call) to a non-test source file or a design file (skills' SKILL.md, references and scripts, hook scripts and hooks.json, docs/architecture) on a branch whose shape file is missing or has no approval line (`- [x] §SH17 approval: "<words>"`) and no first line starting with `trivial:`. It checks only that the plan exists and was approved; `check-shape.sh` grades the plan once, before approval, not on each edit. The default branch, a detached head, test files and files that are not source code are never blocked. Shell and REPL detection is best effort: it reads the command text, not what a script it starts will write.
 
 #### The shape file
 
@@ -68,7 +68,7 @@ scope: 1 file, the total formatter
 
 #### Checklist
 
-- The shape file's boxes, in order; `check-shape.sh` grades them and `guard-shape.sh` holds source edits until the file passes (or declares the change trivial). (N/A for all: the change adds no source code)
+- The shape file's boxes, in order; `check-shape.sh` grades them before approval and `guard-shape.sh` holds source edits until the file is approved (or declares the change trivial). (N/A for all: the change adds no source code)
 
 - [ ] §SH1 Need: what the change must do, in the person's terms.
 - [ ] §SH2 Existing: the search for what the codebase already has, re-run by the check; same hit count.

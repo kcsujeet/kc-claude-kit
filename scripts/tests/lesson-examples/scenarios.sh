@@ -63,9 +63,10 @@ sc_fresh_judge() {
     if [ "$round" = 2 ] && [ "$mode" = fail ]; then judge=writer-2; fi
     mkdir -p "$pass/round-$round/verdicts"
     printf 'REVIEWER: %s\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' "$judge" > "$pass/round-$round/verdicts/naming.txt"
+    printf 'SOURCE: verify-topic-blocks.sh\n' > "$pass/round-$round/verdicts/verification.txt"
     printf 'HEAD_SHA=%s\nTREE=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$tree" > "$pass/round-$round/meta.env"
   done
-  printf 'grepped unit surface growth: 0 hits\n' > "$pass/kaizen.txt"
+  : > "$pass/round-2/uses.txt"; : > "$pass/round-2/uses-verdicts.txt"
   printf 'mechanical\ta.txt:1 rename\nwriter\t2\twriter-2\n' > "$pass/fixes.txt"
   (cd "$repo" && bash "$KIT/plugins/kc-process/scripts/self-correct-record.sh" write --rounds 2 --open 0 --pass "$pass" 2>&1)
 }
@@ -152,7 +153,7 @@ sc_shape_bare_na() {
   bash "$KIT/plugins/kc-engineer/skills/shape-the-change/scripts/check-shape.sh" "$work/shape.md" --root "$work/root" 2>&1
 }
 
-# --- design edits and stacked findings: guard-shape.sh ------------------------------------------------------------
+# --- design edits: guard-shape.sh; stacked findings: check-shape.sh --findings -------------------------------------
 make_guard_shape_repo() {
   local repo="$1/shop"
   git init -q -b main "$repo"
@@ -177,28 +178,30 @@ sc_guard_stacked() {
   extract_shape_template > "$repo/.git/kc-shape/feature/change.md"
   printf 'checkout form\tlabel missing\ncheckout form\ttotal wrong\n' > "$repo/.git/kc-shape/feature/change.findings"
   if [ "$mode" = pass ]; then printf -- '- reopened: label missing and total wrong | the order model computes the total | approval: "yes, move the total to the model"\n' >> "$repo/.git/kc-shape/feature/change.md"; fi
-  run_guard_shape "$repo" "$repo/app/orders/fulfilment.ts"
+  bash "$KIT/plugins/kc-engineer/skills/shape-the-change/scripts/check-shape.sh" "$repo/.git/kc-shape/feature/change.md" --root "$repo" --findings "$repo/.git/kc-shape/feature/change.findings" 2>&1
 }
 
-# --- walk before grading: guard-review-walk.sh on a saved review ---------------------------------------------------
-# run_walk_guard <mode> <payload kind>: a saved review of a changed source file, unwalked in fail mode and walked in pass
-# mode, then one PreToolUse payload naming the review folder; prints the denial and exits 1 when the guard denies.
+# --- walk after the review is settled: guard-review-walk.sh on a pass round -------------------------------------
+# run_walk_guard <mode> <case>: a walk receipt written into a self-correct round folder; in fail mode the content has
+# no clean record (none, or one with a finding open), in pass mode a clean one. Prints the denial and exits 1 on deny.
 run_walk_guard() {
-  local mode=$1 payload_kind=$2 work review payload output
-  work=$(make_work_dir); review="$work/kc-review-abc123"
-  mkdir -p "$review"
-  printf -- '--- a/shop/checkout.rb\n+++ b/shop/checkout.rb\n@@ -0,0 +1 @@\n+x\n' > "$review/review.diff"
-  printf 'shop/checkout.rb\n' > "$review/changed-files.txt"
-  if [ "$mode" = pass ]; then printf 'env\tbin/review-env up\tGET /health 200\nshop/checkout.rb\tplaced an order\tPOST /orders 201\tstates: empty cart; two items\n' > "$review/walk-receipt.tsv"; fi
-  case "$payload_kind" in
-    reviewer) payload=$(jq -cn --arg p "DIFF_FILE=$review/review.diff, grade naming" '{hook_event_name:"PreToolUse",tool_name:"Agent",tool_input:{subagent_type:"kc-reviewer:reviewer",prompt:$p}}') ;;
-    fallback) payload=$(jq -cn --arg p "Read agents/reviewer.md and grade clarity on $review/review.diff" '{hook_event_name:"PreToolUse",tool_name:"Agent",tool_input:{subagent_type:"general-purpose",prompt:$p}}') ;;
-    record) payload=$(jq -cn --arg c "bash verify-topic-blocks.sh $review ." '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c}}') ;;
+  local mode=$1 walk_case=$2 work repo round tree payload output
+  work=$(make_work_dir); repo="$work/repo"; round="$work/kc-pass-x/round-1"
+  export KC_SELF_CORRECT_DIR="$work/records"
+  mkdir -p "$round" "$KC_SELF_CORRECT_DIR"
+  git init -q -b main "$repo"
+  printf 'one\n' > "$repo/a.txt" && run_git -C "$repo" add -A && run_git -C "$repo" commit -q -m base
+  tree=$(cd "$repo" && bash "$KIT/plugins/kc-reviewer/scripts/tree-hash.sh")
+  if [ "$mode" = pass ]; then printf 'tree=%s\nclean=yes\n' "$tree" > "$KC_SELF_CORRECT_DIR/$tree"
+  elif [ "$walk_case" = open_record ]; then printf 'tree=%s\nopen=1\nclean=no\n' "$tree" > "$KC_SELF_CORRECT_DIR/$tree"; fi
+  case "$walk_case" in
+    redirect) payload=$(jq -cn --arg c "printf 'x' > $round/walk-receipt.tsv" --arg cwd "$repo" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_name:"Bash",tool_input:{command:$c}}') ;;
+    *) payload=$(jq -cn --arg f "$round/walk-receipt.tsv" --arg cwd "$repo" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_name:"Write",tool_input:{file_path:$f,content:"x"}}') ;;
   esac
-  output=$(cd "$work" && printf '%s' "$payload" | KC_REVIEW_DIR='' bash "$KIT/plugins/kc-reviewer/scripts/guard-review-walk.sh")
+  output=$(printf '%s' "$payload" | bash "$KIT/plugins/kc-reviewer/scripts/guard-review-walk.sh")
   printf '%s\n' "$output"
   ! printf '%s' "$output" | grep -q '"permissionDecision":"deny"'
 }
-sc_walk_reviewer() { run_walk_guard "$1" reviewer; }
-sc_walk_fallback() { run_walk_guard "$1" fallback; }
-sc_walk_record() { run_walk_guard "$1" record; }
+sc_walk_no_record() { run_walk_guard "$1" no_record; }
+sc_walk_open_record() { run_walk_guard "$1" open_record; }
+sc_walk_redirect() { run_walk_guard "$1" redirect; }

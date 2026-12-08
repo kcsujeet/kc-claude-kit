@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# simplicity §P4: an import the diff adds straight from a library when the repo already reaches that
+# The reuse search (kc-reviewer skeptic §SK2, run from here): an import the diff adds straight from a library when the repo already reaches that
 # name through a module of its own (a shared switch over the UI kit's, an HTTP client instance over the
 # bare library, a date helper over the date library), so the new code skips the project's defaults.
 # A wrapper is told by how the repo uses it, not by a lint rule: a module that imports the name from the

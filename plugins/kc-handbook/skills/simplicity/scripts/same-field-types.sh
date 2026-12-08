@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# simplicity §P4: a type or interface the diff adds whose fields are mostly those of a type the repo
+# The reuse search (kc-reviewer skeptic §SK2, run from here): a type or interface the diff adds whose fields are mostly those of a type the repo
 # already has, so the new one may restate it (a form's values that match the record they edit, a
 # request body that repeats the resource). Names differ, so a name search misses it; this compares
 # field names.

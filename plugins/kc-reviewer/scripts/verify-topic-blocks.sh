@@ -14,8 +14,8 @@
 #   --later-round The round reviews only the fixes since the round before: no `SCOPE:` block is
 #                 needed, and the lines `<n> fixes re-checked`, `<n> rewrites checked` and
 #                 `<n> rename-only lines kept` (the last equal to what rename-only-lines.sh lists
-#                 for review.diff) must be in verdicts/ (`checklist.txt`), and each `walk-item:`
-#                 path select-topics.sh prints must be on a `Walk:` line there.
+#                 for review.diff) must be in verdicts/ (`checklist.txt`). No `Walk:` line is asked
+#                 for: the walk runs once, after the review settles (code-review §G8).
 #
 # What it checks, each problem one line `<file>: <problem>`:
 #   - a topic select-topics.sh lists for the round has no `TOPIC:` block;
@@ -30,6 +30,10 @@
 #     behaves) by reasoning ("estimated", "by calculation", "should render", "would fit", "in theory")
 #     with no screenshot or recording path, `measured <number>`, passed-test count, request line or
 #     exit 0: the topic runs or measures it and cites that;
+#   - a PASS box whose only evidence is that the code matches an existing pattern ("matches the
+#     existing pattern", "follows the existing pattern"): nearby precedent is not the evaluation
+#     (code-review SKILL.md: "Matches the existing pattern" is a yellow flag, not a pass);
+#   - two verdict files carrying the same `REVIEWER: <dispatch id>`: one reviewer dispatch per topic;
 #   - a box marked FAIL whose text opens with PASS or N/A, or marked PASS or N/A whose text opens
 #     with FAIL;
 #   - a topic block missing a verdict for a box of its checklist (the kc-handbook skill of its name, or the
@@ -165,6 +169,20 @@ read_blocks() {
       if (match(lower, /(should|will|would|shouldn.t|wouldn.t) (still )?(render|fit|look|display|show|appear|wrap|align|overflow|not overflow|not clip|load|behave)|by (my )?calculation|calculated by hand|computed by hand|on paper|in theory|presumably|(^|[^a-z])(estimated|estimate|estimating)([^a-z]|$)/)) { reasoning_phrase = substr(lower, RSTART, RLENGTH); return 1 }
       return 0
     }
+    # True when the box text, once the existing-pattern phrase and filler are taken out, says nothing
+    # else: no path:line, no other checked fact. "Matches the existing pattern in a.rb:3" is still
+    # pattern-only; "read every call, none casts; matches the existing pattern" is not.
+    function is_pattern_only_evidence(text,   lower, rest) {
+      lower = tolower(text)
+      if (lower !~ /(match(es|ing)?|follow(s|ing)?|same as|like|copies|mirrors|consistent with) (an |the )?existing (code )?pattern|^existing pattern/) return 0
+      rest = lower
+      gsub(/[A-Za-z0-9_.\/-]+:l?[0-9]+(@[0-9a-f]+)?/, " ", rest)
+      gsub(/(it |this |the code |the diff |new code )?(match(es|ing)?|follow(s|ing)?|same as|like|copies|mirrors|consistent with) (an |the )?existing (code )?pattern( in( the)?( codebase| repo| file)?)?/, " ", rest)
+      gsub(/(^|[^a-z])existing pattern([^a-z]|$)/, " ", rest)
+      gsub(/(^|[^a-z])(in|at|see|ok|fine|so|and|the|a|an|as|it|is|pass(es)?|kept|keep)([^a-z]|$)/, " ", rest)
+      gsub(/[^a-z]+/, " ", rest)
+      return (split(rest, leftover_words, " ") < MIN_EVIDENCE_WORDS)
+    }
     # One U line per box or finding bullet of a topic block: file, topic, kind, verdict, flattened text.
     function emit_unit(unit_kind, unit_verdict, unit_id, unit_text,   flat) {
       if (kind != "topic") return
@@ -187,6 +205,7 @@ read_blocks() {
       if (box_verdict == "N/A") nas++
       if (box_verdict == "FAIL" && lead ~ /^(PASS|passes|N\/A)([^A-Za-z]|$)/) say(name ": " box_id " is marked FAIL but its text says " substr(lead, 1, 12))
       if (box_verdict != "FAIL" && lead ~ /^(FAIL|fails)([^A-Za-z]|$)/) say(name ": " box_id " is marked " box_verdict " but its text says " substr(lead, 1, 12))
+      if (box_verdict == "PASS" && is_pattern_only_evidence(box_text)) say(name ": " box_id " passes on \"matches an existing pattern\" alone: a nearby precedent is not the evaluation; grade the code against the rule itself and say what was checked and found")
       if (box_verdict != "FAIL" && is_unrun_behaviour_claim(box_text)) say(name ": " box_id " states behaviour it did not run or measure (\"" trim(reasoning_phrase) "\"): run or measure it (in the running app for what a person sees, a test or a request otherwise) and cite the screenshot or recording path, the passed-test count, the request line or the value (measured 412px wide at 1920)")
       if (kind == "scope") printf "B\t%s\n", box_id
       if (kind == "topic") printf "I\t%s\t%s\n", name, box_id
@@ -571,7 +590,21 @@ if ! $is_later_round; then
   fi
 fi
 
-# A later round's receipt lines, and its walk-items.
+# One reviewer dispatch per topic: two verdict files stamped with the same REVIEWER: id came from one
+# dispatch that graded several topics.
+reviewer_ids=$work/reviewer-ids.txt
+: > "$reviewer_ids"
+for verdict_file in "${files[@]+"${files[@]}"}"; do
+  # Topic blocks only: the scope block, the checklist and a judge's verification record are the session's.
+  if ! grep -q '^TOPIC:' "$verdict_file" || grep -q '^TOPIC:[[:space:]]*verification' "$verdict_file"; then continue; fi
+  reviewer_id=$(sed -n 's/^REVIEWER:[[:space:]]*//p' "$verdict_file" | head -n 1 | tr -d '[:space:]')
+  [ -z "$reviewer_id" ] || printf '%s\t%s\n' "$reviewer_id" "$(basename "$verdict_file")" >> "$reviewer_ids"
+done
+sort "$reviewer_ids" | awk -F '\t' '
+  { files[$1] = files[$1] (files[$1] == "" ? "" : ", ") $2; count[$1]++ }
+  END { for (id in count) if (count[id] > 1) printf "verdicts/: %s carry the same REVIEWER: %s; dispatch one reviewer per topic\n", files[id], id }' | sort >> "$problems"
+
+# A later round's receipt lines.
 rename_count=0
 if $is_later_round; then
   receipt_text=""
@@ -587,13 +620,6 @@ if $is_later_round; then
   if [ -n "$claimed" ] && [ "$claimed" -ne "$rename_count" ]; then
     problem "verdicts/: \"$claimed rename-only lines kept\" but rename-only-lines.sh lists $rename_count for this round's diff"
   fi
-  walk_count=0
-  while IFS= read -r walk_path; do
-    [ -n "$walk_path" ] || continue
-    walk_count=$((walk_count + 1))
-    grep -F "$walk_path" <<<"$receipt_text" | grep 'Walk:' >/dev/null \
-      || problem "verdicts/: walk-item $walk_path has no \"Walk:\" line naming it"
-  done < <(printf '%s\n' "$topic_report" | sed -n 's/^walk-item: //p' | sed -E 's/ surface: [a-z]+$//')
 fi
 
 if [ -s "$problems" ]; then
@@ -612,7 +638,7 @@ short_head=${head_sha:0:short_sha_length}
   echo "- [PASS] §V12: $citation_count citation(s) path:line@sha, every one resolves at head $short_head"
   if $is_later_round; then
     echo "- [PASS] §V8: the round's \"fixes re-checked\" and \"rewrites checked\" lines are in verdicts/"
-    echo "- [PASS] §V9: $rename_count rename-only lines kept, as rename-only-lines.sh lists for the round's diff; $walk_count walk-item(s) each on a Walk: line"
+    echo "- [PASS] §V9: $rename_count rename-only lines kept, as rename-only-lines.sh lists for the round's diff"
   else
     echo "- [PASS] §V7: SCOPE: block marks §G1 to §G5 once each, each with evidence, and §G12 names every changed file read whole"
   fi

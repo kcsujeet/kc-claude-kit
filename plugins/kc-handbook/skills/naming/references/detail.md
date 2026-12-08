@@ -111,7 +111,7 @@ const canShow = hasElevatedRole && hasAccess
 
 - A domain check answers a question about some data (is this record locked, is this account on a given provider, is this error a conflict) by combining fields or applying a rule the line does not show. When the same check appears 3+ times in the repo, counting the diff's copy, the hook or util that owns the data returns it as a named `isX`, and the diff uses that instead of adding a copy. Grep the repo for the expression and state the count. A local `const isX = ...` only names it for one scope; copies elsewhere drift (one site updates, the other doesn't). The same applies to JSX `&&` chains, `catch` blocks, derived selectors, and hook bodies. Use a type guard (`(x: unknown): x is T => ...`) when narrowing is useful at the call site.
 
-- **Exempt at any count:** one field compared to one enum value (`status === Status.DONE`), which already reads as the domain question, and a plain mechanic (a `find` by id). Proposing an `isX` for either is a miss (simplicity §P11). Below 3 copies, extracting a check that carries knowledge is welcome, not required.
+- **Exempt at any count:** one field compared to one enum value (`status === Status.DONE`), which already reads as the domain question, and a plain mechanic (a `find` by id). Proposing an `isX` for either is a miss (clarity §C12). Below 3 copies, extracting a check that carries knowledge is welcome, not required.
 
 - Illustration, the same check in a derived boolean and a catch block (drift-prone once a third copy lands):
 
@@ -138,7 +138,7 @@ catch (e) { if (isConflictError(e)) onConflict?.() }
 
 - This box is independent of §N2: a chain can already have all its operands named (§N2 clean) while still repeating the whole predicate at 2+ call sites (§N3 violation), and vice versa. Check both separately.
 
-- **Checklist wording (moved from SKILL.md):** Repeated domain check: an expression that answers a domain question by combining fields or hiding a rule the line does not show, and that appears 3+ times in the repo counting the diff's copy, is a named `isX` (a type guard when narrowing helps) returned by the hook or util that owns the data, and the diff uses it instead of adding another copy. One field compared to one enum value (`status === Status.DONE`) and a plain mechanic (a `find` by id) are exempt at any count, and proposing an `isX` for one is itself a miss (simplicity §P11). **Enumerate**: list each domain check the diff adds with its repo-wide count. (N/A: no domain check added)
+- **Checklist wording (moved from SKILL.md):** Repeated domain check: an expression that answers a domain question by combining fields or hiding a rule the line does not show, and that appears 3+ times in the repo counting the diff's copy, is a named `isX` (a type guard when narrowing helps) returned by the hook or util that owns the data, and the diff uses it instead of adding another copy. One field compared to one enum value (`status === Status.DONE`) and a plain mechanic (a `find` by id) are exempt at any count, and proposing an `isX` for one is itself a miss (clarity §C12). **Enumerate**: list each domain check the diff adds with its repo-wide count. (N/A: no domain check added)
 
 ### §N4. Names must be honest about what the thing does
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests that each review sweep added for a box is named by that box and flags its fixture case:
-# §KZ6 unit-surface-growth.sh and §FE3 drilled-props.sh. The exact output of each sweep is held by
+# §FE3 drilled-props.sh. The exact output of each sweep is held by
 # kc-handbook's run-sweeps.sh (run-sweeps.sh plugins/kc-engineer); this holds the box-to-sweep link and the case each catches.
 set -euo pipefail
 
@@ -39,13 +39,6 @@ run_sweep() {
 
 lacks() { ! grep -q -- "$1" <<< "$2"; }
 box_names_sweep() { grep -E "^- \[ \] $1 .*$2" "$plugin_dir/skills/$3/SKILL.md"; }
-
-check "§KZ6 box names unit surface growth" box_names_sweep '§KZ6' 'unit surface growth' kaizen
-output=$(run_sweep kaizen unit-surface-growth)
-check "§KZ6 flags a member added to an existing props type" grep -q 'Button.tsx:4: .*tone' <<< "$output"
-check "§KZ6 flags a parameter added to an existing function" grep -q 'orders.rb:2: .*def total(order, currency)' <<< "$output"
-check "§KZ6 passes a member of a type that is not props or options, an object literal after a props type, and a new file" lacks 'width\|size\|CardProps\|title' "$output"
-check "§KZ6 passes a function whose signature changed without a new parameter" lacks 'def tax' "$output"
 
 check "§FE3 box names drilled props" box_names_sweep '§FE3' 'drilled props' staff-frontend-engineer
 output=$(run_sweep staff-frontend-engineer drilled-props)

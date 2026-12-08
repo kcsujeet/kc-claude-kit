@@ -30,8 +30,9 @@ make_pass() {
     mkdir -p "$pass/round-$round/verdicts"
     printf 'REVIEWER: reviewer-%s\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' "$round" > "$pass/round-$round/verdicts/naming.txt"
     printf 'HEAD_SHA=%s\nTREE=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$tree" > "$pass/round-$round/meta.env"
+    printf 'SOURCE: verify-topic-blocks.sh\n' > "$pass/round-$round/verdicts/verification.txt"
+    if [ "$round" -gt 1 ]; then : > "$pass/round-$round/uses.txt"; : > "$pass/round-$round/uses-verdicts.txt"; fi
   done
-  printf 'grepped unit surface growth: 0 hits\n' > "$pass/kaizen.txt"
   if [ "$findings" -gt 0 ]; then
     printf -- '- b.txt:1 a finding\n' >> "$pass/round-$rounds/verdicts/naming.txt"
   fi
@@ -41,6 +42,9 @@ add_writers() { local round; for ((round = 2; round <= $2; round++)); do printf 
 write_record() { (cd "$repo" && bash "$scripts/self-correct-record.sh" write "$@" 2>&1); }
 record_status() { (cd "$repo" && bash "$scripts/self-correct-record.sh" "$@" > /dev/null 2>&1) && echo yes || echo no; }
 
+make_pass unverified 1 0
+rm "$pass/round-1/verdicts/verification.txt"
+expect_contains "a round with no verifier output is refused" "no verdicts/verification.txt from verify-topic-blocks.sh" "$(write_record --rounds 1 --open 0 --size full --pass "$pass")"
 make_pass clean 1 0
 output=$(write_record --rounds 1 --open 0 --size full --pass "$pass") && written=yes || written=no
 expect_eq "a pass that found nothing is recorded" yes "$written"
@@ -64,24 +68,6 @@ output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || writ
 expect_eq "content that changed after the last round is refused" no "$written"
 expect_contains "it says the delta needs a round" "review the delta" "$output"
 git -C "$repo" checkout -q a.txt
-
-# The review mode: a sequential pass leaves the same blocks and is recorded with its mode.
-make_pass parallel-default 1 0
-write_record --rounds 1 --open 0 --pass "$pass" > /dev/null
-expect_contains "a pass that names no mode is recorded as parallel" "review_mode=parallel" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$tree")"
-rm -f "$KC_SELF_CORRECT_DIR/$tree"
-make_pass sequential 1 0
-printf 'REVIEW_MODE=sequential\n' >> "$pass/round-1/meta.env"
-output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "a sequential pass is recorded" yes "$written"
-expect_contains "the record notes the mode" "review_mode=sequential" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$tree")"
-rm -f "$KC_SELF_CORRECT_DIR/$tree"
-make_pass odd-mode 1 0
-printf 'REVIEW_MODE=fast\n' >> "$pass/round-1/meta.env"
-output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "a mode that is neither is refused" no "$written"
-expect_contains "it names the value" "REVIEW_MODE=fast is neither parallel nor sequential" "$output"
-rm -f "$KC_SELF_CORRECT_DIR/$tree"
 
 make_pass findings 1 1
 output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
@@ -118,7 +104,7 @@ expect_eq "a later round's verdict file with no REVIEWER stamp is refused" no "$
 expect_contains "it names the file" "naming.txt has no 'REVIEWER: <dispatch id>' line" "$output"
 printf 'REVIEWER: reviewer-2\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-2/verdicts/naming.txt"
 printf '1 fixes re-checked\n' > "$pass/round-2/verdicts/checklist.txt"
-printf 'TOPIC: verification\nSTATUS: PASS\n' > "$pass/round-2/verdicts/verification.txt"
+printf 'SOURCE: verify-topic-blocks.sh\nTOPIC: verification\nSTATUS: PASS\n' > "$pass/round-2/verdicts/verification.txt"
 output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
 expect_eq "a round graded by a fresh reviewer is written, and the session's own checklist and verification files need no stamp" yes "$written"
 rm -f "$KC_SELF_CORRECT_DIR/$tree"
@@ -131,33 +117,72 @@ expect_contains "a SCOPE: block's boxes in the next file are not counted as find
 make_pass broken-use 2 0
 printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
 add_writers "$pass" 2
+printf '  b.txt:3: use\n' > "$pass/round-2/uses.txt"
 printf '  b.txt:3: use\tbreaks\tline 3 reads the old name\n' > "$pass/round-2/uses-verdicts.txt"
 output=$(write_record --rounds 2 --open 0 --pass "$pass")
 expect_contains "a use marked breaks keeps the record unclean" "clean=no" "$output"
 
-# The kaizen record (kc-engineer:kaizen §KZ8): a receipt line and a verdict for each unit touched-units.sh lists.
-make_pass kaizen 1 0
-printf 'diff --git a/b.txt b/b.txt\nnew file mode 100644\n--- /dev/null\n+++ b/b.txt\n@@ -0,0 +1 @@\n+new\ndiff --git a/shop.rb b/shop.rb\nnew file mode 100644\n--- /dev/null\n+++ b/shop.rb\n@@ -0,0 +1 @@\n+require_relative "./helper"\n' > "$pass/round-1/review.diff"
-rm "$pass/kaizen.txt"
+# fixes.txt is checked at the round close (L, T): each line's shape, a fix's test, an open line's reason,
+# and a dismissal that cites the rule or convention it rests on (§SC3).
+make_pass fixes-shape 1 1
+printf 'dismissed\tb.txt:1 a finding\tnot worth it\n' > "$pass/fixes.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "§KZ8 a pass with no kaizen.txt is refused" no "$written"
-expect_contains "it says how to fix it" "no kaizen.txt" "$output"
-printf 'shop.rb\tfine: new caller, nothing grew\n./helper\ttidied: removed dead branch\n' > "$pass/kaizen.txt"
+expect_eq "§SC3 a dismissal whose reason cites no rule or convention is refused" no "$written"
+expect_contains "it asks for the rule" "cites the rule or convention it rests on" "$output"
+printf 'dismissed\tb.txt:1 a finding\tsimplicity §P6: the guard is the named intermediate it allows\n' > "$pass/fixes.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "§KZ8 a kaizen.txt without the receipt line is refused" no "$written"
-expect_contains "it names the receipt line" "grepped unit surface growth: N hits" "$output"
-printf 'grepped unit surface growth: 2 hits\nshop.rb\tfine: new caller, nothing grew\n./helper\tfine: ok\n' > "$pass/kaizen.txt"
+expect_eq "§SC3 a dismissal citing a box id is settled and recorded" yes "$written"
+printf 'dismissed\tb.txt:1 a finding\tthe repo settled it as R2 in .claude/review-conventions.md\n' > "$pass/fixes.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "§KZ8 a fine verdict under three words does not count" no "$written"
-expect_contains "it names the unit with no verdict, an import of a file outside the diff" "./helper" "$output"
-printf 'grepped unit surface growth: 2 hits\nshop.rb\tfine: new caller, nothing grew\n./helper\ttidied: removed dead branch\n' > "$pass/kaizen.txt"
+expect_eq "§SC3 a dismissal citing a repo convention is recorded" yes "$written"
+printf 'open\tb.txt:1 a finding\tlater\n' > "$pass/fixes.txt"
+output=$(write_record --rounds 1 --open 1 --pass "$pass") && written=yes || written=no
+expect_eq "§SC3 an open line with another reason is refused" no "$written"
+expect_contains "it names the reasons" "fails safe | needs a decision | pre-existing" "$output"
+printf 'open\tb.txt:1 a finding\tfails safe\n' > "$pass/fixes.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "§KZ8 a complete kaizen.txt is accepted" yes "$written"
+expect_eq "§SC3 open lines that do not number --open are refused" no "$written"
+expect_contains "it gives both counts" "fixes.txt has 1 open line(s), --open says 0" "$output"
+printf 'fixed\tb.txt:1 a finding\tb.txt\n' > "$pass/fixes.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC4 a fixed line that names no test file is refused" no "$written"
+expect_contains "it says so" "b.txt is not a test file" "$output"
+printf 'fixed\tb.txt:1 a finding\ttests/b.test.sh\n' > "$pass/fixes.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC4 a fixed line whose test the fixes did not change is refused" no "$written"
+expect_contains "it names the test" "don't add or change tests/b.test.sh" "$output"
+mkdir -p "$repo/tests"
+printf 'test\n' > "$repo/tests/b.test.sh"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC4 the record refuses the new content round 1 did not read, the test is checked first" no "$written"
+expect_not_contains "the fixed line itself is accepted once the test changed" "tests/b.test.sh" "$output"
+rm -rf "$repo/tests"
+printf 'skipped\tb.txt:1 a finding\n' > "$pass/fixes.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "an unknown status is refused" no "$written"
+expect_contains "it lists the statuses" "is not fixed, mechanical, dismissed, open or writer" "$output"
 rm -f "$KC_SELF_CORRECT_DIR/$tree"
 
-make_pass four 3 0
-output=$(write_record --rounds 4 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "a fourth round is refused" no "$written"
+# §SC8 round 2's uses are each read: checked at the round close, not at the push (L).
+make_pass uses 2 0
+printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
+add_writers "$pass" 2
+rm "$pass/round-2/uses.txt"
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC8 round 2 with no uses record is refused" no "$written"
+printf '  b.txt:3: use\n  a.txt:1: other use\n' > "$pass/round-2/uses.txt"
+printf '  b.txt:3: use\tfine\tok\n' > "$pass/round-2/uses-verdicts.txt"
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC8 a use with no verdict, and a verdict with a one-word reason, are refused" no "$written"
+expect_contains "it counts the unjudged uses" "2 of 2 listed use(s) have no line" "$output"
+printf '  b.txt:3: use\tfine\tread line 3, same name\n  a.txt:1: other use\tfine\tread line 1, it still sums\n' > "$pass/round-2/uses-verdicts.txt"
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC8 each use read and judged is recorded" yes "$written"
+rm -f "$KC_SELF_CORRECT_DIR/$tree"
+
+make_pass three 2 0
+output=$(write_record --rounds 3 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC1 a third round is refused: two rounds at most" no "$written"
 mkdir -p "$work_dir/no-verdicts/round-1/verdicts"
 output=$(write_record --rounds 1 --open 0 --pass "$work_dir/no-verdicts") && written=yes || written=no
 expect_eq "a round with no verdict blocks is refused" no "$written"
@@ -165,31 +190,31 @@ expect_contains "it names the round" "round-1: no verdict blocks" "$output"
 output=$(write_record --rounds 1 --open x --pass "$pass") && written=yes || written=no
 expect_eq "--open must be a count" no "$written"
 expect_eq "check with no record for a tree" no "$(record_status check "$(printf 'a%.0s' {1..40})")"
-# After round 3 (the last review round) the fixes that settle its findings are recorded without another
+# After round 2 (the last review round) the fixes that settle its findings are recorded without another
 # round, when final.txt names every file they changed (§SC6).
-tree3=$tree
-make_pass settle 3 1
+tree2=$tree
+make_pass settle 2 1
 printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
-add_writers "$pass" 3
+add_writers "$pass" 2
 printf 'fixed\tb.txt:1 a finding\tb.txt\n' > "$pass/final.txt"
 printf 'edited\n' >> "$repo/b.txt"
 settle_tree=$(cd "$repo" && bash "$reviewer_scripts/tree-hash.sh")
-output=$(write_record --rounds 3 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "§SC6 a post-round-3 edit to a file a final.txt fixed line names is recorded" yes "$written"
-expect_contains "the record says it was settled after round 3" "settled_from=$tree3" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$settle_tree")"
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
+expect_eq "§SC6 an edit after the last round to a file a final.txt fixed line names is recorded" yes "$written"
+expect_contains "the record says it was settled after the last round" "settled_from=$tree2" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$settle_tree")"
 printf 'edited\n' >> "$repo/a.txt"
-output=$(write_record --rounds 3 --open 0 --pass "$pass") && written=yes || written=no
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
 expect_eq "an edit to a file no final.txt line names is refused" no "$written"
-expect_contains "it names the file" "a.txt changed after round 3" "$output"
+expect_contains "it names the file" "a.txt changed after round 2" "$output"
 rm "$pass/final.txt"
-output=$(write_record --rounds 3 --open 0 --pass "$pass") && written=yes || written=no
+output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
 expect_eq "with no final.txt the changed content is refused" no "$written"
 expect_contains "as before: it asks for a delta round" "review the delta" "$output"
 git -C "$repo" checkout -q a.txt
 # The person limited the rounds: --rounds-limited records their words and lets the fixes made after the
-# last round settle through final.txt, as after round 3.
+# last round settle through final.txt, as after the last round.
 make_pass limited 1 1
-printf 'open\tb.txt:1 a finding\tfixed after the person said stop\n' > "$pass/fixes.txt"
+printf 'mechanical\tb.txt:1 a finding\n' > "$pass/fixes.txt"
 printf 'fixed\tb.txt:1 a finding\tb.txt\n' > "$pass/final.txt"
 printf 'edited\n' >> "$repo/b.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass") && written=yes || written=no
@@ -206,7 +231,7 @@ expect_contains "it names the file" "a.txt changed after round 1" "$output"
 git -C "$repo" checkout -q a.txt b.txt
 # --rounds-limited with a final.txt that settles fewer findings than the last round left is not clean.
 make_pass unsettled 1 1
-printf 'open\tb.txt:1 a finding\tnot fixed\n' > "$pass/fixes.txt"
+printf 'mechanical\tb.txt:1 a finding\n' > "$pass/fixes.txt"
 printf 'open\tb.txt:1 a finding\tleft for the person\n' > "$pass/final.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
 expect_eq "--rounds-limited with a settled-less final.txt still writes a record" yes "$written"

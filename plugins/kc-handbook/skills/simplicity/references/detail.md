@@ -6,71 +6,13 @@ Covers the standing DRY/YAGNI/KISS lens applied to every diff, reuse-over-reinve
 
 - [ ] Apply this to every diff, not just the constructs called out elsewhere in this file. Evaluate every change against three questions and surface a finding whenever the answer is "no" — these are first-class smells with the same any-finding-fails weight as any other rule here, not stylistic extras to mention only if there's room.
 
-- **DRY (§P1)** — is any knowledge duplicated that should be a single source? A copied block of real logic, a re-declared constant, a re-implemented helper, a repeated format or domain rule, a repeated JSX shape. DRY is about knowledge, not about lines that look alike: two copies of a plain expression are not a finding (§P11). (Repeated *conversions* have their own rule, §P5 below; repeated *sibling JSX* is covered by the `react` skill's §R6 — don't double-flag the same instance under both.)
+- **DRY (§P1)** — is any knowledge duplicated that should be a single source? A copied block of real logic, a re-declared constant, a re-implemented helper, a repeated format or domain rule, a repeated JSX shape. DRY is about knowledge, not about lines that look alike: two copies of a plain expression are not a finding (kc-reviewer's skeptic judges whether such a helper should exist). (Repeated *conversions* have their own rule, §P5 below; repeated *sibling JSX* is covered by the `react` skill's §R6 — don't double-flag the same instance under both.)
 - **YAGNI (§P2)** — is there speculative or unused code? Concretely: unused params/props; an abstraction built for a hypothetical second caller when there is only one; a config option nothing in the diff actually passes; a dead branch. A generality the PR doesn't use is a finding even if it "might be needed later."
 - **KISS (§P3)** — is there a materially simpler equivalent already available? Concretely: a lookup object beating nested conditionals; an early return beating nesting; an existing util or stdlib call beating a hand-roll. Fewer moving parts for the same behavior wins.
 
 - Surface each confirmed one with evidence and let the reader judge; never withhold it because the complexity seemed "probably needed." A candidate you cannot back with evidence from the code is dropped, not softened into a "maybe".
 
-- **Checklist wording (moved from SKILL.md):** DRY: no knowledge duplicated that should have one source (a copied block of real logic, a re-declared constant, a re-implemented helper, a repeated format or domain rule). When the diff moves a literal into a shared constant, grep the repo for the literal's text: every other copy reads the constant or is listed. The other way round is caught by `repeated-literals.sh`: a long text an added line writes that another file already holds, tests included (a spec asserting a model's default message word for word, a test copying an error string, a second client repeating a base URL). A test that copies its expected value from the code goes stale the day the code changes and proves nothing about it; it references the source's name. Lines that only look alike, with a meaning plain on sight, are not a DRY finding at any count; see §P11. (N/A: nothing duplicated in the diff)
-
-### §P4. Reuse over reinvention
-
-- **Search before writing, not only in review.** Whoever writes a helper, check, type, state flag, message or component searches for what already provides it first, in this order: what the library or component already called returns or offers (a query's fetching and pending flags, a form library's option that keeps values in step with the server, a component's own header or divider, a hook that builds a label), then the project's shared code, then data already in state. The review searches again; a reuse found only in review cost a round. Examples: a refetching flag kept in state beside a query that already reports it; a form type restating the record it edits; a message the locale tree already holds in another case; an option added for a caller that never passes it.
-
-- **A library import the repo already wraps.** When the project reaches a library through a module of its own (a shared input over the UI kit's, a client instance over the HTTP library, a date helper over the date library), new code imports the wrapper, not the library: the wrapper carries the project's defaults (theme, auth headers, locale), and a raw import silently drops them. The repo's own use shows the wrapper, whether or not a lint rule lists it: a module other files import that imports the name itself, named for it (`Switch.tsx` for `Switch`, found even when many files already import the raw one) or among the few files importing it directly (`http.ts` for the HTTP library). `wrapped-imports.sh` lists each such import the diff adds.
-
-- Before accepting a new component, util, hook, or type, grep for it. Most target repos are large enough that most domain primitives already exist somewhere.
-
-- When you spot a candidate for duplication, run two greps before flagging: one for the symbol name, one for keywords describing the behavior. If the existing thing is close but not quite right, suggest extending it — a variant, a new prop — rather than letting the new copy stand.
-
-#### Assume the capability already exists — exhaust the search before hand-rolling
-
-- This is the general form of the rule above. The default assumption for any new code is **"this probably already exists,"** not "I'll build it." The failure mode is concluding *"there's no built-in way to do this, so I'll implement it"* without actually looking — and the hand-rolled version then drifts from the existing thing's styling, behavior, spacing, and edge-case handling. Reaching for a fresh implementation is the **last** step, taken only after the search comes up empty.
-
-- "Already exists" spans every layer — check all of them before writing new code:
-
-- **A prop or slot on the component you're already using.** Before rendering an element *next to* a shared component, check its props/type definitions for one that produces it (e.g. `helperText`, `label`, `error`, adornments, `placeholder`, icon/empty-state slots). Illustrative, not exhaustive.
-- **A shared hook or util** already present in the codebase for this exact concern.
-- **An existing component or a variant of one** — extend it (`variant`/`size`/prop) rather than inlining styles.
-- **Data already in a store or in state already fetched on the page** — filter or derive it client-side rather than adding a redundant endpoint or a new piece of state.
-
-- **Hook-reuse camouflages component-reuse.** A component can *look* compliant because it reuses a shared hook, while still reinventing a shared component that already wraps that same hook. When a component assembles a shared values hook (`useXValues`) + a generic input (a select/autocomplete/picker primitive) + option/filter wiring, that assembled trio is usually already packaged as a shared component (e.g. `<XPicker>` = `useXValues` + the generic input + scoping/filtering). "It uses the shared hook" is NOT enough — grep for a shared component that composes the same hook and prefer it, expressing the delta through its props (an exclude list, a disabled predicate, a query filter) instead of re-hand-assembling.
-
-```tsx
-// Flag: hand-assembles what <XPicker> already packages, even though useXValues is "reused"
-const { options } = useXValues({ type: X, scopeId })
-const available = options.filter((o) => !selectedIds.includes(o.value))
-<GenericAutocomplete multiple name="x_ids" values={available} />
-
-// Prefer: the shared component composes useXValues + the generic input; pass the delta as props
-<XPicker multiple name="x_ids" excludeIds={selectedIds} />
-```
-
-- When flagging, grep the target repo for the shared component's path and cite it — note that hook-level reuse does not exempt the finding.
-
-- Concrete instance (the recurring one): a sibling element hand-rendering a field's helper text, with manual padding to approximate alignment —
-
-```tsx
-<SomeField name="x" label={label} />
-<Typography sx={{ color: 'text.secondary', fontSize: 11, pl: 1 }} variant="caption">{helper}</Typography>
-```
-
-- — when the field already takes the prop and renders it correctly (right layout/alignment, and it yields to the validation error when invalid):
-
-```tsx
-<SomeField name="x" label={label} helperText={helper} />
-```
-
-- When flagging: grep for the existing thing (the component's prop types, the hook, the store) and cite it, then flag the hand-rolled version. Don't flag if a genuine search confirms nothing fits.
-
-- **Search by shape, not only by name.** A duplicate usually has a different name, so a name grep alone misses it:
-
-- For a new **type**, grep for its field set (two or three of its distinctive field names together), not its name. A second interface with the same fields is the duplicate.
-- For a new **component**, grep for its core props and its distinctive markup (the primitive it renders, the prop combination it takes). A near-copy of an existing component rarely shares its name.
-- For a new **helper**, grep for the calls it makes and the keywords of what it computes.
-
-- **Checklist wording (moved from SKILL.md):** Assume-it-exists: any new hand-rolled capability was checked against a prop/slot on the component already in use, a shared hook/util, a component variant, and data already in state/store, in that order, before being written; a component that only reuses a shared *hook* is still checked against a shared *component* that composes that same hook; a new type was grepped by its field set and a new component by its core props and markup, not only by name. (N/A: nothing hand-rolled in the diff)
+- **Checklist wording (moved from SKILL.md):** DRY: no knowledge duplicated that should have one source (a copied block of real logic, a re-declared constant, a re-implemented helper, a repeated format or domain rule). When the diff moves a literal into a shared constant, grep the repo for the literal's text: every other copy reads the constant or is listed. The other way round is caught by `repeated-literals.sh`: a long text an added line writes that another file already holds, tests included (a spec asserting a model's default message word for word, a test copying an error string, a second client repeating a base URL). A test that copies its expected value from the code goes stale the day the code changes and proves nothing about it; it references the source's name. Lines that only look alike, with a meaning plain on sight, are not a DRY finding at any count. (N/A: nothing duplicated in the diff)
 
 ### §P5. Numeric hygiene
 
@@ -189,34 +131,6 @@ getItemClassName?: (item: Item) => string | undefined // new: optional return, f
 
 - **Checklist wording (moved from SKILL.md):** A prop or option added to a shared component or shared helper for a single caller's case is questioned: could the caller own it, or compose the shared piece instead? (N/A: no shared component or helper signature changed)
 
-### §P11. A helper earns its place by the knowledge it carries
-
-- A new util, hook or small component is worth its indirection when it holds something its callers should not have to know, whatever its length: an API call, a data format or conversion, a domain rule, several steps in a fixed order. Wide use does not: code whose meaning is plain on sight stays inline at two callers or twenty:
-
-```ts
-// Not a finding at two call sites: the line says what it does
-const widget = widgets.find((item) => item.id === widgetId)
-
-// Earns a helper even with one caller: it holds a format the call site should not know
-const toWidgetSlug = (name: string) => name.trim().toLowerCase().replace(/\s+/g, '-')
-```
-
-- A conversion earns a helper only when the helper is where the conversion lives. When the body is one call to something that already exists, applied to a field of the argument, the knowledge is in the function being called and the helper adds only a name, and a new import at every call site:
-
-```ts
-// Flag: the conversion is toNumber's; this only renames it
-const toWidgetId = (widget: Pick<Widget, 'id'>) => toNumber(widget.id)
-
-// Prefer: write it where it's used, the way the rest of the repo does
-selectedIds.includes(Number(widget.id))
-```
-
-- Before accepting one, grep how the repo already writes the same expression. When most call sites write it inline, so does this one.
-
-- A finding that proposes a helper for a plain expression is itself a miss, under any topic. The naming skill's §N3 applies the same test to repeated predicates, and clarity §C12 to helpers that only restate their body.
-
-- **Checklist wording (moved from SKILL.md):** A helper earns its place: every new or proposed helper (util, hook, small component) carries knowledge its callers should not hold (an API call, a data format or conversion, a domain rule, several steps). A helper around one plain expression FAILS at any caller count (clarity §C12's `thin-wrappers.sh` lists them), and so does a finding that proposes one. So does a helper whose body is one call to an existing function or built-in on a field of its argument (`toWidgetId = (widget) => toNumber(widget.id)`): the called function already holds the knowledge, and a comment calling it a conversion doesn't change that. The evidence shows how the repo writes the same expression elsewhere. (N/A: no helper added or proposed)
-
 ### §P12. Defaults carry the everyday case
 
 - A variant per scenario is duplication in disguise: a component plus `WidgetWithIcon`, a hook plus a sibling that only presets one argument, `formatPriceShort` beside `formatPriceLong`, a fixture plus `mockOrderWithOwner`, a test file's `renderWidget` plus `renderWidgetWithNotes`. Each new case needs another variant, and a reader has to compare two definitions to see what differs. This applies to every unit of code, tests included.
@@ -239,7 +153,7 @@ render(<OwnerBadge order={{ ...mockOrder, owner: undefined }} />) // this case i
 
 ### §P13. Everything new conforms to how the codebase already does it
 
-- §P4 asks whether a *capability* already exists. This asks the same of a *technique*. Before accepting a new way of doing something, find 2 places in the repo that already do it that way. Illustrations of new patterns, each of which can pass every other box: a wrapper hook every component calls instead of the data hook itself; showing a pending value from a mutation's input while it saves, where other controls show the saved value; a new option on a shared hook.
+- The reuse search (whether a *capability* already exists) is the skeptic's, before the topics. This asks the same of a *technique*. Before accepting a new way of doing something, find 2 places in the repo that already do it that way. Illustrations of new patterns, each of which can pass every other box: a wrapper hook every component calls instead of the data hook itself; showing a pending value from a mutation's input while it saves, where other controls show the saved value; a new option on a shared hook.
 
 1. **Look first.** Name the job, search for how the repo already does it by what the code does rather than where it lives, and read about ten hits (all of them when there are fewer). Two or three can be the odd ones out. Files with similar *names* are not precedent; the *pattern* is. An option a shared type declares but no caller passes is not precedent either, and neither is a single file doing something the rest of the repo does another way: copying a one-off spreads it.
 2. **More than one way in use? Count, recommend, ask.** When the repo does the job two or more ways, run `construct-variants.sh` with one pattern per way: it prints each way's file count and `verdict: ask`. Recommend one, give the counts, and ask the developer before writing it; the most common way is not always the right one, and picking it silently is the miss. A fix for a review finding gets the same count. Examples: how a unit wraps its writes in a transaction (a declared hook, a base-class method, an inline block); how a client retries a failed call (a shared helper, an inline loop); how a page formats a date (a project util, the built-in, a library); how a one-off data fix names its file.

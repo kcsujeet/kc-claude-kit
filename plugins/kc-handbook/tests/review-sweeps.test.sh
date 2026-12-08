@@ -43,14 +43,11 @@ box_names_sweep() { grep -E "^- \[ \] $1 .*$2" "$plugin_dir/skills/$3/SKILL.md";
 check "§R12 box names pass-through-hooks.sh" box_names_sweep '§R12' 'pass-through-hooks\.sh' react
 check "§P1 box names near-copies.sh" box_names_sweep '§P1' 'near-copies\.sh' simplicity
 check "§N14 box names near-synonym-names.sh" box_names_sweep '§N14' 'near-synonym-names\.sh' naming
-check "§P4 box names existing-matches.sh" box_names_sweep '§P4' 'existing-matches\.sh' simplicity
 check "§R22 box says a key must name data the write changes" box_names_sweep '§R22' 'each key names data the write changes' react
 check "§R22 sweep line names cache-updates.sh" grep -qE '^- .cache-updates\.sh. \(§R22\)' "$plugin_dir/skills/react/SKILL.md"
 
 check "§C12 box names thin-wrappers.sh" box_names_sweep '§C12' 'thin-wrappers\.sh' clarity
 check "§C12 box fails a wrapper at any caller count" box_names_sweep '§C12' 'any caller count' clarity
-check "§P11 box no longer lets a caller count rescue a wrapper" box_names_sweep '§P11' 'any caller count' simplicity
-check "§P11 box counts checks joined by and/or as a wrapper" box_names_sweep '§P11' 'checks joined by and/or included' simplicity
 check "§N2 box covers a constant comparison in a ternary test or call argument" box_names_sweep '§N2' 'ternary test or call argument' naming
 
 output=$(run_sweep clarity thin-wrappers)
@@ -67,9 +64,6 @@ check "§C12 lists a block body of three joined comparisons" grep -q 'storefront
 check "§C12 passes arithmetic, a template and a ternary" lacks 'total\b.*joined\|label = \|openLabel' "$output"
 check "§C12 box lets a hit be dismissed with a reason" box_names_sweep '§C12' 'dismissed with a reason' clarity
 check "§P2 box names unused-options.sh" box_names_sweep '§P2' 'unused-options\.sh' simplicity
-check "§P4 box names same-field-types.sh" box_names_sweep '§P4' 'same-field-types\.sh' simplicity
-check "§P4 box names wrapped-imports.sh" box_names_sweep '§P4' 'wrapped-imports\.sh' simplicity
-check "§P4 box searches the libraries and components in use before writing" box_names_sweep '§P4' 'Before writing it.*libraries and components in use' simplicity
 check "§I3 box names similar-locale-values.sh" box_names_sweep '§I3' 'similar-locale-values\.sh' i18n
 check "§R39 box names hand-rolled-async-flags.sh" box_names_sweep '§R39' 'hand-rolled-async-flags\.sh' react
 check "§R40 box names unstable-deps.sh" box_names_sweep '§R40' 'unstable-deps\.sh' react

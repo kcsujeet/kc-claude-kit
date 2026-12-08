@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# kaizen §KZ8: every unit the change touches, so each gets a verdict, not only the ones whose own file
+# kc-reviewer:skeptic: every existing unit the change touches, so each gets a verdict, not only the ones whose own file
 # grew. Prints, sorted and unique, one per line: each changed non-test source file, and each repo file
 # an added line of one of them imports (a relative import, or an alias import such as '@/x', '~/x' or
 # '#x', resolved to the existing file when it can; otherwise the import spec as written). A new caller
@@ -11,8 +11,8 @@
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
-# shellcheck source=../../../scripts/lib/kit-path.sh
-. "$script_dir/../../../scripts/lib/kit-path.sh"
+# shellcheck source=lib/kit-path.sh
+. "$script_dir/lib/kit-path.sh"
 # shellcheck source=/dev/null
 . "$(kit_plugin_root kc-handbook)/scripts/lib/diff-lines.sh"
 
