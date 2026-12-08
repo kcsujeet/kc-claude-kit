@@ -558,7 +558,8 @@ if ! $is_later_round; then
     done
     # §G12: a sweep only finds what it searches for; a file read whole shows the rest (an unneeded
     # memo, a cast the type already allows, one element written twice). Its line names each changed file.
-    whole_read_line=$(cat "${files[@]}" | grep -E '^- \[(PASS|FAIL)\] §G12:' | head -n 1 || true)
+    # The line and its wrapped continuation lines, up to the next box or block.
+    whole_read_line=$(cat "${files[@]}" | awk '/^- \[(PASS|FAIL)\] §G12:/ && !done { reading = 1; print; next } reading && (/^- / || /^[A-Z]+:/ || /^$/) { reading = 0; done = 1 } reading { print }' || true)
     if [ -z "$whole_read_line" ]; then
       problem "verdicts/: SCOPE: has no §G12 line: read each changed file whole at the head and name it with its line count"
     else

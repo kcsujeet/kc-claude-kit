@@ -197,6 +197,9 @@ first_changed=$(head -n 1 "$round/changed-files.txt")
 sed "/§G12/s#$first_changed##" "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
 expect_problem "§G12: a changed file the read line leaves out" "§G12 does not name $first_changed"
 build_round
+awk -v moved="$first_changed" '/§G12:/ { sub(moved, ""); print; print "  " moved " (wrapped onto its own line)"; next } { print }' "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
+expect_clean "§G12: a file named on the read line's wrapped continuation counts"
+build_round
 sed 's/^- \[PASS\] §G12:/- [N\/A] §G12:/' "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
 expect_problem "§G12: an N/A whole-file read line is refused" "SCOPE: has no §G12 line"
 build_round
