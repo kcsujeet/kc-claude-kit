@@ -39,7 +39,8 @@
 #     with a box that is not N/A), or no STATUS;
 #   - a tagged claim, `pre-existing: path:line` (also `unchanged:`, `matches main:`, `moved:` in a box), names a line that is at
 #     the base ref and not added by the diff; a block that says pre-existing with no tag fails;
-#   - no `SCOPE:` block marking §G1 to §G5 once each (round 1);
+#   - no `SCOPE:` block marking §G1 to §G5 once each, with a §G12 line naming every changed file (round 1);
+#   - a round-1 `SCOPE:` block whose §G12 line does not name every changed file (read whole);
 #   - when the diff changes a non-test source file (select-topics.sh prints WALK=required) and the testing
 #     topic is graded, its block has a line `tests: <command> exit 0`, in a box or on its own: a
 #     missing line, or a non-zero exit, fails with "fix the test load first" (a test command that
@@ -269,8 +270,9 @@ done
 
 # True when <text> names <path>:<line> or <path>:L<line> as a whole token: no name character
 # before the path and no digit after the line, and every character of the path taken literally.
+# Given a <field> (`conditions:`), that mention's verdict, the text up to the next path:line, must also name it.
 is_location_named() {
-  KC_TEXT=$1 awk -v path="$2" -v line="$3" '
+  KC_TEXT=$1 awk -v path="$2" -v line="$3" -v field="${4-}" '
     BEGIN {
       text = ENVIRON["KC_TEXT"]
       for (use_marker = 0; use_marker <= 1; use_marker++) {
@@ -278,28 +280,39 @@ is_location_named() {
         offset = 0
         while ((at = index(substr(text, offset + 1), needle)) > 0) {
           start = offset + at
+          offset = start
           before = (start > 1) ? substr(text, start - 1, 1) : " "
           after = substr(text, start + length(needle), 1)
-          if (before !~ /[A-Za-z0-9_.\/-]/ && after !~ /[0-9]/) exit 0
-          offset = start
+          if (before ~ /[A-Za-z0-9_.\/-]/ || after ~ /[0-9]/) continue
+          if (field == "") exit 0
+          verdict = substr(text, start + length(needle))
+          if (match(verdict, /[A-Za-z0-9_.\/-]+:L?[0-9]+/)) verdict = substr(verdict, 1, RSTART - 1)
+          if (index(verdict, field) > 0) exit 0
         }
       }
       exit 1
     }'
 }
 
+# True when the verdict <text> gives <path>:<line>, named as a whole token, carries <field>.
+is_field_in_verdict() {
+  is_location_named "$1" "$2" "$3" "$4"
+}
+
 # Every sweep a kc-handbook topic lists (`- \`<script>.sh\` (§<id>) ... Receipt: \`grepped <label>: N hits\``, or
 # `checked <label>`) is run again over review.diff for each topic graded this round. The receipt's
 # count must be what the script finds, and every hit it lists is named, as path:line, in the
-# receipt's box. A receipt is required once the script finds a hit: a box that says "none" or lists
+# receipt's box; a sweep line that says `Per hit: \`<field>:\`` also needs that field in each hit's
+# verdict (who may act and where each condition is held, for a request surface). A receipt is required once the script finds a hit: a box that says "none" or lists
 # only what the diff got right, with the search never run, is how a missed reuse or copy passes. A
 # repo whose kc-handbook has no such script is not held to it.
 conventions_root=$(kit_plugin_root kc-handbook || true)
 [ -d "$conventions_root/skills" ] || conventions_root=""
-# Prints `topic<TAB>box<TAB>verb<TAB>label<TAB>script-path` per diff sweep the graded topics list.
+# Prints `topic<TAB>box<TAB>verb<TAB>label<TAB>script-path<TAB>per-hit field` per diff sweep the graded
+# topics list (the field is `-` when the sweep asks for none).
 # shellcheck disable=SC2016 # the patterns match Markdown backticks, not shell expansions
 list_sweeps() {
-  local skill_file topic line script_name sweep_box receipt_verb receipt_label script_path
+  local skill_file topic line script_name sweep_box receipt_verb receipt_label script_path hit_field
   for topic in $(printf '%s' "$topics" | tr ',' ' '); do
     skill_file=$conventions_root/skills/$topic/SKILL.md
     [ -f "$skill_file" ] || continue
@@ -308,10 +321,11 @@ list_sweeps() {
       sweep_box=$(printf '%s' "$line" | sed -nE 's/^- `[a-z0-9-]+\.sh` \((§[A-Z]+[0-9]+)[,)].*/\1/p')
       receipt_verb=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\1/p')
       receipt_label=$(printf '%s' "$line" | sed -nE 's/.*Receipt: `(grepped|checked) ([^:`]+): N hits`.*/\2/p')
+      hit_field=$(printf '%s' "$line" | sed -nE 's/.*Per hit: `([a-z-]+:)`.*/\1/p')
       [ -n "$script_name" ] && [ -n "$receipt_label" ] || continue
       script_path=$(find "$conventions_root/skills" -path "*/scripts/$script_name" -type f 2>/dev/null | head -n 1)
       [ -n "$script_path" ] || continue
-      printf '%s\t%s\t%s\t%s\t%s\n' "$topic" "${sweep_box:-its box}" "$receipt_verb" "$receipt_label" "$script_path"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$topic" "${sweep_box:-its box}" "$receipt_verb" "$receipt_label" "$script_path" "${hit_field:--}"
     done < <(grep -E '^- `[a-z0-9-]+\.sh`.*Receipt: `' "$skill_file" || true)
   done
 }
@@ -324,7 +338,7 @@ run_sweep() {
   fi
 }
 if [ -n "$conventions_root" ]; then
-  while IFS=$'\t' read -r sweep_topic sweep_box sweep_verb sweep_label sweep_script; do
+  while IFS=$'\t' read -r sweep_topic sweep_box sweep_verb sweep_label sweep_script sweep_hit_field; do
     sweep_name=$(basename "$sweep_script")
     sweep_hits=$(run_sweep "$sweep_script" | grep -E '^[^:]+:[0-9]+: ' || true)
     # A sweep can report several hits at one line (a near copy of two files); a receipt counts lines.
@@ -343,6 +357,8 @@ if [ -n "$conventions_root" ]; then
           hit_location=$(printf '%s' "$hit_line" | sed -E 's/^([^:]+:[0-9]+): .*$/\1/')
           is_location_named "$receipt_text" "${hit_location%:*}" "${hit_location##*:}" \
             || problem "$receipt_file: $sweep_label hit $hit_location has no verdict of its own (path:line) in the receipt's box"
+          [ "$sweep_hit_field" = - ] || is_field_in_verdict "$receipt_text" "${hit_location%:*}" "${hit_location##*:}" "$sweep_hit_field" \
+            || problem "$receipt_file: $sweep_label hit $hit_location has no $sweep_hit_field in its verdict ($sweep_topic $sweep_box)"
         done <<< "$sweep_hits"
       done < <(grep '^D	' "$work/awk.txt" || true)
     fi
@@ -531,7 +547,7 @@ if [ "${#files[@]}" -gt 0 ]; then
   fi
 fi
 
-# Round 1 has a SCOPE: block marking each of §G1 to §G5 once.
+# Round 1 has a SCOPE: block marking each of §G1 to §G5 once, and a §G12 line.
 if ! $is_later_round; then
   if [ ! -f "$work/awk.txt" ] || ! grep -q '^K	scope$' "$work/awk.txt"; then
     problem "verdicts/: no SCOPE: block"
@@ -540,6 +556,18 @@ if ! $is_later_round; then
       scope_hits=$(awk -F '\t' -v id="$scope_box" '$1 == "B" && ($2 == id || index($2, id " ") == 1) { n++ } END { print n + 0 }' "$work/awk.txt")
       [ "$scope_hits" -eq 1 ] || problem "verdicts/: SCOPE: marks $scope_box $scope_hits time(s); one verdict per box"
     done
+    # §G12: a sweep only finds what it searches for; a file read whole shows the rest (an unneeded
+    # memo, a cast the type already allows, one element written twice). Its line names each changed file.
+    # The line and its wrapped continuation lines, up to the next box or block.
+    whole_read_line=$(cat "${files[@]}" | awk '/^- \[(PASS|FAIL)\] §G12:/ && !done { reading = 1; print; next } reading && (/^- / || /^[A-Z]+:/ || /^$/) { reading = 0; done = 1 } reading { print }' || true)
+    if [ -z "$whole_read_line" ]; then
+      problem "verdicts/: SCOPE: has no §G12 line: read each changed file whole at the head and name it with its line count"
+    else
+      while IFS= read -r changed_path; do
+        [ -n "$changed_path" ] || continue
+        grep -qF -- "$changed_path" <<<"$whole_read_line" || problem "verdicts/: SCOPE: §G12 does not name $changed_path: read it whole at the head and name it with its line count"
+      done < "$round_dir/changed-files.txt"
+    fi
   fi
 fi
 
@@ -586,7 +614,7 @@ short_head=${head_sha:0:short_sha_length}
     echo "- [PASS] §V8: the round's \"fixes re-checked\" and \"rewrites checked\" lines are in verdicts/"
     echo "- [PASS] §V9: $rename_count rename-only lines kept, as rename-only-lines.sh lists for the round's diff; $walk_count walk-item(s) each on a Walk: line"
   else
-    echo "- [PASS] §V7: SCOPE: block marks §G1 to §G5 once each, each with evidence"
+    echo "- [PASS] §V7: SCOPE: block marks §G1 to §G5 once each, each with evidence, and §G12 names every changed file read whole"
   fi
   echo "FINDINGS:"
   echo "- none"

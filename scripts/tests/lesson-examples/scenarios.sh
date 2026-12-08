@@ -31,7 +31,7 @@ build_verify_round() {
     printf 'TOPIC: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s and found nothing to fix\nFINDINGS:\n- none\n' "$topic" "$short_sha" > "$round/verdicts/$topic.txt"
   done
   [ ! -f "$round/verdicts/testing.txt" ] || printf 'TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s and found nothing to fix\nFINDINGS:\n- none\n' "$short_sha" > "$round/verdicts/testing.txt"
-  printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n' > "$round/verdicts/scope.txt"
+  printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n- [PASS] §G12: read whole at the head: %s\n' "$(tr '\n' ' ' < "$round/changed-files.txt")" > "$round/verdicts/scope.txt"
   cp "$EXAMPLES/verify/$scenario/$mode"/*.txt "$round/verdicts/"
   # Fixture verdicts carry an @HEAD placeholder, replaced here with the scenario repo's short sha.
   sed -i.bak "s/@HEAD/@$short_sha/" "$round"/verdicts/*.txt && rm -f "$round"/verdicts/*.txt.bak

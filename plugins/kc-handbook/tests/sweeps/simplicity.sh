@@ -277,3 +277,608 @@ new file mode 100644
 +const total = formatMoney(order.total, order.currency)
 +const total2 = formatMoney(order.total, order.currency)
 KC_FIXTURE_EOF
+fixture same-field-types
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/orders/OrderForm.tsx:1: type OrderFormValues shares its fields with Order (src/orders/types.ts:1)
+src/shop/settings.ts:1: type StorefrontDraft shares its fields with Storefront (src/orders/types.ts:8)
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/orders/OrderForm.tsx b/src/orders/OrderForm.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/orders/OrderForm.tsx
+@@ -0,0 +1,11 @@
++type OrderFormValues = {
++  status: OrderStatus
++  total: number
++  note?: string
++  lines: OrderLine[]
++}
++export type ShippingLabel = {
++  carrier: string
++  tracking: string
++  weight: number
++}
+diff --git a/src/shop/settings.ts b/src/shop/settings.ts
+new file mode 100644
+--- /dev/null
++++ b/src/shop/settings.ts
+@@ -0,0 +1,6 @@
++export interface StorefrontDraft {
++  name: string
++  opensAt: number
++  closesAt: number
++  timezone: string
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/types.ts' <<'KC_FIXTURE_EOF'
+export interface Order {
+  id: string
+  status: OrderStatus
+  total: number
+  note?: string
+  lines: OrderLine[]
+}
+export type Storefront = {
+  id: string
+  name: string
+  opensAt: number
+  closesAt: number
+  address: {
+    city: string
+    zip: string
+  }
+}
+export type Parcel = {
+  carrier: string
+  depth: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderForm.tsx' <<'KC_FIXTURE_EOF'
+type OrderFormValues = {
+  status: OrderStatus
+  total: number
+  note?: string
+  lines: OrderLine[]
+}
+export type ShippingLabel = {
+  carrier: string
+  tracking: string
+  weight: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/shop/settings.ts' <<'KC_FIXTURE_EOF'
+export interface StorefrontDraft {
+  name: string
+  opensAt: number
+  closesAt: number
+  timezone: string
+}
+KC_FIXTURE_EOF
+# At the limits: 3 of 4 fields shared (75%) is listed, 3 of 5 (60%) is not; a pair of types that both
+# predate the diff is not listed.
+fixture same-field-types.limits
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/parcels/forms.ts:1: type ParcelSize shares its fields with Parcel (src/parcels/types.ts:1)
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/parcels/forms.ts b/src/parcels/forms.ts
+new file mode 100644
+--- /dev/null
++++ b/src/parcels/forms.ts
+@@ -0,0 +1,13 @@
++type ParcelSize = {
++  weight: number
++  width: number
++  height: number
++  note: string
++}
++type CarrierForm = {
++  code: string
++  label: string
++  region: string
++  priority: number
++  color: string
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/parcels/forms.ts' <<'KC_FIXTURE_EOF'
+type ParcelSize = {
+  weight: number
+  width: number
+  height: number
+  note: string
+}
+type CarrierForm = {
+  code: string
+  label: string
+  region: string
+  priority: number
+  color: string
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/parcels/types.ts' <<'KC_FIXTURE_EOF'
+type Parcel = {
+  weight: number
+  width: number
+  height: number
+  depth: number
+}
+type Carrier = {
+  code: string
+  label: string
+  region: string
+  active: boolean
+}
+type CarrierCopy = {
+  code: string
+  label: string
+  region: string
+  active: boolean
+}
+KC_FIXTURE_EOF
+
+fixture unused-options
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/StatusBadge.tsx:3:   size?: 'small' | 'large' [no <StatusBadge> passes size]
+src/fetchOrders.ts:3:   retries?: number [nothing passes retries]
+src/useStorefronts.ts:2:   enabled?: boolean [nothing passes enabled]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/StatusBadge.tsx b/src/StatusBadge.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/StatusBadge.tsx
+@@ -0,0 +1,5 @@
++type StatusBadgeProps = {
++  status: OrderStatus
++  size?: 'small' | 'large'
++  tone?: 'muted'
++}
+diff --git a/src/fetchOrders.ts b/src/fetchOrders.ts
+new file mode 100644
+--- /dev/null
++++ b/src/fetchOrders.ts
+@@ -0,0 +1,4 @@
++type FetchOptions = {
++  shopId: string
++  retries?: number
++}
+diff --git a/src/useStorefronts.ts b/src/useStorefronts.ts
+new file mode 100644
+--- /dev/null
++++ b/src/useStorefronts.ts
+@@ -0,0 +1,3 @@
++type Options = {
++  enabled?: boolean
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/StatusBadge.tsx' <<'KC_FIXTURE_EOF'
+type StatusBadgeProps = {
+  status: OrderStatus
+  size?: 'small' | 'large'
+  tone?: 'muted'
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/fetchOrders.ts' <<'KC_FIXTURE_EOF'
+type FetchOptions = {
+  shopId: string
+  retries?: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/useStorefronts.ts' <<'KC_FIXTURE_EOF'
+type Options = {
+  enabled?: boolean
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/OrderRow.tsx' <<'KC_FIXTURE_EOF'
+export const OrderRow = ({ order }: Props) => <StatusBadge status={order.status} tone="muted" />
+KC_FIXTURE_EOF
+write_file 'repo/src/orders.test.ts' <<'KC_FIXTURE_EOF'
+fetchOrders({ shopId: 'ABC-1', retries: 2 })
+KC_FIXTURE_EOF
+
+# An option that non-test code passes by `name:` is not listed; a `?:` that is not a member's own
+# (an optional parameter) is skipped.
+fixture unused-options.passed
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/fetchConfig.ts:3:   retries?: number [nothing passes retries]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/fetchConfig.ts b/src/fetchConfig.ts
+new file mode 100644
+--- /dev/null
++++ b/src/fetchConfig.ts
+@@ -0,0 +1,5 @@
++type FetchConfig = {
++  timeout?: number
++  retries?: number
++}
++export const pick = (value?: number) => value
+KC_FIXTURE_EOF
+write_file 'repo/src/fetchConfig.ts' <<'KC_FIXTURE_EOF'
+type FetchConfig = {
+  timeout?: number
+  retries?: number
+}
+export const pick = (value?: number) => value
+KC_FIXTURE_EOF
+write_file 'repo/src/api.ts' <<'KC_FIXTURE_EOF'
+export const loadShipments = () => fetchJson('/shipments', { timeout: 5 })
+KC_FIXTURE_EOF
+
+# A component's prop counts as passed only where that component's tag sets it (`layout:` in another
+# object does not), by attribute or bare name, across a tag split over lines; a spread is named in the
+# hit, not taken as passing.
+fixture unused-options.component
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/ShipmentCard.tsx:4:   layout?: 'grid' | 'list' [no <ShipmentCard> passes layout, 1 spread props in]
+src/ShipmentCard.tsx:5:   note?: string [no <ShipmentCard> passes note, 1 spread props in]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/ShipmentCard.tsx b/src/ShipmentCard.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/ShipmentCard.tsx
+@@ -0,0 +1,6 @@
++type ShipmentCardProps = {
++  shipment: Shipment
++  compact?: boolean
++  layout?: 'grid' | 'list'
++  note?: string
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/ShipmentCard.tsx' <<'KC_FIXTURE_EOF'
+type ShipmentCardProps = {
+  shipment: Shipment
+  compact?: boolean
+  layout?: 'grid' | 'list'
+  note?: string
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/ShipmentList.tsx' <<'KC_FIXTURE_EOF'
+const listConfig = { layout: 'grid' }
+export const ShipmentList = ({ shipments, ...rest }: Props) => (
+  <>
+    <ShipmentCard shipment={shipments[0]} compact />
+    <ShipmentCard
+      shipment={shipments[1]}
+      {...rest}
+    />
+    <ShipmentCardHeader layout="list" />
+  </>
+)
+KC_FIXTURE_EOF
+
+# A repo root that is not a git work tree: no files to compare with, so nothing is listed.
+fixture same-field-types.not-git
+write_file -e 'expected.txt'
+write_file -e 'not-git'
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/Invoice.ts b/src/Invoice.ts
+new file mode 100644
+--- /dev/null
++++ b/src/Invoice.ts
+@@ -0,0 +1,5 @@
++type InvoiceLine = {
++  sku: string
++  quantity: number
++  unitPrice: number
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/Invoice.ts' <<'KC_FIXTURE_EOF'
+type InvoiceLine = {
+  sku: string
+  quantity: number
+  unitPrice: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/Order.ts' <<'KC_FIXTURE_EOF'
+type OrderLine = {
+  sku: string
+  quantity: number
+  unitPrice: number
+}
+KC_FIXTURE_EOF
+
+# A repo root that is not a git work tree: no code file is known, so every option is listed.
+fixture unused-options.not-git
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/retry.ts:2:   attempts?: number [nothing passes attempts]
+KC_FIXTURE_EOF
+write_file 'not-git' <<'KC_FIXTURE_EOF'
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/retry.ts b/src/retry.ts
+new file mode 100644
+--- /dev/null
++++ b/src/retry.ts
+@@ -0,0 +1,3 @@
++type RetryOptions = {
++  attempts?: number
++}
+KC_FIXTURE_EOF
+write_file 'repo/src/retry.ts' <<'KC_FIXTURE_EOF'
+type RetryOptions = {
+  attempts?: number
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/job.ts' <<'KC_FIXTURE_EOF'
+export const runJob = () => retry(send, { attempts: 3 })
+KC_FIXTURE_EOF
+
+
+
+# A name the diff imports straight from a library that the repo reaches through a module of its own: a
+# UI kit's switch the repo wraps, an HTTP library the repo wraps in a client instance, and a date
+# function the repo wraps in a helper, in an import spread over lines, new or with one name added. Not
+# listed: a name many files import directly (Box), one imported only by a page nothing imports (z), a
+# name no module wraps (addDays), the wrapper the diff writes itself (http.ts), a type-only import
+# (AxiosInstance), the repo's own workspace package (@shop/types), and a test file. A same-named
+# wrapper (Tooltip.tsx) is found even when many files already import the raw one, by subpath too.
+fixture wrapped-imports
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/calendar/DayHeader.tsx:1: import { [format from date-fns is reached through src/utils/dates.ts]
+src/orders/OrderFlags.tsx:1: import { Badge, Chip } from '@mui/material' [Badge from @mui/material is reached through src/components/Badge/index.tsx]
+src/orders/OrderFlags.tsx:1: import { Badge, Chip } from '@mui/material' [Chip from @mui/material is reached through src/components/Chip.tsx]
+src/reports/HelpHint.tsx:1: import Tooltip from '@mui/material/Tooltip' [Tooltip from @mui/material is reached through src/components/Tooltip.tsx]
+src/reports/exportCsv.ts:1: import axios from 'axios' [axios from axios is reached through src/lib/http.ts]
+src/settings/NotifyToggle.tsx:2: import { Switch } from '@mui/material' [Switch from @mui/material is reached through src/components/inputs/Switch.tsx]
+src/users/UserCard.tsx:1: import { [format from date-fns is reached through src/utils/dates.ts]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/orders/OrderFlags.tsx b/src/orders/OrderFlags.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/orders/OrderFlags.tsx
+@@ -0,0 +1,3 @@
++import { Badge, Chip } from '@mui/material'
++
++export const OrderFlags = () => <Badge><Chip label="new" /></Badge>
+diff --git a/src/settings/NotifyToggle.stories.tsx b/src/settings/NotifyToggle.stories.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/settings/NotifyToggle.stories.tsx
+@@ -0,0 +1,3 @@
++import { Switch } from '@mui/material'
++
++export const Raw = () => <Switch />
+diff --git a/src/users/UserCard.tsx b/src/users/UserCard.tsx
+--- a/src/users/UserCard.tsx
++++ b/src/users/UserCard.tsx
+@@ -1,0 +2,1 @@
++  format,
+diff --git a/src/lib/http.ts b/src/lib/http.ts
+new file mode 100644
+--- /dev/null
++++ b/src/lib/http.ts
+@@ -0,0 +1,3 @@
++import axios, { AxiosInstance } from 'axios'
++
++export const http = axios.create({ baseURL: '/api', withCredentials: true })
+diff --git a/src/reports/HelpHint.tsx b/src/reports/HelpHint.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/reports/HelpHint.tsx
+@@ -0,0 +1,5 @@
++import Tooltip from '@mui/material/Tooltip'
++import type { AxiosInstance } from 'axios'
++import { Plan } from '@shop/types/plans'
++
++export const HelpHint = ({ plan }: { plan: Plan }) => <Tooltip title={plan.name}><span /></Tooltip>
+diff --git a/src/settings/NotifyToggle.tsx b/src/settings/NotifyToggle.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/settings/NotifyToggle.tsx
+@@ -0,0 +1,5 @@
++import { Box } from '@mui/material'
++import { Switch } from '@mui/material'
++import { z } from 'zod'
++
++export const NotifyToggle = () => <Box><Switch /></Box>
+diff --git a/src/reports/exportCsv.ts b/src/reports/exportCsv.ts
+new file mode 100644
+--- /dev/null
++++ b/src/reports/exportCsv.ts
+@@ -0,0 +1,3 @@
++import axios from 'axios'
++
++export const exportCsv = () => axios.get('/api/reports.csv')
+diff --git a/src/calendar/DayHeader.tsx b/src/calendar/DayHeader.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/calendar/DayHeader.tsx
+@@ -0,0 +1,6 @@
++import {
++  format,
++  addDays,
++} from 'date-fns'
++
++export const DayHeader = ({ day }: Props) => <th>{format(addDays(day, 1), 'EEE')}</th>
+diff --git a/src/settings/NotifyToggle.test.tsx b/src/settings/NotifyToggle.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/settings/NotifyToggle.test.tsx
+@@ -0,0 +1,3 @@
++import { Switch } from '@mui/material'
++
++it('renders', () => render(<Switch />))
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderFlags.tsx' <<'KC_FIXTURE_EOF'
+import { Badge, Chip } from '@mui/material'
+
+export const OrderFlags = () => <Badge><Chip label="new" /></Badge>
+KC_FIXTURE_EOF
+write_file 'repo/src/settings/NotifyToggle.stories.tsx' <<'KC_FIXTURE_EOF'
+import { Switch } from '@mui/material'
+
+export const Raw = () => <Switch />
+KC_FIXTURE_EOF
+write_file 'repo/src/components/Badge/index.tsx' <<'KC_FIXTURE_EOF'
+import { Badge as MuiBadge } from '@mui/material'
+
+export const Badge = (props: BadgeProps) => <MuiBadge color="secondary" {...props} />
+KC_FIXTURE_EOF
+write_file 'repo/src/inbox/UnreadCount.tsx' <<'KC_FIXTURE_EOF'
+import { Badge } from '@/components/Badge'
+
+export const UnreadCount = ({ count }: Props) => <Badge badgeContent={count} />
+KC_FIXTURE_EOF
+write_file 'repo/src/cart/CartIcon.tsx' <<'KC_FIXTURE_EOF'
+import { Badge } from '../components/Badge/index'
+
+export const CartIcon = ({ items }: Props) => <Badge badgeContent={items} />
+KC_FIXTURE_EOF
+write_file 'repo/src/components/Chip.tsx' <<'KC_FIXTURE_EOF'
+import { Chip as MuiChip } from '@mui/material'
+
+export const Chip = (props: ChipProps) => <MuiChip size="small" {...props} />
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/StatusChip.tsx' <<'KC_FIXTURE_EOF'
+import { Chip } from '@/components/Chip'
+
+export const StatusChip = ({ status }: Props) => <Chip label={status} />
+KC_FIXTURE_EOF
+write_file 'repo/src/users/RoleChip.tsx' <<'KC_FIXTURE_EOF'
+import { Chip } from '@/components/Chip'
+
+export const RoleChip = ({ role }: Props) => <Chip label={role} />
+KC_FIXTURE_EOF
+write_file 'repo/src/components/inputs/Switch.tsx' <<'KC_FIXTURE_EOF'
+import { Switch as MuiSwitch, Box } from '@mui/material'
+
+export const Switch = (props: SwitchProps) => (
+  <Box>
+    <MuiSwitch color="primary" {...props} />
+  </Box>
+)
+KC_FIXTURE_EOF
+write_file 'repo/src/settings/PrivacyPanel.tsx' <<'KC_FIXTURE_EOF'
+import { Box } from '@mui/material'
+import { Switch } from '@/components/inputs/Switch'
+
+export const PrivacyPanel = () => <Box><Switch name="share" /></Box>
+KC_FIXTURE_EOF
+write_file 'repo/src/billing/AutoPay.tsx' <<'KC_FIXTURE_EOF'
+import { Box } from '@mui/material'
+import { Switch } from '@/components/inputs/Switch'
+
+export const AutoPay = () => <Box><Switch name="autopay" /></Box>
+KC_FIXTURE_EOF
+write_file 'repo/src/lib/http.ts' <<'KC_FIXTURE_EOF'
+import axios, { AxiosInstance } from 'axios'
+
+export const http = axios.create({ baseURL: '/api', withCredentials: true })
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/api.ts' <<'KC_FIXTURE_EOF'
+import { http } from '../lib/http'
+
+export const getOrder = (id: string) => http.get(`/orders/${id}`)
+KC_FIXTURE_EOF
+write_file 'repo/src/users/api.ts' <<'KC_FIXTURE_EOF'
+import { http } from '../lib/http'
+
+export const getUser = (id: string) => http.get(`/users/${id}`)
+KC_FIXTURE_EOF
+write_file 'repo/src/utils/dates.ts' <<'KC_FIXTURE_EOF'
+import { format } from 'date-fns'
+
+export const formatDate = (date: Date) => format(date, 'PP')
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderRow.tsx' <<'KC_FIXTURE_EOF'
+import { formatDate } from '@/utils/dates'
+
+export const OrderRow = ({ order }: Props) => <td>{formatDate(order.date)}</td>
+KC_FIXTURE_EOF
+write_file 'repo/src/users/UserRow.tsx' <<'KC_FIXTURE_EOF'
+import { formatDate } from '@/utils/dates'
+
+export const UserRow = ({ user }: Props) => <td>{formatDate(user.joined)}</td>
+KC_FIXTURE_EOF
+write_file 'repo/src/pages/Signup.tsx' <<'KC_FIXTURE_EOF'
+import { z } from 'zod'
+
+export const Signup = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/settings/NotifyToggle.tsx' <<'KC_FIXTURE_EOF'
+import { Box } from '@mui/material'
+import { Switch } from '@mui/material'
+import { z } from 'zod'
+
+export const NotifyToggle = () => <Box><Switch /></Box>
+KC_FIXTURE_EOF
+write_file 'repo/src/reports/exportCsv.ts' <<'KC_FIXTURE_EOF'
+import axios from 'axios'
+
+export const exportCsv = () => axios.get('/api/reports.csv')
+KC_FIXTURE_EOF
+write_file 'repo/src/calendar/DayHeader.tsx' <<'KC_FIXTURE_EOF'
+import {
+  format,
+  addDays,
+} from 'date-fns'
+
+export const DayHeader = ({ day }: Props) => <th>{format(addDays(day, 1), 'EEE')}</th>
+KC_FIXTURE_EOF
+write_file 'repo/src/users/UserCard.tsx' <<'KC_FIXTURE_EOF'
+import {
+  format,
+  differenceInDays,
+} from 'date-fns'
+
+export const UserCard = ({ user }: Props) => <p>{format(user.joined, 'PP')} ({differenceInDays(new Date(), user.joined)})</p>
+KC_FIXTURE_EOF
+write_file 'repo/package.json' <<'KC_FIXTURE_EOF'
+{ "name": "shop", "private": true }
+KC_FIXTURE_EOF
+write_file 'repo/packages/types/package.json' <<'KC_FIXTURE_EOF'
+{ "name": "@shop/types" }
+KC_FIXTURE_EOF
+write_file 'repo/src/lib/plans.ts' <<'KC_FIXTURE_EOF'
+import { Plan } from '@shop/types'
+
+export const planLabel = (plan: Plan) => plan.name
+KC_FIXTURE_EOF
+write_file 'repo/src/components/Tooltip.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip as MuiTooltip } from '@mui/material'
+
+export const Tooltip = (props: TooltipProps) => <MuiTooltip arrow enterDelay={300} {...props} />
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderBadge.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@/components/Tooltip'
+import { planLabel } from '@/lib/plans'
+
+export const OrderBadge = () => <Tooltip title="Paid"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/users/UserBadge.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@/components/Tooltip'
+import { planLabel } from '@/lib/plans'
+
+export const UserBadge = () => <Tooltip title="Admin"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/legacy/OldHint.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@mui/material'
+
+export const OldHint = () => <Tooltip title="a"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/legacy/OldNote.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@mui/material'
+
+export const OldNote = () => <Tooltip title="b"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/legacy/OldTip.tsx' <<'KC_FIXTURE_EOF'
+import { Tooltip } from '@mui/material'
+
+export const OldTip = () => <Tooltip title="c"><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/reports/HelpHint.tsx' <<'KC_FIXTURE_EOF'
+import Tooltip from '@mui/material/Tooltip'
+import type { AxiosInstance } from 'axios'
+import { Plan } from '@shop/types/plans'
+
+export const HelpHint = ({ plan }: { plan: Plan }) => <Tooltip title={plan.name}><span /></Tooltip>
+KC_FIXTURE_EOF
+write_file 'repo/src/settings/NotifyToggle.test.tsx' <<'KC_FIXTURE_EOF'
+import { Switch } from '@mui/material'
+
+it('renders', () => render(<Switch />))
+KC_FIXTURE_EOF

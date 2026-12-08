@@ -104,7 +104,8 @@
 # (gather-review.sh --branch <that head>): lines an earlier round passed are not
 # read again. Each later round also holds uses.txt (trace-uses.sh on its diff:
 # what the fixes changed and every use of it in code no diff touched) and
-# uses-verdicts.txt, one line per listed use, `<use line><TAB>fine|breaks|changes`.
+# uses-verdicts.txt, one line per listed use, `<use line><TAB>fine|breaks|changes<TAB><reason>`:
+# the why (three or more words) says what was read, so a verdict stamped on every line unread shows.
 # Each round's fixes must be smaller (changed lines) than the round before's.
 # Past round 3 the fixes keep making findings: --rounds 4 is refused, and the
 # approach goes back to the user.
@@ -114,8 +115,8 @@
 #     on every box) for every topic select-topics.sh lists for its diff (the
 #     project-conventions topic only when .claude/review-conventions.md was in
 #     the repo at that review's head: a pass can add the file midway), and for
-#     verification, and a SCOPE: block marking §G1-§G5 each once, PASS, FAIL
-#     or N/A, with evidence;
+#     verification, and a SCOPE: block marking §G1-§G5 and §G12 each once,
+#     PASS, FAIL or N/A, with evidence;
 #   - <sha> descends from round 1's head;
 #   - when there are fix commits (round 1's head to <sha>), fixes.txt has a
 #     well-formed line per finding, each `fixed` line names a test file those
@@ -165,7 +166,8 @@ Pass folder, and the exact lines each file must hold:
   round-<k>/uses.txt              trace-uses.sh's output; each use is a line starting with two
                                   spaces:  "  <path>:<line>: <text>"
   round-<k>/uses-verdicts.txt     one line per use line:  <the use line copied exactly, its two
-                                  leading spaces included><TAB>fine|breaks|changes
+                                  leading spaces included><TAB>fine|breaks|changes<TAB><reason, three
+                                  or more words: what was read and found>
   final.txt                       after round 3 found something, one line per finding:
                                     fixed<TAB><finding><TAB><test file the final fixes changed>
                                     dismissed<TAB><finding><TAB><reason>
@@ -307,7 +309,7 @@ check_scope_block() {
   fi
   IFS=$'\t' read -r _ _ _ _ malformed_box_count malformed_box_labels <<< "$(printf '%s\n' "$summary" | grep $'^block\tSCOPE\t' | head -n 1)"
   [ "$malformed_box_count" -eq 0 ] || record_problem "$review: SCOPE: has $malformed_box_count box(es) with no verdict or no evidence: $malformed_box_labels"
-  for box_id in §G1 §G2 §G3 §G4 §G5; do
+  for box_id in §G1 §G2 §G3 §G4 §G5 §G12; do
     box_count=$(get_scope_rows "$summary" "$box_id" | grep -c . || true)
     if [ "$box_count" -eq 0 ]; then
       record_problem "$review: SCOPE: has no $box_id box"
@@ -417,6 +419,10 @@ check_review() {
 }
 
 readonly MAX_ROUNDS=3
+# A use verdict's reason is at least this many words: "fine" alone says the use was not read.
+readonly MIN_USE_REASON_WORDS=3
+# With this many verdicts or more, one reason shared by all of them was stamped, not written per use.
+readonly MIN_VERDICTS_FOR_STAMPED_REASON=3
 
 # Prints the number of lines a unified diff adds or removes: every + or - line
 # inside a hunk, whatever it starts with (a markdown bullet, a --flag); the
@@ -449,27 +455,36 @@ check_uses_record() {
   fi
   # One pass over both files: the verdicts become a set keyed by the use line (read from the file,
   # so a backslash stays one), then each listed use is looked up in it.
-  summary=$({ grep -E '^  [^ ]' "$dir/uses.txt" || true; } | awk -F '\t' '
+  summary=$({ grep -E '^  [^ ]' "$dir/uses.txt" || true; } | awk -F '\t' -v min_reason_words="$MIN_USE_REASON_WORDS" -v min_stamped_verdicts="$MIN_VERDICTS_FOR_STAMPED_REASON" '
     FILENAME == ARGV[1] {
-      if ($2 == "fine" || $2 == "breaks" || $2 == "changes") judged[$1] = 1
+      is_verdict = $2 == "fine" || $2 == "breaks" || $2 == "changes"
+      has_enough_reason_words = split($3, reason_words, " ") >= min_reason_words
+      if (is_verdict && has_enough_reason_words) {
+        judged[$1] = 1
+        verdicts++
+        if (!($3 in seen_reason)) { seen_reason[$3] = 1; distinct_reasons++ }
+      }
       else if (length($0) > 0) { bad++; if (bad <= 2) bad_sample[bad] = $0 }
       next
     }
     { uses++; if (!($0 in judged)) { missing++; if (missing <= 2) missing_sample[missing] = $0 } }
     END {
-      printf "count\t%d\t%d\t%d\n", uses, missing, bad
+      has_one_stamped_reason = (verdicts >= min_stamped_verdicts && distinct_reasons == 1)
+      printf "count\t%d\t%d\t%d\t%d\n", uses, missing, bad, has_one_stamped_reason
       for (i = 1; i <= 2; i++) if (i in missing_sample) printf "missing\t%s\n", missing_sample[i]
       for (i = 1; i <= 2; i++) if (i in bad_sample) printf "bad\t%s\n", bad_sample[i]
     }' "$dir/uses-verdicts.txt" -)
-  IFS=$'\t' read -r _ use_count missing bad <<< "$(printf '%s\n' "$summary" | sed -n 1p)"
+  IFS=$'\t' read -r _ use_count missing bad has_one_stamped_reason <<< "$(printf '%s\n' "$summary" | sed -n 1p)"
   if [ "$missing" -gt 0 ]; then
-    record_problem "$review: $missing of $use_count listed use(s) have no fine, breaks or changes line in uses-verdicts.txt (a line is the use line copied exactly from uses.txt, its two leading spaces included, a TAB, then fine, breaks or changes)"
+    record_problem "$review: $missing of $use_count listed use(s) have no fine, breaks or changes line in uses-verdicts.txt (a line is the use line copied exactly from uses.txt, its two leading spaces included, a TAB, fine, breaks or changes, a TAB, then why in three or more words)"
     while IFS=$'\t' read -r _ sample_line; do record_problem "  no verdict for: $sample_line"; done < <(printf '%s\n' "$summary" | grep $'^missing\t' || true)
   fi
   if [ "$bad" -gt 0 ]; then
-    record_problem "$review: $bad line(s) of uses-verdicts.txt do not end in a TAB and exactly fine, breaks or changes"
+    record_problem "$review: $bad line(s) of uses-verdicts.txt are not <use line><TAB>fine|breaks|changes<TAB><reason, three or more words>: a verdict with no reason was not read"
     while IFS=$'\t' read -r _ sample_line; do record_problem "  malformed: $sample_line"; done < <(printf '%s\n' "$summary" | grep $'^bad\t' || true)
   fi
+  # The same reason pasted on every use says none was read on its own.
+  [ "$has_one_stamped_reason" = 0 ] || record_problem "$review: every line of uses-verdicts.txt gives the same reason: say what each use does with the change"
 }
 
 # Prints the number of findings a round's topic blocks list (bullets under FINDINGS:).
@@ -564,7 +579,7 @@ check_fix_rounds() {
 }
 
 # Paths of test files, as the conventions' sweeps read them.
-readonly TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|e2e)/)'
+readonly TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|__mocks__|e2e)/)'
 
 # Checks fixes.txt, the record of what became of each round-1 finding, against
 # the fix commits (round 1's head to <sha>) and --open.

@@ -21,7 +21,7 @@ paths:
 - [ ] §S2 Single-consumer code stays beside its consumer; multi-consumer code sits at their nearest common ancestor; promote only when a real consumer appears; shared-layer code goes there at once.
 - [ ] §S3 Single-file folders are flattened; no new or changed `index` re-exports more than its unit's main file (no barrel, no default re-export). (N/A: no folders or barrels touched)
 - [ ] §S20 Helpers, constants and types of one unit sit in one `<unit>.utils`/`.constants`/`.types` file; no single-helper file (`get-foo.ts`) and no bare `utils.ts` in a unit's folder.
-- [ ] §S4 No dead wrappers: one-item array wrap-and-spread, no-op async passthroughs, destructure-and-rebuild, single-use aliases, hooks returning inner results as is (list returned vs inner keys).
+- [ ] §S4 No dead wrappers: one-item array wrap-and-spread, no-op async passthroughs, destructure-and-rebuild, single-use aliases, hooks returning inner results as is unless a project rule makes that hook the way in.
 - [ ] §S5 Lookup objects over `switch`/`else if` chains and nested `if`; one verdict per hit of `switch-else-if-iife.sh` and `nested-ifs.sh`; a fix must not add another violation (see §S5).
 - [ ] §S6 Helpers placed by consumer count: a one-consumer helper gets no subfolder of its own; a two-plus-consumer helper is not left in one consumer's local folder. (N/A: no helper added)
 - [ ] §S7 Every new exported function, hook, component and props/type interface has JSDoc unless fully self-explanatory; none merely restates the name.

@@ -131,7 +131,7 @@ expect_contains "a SCOPE: block's boxes in the next file are not counted as find
 make_pass broken-use 2 0
 printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
 add_writers "$pass" 2
-printf '  b.txt:3: use\tbreaks\n' > "$pass/round-2/uses-verdicts.txt"
+printf '  b.txt:3: use\tbreaks\tline 3 reads the old name\n' > "$pass/round-2/uses-verdicts.txt"
 output=$(write_record --rounds 2 --open 0 --pass "$pass")
 expect_contains "a use marked breaks keeps the record unclean" "clean=no" "$output"
 
@@ -221,6 +221,42 @@ expect_contains "but it is not clean: the round's finding is not settled" "(clea
 printf 'fixed\tb.txt:1 reworded, same spot\tb.txt\n' > "$pass/final.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
 expect_contains "a fixed line naming the finding's path:line settles it" "(clean=yes)" "$output"
+git -C "$repo" checkout -q b.txt
+# A location matches by its trailing path parts: a finding at src/shop/b.txt:1 is settled by a fixed
+# line naming b.txt:1 or ./src/shop/b.txt:1, and the other way round; a different file of the same
+# name at another line, or another file whose name only ends the same, settles nothing.
+make_pass short_path 1 0
+printf -- '- src/shop/b.txt:1 a finding\n' >> "$pass/round-1/verdicts/naming.txt"
+printf 'edited\n' >> "$repo/b.txt"
+for fixed_location in 'b.txt:1' './src/shop/b.txt:1' 'shop/b.txt:1'; do
+  printf 'fixed\t%s reworded\tb.txt\n' "$fixed_location" > "$pass/final.txt"
+  output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") || true
+  expect_contains "a fixed line at $fixed_location settles the finding at src/shop/b.txt:1" "(clean=yes)" "$output"
+done
+for fixed_location in 'b.txt:2' 'ab.txt:1' 'other/b.txt:1'; do
+  printf 'fixed\t%s reworded\tb.txt\n' "$fixed_location" > "$pass/final.txt"
+  output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") || true
+  expect_contains "a fixed line at $fixed_location leaves the finding at src/shop/b.txt:1 open" "(clean=no)" "$output"
+done
+# A finding and a fixed line that both name no path:line do not match on their empty locations; one
+# whose text holds the finding's whole text settles it.
+make_pass no_location 1 0
+printf -- '- tidy the header comment\n' >> "$pass/round-1/verdicts/naming.txt"
+printf 'edited\n' >> "$repo/b.txt"
+printf 'fixed\tsomething unrelated\tb.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") || true
+expect_contains "a fixed line and a finding with no location each stay apart" "(clean=no)" "$output"
+printf 'fixed\ttidy the header comment, and the footer\tb.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") || true
+expect_contains "a fixed line whose text holds the finding's text settles it" "(clean=yes)" "$output"
+printf 'fixed\theader comment\tb.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") || true
+expect_contains "a finding whose text holds the fixed line's text is settled by it" "(clean=yes)" "$output"
+git -C "$repo" checkout -q b.txt
+make_pass long_fixed 1 1
+printf 'fixed\tsrc/shop/b.txt:1 reworded\tb.txt\n' > "$pass/final.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") || true
+expect_contains "a fixed line with the longer path settles a finding written with the short one" "(clean=yes)" "$output"
 git -C "$repo" checkout -q b.txt
 # One finding fixed across two files has two final.txt lines; it settles one finding, not two.
 make_pass duplicated 1 1

@@ -43,6 +43,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/locale-duplicates.sh" locales/en
 
 - It prints every hit of the value across the whole source-locale tree labelled `value:`, then every `"widget":` leaf-key hit labelled `key:`, each as `path:line: text`. Both greps are the evidence: cite the hits (or `0 hits`) for each key in the audit table.
 
+- Then run `similar-locale-values.sh` over the diff for the near matches a literal grep misses: the same text after case, punctuation and placeholder names, or most of the same words in another form ("Score every inquiry" beside "Inquiry scoring"). It lists too much on purpose; each hit is reused or dismissed with the reason the meaning differs.
+
 - Any hit outside the file being edited is a duplicate or near-duplicate. This is a real blind spot twice over:
 
 1. **Flat-key collision.** A key added under a feature namespace (`Feature.widget: "Widget"` in `feature.json`) reads as scoped and safe, but i18n lookups are flat — it collides with a top-level `widget` already defined in the shared locale file. The namespace prefix does not protect it.
@@ -52,7 +54,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/locale-duplicates.sh" locales/en
 
 - **Any duplicate surfaced in the audit table is a FINDING, never just a row annotation.** The fix is always the same: delete the new key and reuse the existing one at the call site (e.g. call the shared key directly rather than through the feature namespace). The value grep is necessary but not sufficient — a clean "no hit" result passes only this box; it does not pass §I4 or §I5 below, which are walked per key regardless of the grep outcome.
 
-- **Checklist wording (moved from SKILL.md):** No duplicates: for EVERY new key, and every pre-existing key in a file the diff touches, both the value grep and the unscoped leaf-key grep were run across the whole source-locale tree, plus semantic-equivalent reasoning. Any hit outside the file being added to is a FAIL, no exemptions. (N/A: no new or touched keys)
+- **Checklist wording (moved from SKILL.md):** No duplicates: for EVERY new key, and every pre-existing key in a file the diff touches, both the value grep and the unscoped leaf-key grep were run across the whole source-locale tree, plus `similar-locale-values.sh` and semantic-equivalent reasoning. Each hit outside the file being added to is a FAIL unless its reason the meaning differs is given. (N/A: no new or touched keys)
 
 ### §I4. Key name matches the value (or an established short form)
 

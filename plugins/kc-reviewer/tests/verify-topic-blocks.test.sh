@@ -40,7 +40,7 @@ build_round() {
   # The diff changes source, so the testing block carries the run its findings rest on.
   [ ! -f "$round/verdicts/testing.txt" ] || set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
   # shellcheck disable=SC2016 # the fence is part of a pasted block.
-  printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n' > "$round/verdicts/scope.txt"
+  printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n- [PASS] §G12: read whole at the head: %s\n' "$(tr '\n' ' ' < "$round/changed-files.txt")" > "$round/verdicts/scope.txt"
 }
 
 last_output=""
@@ -190,6 +190,19 @@ build_round
 printf -- '- [PASS] §G2: again\n' >> "$round/verdicts/scope.txt"
 expect_problem "§G2 marked twice" "SCOPE: marks §G2 2 time(s)"
 build_round
+sed '/§G12/d' "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
+expect_problem "§G12: a SCOPE block with no whole-file read line" "SCOPE: has no §G12 line"
+build_round
+first_changed=$(head -n 1 "$round/changed-files.txt")
+sed "/§G12/s#$first_changed##" "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
+expect_problem "§G12: a changed file the read line leaves out" "§G12 does not name $first_changed"
+build_round
+awk -v moved="$first_changed" '/§G12:/ { sub(moved, ""); print; print "  " moved " (wrapped onto its own line)"; next } { print }' "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
+expect_clean "§G12: a file named on the read line's wrapped continuation counts"
+build_round
+sed 's/^- \[PASS\] §G12:/- [N\/A] §G12:/' "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
+expect_problem "§G12: an N/A whole-file read line is refused" "SCOPE: has no §G12 line"
+build_round
 # shellcheck disable=SC2016 # the fence is part of a pasted block.
 printf '```\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: every name reads as its role\nFINDINGS:\n- none\n```\n' > "$round/verdicts/naming.txt"
 expect_clean "a block pasted inside a code fence is read"
@@ -300,6 +313,25 @@ set_dense_clarity_topic "grepped dense expressions: 1 hit: shop/total.sh:7 chain
 expect_problem "dense expressions: a hit counted where the script finds none" "but dense-expressions.sh finds 0 in review.diff"
 build_round
 expect_clean "dense expressions: no receipt and no hit passes"
+
+# --- a sweep line that names a per-hit field needs it in each hit's verdict (§SEC1 conditions:) ----------
+build_round
+printf 'diff --git a/shop/refund.ts b/shop/refund.ts\n--- a/shop/refund.ts\n+++ b/shop/refund.ts\n@@ -0,0 +1,2 @@\n+const orderId = req.params.orderId\n+const reason = req.body.reason\n' > "$round/review.diff"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 order id checked against the caller; shop/refund.ts:2 free text, stored escaped\nFINDINGS:\n- none\n"
+run_verify --topics security "$round" "$repo"
+expect_contains "conditions: a request hit with no conditions list is refused" "request surface hit shop/refund.ts:1 has no conditions: in its verdict (security §SEC9)" "$last_output"
+expect_contains "conditions: each hit is held on its own" "request surface hit shop/refund.ts:2 has no conditions: in its verdict" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 conditions: signed in (auth middleware), order owner (RefundPolicy#create), order not archived (Refund.create guard); shop/refund.ts:2 free text, stored escaped\nFINDINGS:\n- none\n"
+run_verify --topics security "$round" "$repo"
+expect_not_contains "conditions: a hit with its conditions passes" "shop/refund.ts:1 has no conditions:" "$last_output"
+expect_contains "conditions: a conditions list on one hit does not cover the next" "shop/refund.ts:2 has no conditions: in its verdict" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 conditions: signed in (auth middleware), order owner (RefundPolicy#create); shop/refund.ts:2 conditions: same action as line 1, same conditions\nFINDINGS:\n- none\n"
+run_verify --topics security "$round" "$repo"
+expect_not_contains "conditions: every hit with its conditions passes" "has no conditions:" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:12 conditions: signed in (auth middleware) on a line outside the diff; shop/refund.ts:1 free text, stored escaped; shop/refund.ts:2 conditions: signed in (auth middleware), order owner (RefundPolicy#create)\nFINDINGS:\n- none\n"
+run_verify --topics security "$round" "$repo"
+expect_contains "conditions: a longer location that starts with the hit's does not lend it its conditions" "shop/refund.ts:1 has no conditions: in its verdict" "$last_output"
+build_round
 
 # --- every sweep a graded topic lists is run again --------------------------------
 # A box that says "none" while the topic's own sweep finds a hit is how a skipped search passes.

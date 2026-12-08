@@ -1,7 +1,7 @@
 {
   "name": "kc-process",
   "description": "Decides who acts when: the order of work from assess to look-back, self-correct and hand-off skills, the records, receipts and guards that hold the order, and the always-on rules",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": {
     "name": "Sujeet Kc"
   },

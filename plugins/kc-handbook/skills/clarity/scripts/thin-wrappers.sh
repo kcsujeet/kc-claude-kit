@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # clarity §C12: a function the diff adds whose whole body is one comparison, one property read, or
-# one call that passes its own arguments straight through, and a new source file whose only content
+# one call that passes its own arguments straight through, or plain checks of those kinds joined by
+# and/or (`flag && order.paid === true`), and a new source file whose only content
 # is such a function, whether the diff adds the file or only touches it. The name only restates the body, so the caller reads the expression inline
 # (or names a boolean in its own scope, naming §N2). A function that adds a rule (two or more
 # operations, a literal in a calculation, a format, a lookup) is not listed.
@@ -71,6 +72,24 @@ main_awk='
     for (i = 1; i <= n; i++) out = out (i > 1 ? "," : "") trim(parts[i])
     return out
   }
+  # True when body is two or more plain checks (a comparison, a property read, a name or a literal,
+  # each maybe negated or in parentheses) joined by &&, ||, ?? or Ruby and/or: still one expression
+  # that names nothing a caller could not read inline.
+  function is_plain_checks(body,    joined, n, parts, i, part) {
+    joined = body
+    if (joined !~ /(&&|\|\||\?\?|[ ]and[ ]|[ ]or[ ])/) return 0
+    gsub(/[()]/, " ", joined)
+    gsub(/(===|!==|==|!=|<=|>=|&&|\|\||\?\?|[ ]and[ ]|[ ]or[ ]|[ ]<[ ]|[ ]>[ ])/, "\001", joined)
+    n = split(joined, parts, "\001")
+    for (i = 1; i <= n; i++) {
+      part = trim(parts[i])
+      while (part ~ /^!/) part = trim(substr(part, 2))
+      sub(/^not[ ]+/, "", part)
+      if (part ~ ("^(" PATH "|" LIT ")$")) continue
+      return 0
+    }
+    return 1
+  }
   # Returns what a one-expression body is when it is a thin one, else "".
   function thin_kind(body, params,    callee, args) {
     body = trim(body)
@@ -79,6 +98,7 @@ main_awk='
     sub(/^await[ ]+/, "", body)
     if (body ~ CMP) return "one comparison"
     if (body ~ READ) return "one property read"
+    if (is_plain_checks(body)) return "plain reads and checks joined by and, or, ??"
     if (match(body, "^" PATH "\\(")) {
       callee = substr(body, 1, RLENGTH - 1)
       if (substr(body, length(body), 1) == ")") {
@@ -168,6 +188,11 @@ main_awk='
         parse_head(tx[path, i], ruby)
         if (head_kind == "") continue
         span = 1; body = head_body
+        # An arrow whose body starts on the next line: `=> ` at the end of the head, body below.
+        if (head_kind == "one" && trim(body) == "") {
+          if (i + 1 > total || ln[path, i + 1] != ln[path, i] + 1) continue
+          body = tx[path, i + 1]; span = 2
+        }
         if (head_kind == "open") {
           if (i + 2 > total || ln[path, i + 1] != ln[path, i] + 1 || ln[path, i + 2] != ln[path, i] + 2) continue
           if (!is_closer(tx[path, i + 2], ruby)) continue

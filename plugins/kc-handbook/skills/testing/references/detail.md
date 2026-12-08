@@ -238,3 +238,8 @@ expect(response.body.data.attributes).toMatchObject({ number: 'ABC-1', total: 42
 ### §T20
 
 - **Checklist wording (moved from SKILL.md):** When the end-to-end suite runs in a harness or fixture app, each headline user-facing feature also has one test driving the shipped app with its default configuration and seed data. (N/A: no such suite or feature)
+
+### §T21
+
+- A mock of the project's own module (a sibling hook, a store, a permission check, a service) freezes that module's shape and skips the path the app runs, so the test can pass on code the app would fail. Mock only what the project does not own (the network, the clock, the browser, a vendor SDK), and set the project's state through its real setup: a store's setter, a fixture, a factory, a stubbed endpoint. `in-repo-mocks.sh` lists each candidate; a verdict per hit (replace it with real state, or why this module cannot run in a test). Examples: a permission hook mocked to return true; a cart store mocked to return a fixed list; a notifier class stubbed on any instance.
+

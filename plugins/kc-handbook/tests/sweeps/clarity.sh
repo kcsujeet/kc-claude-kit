@@ -342,6 +342,7 @@ src/orders.ts:1: export const isPaid = (order: Order) => order.status === 'paid'
 src/orders.ts:2: export const shopName = (shop: Shop): string => shop.profile.name [thin wrapper: one property read]
 src/orders.ts:3: export const loadOrder = async (id: string, opts: Opts) => { [thin wrapper: a call passing its arguments straight through]
 src/orders.ts:6: export function isSmall(qty: number) { [thin wrapper: one comparison]
+src/orders.ts:11: export const defaultQty = (order: Order) => order.qty ?? 1 [thin wrapper: plain reads and checks joined by and, or, ??]
 KC_FIXTURE_EOF
 write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
 diff --git a/app/models/cart.rb b/app/models/cart.rb
@@ -401,6 +402,63 @@ index 0000000..819979e
 +export const loadAll = (id: string) => fetchOrder(id, { include: 'lines' })
 KC_FIXTURE_EOF
 
+fixture thin-wrappers.joined
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+app/models/invoice.rb:2:   def overdue?(today) [thin wrapper: plain reads and checks joined by and, or, ??]
+app/models/invoice.rb:8:   def settled? [thin wrapper: plain reads and checks joined by and, or, ??]
+src/orders.ts:1: export const isShippable = (order: Order, enabled: boolean) => [thin wrapper: plain reads and checks joined by and, or, ??]
+src/orders.ts:3: export const canRefund = (order: Order) => order.paid && !order.refunded [thin wrapper: plain reads and checks joined by and, or, ??]
+src/orders.ts:4: export const hasNote = (order: Order) => (order.note ?? '') !== '' || order.flagged [thin wrapper: plain reads and checks joined by and, or, ??]
+src/storefronts.ts:1: export function isOpen(storefront: Storefront, hour: number) { [thin wrapper: plain reads and checks joined by and, or, ??]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/app/models/invoice.rb b/app/models/invoice.rb
+new file mode 100644
+--- /dev/null
++++ b/app/models/invoice.rb
+@@ -0,0 +1,11 @@
++class Invoice
++  def overdue?(today)
++    due_on < today and not paid
++  end
++  def late_fee(today)
++    (today - due_on) * 5 if overdue?(today)
++  end
++  def settled?
++    paid or written_off
++  end
++end
+diff --git a/src/orders.ts b/src/orders.ts
+new file mode 100644
+--- /dev/null
++++ b/src/orders.ts
+@@ -0,0 +1,6 @@
++export const isShippable = (order: Order, enabled: boolean) =>
++  enabled && order.status === 'paid'
++export const canRefund = (order: Order) => order.paid && !order.refunded
++export const hasNote = (order: Order) => (order.note ?? '') !== '' || order.flagged
++export const total = (order: Order) => order.subtotal + order.tax
++export const label = (order: Order) => order.paid && `Paid ${order.id}`
+diff --git a/src/storefronts.ts b/src/storefronts.ts
+new file mode 100644
+--- /dev/null
++++ b/src/storefronts.ts
+@@ -0,0 +1,6 @@
++export function isOpen(storefront: Storefront, hour: number) {
++  return storefront.active && hour >= storefront.opensAt && hour < storefront.closesAt
++}
++export function openLabel(storefront: Storefront) {
++  return storefront.active ? 'Open' : 'Closed'
++}
+diff --git a/src/refunds.ts b/src/refunds.ts
+--- a/src/refunds.ts
++++ b/src/refunds.ts
+@@ -1,2 +1,4 @@
++export const canRetry = (refund: Refund) =>
+   legacyRetry(refund)
++  refund.attempts < 3 && refund.open
+ export const x = 1
+KC_FIXTURE_EOF
 fixture thin-wrappers.touched
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/is-ready.ts:2: export const isReady = (account: Account) => account.state === 'ready' [thin wrapper: one comparison; the file holds only this function]
