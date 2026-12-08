@@ -129,7 +129,7 @@ expect_contains "a SCOPE: block's boxes in the next file are not counted as find
 make_pass broken-use 2 0
 printf 'mechanical\tb.txt:1 rename\n' > "$pass/fixes.txt"
 add_writers "$pass" 2
-printf '  b.txt:3: use\tbreaks\n' > "$pass/round-2/uses-verdicts.txt"
+printf '  b.txt:3: use\tbreaks\tline 3 reads the old name\n' > "$pass/round-2/uses-verdicts.txt"
 output=$(write_record --rounds 2 --open 0 --pass "$pass")
 expect_contains "a use marked breaks keeps the record unclean" "clean=no" "$output"
 

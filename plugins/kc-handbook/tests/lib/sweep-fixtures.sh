@@ -3,6 +3,8 @@
 #   kc_write_sweep_fixtures <tests dir> <dest>  ->  <dest>/<topic>/<fixture>/{input.diff,expected.txt,repo/,untracked.txt}
 # A topic script calls `fixture <name>` to start a fixture, then `write_file [-n|-e] <path>` per file,
 # reading the file from a heredoc (-n: the file has no newline at its end; -e: the file is empty).
+# `copy_fixture <name>` starts the current fixture from every file of an earlier one of the same topic,
+# so a case that differs by one file writes only that file.
 
 kc_write_sweep_fixtures() {
   local tests_dir=$1 dest=$2 topic_file
@@ -32,4 +34,8 @@ write_file() {
     no-newline) printf '%s' "$(cat)" > "$target" ;;
     *) cat > "$target" ;;
   esac
+}
+
+copy_fixture() {
+  cp -R "$kc_fixture_topic_dir/$1/." "$kc_fixture_dir/"
 }

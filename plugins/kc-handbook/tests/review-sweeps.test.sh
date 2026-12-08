@@ -68,6 +68,7 @@ check "§C12 passes arithmetic, a template and a ternary" lacks 'total\b.*joined
 check "§C12 box lets a hit be dismissed with a reason" box_names_sweep '§C12' 'dismissed with a reason' clarity
 check "§P2 box names unused-options.sh" box_names_sweep '§P2' 'unused-options\.sh' simplicity
 check "§P4 box names same-field-types.sh" box_names_sweep '§P4' 'same-field-types\.sh' simplicity
+check "§P4 box names wrapped-imports.sh" box_names_sweep '§P4' 'wrapped-imports\.sh' simplicity
 check "§P4 box searches the libraries and components in use before writing" box_names_sweep '§P4' 'Before writing it.*libraries and components in use' simplicity
 check "§I3 box names similar-locale-values.sh" box_names_sweep '§I3' 'similar-locale-values\.sh' i18n
 check "§R39 box names hand-rolled-async-flags.sh" box_names_sweep '§R39' 'hand-rolled-async-flags\.sh' react

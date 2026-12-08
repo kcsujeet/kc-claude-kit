@@ -20,7 +20,7 @@ paths:
 - [ ] §P1 DRY: no knowledge duplicated that should have one source (copied logic, constant, helper, setup, comment, a new file near-copying one), tests included: `near-copies.sh`, `repeated-lines.sh`.
 - [ ] §P2 YAGNI: no unused params or props, no single-caller abstraction built for a hypothetical second, no config option nothing passes (`unused-options.sh`), no dead branch.
 - [ ] §P3 KISS: no materially simpler equivalent left: a lookup object beats nested conditionals, an early return beats nesting, an existing util or stdlib call beats a hand-roll.
-- [ ] §P4 Before writing it, each new helper, check, type, state or text was searched for in the libraries and components in use and repo-wide (`existing-matches.sh`, `same-field-types.sh`), a verdict per candidate.
+- [ ] §P4 Before writing it, each new helper, check, type, state, text or library import was searched for in the libraries and components in use and repo-wide (`existing-matches.sh`, `same-field-types.sh`, `wrapped-imports.sh`), a verdict per candidate.
 - [ ] §P5 Numeric coercions are NaN-safe and keep a legitimate `0` (no bare `value ?? 0`, `Number(x) || 0`); a conversion repeated at 2+ sites is a named helper.
 - [ ] §P6 Every new construct (variable, branch, guard, helper, prop, option, type, wrapper) survives "what breaks if I delete or collapse this?"; give the simpler form; named intermediates exempt.
 - [ ] §P7 Return and param types are as narrow as their sink: no `| undefined`, `| null` or `| ''` member the consumer treats like the default; the sink's behaviour was opened or run first.
@@ -56,6 +56,7 @@ paths:
   ```
 
 - `same-field-types.sh` (§P4): each type or interface the diff adds whose fields are mostly those of a type the repo already has, read from the repo's tracked files; give each a verdict (reuse or derive from it, or why the new one differs). Receipt: `checked same field types: N hits`.
+- `wrapped-imports.sh` (§P4): each name the diff imports straight from a library that the repo reaches through a module of its own (few files import it directly, and one of them is what other files import); give each a verdict (use the wrapper, or why the raw import is needed). Receipt: `checked wrapped imports: N hits`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/same-field-types.sh" <diff-file> <repo-root>

@@ -197,6 +197,9 @@ first_changed=$(head -n 1 "$round/changed-files.txt")
 sed "/§G12/s#$first_changed##" "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
 expect_problem "§G12: a changed file the read line leaves out" "§G12 does not name $first_changed"
 build_round
+sed 's/^- \[PASS\] §G12:/- [N\/A] §G12:/' "$round/verdicts/scope.txt" > "$work_dir/scope.tmp" && mv "$work_dir/scope.tmp" "$round/verdicts/scope.txt"
+expect_problem "§G12: an N/A whole-file read line is refused" "SCOPE: has no §G12 line"
+build_round
 # shellcheck disable=SC2016 # the fence is part of a pasted block.
 printf '```\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: every name reads as its role\nFINDINGS:\n- none\n```\n' > "$round/verdicts/naming.txt"
 expect_clean "a block pasted inside a code fence is read"
@@ -307,6 +310,22 @@ set_dense_clarity_topic "grepped dense expressions: 1 hit: shop/total.sh:7 chain
 expect_problem "dense expressions: a hit counted where the script finds none" "but dense-expressions.sh finds 0 in review.diff"
 build_round
 expect_clean "dense expressions: no receipt and no hit passes"
+
+# --- a sweep line that names a per-hit field needs it in each hit's verdict (§SEC1 gates:) ----------
+build_round
+printf 'diff --git a/shop/refund.ts b/shop/refund.ts\n--- a/shop/refund.ts\n+++ b/shop/refund.ts\n@@ -0,0 +1,2 @@\n+const orderId = req.params.orderId\n+const reason = req.body.reason\n' > "$round/review.diff"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 order id checked against the caller; shop/refund.ts:2 free text, stored escaped\nFINDINGS:\n- none\n"
+run_verify --topics security "$round" "$repo"
+expect_contains "gates: a request hit with no gates list is refused" "request surface hit shop/refund.ts:1 has no gates: in its verdict (security §SEC9)" "$last_output"
+expect_contains "gates: each hit is held on its own" "request surface hit shop/refund.ts:2 has no gates: in its verdict" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 gates: signed in (auth middleware), order owner (RefundPolicy#create), order not archived (Refund.create guard); shop/refund.ts:2 free text, stored escaped\nFINDINGS:\n- none\n"
+run_verify --topics security "$round" "$repo"
+expect_not_contains "gates: a hit with its gates passes" "shop/refund.ts:1 has no gates:" "$last_output"
+expect_contains "gates: a gates list on one hit does not cover the next" "shop/refund.ts:2 has no gates: in its verdict" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 gates: signed in (auth middleware), order owner (RefundPolicy#create); shop/refund.ts:2 gates: same action as line 1, same gates\nFINDINGS:\n- none\n"
+run_verify --topics security "$round" "$repo"
+expect_not_contains "gates: every hit with its gates passes" "has no gates:" "$last_output"
+build_round
 
 # --- every sweep a graded topic lists is run again --------------------------------
 # A box that says "none" while the topic's own sweep finds a hit is how a skipped search passes.

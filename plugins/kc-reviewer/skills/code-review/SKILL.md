@@ -84,7 +84,7 @@ Orchestrate the `kc-reviewer:reviewer` agent over a diff and report one PASSED o
 
 **Checklist:** Always; Scope; one line per trigger group (a receipt or `n/a, diff does not touch X`); Walk; Integrity
 - Always: <files read at sha, findings cite file:line + sha, nothing posted>.
-- Scope: <§G1-§G5 results>.
+- Scope: <§G1-§G5 and §G12 results>.
 - Walk: <`WALK=not-required`, or one line per walk-item (states, audiences, screenshot per flow); with the public-path reason, also signed out and each replayed write>.
 - Integrity: <n> fixes re-checked; <n> rewrites checked; <n> findings, <n> verified, <n> dropped, <n> fail safe.
 

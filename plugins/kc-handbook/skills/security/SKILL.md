@@ -17,7 +17,7 @@ paths:
 
 - [ ] Tick every box for each construct you add or change. Report each: PASS, FAIL (file:line) or N/A (why).
 
-- [ ] §SEC1 Each action a signed-out visitor or lower role can reach checks in the handler that the caller may act on every record it touches; a loosened auth or CSRF check names who can now reach it.
+- [ ] §SEC1 Each action names every gate it sits behind (signed in, role, record owner, consent, rollout flag, plan limit, record state) and where the server checks each; a gate held only in the UI, or loosened, FAILS naming who can now pass.
 - [ ] §SEC2 Ids that must belong together (a payment and its order, a child and its URL parent, a token and its record) are tied by one check; a handler looking each up alone FAILS.
 - [ ] §SEC3 A write a link, callback, webhook, retry or double submit can trigger is idempotent, cannot be aimed at another record and spends one-time tokens in that step; say what a second call does.
 - [ ] §SEC4 Every lookup by a request-supplied id (including each id in a list, bulk action or job) starts from the caller's scope: `current_account.orders.find(params[:id])`, not `Order.find`.
@@ -40,7 +40,7 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
   ```
 
-- `request-surface.sh` (§SEC9): added lines in non-test source files that read request input (params, query, body, headers, cookies, session, route ids), declare a route or handler, or skip an authentication or request-forgery filter. Receipt: `grepped request surface: N hits`.
+- `request-surface.sh` (§SEC9): added lines in non-test source files that read request input (params, query, body, headers, cookies, session, route ids), declare a route or handler, or skip an authentication or request-forgery filter. Receipt: `grepped request surface: N hits`. Per hit: `gates:` each gate the action sits behind and the server line that checks it, compared with its sibling actions.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/security/scripts/request-surface.sh" <diff-file>

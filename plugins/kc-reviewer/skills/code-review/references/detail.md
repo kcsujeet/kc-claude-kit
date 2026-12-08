@@ -219,7 +219,7 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason from dropped.txt>
 
 **Checklist:** (one line per applicable trigger group, per the verification record's "How to use this in the output": a cited receipt, or `n/a, diff does not touch X`)
 - Always: <files read at sha, findings cite file:line + sha, nothing posted to GitHub>.
-- Scope: <§G1-§G5 results, e.g. "not stacked (author has no other open PR); title matches; no linked issue; diff read whole; approach: weighed one grouping step for both cases, the diff's two are needed because <reason>">.
+- Scope: <§G1-§G5 and §G12 results, e.g. "not stacked (author has no other open PR); title matches; no linked issue; diff read whole; approach: weighed one grouping step for both cases, the diff's two are needed because <reason>">.
 - <trigger group>: <receipt, or "n/a, diff does not touch X">.
 - Walk: <`WALK=not-required`, or one line per `walk-item` (the same lines as `walk-receipt.tsv`) with what was seen on that surface; with the public-path reason, also the audiences walked (signed out included) and each replayed write's result>.
 - Integrity: <n> fixes re-checked; <n> rewrites checked; <n> findings, <n> verified, <n> dropped, <n> fail safe.

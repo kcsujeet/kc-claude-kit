@@ -687,11 +687,16 @@ export function Playlist({ songs }) {
 KC_FIXTURE_EOF
 
 # The same self-closing element, props and all, twice in one file the diff adds to: on one line (a
-# chip in two branches), spread over lines (a form field copied into a section), or an icon copied
-# into two rows. Not listed: a prop-less element (`<Divider />`), a wrapper with children (the two
+# chip in two branches), spread over lines (a form field copied into a section), an icon copied
+# into two rows, props holding `=>` or `>`, and two copies on one line. Not listed: a prop-less element (`<Divider />`), a wrapper with children (the two
 # tooltips), a pair the diff does not add (the legend's badges), and a test file.
 fixture repeated-jsx
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/cart/CartRow.tsx:3:     <Button onClick={() => remove(id)} size="small" /> [same element at line 4]
+src/cart/CartRow.tsx:4:     <Button onClick={() => remove(id)} size="small" /> [same element at line 3]
+src/cart/CartRow.tsx:5:     <Meter value={count > 0 ? count : 1} max={9} /> [same element at line 6]
+src/cart/CartRow.tsx:6:     <Meter value={count > 0 ? count : 1} max={9} /> [same element at line 5]
+src/cart/CartRow.tsx:7:     <Hint><Icon icon="mdi:info" /></Hint><Hint><Icon icon="mdi:info" /></Hint> [same element at line 7]
 src/inbox/StatusBadges.tsx:3:     {isOn && <Chip label={t('status.on')} color="success" size="small" />} [same element at line 5]
 src/inbox/StatusBadges.tsx:5:     {!isPaused && isOn && <Chip label={t('status.on')} color="success" size="small" />} [same element at line 3]
 src/reports/Toolbar.tsx:4:       <Icon icon="mdi:download" width={16} /> [same element at line 8]
@@ -750,6 +755,20 @@ new file mode 100644
 +    </Tooltip>
 +  </Box>
 +)
+diff --git a/src/cart/CartRow.tsx b/src/cart/CartRow.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/cart/CartRow.tsx
+@@ -0,0 +1,9 @@
++export const CartRow = ({ id, count }: Props) => (
++  <Row>
++    <Button onClick={() => remove(id)} size="small" />
++    <Button onClick={() => remove(id)} size="small" />
++    <Meter value={count > 0 ? count : 1} max={9} />
++    <Meter value={count > 0 ? count : 1} max={9} />
++    <Hint><Icon icon="mdi:info" /></Hint><Hint><Icon icon="mdi:info" /></Hint>
++  </Row>
++)
 diff --git a/src/charts/Legend.tsx b/src/charts/Legend.tsx
 --- a/src/charts/Legend.tsx
 +++ b/src/charts/Legend.tsx
@@ -806,6 +825,17 @@ export const Toolbar = ({ hint }: Props) => (
   </Box>
 )
 KC_FIXTURE_EOF
+write_file 'repo/src/cart/CartRow.tsx' <<'KC_FIXTURE_EOF'
+export const CartRow = ({ id, count }: Props) => (
+  <Row>
+    <Button onClick={() => remove(id)} size="small" />
+    <Button onClick={() => remove(id)} size="small" />
+    <Meter value={count > 0 ? count : 1} max={9} />
+    <Meter value={count > 0 ? count : 1} max={9} />
+    <Hint><Icon icon="mdi:info" /></Hint><Hint><Icon icon="mdi:info" /></Hint>
+  </Row>
+)
+KC_FIXTURE_EOF
 write_file 'repo/src/charts/Legend.tsx' <<'KC_FIXTURE_EOF'
 export const Legend = () => (
   <Box>
@@ -824,8 +854,9 @@ KC_FIXTURE_EOF
 
 # A data-reading hook a component beside it already calls, with nothing marking the data fresh: a
 # sibling field re-reading its panel's settings, a summary one folder down re-reading its page's order,
-# an SWR profile read twice. Not listed: a hook that is no read (useToggle) and one with a preset
-# spread into it (usePlans).
+# an SWR profile read twice, and a hook whose file also defines a fresh sibling hook (useOrder). Not
+# listed: a hook that is no read (useToggle), one with a preset spread into it (usePlans), one with a
+# fresh time of its own (useAvatar), and one whose only other caller is its own file (useInvoice).
 fixture repeated-reads
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/inbox/MailboxField.tsx:2:   const { data } = useInboxSettings() [also read in src/inbox/ReplyPanel.tsx]
@@ -855,12 +886,22 @@ diff --git a/src/profile/ProfileCard.tsx b/src/profile/ProfileCard.tsx
 new file mode 100644
 --- /dev/null
 +++ b/src/profile/ProfileCard.tsx
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,7 @@
 +export const ProfileCard = () => {
 +  const { data } = useProfile()
 +  const [open, setOpen] = useToggle()
 +  const { data: plans } = usePlans()
++  const { data: avatar } = useAvatar()
 +  return <Card title={data?.name} />
++}
+diff --git a/src/billing/InvoiceCard.tsx b/src/billing/InvoiceCard.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/billing/InvoiceCard.tsx
+@@ -0,0 +1,4 @@
++export const InvoiceCard = ({ id }: Props) => {
++  const { data } = useInvoice(id)
++  return <Amount value={data?.total} />
 +}
 KC_FIXTURE_EOF
 write_file 'repo/src/inbox/useInboxSettings.ts' <<'KC_FIXTURE_EOF'
@@ -883,6 +924,10 @@ write_file 'repo/src/orders/useOrder.ts' <<'KC_FIXTURE_EOF'
 export function useOrder(id: string) {
   return useApiQuery({ queryKey: ['order', id], queryFn: () => getOrder(id) })
 }
+
+export function useOrderStatuses() {
+  return useApiQuery({ queryKey: ['order-statuses'], queryFn: getStatuses, staleTime: 3_600_000 })
+}
 KC_FIXTURE_EOF
 write_file 'repo/src/orders/OrderPage.tsx' <<'KC_FIXTURE_EOF'
 export const OrderPage = ({ id }: Props) => {
@@ -902,7 +947,8 @@ KC_FIXTURE_EOF
 write_file 'repo/src/profile/Header.tsx' <<'KC_FIXTURE_EOF'
 export const Header = () => {
   const { data } = useProfile()
-  return <Avatar src={data?.avatar} />
+  const { data: avatar } = useAvatar()
+  return <Avatar src={avatar?.url} />
 }
 KC_FIXTURE_EOF
 write_file 'repo/src/profile/ProfileCard.tsx' <<'KC_FIXTURE_EOF'
@@ -910,7 +956,22 @@ export const ProfileCard = () => {
   const { data } = useProfile()
   const [open, setOpen] = useToggle()
   const { data: plans } = usePlans()
+  const { data: avatar } = useAvatar()
   return <Card title={data?.name} />
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/profile/useAvatar.ts' <<'KC_FIXTURE_EOF'
+export const useAvatar = () => useSWR('/me/avatar', fetcher, { dedupingInterval: 600_000 })
+KC_FIXTURE_EOF
+write_file 'repo/src/billing/useInvoice.ts' <<'KC_FIXTURE_EOF'
+export function useInvoice(id: string) {
+  return useQuery({ queryKey: ['invoice', id], queryFn: () => getInvoice(id) })
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/billing/InvoiceCard.tsx' <<'KC_FIXTURE_EOF'
+export const InvoiceCard = ({ id }: Props) => {
+  const { data } = useInvoice(id)
+  return <Amount value={data?.total} />
 }
 KC_FIXTURE_EOF
 write_file 'repo/src/profile/useToggle.ts' <<'KC_FIXTURE_EOF'
@@ -930,104 +991,23 @@ KC_FIXTURE_EOF
 
 # The same diff, but the app's query client marks data fresh by default: a second caller reads the cache.
 fixture repeated-reads.fresh-defaults
+copy_fixture repeated-reads
 write_file -e 'expected.txt'
-write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
-diff --git a/src/inbox/MailboxField.tsx b/src/inbox/MailboxField.tsx
-new file mode 100644
---- /dev/null
-+++ b/src/inbox/MailboxField.tsx
-@@ -0,0 +1,4 @@
-+export const MailboxField = () => {
-+  const { data } = useInboxSettings()
-+  return <Select value={data?.mailboxId} />
-+}
-diff --git a/src/orders/summary/OrderSummary.tsx b/src/orders/summary/OrderSummary.tsx
-new file mode 100644
---- /dev/null
-+++ b/src/orders/summary/OrderSummary.tsx
-@@ -0,0 +1,4 @@
-+export const OrderSummary = ({ id }: Props) => {
-+  const { data: order } = useOrder(id)
-+  return <Total value={order?.total} />
-+}
-diff --git a/src/profile/ProfileCard.tsx b/src/profile/ProfileCard.tsx
-new file mode 100644
---- /dev/null
-+++ b/src/profile/ProfileCard.tsx
-@@ -0,0 +1,6 @@
-+export const ProfileCard = () => {
-+  const { data } = useProfile()
-+  const [open, setOpen] = useToggle()
-+  const { data: plans } = usePlans()
-+  return <Card title={data?.name} />
-+}
-KC_FIXTURE_EOF
-write_file 'repo/src/inbox/useInboxSettings.ts' <<'KC_FIXTURE_EOF'
-export const useInboxSettings = () =>
-  useQuery({ queryKey: ['inbox-settings'], queryFn: fetchInboxSettings })
-KC_FIXTURE_EOF
-write_file 'repo/src/inbox/ReplyPanel.tsx' <<'KC_FIXTURE_EOF'
-export const ReplyPanel = () => {
-  const { data } = useInboxSettings()
-  return <MailboxField />
-}
-KC_FIXTURE_EOF
-write_file 'repo/src/inbox/MailboxField.tsx' <<'KC_FIXTURE_EOF'
-export const MailboxField = () => {
-  const { data } = useInboxSettings()
-  return <Select value={data?.mailboxId} />
-}
-KC_FIXTURE_EOF
-write_file 'repo/src/orders/useOrder.ts' <<'KC_FIXTURE_EOF'
-export function useOrder(id: string) {
-  return useApiQuery({ queryKey: ['order', id], queryFn: () => getOrder(id) })
-}
-KC_FIXTURE_EOF
-write_file 'repo/src/orders/OrderPage.tsx' <<'KC_FIXTURE_EOF'
-export const OrderPage = ({ id }: Props) => {
-  const { data } = useOrder(id)
-  return <OrderSummary id={id} />
-}
-KC_FIXTURE_EOF
-write_file 'repo/src/orders/summary/OrderSummary.tsx' <<'KC_FIXTURE_EOF'
-export const OrderSummary = ({ id }: Props) => {
-  const { data: order } = useOrder(id)
-  return <Total value={order?.total} />
-}
-KC_FIXTURE_EOF
-write_file 'repo/src/profile/useProfile.ts' <<'KC_FIXTURE_EOF'
-export const useProfile = () => useSWR('/me', fetcher)
-KC_FIXTURE_EOF
-write_file 'repo/src/profile/Header.tsx' <<'KC_FIXTURE_EOF'
-export const Header = () => {
-  const { data } = useProfile()
-  return <Avatar src={data?.avatar} />
-}
-KC_FIXTURE_EOF
-write_file 'repo/src/profile/ProfileCard.tsx' <<'KC_FIXTURE_EOF'
-export const ProfileCard = () => {
-  const { data } = useProfile()
-  const [open, setOpen] = useToggle()
-  const { data: plans } = usePlans()
-  return <Card title={data?.name} />
-}
-KC_FIXTURE_EOF
-write_file 'repo/src/profile/useToggle.ts' <<'KC_FIXTURE_EOF'
-export const useToggle = () => useState(false)
-KC_FIXTURE_EOF
-write_file 'repo/src/profile/usePlans.ts' <<'KC_FIXTURE_EOF'
-export const usePlans = () =>
-  useQuery({ queryKey: ['plans'], queryFn: fetchPlans, ...STATIC_DATA })
-KC_FIXTURE_EOF
-write_file 'repo/src/profile/PlanBadge.tsx' <<'KC_FIXTURE_EOF'
-export const PlanBadge = () => {
-  const { data } = usePlans()
-  const [open, setOpen] = useToggle()
-  return <Badge label={data?.[0]?.name} />
-}
-KC_FIXTURE_EOF
 write_file 'repo/src/queryClient.ts' <<'KC_FIXTURE_EOF'
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000 } }
 })
+KC_FIXTURE_EOF
+
+# The same diff, where only a test helper's query client marks data fresh: it does not speak for the app.
+fixture repeated-reads.test-client
+copy_fixture repeated-reads
+write_file 'repo/src/queryClient.ts' <<'KC_FIXTURE_EOF'
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { refetchOnWindowFocus: false } }
+})
+KC_FIXTURE_EOF
+write_file 'repo/src/test-utils/queryClient.ts' <<'KC_FIXTURE_EOF'
+export const createTestQueryClient = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
 KC_FIXTURE_EOF

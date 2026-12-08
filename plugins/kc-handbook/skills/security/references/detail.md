@@ -4,8 +4,11 @@
 
 - Authentication says who the caller is; authorization says what they may do to this record. A public or lower-role entry point (a signed-out page, a callback, a guest link, an admin-only action reachable by route) has to settle the second question itself, because nothing upstream of the handler can: the UI hides the control, but the URL still answers.
 
+- **Every gate, not only sign-in.** An action sits behind more than who the caller is: their role, whether the record is theirs, a consent the account must have given, a rollout flag, a plan limit, the record's state (archived, locked, paid). List each gate the feature has and find the server line that checks it for this action; then compare with the sibling actions of the same feature (create beside update, the settings write beside the feature write), because a gate one of them checks and another skips is reachable by calling the other. A gate the UI alone holds (a hidden button, a disabled toggle, a flag read only in the menu) is no gate: the endpoint still answers. Examples: a settings update that skips the consent its feature's own endpoint requires; a flag that hides a page but not its API; a plan limit counted in the form only; an archived record still writable through the API.
+
 - **Flag:**
 - A handler that checks the caller is signed in, then reads or writes a record by id without checking it is theirs.
+- A gate one action of a feature checks and a sibling action skips (consent, flag, plan limit, record state).
 - A `skip_before_action :authenticate` (or the framework's equivalent) with no replacement check on the action it frees.
 - A role check on the menu or route group only, with the handler callable directly.
 

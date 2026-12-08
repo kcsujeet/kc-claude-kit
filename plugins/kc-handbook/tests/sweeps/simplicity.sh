@@ -605,3 +605,158 @@ KC_FIXTURE_EOF
 write_file 'repo/src/job.ts' <<'KC_FIXTURE_EOF'
 export const runJob = () => retry(send, { attempts: 3 })
 KC_FIXTURE_EOF
+
+
+# A name the diff imports straight from a library that the repo reaches through a module of its own: a
+# UI kit's switch the repo wraps, an HTTP library the repo wraps in a client instance, and a date
+# function the repo wraps in a helper, in an import spread over lines, new or with one name added. Not
+# listed: a name many files import directly (Box), one imported only by a page nothing imports (z), a
+# name no module wraps (addDays), the wrapper the diff writes itself (http.ts), and a test file.
+fixture wrapped-imports
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/calendar/DayHeader.tsx:1: import { [format from date-fns is reached through src/utils/dates.ts]
+src/reports/exportCsv.ts:1: import axios from 'axios' [axios from axios is reached through src/lib/http.ts]
+src/settings/NotifyToggle.tsx:2: import { Switch } from '@mui/material' [Switch from @mui/material is reached through src/components/inputs/Switch.tsx]
+src/users/UserCard.tsx:1: import { [format from date-fns is reached through src/utils/dates.ts]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/users/UserCard.tsx b/src/users/UserCard.tsx
+--- a/src/users/UserCard.tsx
++++ b/src/users/UserCard.tsx
+@@ -1,0 +2,1 @@
++  format,
+diff --git a/src/lib/http.ts b/src/lib/http.ts
+new file mode 100644
+--- /dev/null
++++ b/src/lib/http.ts
+@@ -0,0 +1,3 @@
++import axios from 'axios'
++
++export const http = axios.create({ baseURL: '/api', withCredentials: true })
+diff --git a/src/settings/NotifyToggle.tsx b/src/settings/NotifyToggle.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/settings/NotifyToggle.tsx
+@@ -0,0 +1,5 @@
++import { Box } from '@mui/material'
++import { Switch } from '@mui/material'
++import { z } from 'zod'
++
++export const NotifyToggle = () => <Box><Switch /></Box>
+diff --git a/src/reports/exportCsv.ts b/src/reports/exportCsv.ts
+new file mode 100644
+--- /dev/null
++++ b/src/reports/exportCsv.ts
+@@ -0,0 +1,3 @@
++import axios from 'axios'
++
++export const exportCsv = () => axios.get('/api/reports.csv')
+diff --git a/src/calendar/DayHeader.tsx b/src/calendar/DayHeader.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/calendar/DayHeader.tsx
+@@ -0,0 +1,6 @@
++import {
++  format,
++  addDays,
++} from 'date-fns'
++
++export const DayHeader = ({ day }: Props) => <th>{format(addDays(day, 1), 'EEE')}</th>
+diff --git a/src/settings/NotifyToggle.test.tsx b/src/settings/NotifyToggle.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/settings/NotifyToggle.test.tsx
+@@ -0,0 +1,3 @@
++import { Switch } from '@mui/material'
++
++it('renders', () => render(<Switch />))
+KC_FIXTURE_EOF
+write_file 'repo/src/components/inputs/Switch.tsx' <<'KC_FIXTURE_EOF'
+import { Switch as MuiSwitch, Box } from '@mui/material'
+
+export const Switch = (props: SwitchProps) => (
+  <Box>
+    <MuiSwitch color="primary" {...props} />
+  </Box>
+)
+KC_FIXTURE_EOF
+write_file 'repo/src/settings/PrivacyPanel.tsx' <<'KC_FIXTURE_EOF'
+import { Box } from '@mui/material'
+import { Switch } from '@/components/inputs/Switch'
+
+export const PrivacyPanel = () => <Box><Switch name="share" /></Box>
+KC_FIXTURE_EOF
+write_file 'repo/src/billing/AutoPay.tsx' <<'KC_FIXTURE_EOF'
+import { Box } from '@mui/material'
+import { Switch } from '@/components/inputs/Switch'
+
+export const AutoPay = () => <Box><Switch name="autopay" /></Box>
+KC_FIXTURE_EOF
+write_file 'repo/src/lib/http.ts' <<'KC_FIXTURE_EOF'
+import axios from 'axios'
+
+export const http = axios.create({ baseURL: '/api', withCredentials: true })
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/api.ts' <<'KC_FIXTURE_EOF'
+import { http } from '../lib/http'
+
+export const getOrder = (id: string) => http.get(`/orders/${id}`)
+KC_FIXTURE_EOF
+write_file 'repo/src/users/api.ts' <<'KC_FIXTURE_EOF'
+import { http } from '../lib/http'
+
+export const getUser = (id: string) => http.get(`/users/${id}`)
+KC_FIXTURE_EOF
+write_file 'repo/src/utils/dates.ts' <<'KC_FIXTURE_EOF'
+import { format } from 'date-fns'
+
+export const formatDate = (date: Date) => format(date, 'PP')
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderRow.tsx' <<'KC_FIXTURE_EOF'
+import { formatDate } from '@/utils/dates'
+
+export const OrderRow = ({ order }: Props) => <td>{formatDate(order.date)}</td>
+KC_FIXTURE_EOF
+write_file 'repo/src/users/UserRow.tsx' <<'KC_FIXTURE_EOF'
+import { formatDate } from '@/utils/dates'
+
+export const UserRow = ({ user }: Props) => <td>{formatDate(user.joined)}</td>
+KC_FIXTURE_EOF
+write_file 'repo/src/pages/Signup.tsx' <<'KC_FIXTURE_EOF'
+import { z } from 'zod'
+
+export const Signup = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/settings/NotifyToggle.tsx' <<'KC_FIXTURE_EOF'
+import { Box } from '@mui/material'
+import { Switch } from '@mui/material'
+import { z } from 'zod'
+
+export const NotifyToggle = () => <Box><Switch /></Box>
+KC_FIXTURE_EOF
+write_file 'repo/src/reports/exportCsv.ts' <<'KC_FIXTURE_EOF'
+import axios from 'axios'
+
+export const exportCsv = () => axios.get('/api/reports.csv')
+KC_FIXTURE_EOF
+write_file 'repo/src/calendar/DayHeader.tsx' <<'KC_FIXTURE_EOF'
+import {
+  format,
+  addDays,
+} from 'date-fns'
+
+export const DayHeader = ({ day }: Props) => <th>{format(addDays(day, 1), 'EEE')}</th>
+KC_FIXTURE_EOF
+write_file 'repo/src/users/UserCard.tsx' <<'KC_FIXTURE_EOF'
+import {
+  format,
+  differenceInDays,
+} from 'date-fns'
+
+export const UserCard = ({ user }: Props) => <p>{format(user.joined, 'PP')} ({differenceInDays(new Date(), user.joined)})</p>
+KC_FIXTURE_EOF
+write_file 'repo/src/settings/NotifyToggle.test.tsx' <<'KC_FIXTURE_EOF'
+import { Switch } from '@mui/material'
+
+it('renders', () => render(<Switch />))
+KC_FIXTURE_EOF

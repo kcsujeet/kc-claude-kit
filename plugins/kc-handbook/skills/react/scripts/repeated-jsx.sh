@@ -43,7 +43,7 @@ while IFS= read -r path; do
     # An element with no prop (`<Divider />`) or with children (`<Stack spacing={2}>`) is layout, not
     # a copy worth one name.
     function is_leaf_with_props(tag) { return tag ~ /=/ && tag ~ /\/>$/ }
-    function remember(tag, start_line, first_text) {
+    function record_leaf_element(tag, start_line, first_text) {
       tag = squeeze(tag)
       if (!is_leaf_with_props(tag)) return
       count++
@@ -51,38 +51,60 @@ while IFS= read -r path; do
       starts[count] = start_line
       texts[count] = first_text
     }
+    # Opens the next tag at or after `from` on this line; returns where it starts, or 0 when none does.
+    function open_next_tag(from) {
+      if (!match(substr($0, from), /<[A-Z][A-Za-z0-9.]*/)) return 0
+      in_tag = 1
+      brace_depth = 0
+      quote = ""
+      tag_text = ""
+      tag_start = FNR
+      tag_first_text = $0
+      return from + RSTART - 1
+    }
+    # Reads one character of an open tag: braces and quotes nest, and `>` outside both closes the tag.
+    function read_tag_character(character) {
+      tag_text = tag_text character
+      if (quote != "") { if (character == quote) quote = ""; return }
+      if (character == "{") { brace_depth++; return }
+      if (character == "}") { brace_depth--; return }
+      if (brace_depth > 0) return
+      if (character == "\"" || character == "\047") { quote = character; return }
+      if (character != ">") return
+      record_leaf_element(tag_text, tag_start, tag_first_text)
+      in_tag = 0
+    }
+    # The first other element written exactly like element `i`, or 0 when it is the only one.
+    function first_copy_of(i,    j) {
+      for (j = 1; j <= count; j++) if (j != i && tags[j] == tags[i]) return j
+      return 0
+    }
     BEGIN {
       split(added_lines, added_list, ",")
       for (i in added_list) if (added_list[i] != "") is_added[added_list[i]] = 1
     }
-    open_tag != "" {
-      open_tag = open_tag " " $0
-      if ($0 ~ />/) {
-        sub(/>.*$/, ">", open_tag)
-        remember(open_tag, open_start, open_text)
-        open_tag = ""
+    # Walk each line a character at a time: a tag ends at the first `>` outside braces and quotes, so
+    # a prop holding `=>` or `a > b` stays inside it, a tag may span lines, and a line may hold several.
+    {
+      position = 1
+      line_length = length($0)
+      while (position <= line_length) {
+        if (!in_tag) position = open_next_tag(position)
+        if (position == 0) break
+        read_tag_character(substr($0, position, 1))
+        position++
       }
-      next
-    }
-    match($0, /<[A-Z][A-Za-z0-9.]*/) {
-      rest = substr($0, RSTART)
-      if (rest ~ />/) {
-        sub(/>.*$/, ">", rest)
-        remember(rest, FNR, $0)
-      } else {
-        open_tag = rest
-        open_start = FNR
-        open_text = $0
-      }
+      if (in_tag) tag_text = tag_text " "
     }
     END {
       for (i = 1; i <= count; i++) {
         if (!(starts[i] in is_added)) continue
-        for (j = 1; j <= count; j++) {
-          if (j == i || tags[j] != tags[i]) continue
-          printf "%s:%s: %s [same element at line %s]\n", path, starts[i], texts[i], starts[j]
-          break
-        }
+        copy = first_copy_of(i)
+        # Two copies on one line would print the same hit twice.
+        hit = starts[i] SUBSEP starts[copy]
+        if (copy == 0 || hit in printed) continue
+        printed[hit] = 1
+        printf "%s:%s: %s [same element at line %s]\n", path, starts[i], texts[i], starts[copy]
       }
     }
   ' "$repo_root/$path"
