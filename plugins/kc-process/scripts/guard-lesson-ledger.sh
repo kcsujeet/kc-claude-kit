@@ -38,6 +38,8 @@ readonly SKIP_TOKEN='KC_LEDGER_SKIP=1'
 readonly SKIP_PHRASE='skip ledger'
 # shellcheck source=lib/hook-input.sh
 . "$scripts_dir/lib/hook-input.sh"
+# shellcheck source=lib/repo-paths.sh
+. "$scripts_dir/lib/repo-paths.sh"
 
 # True when the repo's hand-off checklist front matter has `ledger: true`.
 is_lesson_repo() {
@@ -98,6 +100,8 @@ get_ledger_problems() {
     # --held-by-cache-only: see the header.
     check_args+=(--repo "$dir" --base "$merge_base" --held-by-cache-only)
   fi
+  # The approved line's words must be ones the person typed in this session (kc-process:look-back §LB10).
+  [ -z "${session_transcript:-}" ] || [ ! -r "$session_transcript" ] || check_args+=(--transcript "$session_transcript")
   if ! check_output=$(cd "$dir" && bash "$scripts_dir/feedback-ledger.sh" check "$ledger_dir/feedback.tsv" "$ledger_dir/ledger.tsv" --diff "$diff_file" ${check_args[@]+"${check_args[@]}"} 2>&1); then
     check_summary=$(printf '%s' "$check_output" | tr '\n' ' ' | cut -c1-500)
     echo "feedback-ledger.sh check: $check_summary"
@@ -150,7 +154,7 @@ check_segment() {
   # A commit is subject to the stale-session check above only.
   $is_target || return 0
   case "$branch" in main | master | HEAD) return 0 ;; esac
-  ledger_dir=${KC_LEDGER_DIR:-$(git -C "$repo_dir" rev-parse --absolute-git-dir)/kc-ledger/${branch//\//-}}
+  ledger_dir=$(get_ledger_dir "$repo_dir" "$branch")
   problems=$(get_ledger_problems "$repo_dir" "$ledger_dir")
   [ -n "$problems" ] || return 0
   problem_summary=$(printf '%s' "$problems" | tr '\n' ' ' | sed 's/["\\]//g' | cut -c1-900)
@@ -164,6 +168,7 @@ main() {
   command="$(extract_field "$input" command)"
   [ -n "$command" ] || exit 0
   dir="$(extract_field "$input" cwd)"
+  session_transcript="$(extract_field "$input" transcript_path)"
   case "$command" in
     *"$SKIP_TOKEN"*) ! user_approved "$(extract_field "$input" transcript_path)" "$SKIP_PHRASE" "${dir:-$PWD}" || exit 0 ;;
   esac

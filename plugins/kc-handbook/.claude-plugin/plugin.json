@@ -1,7 +1,7 @@
 {
   "name": "kc-handbook",
   "description": "The kit's handbook of standards: one checklist skill per topic (naming, structure, simplicity, clarity, correctness, testing, security, performance, i18n, datetime, react, rails, type-safety, error-handling, dependencies), each with its rules and diff scans",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": {
     "name": "Sujeet Kc"
   }

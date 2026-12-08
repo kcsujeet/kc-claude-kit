@@ -117,8 +117,10 @@ output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || writ
 expect_eq "a later round's verdict file with no REVIEWER stamp is refused" no "$written"
 expect_contains "it names the file" "naming.txt has no 'REVIEWER: <dispatch id>' line" "$output"
 printf 'REVIEWER: reviewer-2\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$pass/round-2/verdicts/naming.txt"
+printf '1 fixes re-checked\n' > "$pass/round-2/verdicts/checklist.txt"
+printf 'TOPIC: verification\nSTATUS: PASS\n' > "$pass/round-2/verdicts/verification.txt"
 output=$(write_record --rounds 2 --open 0 --pass "$pass") && written=yes || written=no
-expect_eq "a round graded by a fresh reviewer is written" yes "$written"
+expect_eq "a round graded by a fresh reviewer is written, and the session's own checklist and verification files need no stamp" yes "$written"
 rm -f "$KC_SELF_CORRECT_DIR/$tree"
 
 make_pass with-scope 1 0

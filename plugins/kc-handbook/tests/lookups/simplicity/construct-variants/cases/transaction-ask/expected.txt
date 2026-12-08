@@ -1,0 +1,3 @@
+2	hook	e.g. app/commands/cancel_order.rb, app/commands/place_order.rb
+1	inline	e.g. app/commands/refund_order.rb
+verdict: ask: 2 variants in use (hook 2, inline 1); recommend one with these counts and ask before writing it

@@ -429,6 +429,22 @@ expect_problem "project-conventions skips a rule of the repo" "TOPIC: project-co
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_clean "project-conventions grading each rule passes"
 
+# --- a working-tree round (MODE=worktree) ------------------------------------------
+# The review read uncommitted content: a file HEAD does not have yet. Its citation carries the head's
+# sha and resolves in the round's TREE, so the round passes; without the TREE line it is a usage error.
+build_round
+printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+printf 'refund\nreturn\nrestock\n' > "$repo/shop/refund.sh"
+round_tree=$(cd "$repo" && bash "$scripts/tree-hash.sh")
+rm "$repo/shop/refund.sh"
+printf 'MODE=worktree\nTREE=%s\n' "$round_tree" >> "$round/meta.env"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/refund.sh:3@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
+expect_clean "§V12: a worktree round's citation of an uncommitted file resolves in its TREE"
+sed -i.bak '/^TREE=/d' "$round/meta.env"
+run_verify "$round" "$repo"
+expect_eq "a worktree round with no TREE is a usage error" 2 "$last_status"
+expect_contains "it says the TREE is missing" "has MODE=worktree and names no TREE" "$last_output"
+
 # --- a verdict's claim about a line must hold at the base ref (§V14) --------------------------------
 # shop/total.sh lines 1-5 are at the base; the diff adds lines 6-8. The repo's review conventions come out first,
 # so these rounds need no project-conventions block.
@@ -507,6 +523,13 @@ expect_problem "§V15: a finding counts as a FAIL" "shop/total.sh:6 is PASS in T
 set_topic clarity "TOPIC: clarity\nSTATUS: FAIL\nBOXES:\n- [FAIL] §C1: shop/total.sh:6 a dense line\n- [PASS] §C2: shop/total.sh:6 has no ternary\nFINDINGS:\n- none\n"
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:5 and every name is clear\nFINDINGS:\n- none\n"
 expect_clean "§V15: PASS and FAIL boxes of the same topic on one line are not a contradiction"
+set_topic clarity "TOPIC: clarity\nSTATUS: FAIL\nBOXES:\n- [FAIL] §C1: shop/total.sh:5 a dense line; shop/total.sh:6 PASS\nFINDINGS:\n- shop/total.sh:5 a dense line\n"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:6 and every name is clear\nFINDINGS:\n- none\n"
+expect_clean "§V15: a line a FAIL box passes beside the one it fails is not a contradiction"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:5, name only; see correctness, clarity and security\nFINDINGS:\n- none\n"
+expect_clean "§V15: the passing box names the other topic in a list after see"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: read shop/total.sh:5, name only; see correctness\nFINDINGS:\n- none\n"
+expect_problem "§V15: a see-list without the failing topic still conflicts" "shop/total.sh:5 is PASS in TOPIC: naming and FAIL in TOPIC: clarity"
 
 # --- every rule of the repo's CLAUDE.md gets a verdict (§V16) ---------------------------------------
 printf '# Rules\n\n- **Settings come from the environment first.** Read the variable, then the file.\n- **No raw SQL:** use the query builder.\n- Plain bullets are not rules.\n' > "$repo/CLAUDE.md"
@@ -576,5 +599,22 @@ missing_diff_status=0
 missing_diff_output=$( (. "$scripts/lib/location.sh"; list_added_locations "$work_dir/no-such.diff") 2>&1 ) || missing_diff_status=$?
 expect_eq "a missing diff makes list_added_locations exit non-zero" 2 "$missing_diff_status"
 expect_contains "and it says which diff it could not read" "location.sh: cannot read the diff $work_dir/no-such.diff" "$missing_diff_output"
+
+# --- repeated literals (simplicity §P1) ----------------------------------------
+# A test line that copies a message another tracked file holds: the round needs a
+# "grepped repeated literals: 1 hits" receipt with a verdict for that line.
+printf 'MESSAGE="Thanks for the order, it ships today"\n' > "$repo/shop/messages.sh"
+run_git add shop/messages.sh
+build_round
+# shellcheck disable=SC2016 # $out is diff text, not a variable here.
+printf 'diff --git a/tests/total.test.sh b/tests/total.test.sh\nnew file mode 100644\n--- /dev/null\n+++ b/tests/total.test.sh\n@@ -0,0 +1,1 @@\n+expect_eq "Thanks for the order, it ships today" "$out"\n' > "$round/review.diff"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: no duplication\nFINDINGS:\n- none\n"
+expect_problem "repeated literals: a hit and no receipt" "repeated-literals.sh finds 1 hit(s) in review.diff but no \"grepped repeated literals: 1 hits\" receipt"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: FAIL\nBOXES:\n- [FAIL] §P1: grepped repeated literals: 1 hits: tests/total.test.sh:1 copies shop/messages.sh, read MESSAGE\nFINDINGS:\n- 🟠 tests/total.test.sh:1 copies the message\n"
+run_verify "$round" "$repo"
+expect_not_contains "repeated literals: a receipt with a verdict for the hit raises nothing about it" "repeated literal" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: grepped repeated literals: 0 hits\nFINDINGS:\n- none\n"
+expect_problem "repeated literals: a receipt that says 0 when the script finds 1" "\"grepped repeated literals: 0 hits\" but repeated-literals.sh finds 1 in review.diff"
+run_git rm -q --cached shop/messages.sh && rm "$repo/shop/messages.sh"
 
 finish

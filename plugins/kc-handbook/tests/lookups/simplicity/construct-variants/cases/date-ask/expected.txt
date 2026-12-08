@@ -1,0 +1,4 @@
+1	builtin	e.g. src/ui/invoice.ts
+1	util	e.g. src/ui/receipt.ts
+0	library	e.g. -
+verdict: ask: 2 variants in use (builtin 1, util 1); recommend one with these counts and ask before writing it

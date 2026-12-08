@@ -67,4 +67,26 @@ status=0
 bash "$citations_script" "$head_sha" "$repo" "$work_dir/missing.txt" > /dev/null 2>&1 || status=$?
 expect_eq "an unreadable topic output exits 2" 2 "$status"
 
+# A working-tree review (--tree): the change is not committed, so its new file and lines exist only in
+# the tree the review read. The citation still carries the head's sha; path and line are checked in
+# that tree, not at the head.
+printf 'a\nb\nc\nd\ne\nf\n' > "$repo/src/cart.ts"
+mkdir -p "$repo/lib/orders"
+printf 'x\ny\n' > "$repo/lib/orders/refund.rb"
+worktree_tree=$(cd "$repo" && bash "$(dirname "$tests_dir")/scripts/tree-hash.sh")
+run_tree_check() {
+  local status=0 output
+  printf '%s\n' "$1" > "$work_dir/topic.txt"
+  output=$(bash "$citations_script" --tree "$worktree_tree" "$head_sha" "$repo" "$work_dir/topic.txt" 2>&1) || status=$?
+  if [ "$status" -eq 0 ]; then echo clean; else printf '%s' "$output"; fi
+}
+expect_eq "worktree mode: a file the uncommitted change adds is found in the reviewed tree" clean "$(run_tree_check "- lib/orders/refund.rb:2@$short: new file")"
+expect_eq "worktree mode: a line the uncommitted change adds is found in the reviewed tree" clean "$(run_tree_check "- src/cart.ts:6@$short: new line")"
+expect_contains "worktree mode: a line past the end of the reviewed tree's file is still named" "line 9 is not in src/cart.ts at the reviewed working tree (it has 6)" "$(run_tree_check "- src/cart.ts:9@$short: no such line")"
+expect_contains "worktree mode: the sha must still be the head's" "is not the head" "$(run_tree_check "- src/cart.ts:2@$old_short: stale")"
+expect_contains "without --tree the same uncommitted file is not at the head" "lib/orders/refund.rb does not exist at the head" "$(run_citation_check "- lib/orders/refund.rb:2@$short: new file")"
+status=0
+bash "$citations_script" --tree 0000000000000000000000000000000000000000 "$head_sha" "$repo" "$work_dir/topic.txt" > /dev/null 2>&1 || status=$?
+expect_eq "a --tree that is not a tree exits 2" 2 "$status"
+
 finish

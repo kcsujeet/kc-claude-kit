@@ -8,3 +8,4 @@ plugins/kc-engineer/scripts/lib/kit-path.sh sourced by the sweeps that read kc-h
 plugins/kc-process/scripts/lib/kit-path.sh sourced by the scripts that run reviewer files; scripts/tests/kit-path.test.sh runs every copy
 plugins/kc-reviewer/scripts/lib/kit-path.sh sourced by select-topics.sh and verify-topic-blocks.sh; scripts/tests/kit-path.test.sh runs every copy
 plugins/kc-reviewer/scripts/lib/work-dir.sh sourced by trace-uses.sh and verify-topic-blocks.sh; their tests run both with the system temp folder denied
+plugins/kc-process/scripts/lib/repo-paths.sh sourced by remind-session-folder.sh, guard-lesson-approval.sh and guard-lesson-ledger.sh; their tests run it

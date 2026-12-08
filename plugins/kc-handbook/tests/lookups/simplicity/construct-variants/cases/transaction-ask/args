@@ -1,0 +1,6 @@
+--root
+{repo}
+--in
+app/commands
+hook=around_call :wrap_in_transaction
+inline=\.transaction do
