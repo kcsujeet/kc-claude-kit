@@ -920,6 +920,11 @@ export const MailboxField = () => {
   return <Select value={data?.mailboxId} />
 }
 KC_FIXTURE_EOF
+write_file 'repo/src/orders/__mocks__/useOrder.ts' <<'KC_FIXTURE_EOF'
+export function useOrder() {
+  return { data: { id: 'order-1', total: 120 } }
+}
+KC_FIXTURE_EOF
 write_file 'repo/src/orders/useOrder.ts' <<'KC_FIXTURE_EOF'
 export function useOrder(id: string) {
   return useApiQuery({ queryKey: ['order', id], queryFn: () => getOrder(id) })

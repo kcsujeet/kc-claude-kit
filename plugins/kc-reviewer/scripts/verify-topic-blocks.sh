@@ -270,8 +270,9 @@ done
 
 # True when <text> names <path>:<line> or <path>:L<line> as a whole token: no name character
 # before the path and no digit after the line, and every character of the path taken literally.
+# Given a <field> (`gates:`), that mention's verdict, the text up to the next path:line, must also name it.
 is_location_named() {
-  KC_TEXT=$1 awk -v path="$2" -v line="$3" '
+  KC_TEXT=$1 awk -v path="$2" -v line="$3" -v field="${4-}" '
     BEGIN {
       text = ENVIRON["KC_TEXT"]
       for (use_marker = 0; use_marker <= 1; use_marker++) {
@@ -279,32 +280,23 @@ is_location_named() {
         offset = 0
         while ((at = index(substr(text, offset + 1), needle)) > 0) {
           start = offset + at
+          offset = start
           before = (start > 1) ? substr(text, start - 1, 1) : " "
           after = substr(text, start + length(needle), 1)
-          if (before !~ /[A-Za-z0-9_.\/-]/ && after !~ /[0-9]/) exit 0
-          offset = start
+          if (before ~ /[A-Za-z0-9_.\/-]/ || after ~ /[0-9]/) continue
+          if (field == "") exit 0
+          verdict = substr(text, start + length(needle))
+          if (match(verdict, /[A-Za-z0-9_.\/-]+:L?[0-9]+/)) verdict = substr(verdict, 1, RSTART - 1)
+          if (index(verdict, field) > 0) exit 0
         }
       }
       exit 1
     }'
 }
 
-# True when the verdict <text> gives <path>:<line> carries <field> (`gates:`): the text from that
-# location up to the next path:line names it.
+# True when the verdict <text> gives <path>:<line>, named as a whole token, carries <field>.
 is_field_in_verdict() {
-  KC_TEXT=$1 awk -v path="$2" -v line="$3" -v field="$4" '
-    BEGIN {
-      text = ENVIRON["KC_TEXT"]
-      for (use_marker = 0; use_marker <= 1; use_marker++) {
-        needle = path ":" (use_marker ? "L" : "") line
-        at = index(text, needle)
-        if (at == 0) continue
-        verdict = substr(text, at + length(needle))
-        if (match(verdict, /[A-Za-z0-9_.\/-]+:L?[0-9]+/)) verdict = substr(verdict, 1, RSTART - 1)
-        if (index(verdict, field) > 0) exit 0
-      }
-      exit 1
-    }'
+  is_location_named "$1" "$2" "$3" "$4"
 }
 
 # Every sweep a kc-handbook topic lists (`- \`<script>.sh\` (§<id>) ... Receipt: \`grepped <label>: N hits\``, or

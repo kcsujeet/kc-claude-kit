@@ -421,6 +421,8 @@ check_review() {
 readonly MAX_ROUNDS=3
 # A use verdict's reason is at least this many words: "fine" alone says the use was not read.
 readonly MIN_USE_REASON_WORDS=3
+# With this many verdicts or more, one reason shared by all of them was stamped, not written per use.
+readonly MIN_VERDICTS_FOR_STAMPED_REASON=3
 
 # Prints the number of lines a unified diff adds or removes: every + or - line
 # inside a hunk, whatever it starts with (a markdown bullet, a --flag); the
@@ -453,7 +455,7 @@ check_uses_record() {
   fi
   # One pass over both files: the verdicts become a set keyed by the use line (read from the file,
   # so a backslash stays one), then each listed use is looked up in it.
-  summary=$({ grep -E '^  [^ ]' "$dir/uses.txt" || true; } | awk -F '\t' -v min_reason_words="$MIN_USE_REASON_WORDS" '
+  summary=$({ grep -E '^  [^ ]' "$dir/uses.txt" || true; } | awk -F '\t' -v min_reason_words="$MIN_USE_REASON_WORDS" -v min_stamped_verdicts="$MIN_VERDICTS_FOR_STAMPED_REASON" '
     FILENAME == ARGV[1] {
       is_verdict = $2 == "fine" || $2 == "breaks" || $2 == "changes"
       has_reason = split($3, reason_words, " ") >= min_reason_words
@@ -467,7 +469,7 @@ check_uses_record() {
     }
     { uses++; if (!($0 in judged)) { missing++; if (missing <= 2) missing_sample[missing] = $0 } }
     END {
-      has_one_stamped_reason = (verdicts >= 3 && distinct_reasons == 1)
+      has_one_stamped_reason = (verdicts >= min_stamped_verdicts && distinct_reasons == 1)
       printf "count\t%d\t%d\t%d\t%d\n", uses, missing, bad, has_one_stamped_reason
       for (i = 1; i <= 2; i++) if (i in missing_sample) printf "missing\t%s\n", missing_sample[i]
       for (i = 1; i <= 2; i++) if (i in bad_sample) printf "bad\t%s\n", bad_sample[i]

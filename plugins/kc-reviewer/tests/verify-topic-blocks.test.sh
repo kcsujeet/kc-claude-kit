@@ -325,6 +325,9 @@ expect_contains "gates: a gates list on one hit does not cover the next" "shop/r
 set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:1 gates: signed in (auth middleware), order owner (RefundPolicy#create); shop/refund.ts:2 gates: same action as line 1, same gates\nFINDINGS:\n- none\n"
 run_verify --topics security "$round" "$repo"
 expect_not_contains "gates: every hit with its gates passes" "has no gates:" "$last_output"
+set_topic security "TOPIC: security\nSTATUS: PASS\nBOXES:\n- [PASS] §SEC9: grepped request surface: 2 hits: shop/refund.ts:12 gates: signed in (auth middleware) on a line outside the diff; shop/refund.ts:1 free text, stored escaped; shop/refund.ts:2 gates: signed in (auth middleware), order owner (RefundPolicy#create)\nFINDINGS:\n- none\n"
+run_verify --topics security "$round" "$repo"
+expect_contains "gates: a longer location that starts with the hit's does not lend it its gates" "shop/refund.ts:1 has no gates: in its verdict" "$last_output"
 build_round
 
 # --- every sweep a graded topic lists is run again --------------------------------

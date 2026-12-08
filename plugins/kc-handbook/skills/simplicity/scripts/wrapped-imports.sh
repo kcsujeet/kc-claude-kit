@@ -133,7 +133,8 @@ awk -F '\t' -v max_direct="$MAX_DIRECT" -v min_users="$MIN_USERS" '
         if (module == name) named_wrapper = importers[j]
         else if (few_wrapper == "") few_wrapper = importers[j]
       }
-      wrapper = named_wrapper != "" ? named_wrapper : (other_count <= max_direct ? few_wrapper : "")
+      wrapper = named_wrapper
+      if (wrapper == "" && other_count <= max_direct) wrapper = few_wrapper
       named_wrapper = ""
       few_wrapper = ""
       if (wrapper == "") continue
@@ -143,7 +144,8 @@ awk -F '\t' -v max_direct="$MAX_DIRECT" -v min_users="$MIN_USERS" '
 ' "$work_dir/added.tsv" "$work_dir/imports.tsv" > "$work_dir/hits.tsv"
 [ -s "$work_dir/hits.tsv" ] || exit 0
 
-sort -t "$(printf '\t')" -k1,1 -k2,2n -u "$work_dir/hits.tsv" | while IFS=$'\t' read -r path line note; do
+# Unique per whole hit: two names imported on one line are two hits.
+sort -t "$(printf '\t')" -k1,1 -k2,2n -k3 -u "$work_dir/hits.tsv" | while IFS=$'\t' read -r path line note; do
   text=$(sed -n "${line}p" "$repo_root/$path")
   printf '%s:%s: %s [%s]\n' "$path" "$line" "$text" "$note"
 done

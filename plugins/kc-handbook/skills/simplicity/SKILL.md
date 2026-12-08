@@ -56,10 +56,15 @@ paths:
   ```
 
 - `same-field-types.sh` (§P4): each type or interface the diff adds whose fields are mostly those of a type the repo already has, read from the repo's tracked files; give each a verdict (reuse or derive from it, or why the new one differs). Receipt: `checked same field types: N hits`.
-- `wrapped-imports.sh` (§P4): each name the diff imports straight from a library that the repo reaches through a module of its own (one other files import, named for the name or one of its few direct importers; type-only and workspace imports skipped); give each a verdict (use the wrapper, or why the raw import is needed). Receipt: `checked wrapped imports: N hits`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/same-field-types.sh" <diff-file> <repo-root>
+  ```
+
+- `wrapped-imports.sh` (§P4): each name the diff imports straight from a library that the repo reaches through a module of its own (one other files import, named for the name or one of its few direct importers; type-only and workspace imports skipped); give each a verdict (use the wrapper, or why the raw import is needed). Receipt: `checked wrapped imports: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/wrapped-imports.sh" <diff-file> <repo-root>
   ```
 
 - `unused-options.sh` (§P2): each optional prop, option or field the diff declares that nothing passes: for a `<X>Props` member, no `<X>` tag sets it (a spread is named in the hit); otherwise no `name=` or `name:` anywhere; give each a verdict (drop it, or name the caller). Receipt: `checked unused options: N hits`.

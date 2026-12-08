@@ -618,12 +618,30 @@ KC_FIXTURE_EOF
 fixture wrapped-imports
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/calendar/DayHeader.tsx:1: import { [format from date-fns is reached through src/utils/dates.ts]
+src/orders/OrderFlags.tsx:1: import { Badge, Chip } from '@mui/material' [Badge from @mui/material is reached through src/components/Badge/index.tsx]
+src/orders/OrderFlags.tsx:1: import { Badge, Chip } from '@mui/material' [Chip from @mui/material is reached through src/components/Chip.tsx]
 src/reports/HelpHint.tsx:1: import Tooltip from '@mui/material/Tooltip' [Tooltip from @mui/material is reached through src/components/Tooltip.tsx]
 src/reports/exportCsv.ts:1: import axios from 'axios' [axios from axios is reached through src/lib/http.ts]
 src/settings/NotifyToggle.tsx:2: import { Switch } from '@mui/material' [Switch from @mui/material is reached through src/components/inputs/Switch.tsx]
 src/users/UserCard.tsx:1: import { [format from date-fns is reached through src/utils/dates.ts]
 KC_FIXTURE_EOF
 write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/orders/OrderFlags.tsx b/src/orders/OrderFlags.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/orders/OrderFlags.tsx
+@@ -0,0 +1,3 @@
++import { Badge, Chip } from '@mui/material'
++
++export const OrderFlags = () => <Badge><Chip label="new" /></Badge>
+diff --git a/src/settings/NotifyToggle.stories.tsx b/src/settings/NotifyToggle.stories.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/settings/NotifyToggle.stories.tsx
+@@ -0,0 +1,3 @@
++import { Switch } from '@mui/material'
++
++export const Raw = () => <Switch />
 diff --git a/src/users/UserCard.tsx b/src/users/UserCard.tsx
 --- a/src/users/UserCard.tsx
 +++ b/src/users/UserCard.tsx
@@ -684,6 +702,46 @@ new file mode 100644
 +import { Switch } from '@mui/material'
 +
 +it('renders', () => render(<Switch />))
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderFlags.tsx' <<'KC_FIXTURE_EOF'
+import { Badge, Chip } from '@mui/material'
+
+export const OrderFlags = () => <Badge><Chip label="new" /></Badge>
+KC_FIXTURE_EOF
+write_file 'repo/src/settings/NotifyToggle.stories.tsx' <<'KC_FIXTURE_EOF'
+import { Switch } from '@mui/material'
+
+export const Raw = () => <Switch />
+KC_FIXTURE_EOF
+write_file 'repo/src/components/Badge/index.tsx' <<'KC_FIXTURE_EOF'
+import { Badge as MuiBadge } from '@mui/material'
+
+export const Badge = (props: BadgeProps) => <MuiBadge color="secondary" {...props} />
+KC_FIXTURE_EOF
+write_file 'repo/src/inbox/UnreadCount.tsx' <<'KC_FIXTURE_EOF'
+import { Badge } from '@/components/Badge'
+
+export const UnreadCount = ({ count }: Props) => <Badge badgeContent={count} />
+KC_FIXTURE_EOF
+write_file 'repo/src/cart/CartIcon.tsx' <<'KC_FIXTURE_EOF'
+import { Badge } from '../components/Badge/index'
+
+export const CartIcon = ({ items }: Props) => <Badge badgeContent={items} />
+KC_FIXTURE_EOF
+write_file 'repo/src/components/Chip.tsx' <<'KC_FIXTURE_EOF'
+import { Chip as MuiChip } from '@mui/material'
+
+export const Chip = (props: ChipProps) => <MuiChip size="small" {...props} />
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/StatusChip.tsx' <<'KC_FIXTURE_EOF'
+import { Chip } from '@/components/Chip'
+
+export const StatusChip = ({ status }: Props) => <Chip label={status} />
+KC_FIXTURE_EOF
+write_file 'repo/src/users/RoleChip.tsx' <<'KC_FIXTURE_EOF'
+import { Chip } from '@/components/Chip'
+
+export const RoleChip = ({ role }: Props) => <Chip label={role} />
 KC_FIXTURE_EOF
 write_file 'repo/src/components/inputs/Switch.tsx' <<'KC_FIXTURE_EOF'
 import { Switch as MuiSwitch, Box } from '@mui/material'

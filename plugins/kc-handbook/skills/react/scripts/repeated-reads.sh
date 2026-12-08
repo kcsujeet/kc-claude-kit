@@ -31,7 +31,9 @@ kc_added_lines "$work_dir/review.diff" |
   KC_TEST=$KC_TEST_PATHS awk -F '\t' '$1 ~ /\.(tsx|jsx)$/ && $1 !~ ENVIRON["KC_TEST"] && $3 ~ /(^|[^A-Za-z0-9_.])use[A-Z][A-Za-z0-9_]*\(/' > "$work_dir/added.tsv"
 [ -s "$work_dir/added.tsv" ] || exit 0
 
-git -C "$repo_root" ls-files -- '*.ts' '*.tsx' '*.js' '*.jsx' > "$work_dir/files.txt" 2>/dev/null || true
+# Test code and mocks are left out: a mock of a hook would stand in for its real definition.
+git -C "$repo_root" ls-files -- '*.ts' '*.tsx' '*.js' '*.jsx' 2>/dev/null |
+  KC_TEST=$KC_TEST_PATHS awk '$0 !~ ENVIRON["KC_TEST"]' > "$work_dir/files.txt" || true
 [ -s "$work_dir/files.txt" ] || exit 0
 
 # Query clients whose defaults mark data fresh: a second caller reads the cache without a fetch. Skip
