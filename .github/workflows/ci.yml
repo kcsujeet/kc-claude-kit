@@ -73,15 +73,31 @@ jobs:
       - name: Always-on size report
         run: bash scripts/check-always-on.sh --budget-rules 960 --budget-descriptions 11900 --max-description 320 --budget-hooks 1000 --budget-tool-hooks 0 --max-skill-body 25000 --max-agent-body 8000
 
-  scripts:
+  # Branch protection requires "Shell scripts and their tests" by name, so that job gathers the two
+  # below: the repo's own checks and their tests, and the plugin test runners, which run in parallel.
+  scripts-required:
     name: Shell scripts and their tests
+    if: always()
+    needs: [script-checks, plugin-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        env:
+          CHECKS: ${{ needs.script-checks.result }}
+          TESTS: ${{ needs.plugin-tests.result }}
+        run: |
+          echo "script checks: $CHECKS, plugin test runners: $TESTS"
+          [ "$CHECKS" = success ] && [ "$TESTS" = success ]
+
+  script-checks:
+    name: Repo scripts and their tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       # shellcheck ships on the ubuntu-24.04 runner image (actions/runner-images).
       - name: shellcheck
-        run: git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 --no-run-if-empty -P "$(nproc)" -n 20 shellcheck
 
       - name: Version bump check tests
         run: bash scripts/tests/check-version-bumps.test.sh
@@ -164,19 +180,39 @@ jobs:
       - name: Plugin dependency lookup tests
         run: bash scripts/tests/kit-path.test.sh
 
-      # Every top-level *.sh in a plugin's tests/ is a runner; helpers and
-      # fixtures live in subdirectories. Plugins with no tests are skipped.
-      - name: Plugin test runners
+      - name: Plugin test runner script tests
+        run: bash scripts/tests/run-plugin-tests.test.sh
+
+  # Every top-level *.sh in a plugin's tests/ is a runner; helpers and fixtures live in
+  # subdirectories. Each plugin's runners share a job; a slow one listed in
+  # scripts/own-job-test-runners.txt gets its own.
+  plugin-test-jobs:
+    name: List plugin test jobs
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.list.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
         run: |
-          shopt -s nullglob
-          for runner in plugins/*/tests/*.sh; do
-            if [ "$runner" = plugins/kc-handbook/tests/run-sweeps.sh ]; then
-              continue
-            fi
-            echo "::group::${runner}"
-            bash "$runner"
-            echo "::endgroup::"
-          done
+          jobs=$(bash scripts/run-plugin-tests.sh --jobs)
+          echo "jobs=$jobs" | tee -a "$GITHUB_OUTPUT"
+
+  # scripts/run-plugin-tests.sh runs one job's runners in parallel.
+  plugin-tests:
+    name: Plugin test runners (${{ matrix.job }})
+    needs: plugin-test-jobs
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plugin-test-jobs.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Plugin test runners
+        env:
+          JOB: ${{ matrix.job }}
+        run: bash scripts/run-plugin-tests.sh "$JOB"
 
   version-bumps:
     name: Changed plugins bump their version
