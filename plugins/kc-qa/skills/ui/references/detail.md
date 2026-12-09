@@ -118,9 +118,9 @@
 
 ##### Step 6b — a walkthrough for others (a video of how to test)
 
-- When the evidence is for someone who doesn't know the change (a tester, the reporter, a reviewer), it must explain itself without you there. Before a change goes to review, its ticket gets a **How to test** section at the end of the description, written for someone who has never seen it: links to the change's pull requests (with the merge order when one depends on another), the setup, the cases as numbered steps with what to expect, and the walkthrough video embedded under them. Append it without rewording the rest of the description. Write the setup for the team's usual local environment (the hostnames and commands everyone runs), in the pull request's How to test too, never the ports, worktrees or server entries of your own session: a reader can't follow `localhost:3014` and a CORS override they don't run.
+- When the evidence is for someone who doesn't know the change (a tester, the reporter, a reviewer), it must explain itself without you there. Before a change goes to review, its ticket gets a **How to test** section at the end of the description, written for someone who has never seen it: links to the change's pull requests (with the merge order when one depends on another), the setup, the cases as numbered steps with what to expect, and, when a video is due (`kc-process:ready-for-human-review` §H9 is the one home for when), the walkthrough video embedded under them; otherwise the section has no video. Append it without rewording the rest of the description. Write the setup for the team's usual local environment (the hostnames and commands everyone runs), in the pull request's How to test too, never the ports, worktrees or server entries of your own session: a reader can't follow `localhost:3014` and a CORS override they don't run.
 
-- The walkthrough:
+- The walkthrough, when a video is due:
 
 - **Open with the setup**: the data each case needs, the switch or setting and where it lives, and the checks in order.
 - **One case per frame or clip, captioned** with the state ("Flag on, record not archived") and the expected result in one sentence.
