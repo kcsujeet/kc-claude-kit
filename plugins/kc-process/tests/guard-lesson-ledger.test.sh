@@ -9,6 +9,8 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../../kc-reviewer/tests/lib/harness.sh
 . "$tests_dir/../../kc-reviewer/tests/lib/harness.sh"
 scripts="$(dirname "$tests_dir")/scripts"
+# shellcheck source=lib/process-plan.sh
+. "$tests_dir/lib/process-plan.sh"
 require_jq
 # The stale-session cases at the end set these themselves; the others must not depend on the session running the test.
 unset CLAUDE_PLUGIN_ROOT CLAUDE_CONFIG_DIR
@@ -52,6 +54,17 @@ printf -- '- [x] §LB1 a\n- [x] §LB2 b\n- [x] §LB3 c\n- [x] §LB4 d\n- [x] §L
 printf 'F1\tone-off\tthis one is settled for one file\nF9\tone-off\tnot on the list\n' > "$KC_LEDGER_DIR/ledger.tsv"
 check_verdict deny "blocked: a ledger that fails feedback-ledger.sh check" "git push -u origin lesson-branch"
 expect_contains "it names the ledger problem" "feedback-ledger.sh check:" "$last_hook_output"
+# The person's approved plan decides the ledger for the branch: skip passes the push, do keeps it held.
+plan_transcript="$work_dir/plan-transcript.jsonl"
+write_approved_plan "$lesson_repo" "$plan_transcript" .claude ledger skip
+expect_hook_verdict "$scripts/guard-lesson-ledger.sh" allow "allowed: the approved plan's ledger skip" "git push -u origin lesson-branch" "$lesson_repo" "$plan_transcript"
+expect_hook_verdict "$scripts/guard-lesson-ledger.sh" allow "allowed: the plan read is that of the repo a cd enters" "cd $lesson_repo && git push -u origin lesson-branch" "$work_dir" "$plan_transcript"
+write_approved_plan "$lesson_repo" "$plan_transcript" .claude ledger "do"
+expect_hook_verdict "$scripts/guard-lesson-ledger.sh" deny "blocked: the approved plan's ledger do" "git push -u origin lesson-branch" "$lesson_repo" "$plan_transcript"
+write_approved_plan "$lesson_repo" "$work_dir/unused.jsonl" .claude ledger skip
+{ typed_entry "do the task"; typed_entry "keep going"; } > "$plan_transcript"
+expect_hook_verdict "$scripts/guard-lesson-ledger.sh" deny "blocked: a plan the person never approved skips nothing" "git push -u origin lesson-branch" "$lesson_repo" "$plan_transcript"
+rm -rf "$(git -C "$lesson_repo" rev-parse --path-format=absolute --git-path kc-plan)"
 
 printf 'F1\tone-off\tthis one is settled for one file\n' > "$KC_LEDGER_DIR/ledger.tsv"
 check_verdict allow "allowed: a complete ledger and every box ticked" "git push -u origin lesson-branch"

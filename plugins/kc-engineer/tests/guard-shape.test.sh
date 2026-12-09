@@ -82,6 +82,15 @@ else
   echo "FAIL the reason does not name the problem: $last_output"; failures=$((failures + 1))
 fi
 
+# Without kc-handbook's shell reader only Bash goes unread: Edit and Write stay held.
+mkdir -p "$work_dir/lone/plugins"
+cp -R "$plugin_dir" "$work_dir/lone/plugins/kc-engineer"
+installed_hook=$hook
+hook="$work_dir/lone/plugins/kc-engineer/hooks/guard-shape.sh"
+expect_hook_verdict deny "no kc-handbook: Edit of a source file is still denied" "$(build_tool_payload Edit "$source_file")"
+expect_hook_verdict allow "no kc-handbook: a shell write goes unread" "$(build_bash_payload 'echo x > app/orders/fulfilment.ts')"
+hook=$installed_hook
+
 # Shell and REPL writes.
 expect_hook_verdict deny "a redirect into a source file is denied" "$(build_bash_payload 'echo x > app/orders/fulfilment.ts')"
 expect_hook_verdict deny "an append into a source file is denied" "$(build_bash_payload 'echo x >> app/orders/fulfilment.ts')"

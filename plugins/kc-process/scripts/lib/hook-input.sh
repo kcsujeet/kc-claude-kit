@@ -316,6 +316,12 @@ user_approved() {
     | grep -qiF -- "$phrase"
 }
 
+# get_plan_value <step> <dir> <transcript>: prints the step's value from the branch's approved process
+# plan (process-plan.sh value), or nothing when there is no plan, it is not approved or the work grew past it.
+get_plan_value() {
+  bash "$(dirname "${BASH_SOURCE[0]}")/../process-plan.sh" value "$1" --dir "$2" --transcript "$3" 2>/dev/null
+}
+
 # read_change_class <dir> <change-class.sh option>...: prints prose_small, code_small or full for the
 # change (change-class.sh); full when it cannot be read.
 read_change_class() {

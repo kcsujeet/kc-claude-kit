@@ -26,17 +26,33 @@ cat > "$transcript" <<'JSONL'
 {"type":"user","message":{"role":"user","content":"looks right, build them"}}
 JSONL
 
+# Runs the guard on <payload>; prints deny or allow.
+verdict_for_payload() {
+  printf '%s' "$1" | bash "$guard" > "$work_dir/last-output.txt"
+  if grep -q '"permissionDecision":"deny"' "$work_dir/last-output.txt"; then echo deny; else echo allow; fi
+}
 # Runs the guard on a write of <path> (relative to the repo); prints deny or allow.
 write_verdict() {
-  local payload
-  payload=$(jq -cn --arg file "$repo/$1" --arg transcript "${2-$transcript}" '{tool_name:"Write",tool_input:{file_path:$file,content:"x"},transcript_path:$transcript}')
-  printf '%s' "$payload" | bash "$guard" > "$work_dir/last-output.txt"
-  if grep -q '"permissionDecision":"deny"' "$work_dir/last-output.txt"; then echo deny; else echo allow; fi
+  verdict_for_payload "$(jq -cn --arg file "$repo/$1" --arg transcript "${2-$transcript}" '{tool_name:"Write",tool_input:{file_path:$file,content:"x"},transcript_path:$transcript}')"
 }
 ledger_dir=$(git -C "$repo" rev-parse --absolute-git-dir)/kc-ledger/lesson-rounding
 
+# Runs the guard on a Bash command run from <cwd> (default: the repo); prints deny or allow.
+get_shell_verdict() {
+  verdict_for_payload "$(jq -cn --arg command "$1" --arg cwd "${2-$repo}" --arg transcript "$transcript" '{tool_name:"Bash",tool_input:{command:$command},cwd:$cwd,transcript_path:$transcript}')"
+}
+
 expect_eq "§LB10: a test written before any ledger is denied" deny "$(write_verdict tests/rounding.test.sh)"
 expect_contains "it says to show the lessons first" "Show them every lesson with the check that will hold it" "$(cat "$work_dir/last-output.txt")"
+expect_eq "shell: a redirect into a test is held like a Write" deny "$(get_shell_verdict "printf 'x' > tests/rounding.test.sh")"
+expect_eq "shell: sed -i on a hook script is held" deny "$(get_shell_verdict "sed -i '' 's/a/b/' hooks/guard-rounding.sh")"
+expect_eq "shell: tee into a CI workflow is held" deny "$(get_shell_verdict "echo x | tee .github/workflows/lint.yml")"
+expect_eq "shell: cp onto a lint rule file is held" deny "$(get_shell_verdict "cp /tmp/a .rubocop.yml")"
+expect_eq "shell: a leading cd sets the folder paths are read from" deny "$(get_shell_verdict "cd $repo && echo x > tests/rounding.test.sh" "$work_dir")"
+expect_eq "shell: a path from ~ is read from the home folder" deny "$(HOME=$(dirname "$repo") get_shell_verdict "echo x > ~/$(basename "$repo")/tests/rounding.test.sh" "$work_dir")"
+expect_eq "shell: a write to a source file is allowed" allow "$(get_shell_verdict "echo x > src/cart.ts")"
+expect_eq "shell: a command that only reads is allowed" allow "$(get_shell_verdict "cat tests/rounding.test.sh")"
+expect_eq "shell: a quoted text that names a test is not a write" allow "$(get_shell_verdict "git commit -m 'edit > tests/rounding.test.sh'")"
 expect_eq "a CI workflow is a check file too" deny "$(write_verdict .github/workflows/lint.yml)"
 expect_eq "a hook script is a check file too" deny "$(write_verdict hooks/guard-rounding.sh)"
 expect_eq "a lint rule file is a check file too" deny "$(write_verdict .rubocop.yml)"

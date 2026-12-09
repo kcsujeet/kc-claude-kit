@@ -80,8 +80,8 @@ complete_ledger() {
   printf 'F11\tone-off\twhen to round is this order page only\n'
 }
 ledger=$work_dir/ledger.tsv
-# The tagged fields every lesson record carries (class, examples, mechanism, proof).
-record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmechanism:check\tproof:plugin/tests/rules.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is\thome:tool.sh\tpurpose:runs the tool'
+# The tagged fields every lesson record carries.
+record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmust-not-fire:a total that is a whole number of units\tmechanism:check\tproof:plugin/tests/rules.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is\thome:tool.sh\tpurpose:runs the tool'
 # Appends them to each lesson line that names a rule, and to each covered line with a lesson: catch.
 add_record_fields() {
   awk -F'\t' -v OFS='\t' -v fields="$record_fields" '
@@ -334,7 +334,7 @@ add_record_fields_except_f2() {
     }
     is_not_f2 && (is_lesson_line || is_lesson_catch_line) { print $0 OFS fields; next } { print }'
 }
-for missing_field in class examples mechanism proof home purpose; do
+for missing_field in class examples must-not-fire mechanism proof home purpose; do
   build_ledger_with_f2_fields "$(get_record_without "$missing_field")"
   expect_check failed "a lesson with no $missing_field: field fails"
   expect_contains "it names the item and the field" "F2: lesson is missing $missing_field:" "$last_output"
@@ -348,6 +348,16 @@ expect_contains "it says a lesson needs 3 unlike cases" "F2: lesson examples: ha
 build_ledger_with_f2_fields "$(get_record_without examples)"$'\texamples:a case; ; another'
 expect_check failed "a lesson with an empty example fails"
 expect_contains "it names the empty example" "F2: lesson examples: has an empty example" "$last_output"
+# §LB5: each lesson names a case its check must leave alone, or why none is exempt.
+build_ledger_with_f2_fields "$(get_record_without must-not-fire)"$'\tmust-not-fire:none'
+expect_check failed "a bare none for must-not-fire fails"
+expect_contains "it asks for a case or a reason" "F2: lesson must-not-fire:none needs a case the rule must leave alone" "$last_output"
+build_ledger_with_f2_fields "$(get_record_without must-not-fire)"$'\tmust-not-fire:none, applies to all pushes since each one reaches the shared branch'
+expect_check passed "none, applies to all with a reason passes"
+build_ledger_with_f2_fields "$(get_record_without must-not-fire)"$'\tmust-not-fire:a PR with no UI change, for a rule that every PR carries a video'
+expect_check passed "a must-not-fire case passes"
+build_ledger_with_f2_fields "$(get_record_without must-not-fire)"$'\tmust-not-fire:nonempty carts, for a rule about empty ones'
+expect_check passed "a must-not-fire case whose first word starts with none passes"
 build_ledger_with_f2_fields "$(get_record_without examples)"$'\texamples:a case; another case; a third'
 expect_check passed "a lesson with three examples passes"
 build_ledger_with_f2_fields "$(get_record_without mechanism)"$'\tmechanism:memo'
@@ -591,7 +601,7 @@ expect_eq "--base without --repo is a usage error" 2 "$status"
 l5_list=$work_dir/l5-list.tsv
 # shellcheck disable=SC2016  # the backticks are literal Markdown
 printf 'F1\ttyped\tThe mark slid down: `pt: '"'"'20cqw'"'"'` is on the element that sets `containerType: '"'"'size'"'"'`, so cq units measure the viewport\n' > "$l5_list"
-l5_fields=$'mechanism:check\tproof:plugin/tests/rules.test.sh\thome:tool.sh\tpurpose:runs the tool'
+l5_fields=$'must-not-fire:a viewport unit on a page with no container\tmechanism:check\tproof:plugin/tests/rules.test.sh\thome:tool.sh\tpurpose:runs the tool'
 run_l5() { printf 'approved\tgo ahead\nF1\tlesson\t§B13\t%s\t%s\n' "$l5_fields" "$1" > "$work_dir/l5-ledger.tsv"; l5_status=0; l5_output=$(bash "$script" check "$l5_list" "$work_dir/l5-ledger.tsv" --diff "$diff_file" --rules "$rules_dir" 2>&1) || l5_status=$?; }
 good_examples=$'examples:a storefront slug; a webhook retry; a date range'
 run_l5 $'class:new code with no precedent in the codebase\t'"$good_examples"$'\tladder:a cq unit on the container -> a no-precedent sweep -> new code with no precedent in the codebase'

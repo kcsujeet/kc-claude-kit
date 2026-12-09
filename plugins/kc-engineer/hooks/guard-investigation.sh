@@ -15,6 +15,8 @@ set -u
 
 hook_dir=$(cd "$(dirname "$0")" && pwd)
 checker="$hook_dir/../skills/investigate/scripts/check-investigation.sh"
+# shellcheck source=../scripts/lib/kit-path.sh
+. "$hook_dir/../scripts/lib/kit-path.sh"
 
 # Prints the value of a payload field, read with jq.
 get_field() {
@@ -58,10 +60,10 @@ handle_investigation_hook() {
     Bash)
       command=$(get_field "$hook_input" '.tool_input.command')
       is_sharing_command "$command" || exit 0
-      if [[ "$command" =~ ^[[:space:]]*cd[[:space:]]+([^[:space:]\;\&]+)[[:space:]]*\&\& ]]; then
-        dir=${BASH_REMATCH[1]}
-        dir=${dir//[\'\"]/}
-      fi
+      # Only Bash needs the shell reader: without it Bash goes unread and the comment tools stay held.
+      # shellcheck source=/dev/null
+      . "$(kit_plugin_root kc-handbook)/scripts/lib/shell-write-targets.sh" 2>/dev/null || exit 0
+      dir=$(get_shell_command_dir "$command" "$dir")
       ;;
     mcp__*) is_comment_writing_tool "$tool_name" || exit 0 ;;
     *) exit 0 ;;

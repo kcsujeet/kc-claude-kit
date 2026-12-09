@@ -70,6 +70,10 @@
 #                                        the check that blocked it, to the class; the class field
 #                                        carries no code token (backticked words, identifiers, file
 #                                        names, units) of the feedback item or the instance
+#         must-not-fire:<a case the rule must leave alone>
+#                                        e.g. a rule "every PR carries a video", said about a UI
+#                                        change, must not fire on a PR with no UI change; or
+#                                        "none, applies to all <reason>" when no case is exempt
 #         mechanism:<check|guard|path-rule|skill|always-on>
 #                                        the layer the lesson sits at, as kc-process:look-back's "Placing
 #                                        a lesson by layer" ladder names them
@@ -497,7 +501,7 @@ run_check() {
   check_lesson_record() {
     local item=$1 from=$2 tag field_text rest example example_count=0 empty_example=false min_lesson_examples=3
     local is_why_not_higher_tag mechanism_is_check is_optional_why_not_higher
-    for tag in class examples mechanism why-not-higher proof ladder home purpose; do
+    for tag in class examples must-not-fire mechanism why-not-higher proof ladder home purpose; do
       field_text=$(get_lesson_field "$tag" "$from")
       if [ -n "$field_text" ]; then continue; fi
       is_why_not_higher_tag=false
@@ -527,6 +531,13 @@ run_check() {
         record_problem "$item: lesson examples: has one example; a lesson needs $min_lesson_examples unlike cases, separated by \"; \""
       fi
     fi
+    field_text=$(get_lesson_field must-not-fire "$from")
+    case "$field_text" in
+      none | 'none,'*)
+        if ! grep -Eq '^none, applies to all [^[:space:]]+([[:space:]]+[^[:space:]]+)+' <<< "$field_text"; then
+          record_problem "$item: lesson must-not-fire:$field_text needs a case the rule must leave alone, or \"none, applies to all <reason>\""
+        fi ;;
+    esac
     check_lesson_ladder "$item" "$from"
     field_text=$(get_lesson_field mechanism "$from")
     case "$field_text" in

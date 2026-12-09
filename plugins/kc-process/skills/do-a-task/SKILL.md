@@ -9,7 +9,7 @@ An expensive check whose result later work will throw away runs once, on the fin
 
 ## Order of work
 
-1. **Assess** (`kc-engineer:assess`): is the task or its code someone else's, the cause from the failing run, then cause, fix and the rules it follows.
+1. **Assess** (`kc-engineer:assess`): is the task or its code someone else's, the cause from the failing run, then cause, fix and the rules it follows. Then, on the task's branch, **plan the steps**: propose what the work gets and what it skips (review rounds 0, 1 or 2, QA walk, video, ledger, rework), each with a reason, and the paths it stays inside; ask once. A kit or docs change, say, gets one round and no walk. Write the reply word for word to the plan file `process-plan.sh path` prints; the guards read it, and it stops counting once the work leaves those paths. Merging keeps its own approval.
 2. **Shape** (`kc-engineer:shape-the-change`): only for code that stores something new, adds a unit or moves behaviour or data.
 3. **Build:** as the role for the layer you change (`kc-engineer:staff-frontend-engineer` for interface code, `kc-engineer:staff-rails-engineer` for Rails), the change and its tests (lint, types, affected tests); no review fan-out or app walk yet.
 4. **Self-correct** (`kc-process:self-correct`): review and QA of your own change, committed or not, with every finding fixed until clean; then the person looks at the result, and **commit locally** once they approve committing. Nothing is pushed and no pull request exists yet.
@@ -21,6 +21,7 @@ An expensive check whose result later work will throw away runs once, on the fin
 ## Checklist
 
 - [ ] §DT1 Assessed first (`kc-engineer:assess` §AS1): the task and its code are not someone else's (`task-claims.sh <key> --repo <owner/name> --path <file>...`), cause and fix presented before any build.
+- [ ] §DT14 Before building, the person approved the per-step plan in one ask; their reply is its approved line (`process-plan.sh check` passes). (N/A: the person set the steps themselves)
 - [ ] §DT2 Shaped when the change stores something new, adds a unit or moves behaviour or data (`kc-engineer:shape-the-change`). (N/A: no new storage, unit or behaviour move)
 - [ ] §DT12 Built as the role for each layer the change touches (staff frontend engineer, staff Rails engineer). (N/A: no layer has a role)
 - [ ] §DT3 Build ran lint, types and affected tests only; the mistake a fix is for is named and what the fix adds is checked against it.

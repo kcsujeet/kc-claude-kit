@@ -121,7 +121,7 @@ get_ledger_problems() {
 
 # Checks one shell segment of the command, run in directory $2.
 check_segment() {
-  local segment=$1 dir=$2 git_args_text git_words_list=() is_target=false is_commit=false repo_dir branch ledger_dir problems problem_summary installed_versions
+  local segment=$1 dir=$2 git_args_text git_words_list=() is_target=false is_commit=false repo_dir branch ledger_dir problems problem_summary installed_versions planned_ledger
   note_chain_segment "$segment" "$dir"
   git_args_text=$(git_words "$segment")
   if [ -n "$git_args_text" ]; then
@@ -157,6 +157,9 @@ check_segment() {
   ledger_dir=$(get_ledger_dir "$repo_dir" "$branch")
   problems=$(get_ledger_problems "$repo_dir" "$ledger_dir")
   [ -n "$problems" ] || return 0
+  # The person's approved plan for this branch skips the ledger (process-plan.sh ledger skip).
+  planned_ledger=$(get_plan_value ledger "$repo_dir" "$session_transcript")
+  [ "$planned_ledger" != skip ] || return 0
   problem_summary=$(printf '%s' "$problems" | tr '\n' ' ' | sed 's/["\\]//g' | cut -c1-900)
   print_pretooluse_deny "Blocked by the kc-process plugin: this is a lesson PR (the repo's hand-off checklist has ledger: true), and its ledger is not complete. $problem_summary Ask the user: only their typed words approve a skip. Only when the user's latest message says \"$SKIP_PHRASE\", prefix the command with $SKIP_TOKEN; never on your own."
   return 1
@@ -170,7 +173,7 @@ main() {
   dir="$(extract_field "$input" cwd)"
   session_transcript="$(extract_field "$input" transcript_path)"
   case "$command" in
-    *"$SKIP_TOKEN"*) ! user_approved "$(extract_field "$input" transcript_path)" "$SKIP_PHRASE" "${dir:-$PWD}" || exit 0 ;;
+    *"$SKIP_TOKEN"*) ! user_approved "$session_transcript" "$SKIP_PHRASE" "${dir:-$PWD}" || exit 0 ;;
   esac
   walk_segments "$command" "${dir:-$PWD}" check_segment || true
   exit 0
