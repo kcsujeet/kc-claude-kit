@@ -62,6 +62,10 @@ jobs:
       - name: Checklist boxes are one line
         run: bash scripts/check-box-length.sh
 
+      # A hook script Claude Code runs directly is executable in git; otherwise every matching tool call skips the check.
+      - name: Hook scripts are executable
+        run: bash scripts/check-hook-modes.sh
+
       # The word the kit retired for a review topic's checkpoint is left in no tracked file or file name.
       - name: No retired word
         run: bash scripts/check-no-gate-word.sh
@@ -122,6 +126,9 @@ jobs:
 
       - name: Box length check tests
         run: bash scripts/tests/check-box-length.test.sh
+
+      - name: Hook mode check tests
+        run: bash scripts/tests/check-hook-modes.test.sh
 
       # Plugins link one way (process -> roles -> handbook): a role never names another role, the handbook names nothing above it.
       # A plugin's dependency ranges are met by the versions in this repo, so a major bump moves them too.
