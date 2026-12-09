@@ -2,8 +2,8 @@
 # shellcheck disable=SC2016 # single-quoted text holds literal Markdown backticks, not expansions
 # Tests scripts/check-pr-body.sh, the check behind kc-process:ready-for-human-review §H10: a long,
 # file-listing, diff-restating or essay-style description, or one naming a merged PR as a
-# dependency, fails; a short one passes; §H9: one with no video fails unless the receipt holds the
-# person's recorded no; the hook denies `gh pr create|edit` with a failing body file.
+# dependency, fails; a short one passes; §H9: one with no video fails on a branch that changes a
+# rendered UI file, unless the receipt holds the person's recorded no; the hook denies `gh pr create|edit` with a failing body file.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -66,27 +66,43 @@ printf '## What changed\n- Follows up on #12.\n\nwalkthrough.mp4\n' > "$work_dir
 expect_eq "§H10: a merged PR mentioned outside the dependencies passes" pass "$(check_verdict "$work_dir/merged-mention.md")"
 expect_eq "§H10: without gh the dependency part is skipped" pass "$(PATH=/usr/bin:/bin bash "$script" check "$work_dir/merged-dep.md" > /dev/null && echo pass || echo fail)"
 
-# §H9: a description with no video fails, unless the receipt for HEAD holds the person's recorded no.
+# §H9: a branch that changes a file people see rendered needs a video, unless the receipt for HEAD
+# holds the person's recorded no; a branch with no such file needs none.
+# make_repo <dir> <file>...: a repo whose branch `work` adds the files on top of main.
+make_repo() {
+  local dir=$1 file; shift
+  git init -q -b main "$dir"
+  git -C "$dir" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m base
+  git -C "$dir" checkout -q -b work
+  for file in "$@"; do mkdir -p "$dir/$(dirname "$file")"; echo x > "$dir/$file"; done
+  git -C "$dir" add -A
+  git -C "$dir" -c user.name=t -c user.email=t@example.test commit -q -m work
+}
+# check_in_repo <dir> <body-file>: pass or fail, run from inside <dir>.
+check_in_repo() { (cd "$1" && bash "$script" check "$2" > "$work_dir/last-output" 2>&1 && echo pass || echo fail); }
+video_repo="$work_dir/video-repo"
+make_repo "$video_repo" app/page.tsx lib/total.rb
 printf '## What changed\n- Totals.\n\n![the receipt](https://github.com/user-attachments/assets/1b2c3d4e)\n' > "$work_dir/image-only.md"
-expect_eq "§H9: a description with only a screenshot fails" fail "$(check_verdict "$work_dir/image-only.md")"
+expect_eq "§H9: a UI change with only a screenshot fails" fail "$(check_in_repo "$video_repo" "$work_dir/image-only.md")"
 expect_contains "the missing video is named" "no walkthrough video" "$(cat "$work_dir/last-output")"
 printf '## What changed\n- Totals.\n' > "$work_dir/none.md"
-expect_eq "§H9: a description with no media fails" fail "$(check_verdict "$work_dir/none.md")"
+expect_eq "§H9: a UI change with no media fails" fail "$(check_in_repo "$video_repo" "$work_dir/none.md")"
 for video in 'https://github.com/user-attachments/assets/9f8e7d6c' '[demo](https://github.com/user-attachments/assets/9f8e7d6c)' 'https://example.test/demo.webm' 'https://example.test/demo.MOV?raw=1' '<video src="demo.mp4"></video>'; do
   printf '## What changed\n- Totals.\n\n%s\n' "$video" > "$work_dir/with-video.md"
-  expect_eq "§H9: a video link passes ($video)" pass "$(check_verdict "$work_dir/with-video.md")"
+  expect_eq "§H9: a video link passes ($video)" pass "$(check_in_repo "$video_repo" "$work_dir/with-video.md")"
 done
-video_repo="$work_dir/video-repo"
-git init -q -b main "$video_repo"
-git -C "$video_repo" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m base
+no_ui_repo="$work_dir/no-ui-repo"
+make_repo "$no_ui_repo" lib/total.rb scripts/build.sh README.md app/page.test.tsx app/page.stories.tsx
+expect_eq "§H9: a branch with no rendered UI file needs no video and no recorded no" pass "$(check_in_repo "$no_ui_repo" "$work_dir/none.md")"
+no_ui_hook=$(jq -cn --arg command "gh pr create --title T --body-file $work_dir/none.md" --arg cwd "$no_ui_repo" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$script")
+expect_eq "hook: a no-UI branch with no video is allowed" "" "$no_ui_hook"
 video_head=$(git -C "$video_repo" rev-parse HEAD)
 export KC_READY_DIR="$work_dir/receipts"
 mkdir -p "$KC_READY_DIR"
 printf 'sha=%s\nclean=yes\n' "$video_head" > "$KC_READY_DIR/$video_head"
-check_in_repo() { (cd "$video_repo" && bash "$script" check "$1" > "$work_dir/last-output" 2>&1 && echo pass || echo fail); }
-expect_eq "§H9: a receipt with no recorded no does not excuse a missing video" fail "$(check_in_repo "$work_dir/none.md")"
+expect_eq "§H9: a receipt with no recorded no does not excuse a missing video" fail "$(check_in_repo "$video_repo" "$work_dir/none.md")"
 printf 'sha=%s\nclean=yes\nno-video=no video, it is a copy change\n' "$video_head" > "$KC_READY_DIR/$video_head"
-expect_eq "§H9: the person's recorded no excuses a missing video" pass "$(check_in_repo "$work_dir/none.md")"
+expect_eq "§H9: the person's recorded no excuses a missing video" pass "$(check_in_repo "$video_repo" "$work_dir/none.md")"
 run_hook_in_repo() {
   jq -cn --arg command "gh pr edit 7 --body-file $work_dir/none.md" --arg cwd "$video_repo" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$script"
 }

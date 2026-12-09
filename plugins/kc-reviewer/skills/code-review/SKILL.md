@@ -134,6 +134,6 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 - [ ] §G11 The skeptic ran first and passed `skeptic-units.sh check`; then one reviewer dispatch per topic; this session graded none. (N/A: never)
 - [ ] §G13 The repo was locked while topic reviewers ran, nothing was edited, a failed block was regraded by its own reviewer. Held by `guard-review-walk.sh`. (N/A: never)
 - [ ] §G12 Every changed file was read whole at the head, not only searched: the `SCOPE:` line names each with its line count. Held by `verify-topic-blocks.sh`. (N/A: never)
-- [ ] §G10 Screenshots and a walkthrough video are in the PR description, attached as §H9 says. (N/A: never)
+- [ ] §G10 Screenshots and a walkthrough video are in the PR description, attached as §H9 says. (N/A: the branch changes no file people see rendered)
 
 - Full wording of each box, and the hard rules, output examples and iteration notes: `references/detail.md`.

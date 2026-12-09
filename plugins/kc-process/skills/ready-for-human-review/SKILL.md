@@ -25,7 +25,7 @@ Answers one question: is this change ready for a human reviewer? It does not rev
 2. Grade each box of `.claude/hand-off-checklist.md` against the PR as it will be read (body file, ticket, paired PRs). Save `checklist.md` in the pass folder: the boxes with `[PASS]`, `[FAIL]` or `[N/A: reason]`. No such file: check against the repo's PR template and say so. A FAIL is fixed or goes to the person.
 3. Add a **Risk** section to the description: Impact (from the `risk:` lines), Rollback (two-way or one-way door), Detection (how a failure shows). High impact with a one-way door, or a failure nothing reports, goes to the person with the fix.
 4. Run CI's commands locally (`.claude/ci-commands`, else the test command plus lint and typecheck); fix a failure like a finding, through `kc-process:self-correct`.
-5. Record a walkthrough video of the change and attach it, with the screenshots, to the PR description (§H9). Never ask whether to. Skip it only when the person already said no to a video: put their words, word for word, in the receipt (`--no-video`), not in the PR body.
+5. When the change shows people something (a rendered UI file changed), record a walkthrough video and attach it, with the screenshots, to the PR description (§H9). Never ask whether to. Skip it only when the person already said no to a video: put their words, word for word, in the receipt (`--no-video`), not in the PR body.
 
 ## Receipt
 
@@ -72,4 +72,4 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> [--verdic
 - [ ] §H12 A user's skip is recorded once per branch (`KC_READY_SKIP=branch`) and honoured on later pushes; a push's redirections (`2>&1`) are not read as a remote or branch. Held by `guard-hand-off.sh`. (N/A: no skip)
 - [ ] §H13 A push after a review comment needs a clean record for its content and a reply on every comment; the checklist and body are graded only when they changed. Held by `ready-receipt.sh`. (N/A: first hand-off)
 - [ ] §H10 The PR description is short: what changed and why, how to test, evidence; no process notes or word counts; `check-pr-body.sh check <file>` passes (the hook runs it on `gh pr create`/`edit`). (N/A: never)
-- [ ] §H9 Screenshots and a walkthrough video are in the PR description via `gh pr edit <n> --attach <file>` (or `gh pr create`; gh 2.101+); no video only on the person's recorded no. `check-pr-body.sh`. (N/A: never)
+- [ ] §H9 Screenshots and a walkthrough video are in the PR description via `gh pr edit <n> --attach <file>` (or `gh pr create`; gh 2.101+); no video only on the person's recorded no. `check-pr-body.sh`. (N/A: the branch changes no file people see rendered)

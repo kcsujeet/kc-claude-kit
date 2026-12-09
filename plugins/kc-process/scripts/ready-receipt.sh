@@ -16,8 +16,8 @@
 #       (tree=), and is also kept under tree-<tree>: another commit of the same content (an amend,
 #       a rebase, a squash) finds it, so check answers for content, not only for the one SHA.
 #       --no-video "<words>" records the person's no to a walkthrough video, word for word, as
-#       no-video=<words>: check-pr-body.sh then lets a description with no video through. An
-#       --after receipt keeps the pass's.
+#       no-video=<words>: check-pr-body.sh then lets a description with no video through (it asks for
+#       one only when the branch changes a rendered UI file). An --after receipt keeps the pass's.
 #   ready-receipt.sh write <sha> --after <pass-sha> [--body-changed]
 #       After commits that only hold fixes to that pass: the ones the user
 #       picked from its open list, or a reviewer asked for. It lets the PR
