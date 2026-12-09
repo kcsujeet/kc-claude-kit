@@ -75,7 +75,7 @@ jobs:
 
   # Branch protection requires "Shell scripts and their tests" by name, so that job gathers the two
   # below: the repo's own checks and their tests, and the plugin test runners, which run in parallel.
-  scripts-gate:
+  scripts-required:
     name: Shell scripts and their tests
     if: always()
     needs: [script-checks, plugin-tests]
@@ -97,7 +97,7 @@ jobs:
 
       # shellcheck ships on the ubuntu-24.04 runner image (actions/runner-images).
       - name: shellcheck
-        run: git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 --no-run-if-empty -P "$(nproc)" -n 20 shellcheck
 
       - name: Version bump check tests
         run: bash scripts/tests/check-version-bumps.test.sh
@@ -180,56 +180,39 @@ jobs:
       - name: Plugin dependency lookup tests
         run: bash scripts/tests/kit-path.test.sh
 
+      - name: Plugin test runner script tests
+        run: bash scripts/tests/run-plugin-tests.test.sh
+
   # Every top-level *.sh in a plugin's tests/ is a runner; helpers and fixtures live in
-  # subdirectories. Plugins with no tests are left out of the matrix.
-  plugin-list:
-    name: List plugins with test runners
+  # subdirectories. Each plugin's runners share a job; a slow one listed in
+  # scripts/own-job-test-runners.txt gets its own.
+  plugin-test-jobs:
+    name: List plugin test jobs
     runs-on: ubuntu-latest
     outputs:
-      plugins: ${{ steps.list.outputs.plugins }}
+      jobs: ${{ steps.list.outputs.jobs }}
     steps:
       - uses: actions/checkout@v7
       - id: list
         run: |
-          plugins=$(ls -d plugins/*/tests/*.sh | cut -d/ -f2 | sort -u | jq -Rnc '[inputs]')
-          echo "plugins=$plugins" | tee -a "$GITHUB_OUTPUT"
+          jobs=$(bash scripts/run-plugin-tests.sh --jobs)
+          echo "jobs=$jobs" | tee -a "$GITHUB_OUTPUT"
 
-  # One job per plugin, its runners in parallel (largest file first), each runner's output printed
-  # whole in its own group once all have finished.
+  # scripts/run-plugin-tests.sh runs one job's runners in parallel.
   plugin-tests:
-    name: Plugin test runners (${{ matrix.plugin }})
-    needs: plugin-list
+    name: Plugin test runners (${{ matrix.job }})
+    needs: plugin-test-jobs
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(needs.plugin-list.outputs.plugins) }}
+        job: ${{ fromJSON(needs.plugin-test-jobs.outputs.jobs) }}
     steps:
       - uses: actions/checkout@v7
       - name: Plugin test runners
         env:
-          PLUGIN: ${{ matrix.plugin }}
-        run: |
-          logs=$RUNNER_TEMP/runner-logs
-          mkdir -p "$logs"
-          # The handbook's sweep fixtures run in script-checks.
-          runners=()
-          while IFS= read -r runner; do
-            [ "$runner" = plugins/kc-handbook/tests/run-sweeps.sh ] || runners+=("$runner")
-          done < <(ls -S "plugins/$PLUGIN"/tests/*.sh)
-          printf '%s\0' "${runners[@]}" | xargs -0 -P "$(getconf _NPROCESSORS_ONLN)" -I{} bash -c '
-            log="$1/$(printf %s "$2" | tr / _).log"
-            start=$SECONDS
-            if bash "$2" > "$log" 2>&1; then outcome=ok; else outcome=FAIL; fi
-            echo "$outcome $((SECONDS - start))s $2" >> "$1/status"
-          ' _ "$logs" {}
-          for runner in "${runners[@]}"; do
-            echo "::group::$(awk -v runner="$runner" '$3 == runner' "$logs/status")"
-            cat "$logs/$(printf %s "$runner" | tr / _).log"
-            echo "::endgroup::"
-          done
-          if grep '^FAIL ' "$logs/status"; then exit 1; fi
-          echo "${#runners[@]} runner(s) passed"
+          JOB: ${{ matrix.job }}
+        run: bash scripts/run-plugin-tests.sh "$JOB"
 
   version-bumps:
     name: Changed plugins bump their version

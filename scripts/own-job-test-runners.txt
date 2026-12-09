@@ -1,0 +1,8 @@
+# Plugin test runners that get a CI job of their own: `<plugin>/<runner>.sh <reason>`. run-plugin-tests.sh
+# reads this. Listed: runners that took 30s or more in run 48197911506, so the shared plugin jobs stay near a minute.
+kc-reviewer/verify-topic-blocks.test.sh 277s: 141 verifier runs, each re-running every handbook sweep over the diff
+kc-reviewer/verify-topic-blocks-large.test.sh 147s: verifier runs over a 4000-box verdict file
+kc-reviewer/guard-github-post.test.sh 77s
+kc-reviewer/select-topics.test.sh 36s
+kc-process/feedback-ledger.test.sh 58s
+kc-process/guard-hand-off.test.sh 41s
