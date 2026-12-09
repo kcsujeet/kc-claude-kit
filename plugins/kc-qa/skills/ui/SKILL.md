@@ -63,8 +63,8 @@ A green test suite says nothing about whether a screen looks right: tests assert
 
 ### Step 6b — a walkthrough for others (a video of how to test)
 
-1. Before review, the ticket's description ends with a **How to test** section (PR links, merge order, setup, numbered cases with expected results, and the video when one is due: `kc-process:ready-for-human-review` §H9 says when; otherwise no video), written for someone who has never seen it, in the team's usual local environment (no ports or worktrees of your own session). Append it without rewording the rest.
-2. When a video is due, build it as `references/detail.md` Step 6b says: setup first, one captioned case per frame boxed in red, a short MP4 in the product's main aspect ratio from 2x headless frames, each state reached through the app's own controls, embedded as a block player someone saw play (§UI21-§UI24).
+1. Before review, the ticket's description ends with a **How to test** section (PR links, merge order, setup, numbered cases with expected results, a video for UI changes), written for a newcomer, in the team's usual local environment (no ports or worktrees of your own session). Append it without rewording the rest.
+2. Build it as `references/detail.md` Step 6b says: setup first, one captioned case per frame boxed in red, a short MP4 in the product's main aspect ratio from 2x headless frames, each state reached through the app's own controls, embedded as a block player someone saw play (§UI21-§UI24).
 
 ## Tools
 

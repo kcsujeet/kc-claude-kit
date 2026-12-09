@@ -93,7 +93,7 @@ for video in 'https://github.com/user-attachments/assets/9f8e7d6c' '[demo](https
 done
 no_ui_repo="$work_dir/no-ui-repo"
 make_repo "$no_ui_repo" lib/total.rb scripts/build.sh README.md app/page.test.tsx app/page.stories.tsx
-expect_eq "§H9: a branch with no rendered UI file needs no video and no recorded no" pass "$(check_in_repo "$no_ui_repo" "$work_dir/none.md")"
+expect_eq "§H9, §G10: a branch with no rendered UI file needs no video and no recorded no" pass "$(check_in_repo "$no_ui_repo" "$work_dir/none.md")"
 no_ui_hook=$(jq -cn --arg command "gh pr create --title T --body-file $work_dir/none.md" --arg cwd "$no_ui_repo" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$script")
 expect_eq "hook: a no-UI branch with no video is allowed" "" "$no_ui_hook"
 video_head=$(git -C "$video_repo" rev-parse HEAD)
