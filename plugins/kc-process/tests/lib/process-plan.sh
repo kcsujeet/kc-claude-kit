@@ -1,3 +1,5 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154 # $scripts is set by the sourcing test
 # Test helper for the guards that read a branch's process plan (scripts/process-plan.sh). Sourced after
 # kc-reviewer's tests/lib/harness.sh (typed_entry) with $scripts set to kc-process/scripts.
 
@@ -11,7 +13,7 @@ write_approved_plan() {
   {
     printf 'approved\t%s\nscope\t%s\n' "$words" "$scope"
     for name in review walk video ledger rework; do
-      default=do
+      default='do'
       [ "$name" != review ] || default=1
       [ "$name" != "$step" ] || default=$value
       printf '%s\t%s\tplanned for the test\n' "$name" "$default"
