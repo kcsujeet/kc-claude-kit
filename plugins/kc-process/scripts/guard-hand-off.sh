@@ -55,6 +55,7 @@
 # Output: the PreToolUse deny JSON on a blocked command, nothing otherwise.
 # Always exits 0. Hook schema: https://code.claude.com/docs/en/hooks
 
+# shellcheck disable=SC2329 # walk_segments calls check_hand_off_segment by name, so shellcheck sees nothing below it used
 set -u
 
 scripts_dir=$(cd "$(dirname "$0")" && pwd)
@@ -268,6 +269,7 @@ check_push() {
     shift
   done
   [ "${1:-}" = push ] || return 0
+  is_review_skipped_by_plan "$dir" && return 0
   shift
   for word in "$@"; do
     if $skip; then skip=false; continue; fi
@@ -361,73 +363,67 @@ check_push() {
   return 0
 }
 
-main() {
-  local input command dir segment rest target head words change_class branch
-  input="$(cat)"
-  command="$(extract_field "$input" command)"
-  if [ -z "$command" ]; then
+# is_review_skipped_by_plan <dir>: the person's approved plan for the branch in <dir> skips the review
+# pass (process-plan.sh review 0), so its record, receipt, lint and checklist are not asked for.
+is_review_skipped_by_plan() {
+  local planned_review
+  planned_review=$(get_plan_value review "$1" "$session_transcript")
+  [ "$planned_review" = 0 ]
+}
+
+# check_hand_off_segment <segment> <dir>: checks one shell segment of the command, run in <dir>: a push,
+# or a gh command that opens or hands over a PR. Prints the deny JSON and exits on a block.
+check_hand_off_segment() {
+  local segment=$1 dir=$2 rest words head change_class branch
+  note_chain_segment "$segment" "$dir"
+  rest=$(git_words "$segment")
+  if [ -n "$rest" ]; then
+    read -ra words <<< "$rest"
+    check_push "$dir" "${words[@]}" || exit 0
+    return 0
+  fi
+  rest=$(gh_words "$segment")
+  [ -n "$rest" ] || return 0
+  is_hand_off "$rest" || return 0
+  is_review_skipped_by_plan "$dir" && return 0
+  branch=$(resolve_branch "$rest" "$dir")
+  if [ -n "$branch" ] && $STANDING_SKIP; then
+    bash "$scripts_dir/branch-skip.sh" record "$branch" "$dir" || true
+    return 0
+  fi
+  if [ -n "$branch" ] && bash "$scripts_dir/branch-skip.sh" check "$branch" "$dir" 2>/dev/null; then
+    return 0
+  fi
+  $STANDING_SKIP && return 0
+  if $CHAIN_MOVED_HEAD; then
+    print_deny_reason "$MOVED_HEAD_REASON"
     exit 0
   fi
+  head=$(resolve_head "$rest" "$dir")
+  if [ -z "$head" ]; then
+    print_deny "this command opens or hands over a PR, but the guard could not find the PR's head commit (run it from the repo, or name the PR number and --repo), so it cannot check for a review receipt."
+    exit 0
+  fi
+  change_class=$(read_change_class "$dir" --head "$head")
+  if ! is_small_class "$change_class" && ! (cd "$dir" 2>/dev/null && bash "$scripts_dir/ready-receipt.sh" check "$head" --pass) >/dev/null 2>&1; then
+    print_deny "this command opens or hands over a PR, and its head commit $head has no kc-process:ready-for-human-review receipt." "$head" "$dir"
+    exit 0
+  fi
+  check_checklist "$head" "$dir" || exit 0
+}
+
+main() {
+  local input command dir
+  input="$(cat)"
+  command="$(extract_field "$input" command)"
+  [ -n "$command" ] || exit 0
   case "$command" in
     *"$SKIP_TOKEN"*) exit 0 ;;
     *"$SKIP_BRANCH_TOKEN"*) STANDING_SKIP=true ;;
   esac
   dir="$(extract_field "$input" cwd)"
-  dir=${dir:-$PWD}
-  while IFS= read -r segment; do
-    target=$(printf '%s' "$segment" | sed -nE 's/^[[:space:]]*cd[[:space:]]+([^[:space:]]+)[[:space:]]*$/\1/p' | tr -d "\"'")
-    if [ -n "$target" ]; then
-      case "$target" in
-        "~"*) target="$HOME${target#"~"}" ;;
-        /*) ;;
-        *) target="$dir/$target" ;;
-      esac
-      dir=$target
-      continue
-    fi
-    note_chain_segment "$segment" "$dir"
-    rest=$(git_words "$segment")
-    if [ -n "$rest" ]; then
-      read -ra words <<< "$rest"
-      check_push "$dir" "${words[@]}" || exit 0
-      continue
-    fi
-    rest=$(gh_words "$segment")
-    if [ -z "$rest" ]; then
-      continue
-    fi
-    if ! is_hand_off "$rest"; then
-      continue
-    fi
-    branch=$(resolve_branch "$rest" "$dir")
-    if [ -n "$branch" ] && $STANDING_SKIP; then
-      bash "$scripts_dir/branch-skip.sh" record "$branch" "$dir" || true
-      continue
-    fi
-    if [ -n "$branch" ] && bash "$scripts_dir/branch-skip.sh" check "$branch" "$dir" 2>/dev/null; then
-      continue
-    fi
-    if $STANDING_SKIP; then
-      continue
-    fi
-    if $CHAIN_MOVED_HEAD; then
-      print_deny_reason "$MOVED_HEAD_REASON"
-      exit 0
-    fi
-    head=$(resolve_head "$rest" "$dir")
-    if [ -z "$head" ]; then
-      print_deny "this command opens or hands over a PR, but the guard could not find the PR's head commit (run it from the repo, or name the PR number and --repo), so it cannot check for a review receipt."
-      exit 0
-    fi
-    change_class=$(read_change_class "$dir" --head "$head")
-    if ! is_small_class "$change_class" && ! (cd "$dir" 2>/dev/null && bash "$scripts_dir/ready-receipt.sh" check "$head" --pass) >/dev/null 2>&1; then
-      print_deny "this command opens or hands over a PR, and its head commit $head has no kc-process:ready-for-human-review receipt." "$head" "$dir"
-      exit 0
-    fi
-    check_checklist "$head" "$dir" || exit 0
-  done <<EOF
-$(split_segments "$command")
-EOF
+  session_transcript="$(extract_field "$input" transcript_path)"
+  walk_segments "$command" "${dir:-$PWD}" check_hand_off_segment || true
   exit 0
 }
 

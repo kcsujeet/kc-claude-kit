@@ -21,7 +21,8 @@
 #     a link to an mp4, mov or webm file, a <video> tag, or a GitHub user-attachments URL on a line
 #     of its own or as a plain link (how GitHub shows an uploaded video; an image is `![alt](url)`
 #     and does not count). A branch with no such file needs no video. Passes when the receipt of the
-#     checked repo's HEAD holds `no-video=<the person's words>` (ready-receipt.sh write <sha> --no-video)
+#     checked repo's HEAD holds `no-video=<the person's words>` (ready-receipt.sh write <sha> --no-video),
+#     or, in hook mode, the branch's approved plan says `video skip` (process-plan.sh)
 #
 # A hook never blocks what it can't read: no jq, an inline --body, a missing file exits 0.
 # Hook schema: https://code.claude.com/docs/en/hooks
@@ -53,9 +54,12 @@ changes_rendered_ui() {
 }
 
 # has_recorded_no_video <dir>: succeeds when the receipt of the repo at <dir>, for its HEAD, holds the
-# person's no to a video.
+# person's no to a video, or the branch's approved plan skips it (process-plan.sh video skip; hook mode,
+# which has the session transcript).
 has_recorded_no_video() {
-  local head_sha receipt
+  local head_sha receipt planned_video
+  planned_video=$(get_plan_value video "$1" "${session_transcript:-}")
+  [ "$planned_video" != skip ] || return 0
   head_sha=$(git -C "$1" rev-parse -q --verify HEAD 2>/dev/null) || return 1
   receipt=$(cd "$1" && bash "$SCRIPTS_DIR/ready-receipt.sh" check "$head_sha" 2>/dev/null) || return 1
   grep -q '^no-video=.' <<< "$receipt"
@@ -129,6 +133,7 @@ payload=$(cat)
 command_text=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
 printf '%s' "$command_text" | grep -Eq 'gh[[:space:]]+pr[[:space:]]+(create|edit)([[:space:]]|$)' || exit 0
 working_dir=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)
+session_transcript=$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null)
 
 body_file=$(printf '%s\n' "$command_text" | tr ' ' '\n' | awk '
   take { gsub(/^["\047]|["\047]$/, ""); print; exit }

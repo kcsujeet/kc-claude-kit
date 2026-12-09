@@ -103,12 +103,23 @@ printf 'sha=%s\nclean=yes\n' "$video_head" > "$KC_READY_DIR/$video_head"
 expect_eq "§H9: a receipt with no recorded no does not excuse a missing video" fail "$(check_in_repo "$video_repo" "$work_dir/none.md")"
 printf 'sha=%s\nclean=yes\nno-video=no video, it is a copy change\n' "$video_head" > "$KC_READY_DIR/$video_head"
 expect_eq "§H9: the person's recorded no excuses a missing video" pass "$(check_in_repo "$video_repo" "$work_dir/none.md")"
+# run_hook_in_repo [<transcript>]: the hook on a body with no video, in the video repo.
 run_hook_in_repo() {
-  jq -cn --arg command "gh pr edit 7 --body-file $work_dir/none.md" --arg cwd "$video_repo" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$script"
+  jq -cn --arg command "gh pr edit 7 --body-file $work_dir/none.md" --arg cwd "$video_repo" --arg transcript "${1:-}" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, transcript_path: $transcript, tool_input: {command: $command}}' | bash "$script"
 }
 expect_eq "hook: the recorded no lets a body with no video through" "" "$(run_hook_in_repo)"
 rm "$KC_READY_DIR/$video_head"
 expect_contains "hook: with no recorded no, the denial names §H9" "§H9" "$(run_hook_in_repo)"
+# The branch's approved plan (process-plan.sh) that skips the video excuses it too, in hook mode.
+plan_words="yes, no video for this one"
+plan_file=$(bash "$(dirname "$script")/process-plan.sh" path --dir "$video_repo")
+mkdir -p "$(dirname "$plan_file")"
+printf 'approved\t%s\nscope\tapp/\nscope\tlib/\nreview\t1\tsmall\nwalk\tskip\tx\nvideo\t%s\tcopy only\nledger\tskip\tx\nrework\tskip\tx\n' "$plan_words" skip > "$plan_file"
+{ typed_entry "write the PR body"; typed_entry "$plan_words"; } > "$work_dir/plan-transcript.jsonl"
+expect_eq "hook: an approved plan that skips the video lets the body through" "" "$(run_hook_in_repo "$work_dir/plan-transcript.jsonl")"
+sed -i.bak 's/^video\tskip/video\tdo/' "$plan_file"
+expect_contains "hook: a plan that does the video still needs one" "§H9" "$(run_hook_in_repo "$work_dir/plan-transcript.jsonl")"
+rm -f "$plan_file" "$plan_file.bak"
 
 expect_eq "hook: gh pr create with a failing body file is denied" deny "$(run_hook 'gh pr create --title T --body-file risk.md')"
 expect_contains "the denial names §H10" "§H10" "$(cat "$work_dir/last-output")"

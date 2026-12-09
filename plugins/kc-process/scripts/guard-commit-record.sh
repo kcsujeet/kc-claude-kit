@@ -105,7 +105,7 @@ deny_no_record() {
 
 # Checks a commit; $1 is the directory, the rest the words after `commit`.
 check_commit() {
-  local dir=$1 branch tree head_tree
+  local dir=$1 branch tree head_tree planned_review
   shift
   is_commit_preview "$@" && return 0
   branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null) || return 0
@@ -122,6 +122,9 @@ check_commit() {
   [ "$tree" != "$head_tree" ] || return 0
   bash "$scripts_dir/self-correct-record.sh" check "$tree" --clean >/dev/null 2>&1 && return 0
   is_branch_on_remote "$dir" "$branch" && return 0
+  # The person's approved plan for this branch skips the review pass (process-plan.sh review 0).
+  planned_review=$(get_plan_value review "$dir" "$session_transcript")
+  [ "$planned_review" != 0 ] || return 0
   deny_no_record "$tree" "$branch"
   return 1
 }
@@ -153,6 +156,7 @@ EOF
     *"$SKIP_BRANCH_TOKEN"*) STANDING_SKIP=true ;;
   esac
   dir="$(extract_field "$input" cwd)"
+  session_transcript="$(extract_field "$input" transcript_path)"
   walk_segments "$command" "${dir:-$PWD}" check_segment || true
   exit 0
 }

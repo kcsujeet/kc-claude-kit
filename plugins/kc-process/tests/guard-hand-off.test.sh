@@ -12,6 +12,8 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../../kc-reviewer/tests/lib/harness.sh
 . "$tests_dir/../../kc-reviewer/tests/lib/harness.sh"
 scripts="$(dirname "$tests_dir")/scripts"
+# shellcheck source=lib/process-plan.sh
+. "$tests_dir/lib/process-plan.sh"
 require_jq
 use_gh_fixtures "$tests_dir/fixtures/guard-hand-off"
 export KC_READY_DIR="$work_dir/receipts"
@@ -121,6 +123,18 @@ check deny  "blocked: cd into an unreviewed repo, then gh pr create" \
   "cd $work_dir/draft-repo && gh pr create --fill"
 check deny  "blocked: reviewer request through gh api" \
   "gh api repos/acme/widgets/pulls/13/requested_reviewers -X POST -f 'reviewers[]=ana'"
+
+# The person's approved plan decides the review pass for the branch: review 0 lets the hand-off and the
+# first push through, review 1 keeps both held.
+plan_transcript="$work_dir/plan-transcript.jsonl"
+write_approved_plan "$work_dir/draft-repo" "$plan_transcript" . review 0
+expect_hook_verdict "$scripts/guard-hand-off.sh" allow "allowed: the approved plan's review 0 opens the PR" "gh pr create --fill" "$work_dir/draft-repo" "$plan_transcript"
+expect_hook_verdict "$scripts/guard-hand-off.sh" allow "allowed: the approved plan's review 0 pushes the branch" "git push -u origin feature-new" "$work_dir/draft-repo" "$plan_transcript"
+expect_hook_verdict "$scripts/guard-hand-off.sh" allow "allowed: the plan read is that of the repo a cd enters" "cd $work_dir/draft-repo && gh pr create --fill" "$work_dir/not-a-repo" "$plan_transcript"
+write_approved_plan "$work_dir/draft-repo" "$plan_transcript" . review 1
+expect_hook_verdict "$scripts/guard-hand-off.sh" deny "blocked: the approved plan's review 1 opens nothing unreviewed" "gh pr create --fill" "$work_dir/draft-repo" "$plan_transcript"
+expect_hook_verdict "$scripts/guard-hand-off.sh" deny "blocked: the approved plan's review 1 pushes nothing unreviewed" "git push -u origin feature-new" "$work_dir/draft-repo" "$plan_transcript"
+rm -rf "$(git -C "$work_dir/draft-repo" rev-parse --path-format=absolute --git-path kc-plan)"
 check deny  "blocked: head commit cannot be found" \
   "gh pr ready 99"
 

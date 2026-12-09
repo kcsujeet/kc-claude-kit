@@ -16,6 +16,7 @@ note_miss() { mkdir -p "$CLAUDE_PLUGIN_DATA/reply-misses"; printf '%s\n' "$2" >>
 reminder_without_misses=$(run_hook s)
 expect_contains "a turn with no misses gets the rules" "Reply rules for this turn: answer first, under 180 words" "$reminder_without_misses"
 expect_contains "the rules say to read the current source of anything that can change, answers included" "Before answering, stating or proposing anything about what can change" "$reminder_without_misses"
+expect_contains "every turn asks for plain words" "Write in plain words: short sentences, everyday words, no code names or rule ids without saying what they are (kc-handbook:write-for-humans)." "$reminder_without_misses"
 expect_contains "the rule names what does not count" "read its source this turn and cite it, not memory" "$reminder_without_misses"
 expect_eq "a turn with no misses names none" "" "$(printf '%s\n' "$reminder_without_misses" | grep 'last reply' || true)"
 
@@ -80,10 +81,10 @@ for mode in jq sed; do
     expect_contains "[$mode] a text prompt gets the load line: $text_prompt" "load kc-handbook:write-for-humans before drafting it" "$(run_prompt "$mode" "$text_prompt")"
   done
   for other_prompt in "next" "add a price column" "write a test for the message queue" "the message queue is slow" "fix the failing build" "why did the build fail?" "what's left?" "send the request again" "post the build to staging" "update the descriptions table"; do
-    expect_eq "[$mode] no load line for: $other_prompt" "" "$(run_prompt "$mode" "$other_prompt" | grep 'write-for-humans' || true)"
+    expect_eq "[$mode] no load line for: $other_prompt" "" "$(run_prompt "$mode" "$other_prompt" | grep 'load kc-handbook:write-for-humans' || true)"
   done
 done
-expect_eq "a payload with no prompt gets no load line" "" "$(printf '{}' | bash "$hook" | grep 'write-for-humans' || true)"
-expect_eq "the load line is one line" "1" "$(run_prompt jq "draft a reply" | grep -c 'write-for-humans')"
+expect_eq "a payload with no prompt gets no load line" "" "$(printf '{}' | bash "$hook" | grep 'load kc-handbook:write-for-humans' || true)"
+expect_eq "the load line is one line" "1" "$(run_prompt jq "draft a reply" | grep -c 'load kc-handbook:write-for-humans')"
 
 finish

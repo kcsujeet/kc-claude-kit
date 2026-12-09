@@ -11,6 +11,8 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../../kc-reviewer/tests/lib/harness.sh
 . "$tests_dir/../../kc-reviewer/tests/lib/harness.sh"
 scripts="$(dirname "$tests_dir")/scripts"
+# shellcheck source=lib/process-plan.sh
+. "$tests_dir/lib/process-plan.sh"
 require_jq
 export KC_READY_DIR="$work_dir/receipts" KC_PASS_ROOT="$work_dir/passes"
 mkdir -p "$KC_READY_DIR" "$KC_PASS_ROOT"
@@ -56,6 +58,14 @@ expect_token_needs_typed_words "$scripts/guard-loop-stop.sh" KC_REWORK_APPROVED=
 check_verdict deny "loop-stop-pass: cd into the repo first" "cd $repo && git commit -m 'round 2 fix'" "$work_dir"
 check_verdict deny "loop-stop-pass: git -C <repo> commit" "git -C $repo commit -m 'round 2 fix'" "$work_dir"
 check_verdict allow "loop-stop-pass: a command that is not a commit" "git status" "$repo"
+# The person's approved plan decides rework for the branch: do allows the fix of a fix, skip leaves it held.
+plan_transcript="$work_dir/plan-transcript.jsonl"
+write_approved_plan "$repo" "$plan_transcript" f rework "do"
+expect_hook_verdict "$scripts/guard-loop-stop.sh" allow "loop-stop-pass: the approved plan's rework do allows it" "git commit -m 'round 2 fix'" "$repo" "$plan_transcript"
+expect_hook_verdict "$scripts/guard-loop-stop.sh" allow "loop-stop-pass: the plan read is that of the repo a cd enters" "cd $repo && git commit -m 'round 2 fix'" "$work_dir" "$plan_transcript"
+write_approved_plan "$repo" "$plan_transcript" f rework skip
+expect_hook_verdict "$scripts/guard-loop-stop.sh" deny "loop-stop-pass: the approved plan's rework skip still holds it" "git commit -m 'round 2 fix'" "$repo" "$plan_transcript"
+rm -rf "$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-plan)"
 reset_repo "$repo"
 
 edit_line "$repo" f.txt 4

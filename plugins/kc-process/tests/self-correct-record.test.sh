@@ -229,6 +229,46 @@ output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no mo
 expect_eq "--rounds-limited still needs final.txt to name each changed file" no "$written"
 expect_contains "it names the file" "a.txt changed after round 1" "$output"
 git -C "$repo" checkout -q a.txt b.txt
+# A fix that reaches past round 1's changed files (a non-test file it did not touch) is the person's call:
+# refused without --scope-approved, recorded with their words. A fix inside round 1's files asks nothing.
+make_pass widened 1 1
+printf 'b.txt\n' > "$pass/round-1/changed-files.txt"
+: > "$pass/round-1/review.diff"
+printf 'mechanical\tb.txt:1 a finding\n' > "$pass/fixes.txt"
+printf 'fixed\tb.txt:1 a finding\tb.txt\n' > "$pass/final.txt"
+printf 'edited\n' >> "$repo/b.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "scope: a fix inside round 1's files needs no scope words" yes "$written"
+# When pass-size.sh cannot run, the kinds of risk are unknown: the person is asked.
+mkdir -p "$work_dir/lone/plugins"
+cp -R "$(dirname "$tests_dir")" "$work_dir/lone/plugins/kc-process"
+cp -R "$reviewer_scripts/.." "$work_dir/lone/plugins/kc-reviewer"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$work_dir/lone/plugins/kc-reviewer/scripts/pass-size.sh"
+output=$(cd "$repo" && bash "$work_dir/lone/plugins/kc-process/scripts/self-correct-record.sh" write --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds" 2>&1) && written=yes || written=no
+expect_eq "scope: with pass-size.sh failing, a fix is refused" no "$written"
+expect_contains "scope: it says pass-size.sh failed" "new risk: pass-size.sh failed" "$output"
+rm -rf "$work_dir/lone"
+printf 'fixed\tb.txt:1 a finding\tb.test.sh\n' >> "$pass/final.txt"
+printf 'test\n' > "$repo/b.test.sh"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "scope: a fix that adds only a test outside round 1 needs no scope words" yes "$written"
+rm "$repo/b.test.sh"
+rm "$repo/b.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "scope: a fix that adds a kind of risk round 1 did not have is refused" no "$written"
+expect_contains "scope: it names the new risk" "new risk: deletes a file" "$output"
+git -C "$repo" checkout -q b.txt
+printf 'edited\n' >> "$repo/b.txt"
+printf 'fixed\tb.txt:1 a finding\ta.txt\n' >> "$pass/final.txt"
+printf 'edited\n' >> "$repo/a.txt"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds") && written=yes || written=no
+expect_eq "scope: a fix that edits a file outside round 1 is refused" no "$written"
+expect_contains "scope: it names the file and asks for the person's words" "outside round 1: a.txt" "$output"
+expect_contains "scope: it names the option" "--scope-approved" "$output"
+output=$(write_record --rounds 1 --open 0 --pass "$pass" --rounds-limited "no more rounds" --scope-approved "yes, fix a.txt too") && written=yes || written=no
+expect_eq "scope: with the person's words it is recorded" yes "$written"
+expect_contains "scope: the record keeps their words" "scope_approved=yes, fix a.txt too" "$(cd "$repo" && bash "$scripts/self-correct-record.sh" check "$(cd "$repo" && bash "$reviewer_scripts/tree-hash.sh")")"
+git -C "$repo" checkout -q a.txt b.txt
 # --rounds-limited with a final.txt that settles fewer findings than the last round left is not clean.
 make_pass unsettled 1 1
 printf 'mechanical\tb.txt:1 a finding\n' > "$pass/fixes.txt"

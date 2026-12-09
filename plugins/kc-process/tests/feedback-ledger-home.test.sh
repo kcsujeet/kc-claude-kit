@@ -25,7 +25,7 @@ diff_file=$work_dir/lesson.diff
 printf -- '--- a/rules.md\n+++ b/rules.md\n+- [ ] §B13 A new kind of actor\n--- a/tool.sh\n+++ b/tool.sh\n+echo 2\n--- /dev/null\n+++ b/tests/good.test.sh\n+x\n' > "$diff_file"
 printf 'F1\ttyped\tput it somewhere\n' > "$work_dir/list.tsv"
 mkdir -p "$work_dir/rules"
-record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmechanism:check\tproof:tests/good.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is'
+record_fields=$'class:a name that hides what a value is\texamples:an order total; a storefront slug; a webhook payload\tmust-not-fire:a total that is a whole number of units\tmechanism:check\tproof:tests/good.test.sh\tladder:a total read as cents -> a rename check -> a name that hides what a value is'
 
 check_home() {
   printf 'approved\tgo ahead\nF1\tlesson\t§B13\theld-by:tests/good.test.sh\t%s\t%s\n' "$record_fields" "$1" > "$work_dir/ledger.tsv"

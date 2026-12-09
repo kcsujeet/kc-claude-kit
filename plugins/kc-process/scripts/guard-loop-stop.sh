@@ -130,7 +130,7 @@ deny_fix_of_a_fix() {
 
 # Checks a `git commit`; $1 is the directory, the rest the words after `git`.
 check_commit() {
-  local pass_start round_line
+  local pass_start round_line planned_rework
   parse_git_command "$@"
   [ "${GIT_ARGS[0]:-}" = commit ] || return 0
   git -C "$GIT_DIR" rev-parse -q --verify HEAD >/dev/null 2>&1 || return 0
@@ -145,6 +145,9 @@ check_commit() {
     return 1
   fi
   round_line=$(get_commit_diff "$GIT_DIR" -U0 "${GIT_ARGS[@]:1}" | drop_version_bump_hunks | find_fix_round_line "$GIT_DIR" "$pass_start") || return 0
+  # The person's approved plan for this branch allows rework (process-plan.sh rework do).
+  planned_rework=$(get_plan_value rework "$GIT_DIR" "$session_transcript")
+  [ "$planned_rework" != "do" ] || return 0
   deny_fix_of_a_fix "$round_line" "$GIT_DIR"
   return 1
 }
@@ -165,8 +168,9 @@ main() {
   command="$(extract_field "$input" command)"
   [ -n "$command" ] || exit 0
   dir="$(extract_field "$input" cwd)"
+  session_transcript="$(extract_field "$input" transcript_path)"
   case "$command" in
-    *"$APPROVAL_TOKEN"*) ! user_approved "$(extract_field "$input" transcript_path)" "$APPROVAL_PHRASE" "${dir:-$PWD}" || exit 0 ;;
+    *"$APPROVAL_TOKEN"*) ! user_approved "$session_transcript" "$APPROVAL_PHRASE" "${dir:-$PWD}" || exit 0 ;;
   esac
   walk_segments "$command" "${dir:-$PWD}" check_segment || true
   exit 0

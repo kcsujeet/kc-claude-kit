@@ -15,74 +15,14 @@ readonly TEST_PATH_PATTERN='(^|/)(tests?|specs?|__tests__|__mocks__|e2e|fixtures
 # Design files: a change to one is a design change, so it needs its shape too.
 readonly DESIGN_PATH_PATTERN='(^|/)skills/.+/SKILL\.md$|(^|/)skills/[^/]+/(references|scripts)/|(^|/)hooks/[^/]+\.(sh|json)$|(^|/)scripts/.+\.sh$|(^|/)docs/architecture'
 readonly DEFAULT_BRANCHES='^(main|master|develop|trunk)$'
-# Options of sed and perl that may come before an in-place flag (-i, -pi, -ni).
-readonly BEFORE_IN_PLACE_FLAG='[nEeprlsaWu0]*'
-# A quoted span holding a space, redirect, separator or pipe: text, not a path.
-readonly QUOTED_TEXT_PATTERN='s/"[^"]*[[:space:]<>;|&][^"]*"/__quoted__/g; s/'"'"'[^'"'"']*[[:space:]<>;|&][^'"'"']*'"'"'/__quoted__/g'
+
+hook_dir=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=../scripts/lib/kit-path.sh
+. "$hook_dir/../scripts/lib/kit-path.sh"
 
 # Prints the value of a jq path in the hook payload, empty when absent.
 get_field() {
   printf '%s' "$1" | jq -r "$2 // empty" 2>/dev/null
-}
-
-# Succeeds when the token is a redirect operator that takes its target from the next token.
-is_redirect_operator() {
-  case $1 in '>' | '>>' | [0-9]'>' | [0-9]'>>' | '&>') ;; *) return 1 ;; esac
-}
-
-# Prints the destination of a cp, mv, install or rsync: the last argument that is not a redirect,
-# reading the segment's arguments (passed here) up to the next ';'.
-get_last_argument() {
-  local argument previous_is_redirect=false destination=''
-  for argument in "$@"; do
-    [ "$argument" = ';' ] && break
-    if [ "$previous_is_redirect" = true ]; then previous_is_redirect=false; continue; fi
-    if is_redirect_operator "$argument"; then previous_is_redirect=true; continue; fi
-    case "$argument" in
-      '>'* | [0-9]'>'* | '&>'*) ;;
-      *) destination=$argument ;;
-    esac
-  done
-  printf '%s\n' "${destination//[\'\"]/}"
-}
-
-# Prints the write targets a shell command names, one per line (source and test paths alike).
-get_shell_write_targets() {
-  local shell_command=$1 raw_token token redirect_target pending_redirect=false command_name='' in_place=false index
-  local command_tokens=()
-  shell_command=$(printf '%s' "$shell_command" | sed -E "$QUOTED_TEXT_PATTERN")
-  shell_command=${shell_command//$'\n'/ ; }
-  shell_command=${shell_command//&&/ ; }
-  shell_command=${shell_command//|/ ; }
-  shell_command=${shell_command//;/ ; }
-  read -ra command_tokens <<< "$shell_command"
-  for ((index = 0; index < ${#command_tokens[@]}; index++)); do
-    raw_token=${command_tokens[$index]}
-    token=${raw_token//[\'\"]/}
-    if [ "$token" = ';' ]; then command_name=''; in_place=false; pending_redirect=false; continue; fi
-    if [ -z "$command_name" ]; then
-      case "$token" in
-        [A-Za-z_]*=* | sudo | env | time | command | exec | nohup | do | then | else | '{' | '(') continue ;;
-      esac
-      command_name=${token##*/}
-      continue
-    fi
-    if [ "$pending_redirect" = true ]; then printf '%s\n' "$token"; pending_redirect=false; continue; fi
-    if is_redirect_operator "$raw_token"; then pending_redirect=true; continue; fi
-    case "$raw_token" in
-      '>'?*) redirect_target=${token#>}; printf '%s\n' "${redirect_target#>}"; continue ;;
-    esac
-    case "$command_name" in
-      tee) case "$token" in -*) ;; *) printf '%s\n' "$token" ;; esac ;;
-      sed | perl)
-        if [[ "$token" =~ ^-${BEFORE_IN_PLACE_FLAG}i ]] || [[ "$token" == --in-place* ]]; then in_place=true; fi
-        if [ "$in_place" = true ]; then printf '%s\n' "$token"; fi ;;
-      cp | mv | install | rsync)
-        # Later arguments of this command must not match again: the destination is the last one.
-        get_last_argument "${command_tokens[@]:$index}"
-        command_name=handled ;;
-    esac
-  done
 }
 
 # Prints the quoted source paths a REPL script names when it writes with write(, edit( or a fs write.
@@ -145,15 +85,11 @@ handle_shape_hook() {
       [ -n "$target" ] && targets=$target
       ;;
     Bash)
+      # Only Bash needs the shell reader: without it Bash goes unread and Edit and Write stay held.
+      # shellcheck source=/dev/null
+      . "$(kit_plugin_root kc-handbook)/scripts/lib/shell-write-targets.sh" 2>/dev/null || exit 0
       shell_command=$(get_field "$hook_input" '.tool_input.command')
-      if [[ "$shell_command" =~ ^[[:space:]]*cd[[:space:]]+([^[:space:]\;\&]+)[[:space:]]*\&\& ]]; then
-        dir=${BASH_REMATCH[1]}
-        dir=${dir//[\'\"]/}
-        case "$dir" in
-          '~' | "\$HOME" | "\${HOME}") dir=$HOME ;;
-          \~/* | \$HOME/* | \$\{HOME\}/*) dir=$HOME/${dir#*/} ;;
-        esac
-      fi
+      dir=$(get_shell_command_dir "$shell_command" "$dir")
       targets=$(get_shell_write_targets "$shell_command")
       ;;
     REPL) targets=$(get_repl_write_targets "$(get_field "$hook_input" '.tool_input.code')") ;;

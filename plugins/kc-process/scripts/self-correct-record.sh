@@ -4,7 +4,7 @@
 # later commit of the same content matches it. kc-process:ready-for-human-review and the hand-off guard
 # read it. One file per tree under ${KC_SELF_CORRECT_DIR:-$HOME/.claude/self-correct}.
 #
-#   self-correct-record.sh write --rounds <1-2> --open <n> --pass <dir> [--size small|full] [--tree <hash>] [--rounds-limited "<the person's words>"]
+#   self-correct-record.sh write --rounds <1-2> --open <n> --pass <dir> [--size small|full] [--tree <hash>] [--rounds-limited "<the person's words>"] [--scope-approved "<the person's words>"]
 #       Records that the pass folder's rounds reviewed the content (default: the working tree as it
 #       is now). This is the round close: every check of the pass folder runs here, once, and
 #       ready-receipt.sh only asks whether a clean record names the pushed content. Refused unless every
@@ -31,6 +31,9 @@
 #       --rounds-limited "<the person's words>": the person said to stop reviewing before the round limit.
 #       The words are recorded (rounds_limited=); content changed after the last round is then settled as
 #       after the last round (final.txt names every file changed since), with no further review round.
+#       --scope-approved "<the person's words>": the fixes since round 1 edit a non-test file outside round 1's
+#       changed-files.txt, or add a kind of risk (pass-size.sh) round 1's diff did not have; a fix that widens
+#       the change is the person's call, so the record is refused without their words, and records them.
 #       A later push (the current branch is already on its remote: git ls-remote) has one round: with
 #       --rounds 1 content changed after round 1 is settled in final.txt with no --rounds-limited words, when
 #       round-1 has uses.txt and uses-verdicts.txt (round 2's rule) for the fixes; the record says on_remote=yes.
@@ -216,6 +219,38 @@ list_own_changed_files() {
   fi
 }
 
+# Prints what the fixes (round 1's content to $2) add to round 1's footprint: files the branch edited
+# outside round 1's changed files that are not tests (a fix brings its test), and kinds of risk
+# (pass-size.sh) round 1's diff did not have. A fix inside an auth or payments change asks nothing new.
+get_widened_footprint() {
+  local pass_dir=$1 tree=$2 round_one=$1/round-1 round_one_tree outside_files fix_diff fix_files round_one_risks fix_risks new_risks
+  round_one_tree=$(sed -n 's/^TREE=//p' "$round_one/meta.env" 2>/dev/null | head -n 1 || true)
+  [ -n "$round_one_tree" ] || return 0
+  [ "$round_one_tree" != "$tree" ] || return 0
+  [ -f "$round_one/changed-files.txt" ] || return 0
+  fix_files=$(mktemp)
+  list_own_changed_files "$round_one_tree" "$tree" "$round_one/meta.env" > "$fix_files"
+  outside_files=$(grep -vxF -f "$round_one/changed-files.txt" "$fix_files" | grep -vE "$KC_RISK_TEST_PATHS" || true)
+  fix_diff=$(mktemp)
+  git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$round_one_tree" "$tree" > "$fix_diff" 2>/dev/null || true
+  round_one_risks=$(list_risk_kinds "$round_one/review.diff" "$round_one/changed-files.txt")
+  fix_risks=$(list_risk_kinds "$fix_diff" "$fix_files")
+  new_risks=$(comm -13 <(printf '%s\n' "$round_one_risks") <(printf '%s\n' "$fix_risks") | grep . || true)
+  # A failed run on both sides would cancel out above; the person is asked instead.
+  if grep -qx 'pass-size.sh failed' <<< "$fix_risks"; then new_risks="pass-size.sh failed"; fi
+  rm -f "$fix_diff" "$fix_files"
+  [ -z "$outside_files" ] || awk '{ print "outside round 1: " $0 }' <<< "$outside_files"
+  [ -z "$new_risks" ] || awk '{ print "new risk: " $0 }' <<< "$new_risks"
+}
+
+# Prints the kinds of risk pass-size.sh reports for <diff> and <changed-files>, one per line, without the path
+# it names; "pass-size.sh failed" when it cannot run, so the person is asked rather than the check skipped.
+list_risk_kinds() {
+  local report
+  report=$(bash "$reviewer_scripts/pass-size.sh" "$1" "$2" "$(git rev-parse --show-toplevel)" 2>/dev/null) || report="risk: pass-size.sh failed"
+  printf '%s\n' "$report" | sed -n 's/^risk: //p' | grep -vx none | sed -E 's/ \(.*\)$//' | sort -u
+}
+
 # True when the current branch is already on its remote: a later push, which has one round.
 is_branch_on_remote() {
   local branch remote
@@ -225,7 +260,7 @@ is_branch_on_remote() {
 }
 
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count own_changed on_remote=no
+  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" scope_approved="" widened="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count own_changed on_remote=no
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -235,6 +270,7 @@ write_record() {
       --size) size=$2 ;;
       --tree) tree=$2 ;;
       --rounds-limited) rounds_limited=$(printf '%s' "$2" | tr '\t\n' '  ') ;;
+      --scope-approved) scope_approved=$(printf '%s' "$2" | tr '\t\n' '  ') ;;
       *) usage ;;
     esac
     shift 2
@@ -289,6 +325,11 @@ write_record() {
       problems+=("the content changed after round $rounds reviewed it (its TREE is $meta_tree, the content is $tree): review the delta as another round, within the $MAX_ROUNDS-round limit; after the last round, settle the findings in final.txt instead")
     fi
   fi
+  widened=$(get_widened_footprint "$pass_dir" "$tree")
+  if [ -n "$widened" ] && [ -z "$scope_approved" ]; then
+    problems+=("the fixes reach past round 1's change; show the person these and pass their words as --scope-approved \"<their words>\":")
+    while IFS= read -r line; do problems+=("  $line"); done <<< "$widened"
+  fi
   if [ "${#problems[@]}" -gt 0 ]; then
     echo "self-correct-record: refused; the pass folder does not show the rounds ran:" >&2
     printf '  %s\n' "${problems[@]}" >&2
@@ -320,6 +361,7 @@ write_record() {
     [ -z "$settled_from" ] || printf 'settled_from=%s\n' "$settled_from"
     [ "$on_remote" = no ] || printf 'on_remote=yes\n'
     [ -z "$rounds_limited" ] || printf 'rounds_limited=%s\n' "$rounds_limited"
+    [ -z "$widened" ] || printf 'scope_approved=%s\n' "$scope_approved"
   } > "$records_dir/$tree"
   echo "self-correct record written: $records_dir/$tree (clean=$clean)"
 }

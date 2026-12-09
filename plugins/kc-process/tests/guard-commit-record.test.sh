@@ -11,6 +11,8 @@ tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../../kc-reviewer/tests/lib/harness.sh
 . "$tests_dir/../../kc-reviewer/tests/lib/harness.sh"
 scripts="$(dirname "$tests_dir")/scripts"
+# shellcheck source=lib/process-plan.sh
+. "$tests_dir/lib/process-plan.sh"
 require_jq
 export KC_SELF_CORRECT_DIR="$work_dir/self-correct" KC_READY_DIR="$work_dir/ready"
 mkdir -p "$KC_SELF_CORRECT_DIR" "$KC_READY_DIR"
@@ -55,6 +57,14 @@ verdict deny "blocked: cd <dir> && git commit" "cd $repo && git commit -m x" "$w
 verdict deny "blocked: a chain before the commit" "git status && git commit -m x" "$repo"
 verdict deny "blocked: a message that quotes the skip token skips nothing" "git commit -m 'KC_READY_SKIP=1'" "$repo"
 verdict deny "blocked: a commit whose message says git push" "git commit -m 'git push'" "$repo"
+# The person's approved plan decides the review pass for the branch: review 0 skips the record, 1 keeps it.
+plan_transcript="$work_dir/plan-transcript.jsonl"
+write_approved_plan "$repo" "$plan_transcript" orders review 0
+expect_hook_verdict "$scripts/guard-commit-record.sh" allow "allowed: the approved plan's review 0 skips the record" "git commit -m x" "$repo" "$plan_transcript"
+expect_hook_verdict "$scripts/guard-commit-record.sh" allow "allowed: the plan read is that of the repo a cd enters" "cd $repo && git commit -m x" "$work_dir" "$plan_transcript"
+write_approved_plan "$repo" "$plan_transcript" orders review 1
+expect_hook_verdict "$scripts/guard-commit-record.sh" deny "blocked: the approved plan's review 1 still needs the record" "git commit -m x" "$repo" "$plan_transcript"
+rm -rf "$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-plan)"
 
 # A clean record for the staged tree passes; one that is not clean blocks.
 write_record "$tree" no
