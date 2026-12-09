@@ -68,7 +68,7 @@ check() {
   printf 'tree=%s\nrounds=1\nopen=0\nclean=yes\n' "$tree" > "$KC_SELF_CORRECT_DIR/$tree"
   LAST_OUTPUT=$(build_payload "$push_command" "$work_dir/$repo" | bash "$scripts/guard-hand-off.sh" 2>/dev/null)
   if [ -z "$LAST_OUTPUT" ]; then verdict=allow
-  elif printf '%s' "$LAST_OUTPUT" | grep -q '"permissionDecision":"deny"'; then verdict=deny
+  elif grep -q '"permissionDecision":"deny"' <<< "$LAST_OUTPUT"; then verdict=deny
   else verdict="unexpected output: $LAST_OUTPUT"; fi
   expect_eq "$label" "$expectation" "$verdict"
 }

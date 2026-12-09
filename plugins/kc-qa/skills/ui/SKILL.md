@@ -54,7 +54,7 @@ A green test suite says nothing about whether a screen looks right: tests assert
 
 ### Step 5 — look for the specific defects
 
-1. Scan each capture by name: clipped text, overlap, content under a safe area or sticky header, page-body horizontal scroll, a table or code block overflowing instead of scrolling, misaligned numbers, an image without dimensions, contrast failing in one theme, a background or border stopping early (scroll to the end), a field sized unlike its neighbours.
+1. Scan each capture by name for every defect `references/detail.md` Step 5 lists: clipped text, overlap, content under a sticky header, page-body horizontal scroll, a background stopping early, contrast failing in one theme.
 
 ### Step 6 — report
 
@@ -64,16 +64,12 @@ A green test suite says nothing about whether a screen looks right: tests assert
 ### Step 6b — a walkthrough for others (a video of how to test)
 
 1. Before review, the ticket's description ends with a **How to test** section (PR links, merge order, setup, numbered cases with expected results, the video), written for someone who has never seen it, in the team's usual local environment (no ports or worktrees of your own session). Append it without rewording the rest.
-2. Open with the setup; one captioned case per frame with its state and expected result; box what to look at in red with a short label.
-3. Make a short MP4 (H.264, `yuv420p`, `+faststart`), not a GIF, about 5 s a case; join frames with the `concat` filter, each image its own `-loop 1 -t <seconds>` input.
-4. Use the product's main aspect ratio (16:9 for laptops), every frame the same size, framed on the part that changes.
-5. Capture at 2x from a headless browser (Playwright `deviceScaleFactor: 2`), never an agent tool's screenshot; draw captions and boxes into the page before the shot; encode at the frames' own size (`-crf 16 -tune stillimage`); read a frame back at 100%.
-6. Reach each state through the app's own controls; read every frame whole (menus, highlights, badges, overlays).
-7. Embed it as a block media node (copy one from a ticket whose video plays); have someone press play before review.
+2. Build it as `references/detail.md` Step 6b says: setup first, one captioned case per frame boxed in red, a short MP4 in the product's main aspect ratio from 2x headless frames, each state reached through the app's own controls, embedded as a block player someone saw play (§UI21-§UI24).
 
 ## Tools
 
-- [ ] Use what the project has (a browser tool, its screenshot setup, a simulator, a dev server); install no new framework. If you cannot see the UI, say so.
+- [ ] Walk in the built-in browser pane when the session has one, fronted; else the project's own tools (screenshots, a simulator, a dev server). Headless Playwright only for measurements and video frames, never a visible external browser. Install no new framework. If you cannot see the UI, say so.
+- A walk is never handed to a background agent: it cannot drive the pane.
 
 ## Checklist
 
@@ -103,3 +99,6 @@ A green test suite says nothing about whether a screen looks right: tests assert
 - [ ] §UI22 The How to test setup (ticket and PR) is the team's usual local environment, with no port, worktree or server entry from your own session.
 - [ ] §UI23 The walkthrough is in the product's main aspect ratio, every frame the same size, captured at 2x in a headless browser and encoded at its own size; a frame read at 100% is sharp.
 - [ ] §UI24 The walkthrough is a block player, seen playing on the ticket; each state was reached through the app's own controls and every frame read whole.
+- [ ] §UI25 Each walk ran in the built-in pane (headless only for measurements and frames), never a visible external browser; the receipt's `browser` line names it, its saved screenshots are the captures.
+- [ ] §UI26 A visual fix has a screenshot of every state it touches on the receipt (`visual-fix` line, `shots:`), never computed style or a unit test; a cause found in a pattern is fixed at every use of the pattern.
+- [ ] §UI27 Each screen and state was judged on a screenshot against the design, 2-3 siblings and each repeated element on it (alignment, spacing, type, colour, controls, edges); redone after each fix.

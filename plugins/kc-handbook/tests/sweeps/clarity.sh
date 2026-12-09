@@ -490,3 +490,57 @@ write_file 'repo/src/mixed.ts' <<'KC_FIXTURE_EOF'
 export const isLate = (shipment: Shipment) => shipment.state === 'overdue'
 export const lateFee = (shipment: Shipment) => shipment.days * 5
 KC_FIXTURE_EOF
+
+# Raw style values in UI code: hex, rgb and hsl colours and px or bare font sizes are hits; a token, a
+# theme file, a comment, a test file, an issue number and an HTML entity are not.
+fixture raw-style-values
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/storefront/OrderBadge.tsx:2:   <span style={{ color: '#6b7280', fontSize: 13 }}>{label}</span>
+src/storefront/OrderBadge.tsx:3:   <p style={{ fontSize: '12px' }}>{note}</p>
+src/storefront/OrderBadge.tsx:4:   <div style={{ background: 'rgba(0, 0, 0, 0.4)' }} />
+src/storefront/order-badge.css:1: .badge { font-size: 14px; }
+src/storefront/order-badge.css:2: .badge--paid { border-color: #0a0; }
+src/storefront/order-badge.css:3: .badge--late { color: hsl(10, 80%, 40%); }
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/storefront/OrderBadge.tsx b/src/storefront/OrderBadge.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/storefront/OrderBadge.tsx
+@@ -0,0 +1,8 @@
++export const OrderBadge = ({ label, note }: Props) => (
++  <span style={{ color: '#6b7280', fontSize: 13 }}>{label}</span>
++  <p style={{ fontSize: '12px' }}>{note}</p>
++  <div style={{ background: 'rgba(0, 0, 0, 0.4)' }} />
++  <span style={{ color: theme.palette.text.secondary, fontSize: theme.typography.caption.fontSize }} />
++  // was #6b7280 before the theme
++  <a href="/orders#123">Order ABC-1</a>
++)
+diff --git a/src/storefront/order-badge.css b/src/storefront/order-badge.css
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/storefront/order-badge.css
+@@ -0,0 +1,5 @@
++.badge { font-size: 14px; }
++.badge--paid { border-color: #0a0; }
++.badge--late { color: hsl(10, 80%, 40%); }
++.badge--ok { color: var(--colour-success); font-size: var(--font-small); }
++.badge::after { content: '&#183;'; }
+diff --git a/src/theme/tokens.ts b/src/theme/tokens.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/theme/tokens.ts
+@@ -0,0 +1,2 @@
++export const textSecondary = '#6b7280'
++export const captionSize = 13
+diff --git a/src/storefront/OrderBadge.test.tsx b/src/storefront/OrderBadge.test.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/storefront/OrderBadge.test.tsx
+@@ -0,0 +1 @@
++expect(badge).toHaveStyle({ color: '#6b7280' })
+KC_FIXTURE_EOF

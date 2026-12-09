@@ -61,6 +61,7 @@ paths:
 - [ ] §R40 A hook dependency is stable without a build-time compiler: no array, object or function made fresh each render (`unstable-deps.sh`); a test runner without the compiler shows the loop.
 - [ ] §R41 A self-closing element, props and all, is written once per file: a copy elsewhere in it becomes one element behind a condition, variable or small component (`repeated-jsx.sh`); a verdict per hit.
 - [ ] §R42 A component re-reads data its parent or sibling reads only when that data is marked fresh (hook, preset or client defaults); else it is passed down (`repeated-reads.sh`); a verdict per hit.
+- [ ] §R43 A tooltip's child can take keyboard focus (a button, link or `tabIndex` element), not plain text or a span (`tooltip-focus.sh`); a verdict per hit. (N/A: no tooltip added)
 
 - Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 
@@ -138,6 +139,12 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/repeated-reads.sh" <diff-file> [repo-root]
+  ```
+
+- `tooltip-focus.sh` (§R43): each tooltip the diff adds whose child is plain text, a span, div, paragraph, Typography or Box with nothing focusable inside, read from the whole changed file. Receipt: `checked tooltip focus: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/tooltip-focus.sh" <diff-file> [repo-root]
   ```
 
 - `cache-updates.sh` (§R22): added cache invalidations, refetches and patches; judge each key against the data the write changes. Receipt: `grepped cache updates: N hits`.

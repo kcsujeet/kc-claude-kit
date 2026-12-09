@@ -29,7 +29,7 @@ expect_hook() {
     fi
     if [ -z "$output" ]; then
       verdict=quiet
-    elif printf '%s' "$output" | grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: Replies are posted'; then
+    elif grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: Replies are posted' <<< "$output"; then
       verdict=remind
     else
       verdict="unexpected output: $output"

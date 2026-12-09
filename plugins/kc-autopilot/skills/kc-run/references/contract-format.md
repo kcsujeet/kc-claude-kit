@@ -54,7 +54,7 @@
   "risky_paths": [],
   "review": {"extra_agents": []},
   "limits": {"max_fix_rounds": 4, "max_parallel_units": 4, "qa_personas": {"min": 3, "max": 5}, "max_agents_per_unit": 200},
-  "models": {"workers": "sonnet", "staff": "best"}
+  "models": {"workers": "best", "staff": "best"}
 }
 ```
 - Only `launch.start`, `launch.ready` and `checks` are required; `read-config.sh` fills the rest.

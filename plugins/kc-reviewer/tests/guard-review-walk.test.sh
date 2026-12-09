@@ -30,7 +30,7 @@ run_payload() {
   local guard_output
   guard_output=$(printf '%s' "$1" | bash "$guard")
   printf '%s' "$guard_output" > "$work_dir/last-output"
-  if printf '%s' "$guard_output" | grep -q '"permissionDecision":"deny"'; then echo deny; else echo allow; fi
+  if grep -q '"permissionDecision":"deny"' <<< "$guard_output"; then echo deny; else echo allow; fi
 }
 run_write() {
   run_payload "$(jq -cn --arg path "$1" --arg cwd "$repo_dir" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: $path, content: "x"}}')"
@@ -61,5 +61,44 @@ expect_eq "a reviewer dispatch is no longer held by the walk" allow "$(run_paylo
 expect_eq "verify-topic-blocks.sh is no longer held by the walk" allow "$(run_bash_command "bash scripts/verify-topic-blocks.sh $round_dir .")"
 expect_eq "a Stop payload prints nothing" "" "$(jq -cn '{hook_event_name: "Stop"}' | bash "$guard")"
 expect_eq "the kc-process record script the guard calls exists" yes "$([ -f "$record_script" ] && echo yes || echo no)"
+
+# --- §G13 the edit lock: no edit in the repo under review while topic reviewers run ----------------
+lock_script="$scripts_dir/review-lock.sh"
+export KC_REVIEW_LOCK_ROOT=$work_dir
+mkdir -p "$repo_dir/src" "$work_dir/notes"
+expect_eq "§G13 no lock: an edit in the repo passes" allow "$(run_write "$repo_dir/shop.rb")"
+expect_eq "§G13 no lock: a redirect into the repo passes" allow "$(run_bash_command "printf 'x' > shop.rb")"
+bash "$lock_script" start "$round_dir" "$repo_dir" > /dev/null
+expect_eq "§G13 the lock file is written in the round folder" yes "$([ -f "$round_dir/review.lock" ] && echo yes || echo no)"
+expect_eq "§G13 locked: the Write tool in the repo is denied" deny "$(run_write "$repo_dir/shop.rb")"
+expect_contains "§G13 the denial says reviewers are grading and what lifts the lock" "verify-topic-blocks.sh passes" "$(cat "$work_dir/last-output")"
+expect_eq "§G13 locked: a new file in the repo is denied" deny "$(run_write "$repo_dir/src/new.rb")"
+expect_eq "§G13 locked: a path with .. back into the repo is denied" deny "$(run_write "$repo_dir/src/../shop.rb")"
+expect_eq "§G13 locked: the Edit tool in the repo is denied" deny "$(run_payload "$(jq -cn --arg path "$repo_dir/shop.rb" --arg cwd "$repo_dir" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "Edit", tool_input: {file_path: $path, old_string: "a", new_string: "b"}}')")"
+expect_eq "§G13 locked: a write outside the repo (a note) passes" allow "$(run_write "$work_dir/notes/n.md")"
+expect_eq "§G13 locked: a write in the pass folder passes" allow "$(run_write "$round_dir/verdicts/naming.txt")"
+expect_eq "§G13 locked: a redirect into the repo is denied" deny "$(run_bash_command "printf 'x' > shop.rb")"
+expect_eq "§G13 locked: an append by absolute path is denied" deny "$(run_bash_command "echo x >> $repo_dir/shop.rb")"
+expect_eq "§G13 locked: tee into the repo is denied" deny "$(run_bash_command "echo x | tee src/a.rb")"
+expect_eq "§G13 locked: sed -i on a repo file is denied" deny "$(run_bash_command "sed -i.bak 's/1/2/' shop.rb")"
+expect_eq "§G13 locked: rm in the repo is denied" deny "$(run_bash_command "rm shop.rb")"
+expect_eq "§G13 locked: mv into the repo is denied" deny "$(run_bash_command "mv $work_dir/notes/n.md $repo_dir/n.md")"
+expect_eq "§G13 locked: cp into the repo is denied" deny "$(run_bash_command "cp $work_dir/notes/n.md src/n.md")"
+expect_eq "§G13 locked: git checkout in the repo is denied" deny "$(run_bash_command "git checkout -- shop.rb")"
+expect_eq "§G13 locked: git -C <repo> reset is denied" deny "$(run_bash_command "git -C $repo_dir reset --hard")"
+expect_eq "§G13 locked: a write in a chain after a read is denied" deny "$(run_bash_command "cat shop.rb && echo x > src/b.rb")"
+expect_eq "§G13 locked: a redirect to the pass folder passes" allow "$(run_bash_command "bash gather.sh > $round_dir/out.txt 2>&1")"
+expect_eq "§G13 locked: redirect to /dev/null and 2>&1 pass" allow "$(run_bash_command "git diff main > /dev/null 2>&1")"
+expect_eq "§G13 locked: reads in the repo pass" allow "$(run_bash_command "cat shop.rb && grep -n total shop.rb && git diff && git log -1 && git show HEAD:shop.rb")"
+expect_eq "§G13 locked: cp out of the repo passes" allow "$(run_bash_command "cp shop.rb $work_dir/notes/shop.rb")"
+expect_eq "§G13 locked: sed without -i passes" allow "$(run_bash_command "sed -n 1p shop.rb")"
+expect_eq "§G13 locked: a write in another repo passes" allow "$(printf '%s' "$(jq -cn --arg cwd "$work_dir/notes" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "Bash", tool_input: {command: "echo x > a.txt"}}')" | bash "$guard" | grep -q deny && echo deny || echo allow)"
+expect_eq "§G13 the person's skip token in the command passes" allow "$(run_bash_command "KC_REVIEW_LOCK_SKIP=1 git checkout -- shop.rb")"
+expect_eq "§G13 the lock script's lift is refused without the token" 1 "$(bash "$lock_script" lift "$round_dir" > /dev/null 2>&1; echo $?)"
+expect_eq "§G13 a lift with the token removes the lock" yes "$(KC_REVIEW_LOCK_SKIP=1 bash "$lock_script" lift "$round_dir" > /dev/null; [ -f "$round_dir/review.lock" ] && echo no || echo yes)"
+expect_eq "§G13 lifted: an edit in the repo passes again" allow "$(run_write "$repo_dir/shop.rb")"
+bash "$lock_script" start "$round_dir" "$repo_dir" > /dev/null
+expect_eq "§G13 a lock in a standalone review folder holds too" deny "$(mkdir -p "$work_dir/kc-review-abc"; mv "$round_dir/review.lock" "$work_dir/kc-review-abc/review.lock"; run_write "$repo_dir/shop.rb")"
+rm -f "$work_dir/kc-review-abc/review.lock"
 
 finish

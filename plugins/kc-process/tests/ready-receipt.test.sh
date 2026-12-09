@@ -104,6 +104,11 @@ NO_SEED=1 expect_write refused "--after with no clean self-correct record for th
 expect_said "it says the new content needs a clean record" "has no clean kc-process:self-correct record for its content"
 expect_eq "no receipt is written without the record" absent "$([ -e "$KC_READY_DIR/$picked_fix" ] && echo present || echo absent)"
 expect_write written "--after follows a pass with a receipt, given a clean record and a reply on every comment" "$picked_fix" --after "$pass_head"
+expect_write refused "§H9: --no-video with no words is refused" "$pass_head" --rounds 1 --open 0 --pass "$pass_dir" --no-video ""
+expect_write written "§H9: a pass records the person's no to a video word for word" "$pass_head" --rounds 1 --open 0 --pass "$pass_dir" --no-video "no video for this one"
+expect_contains "§H9: the receipt holds the words" "no-video=no video for this one" "$(bash "$scripts/ready-receipt.sh" check "$pass_head")"
+expect_write written "§H9: an --after receipt keeps the pass's recorded no" "$picked_fix" --after "$pass_head"
+expect_contains "§H9: the --after receipt holds the words too" "no-video=no video for this one" "$(bash "$scripts/ready-receipt.sh" check "$picked_fix")"
 expect_write refused "--body-changed grades the checklist again: refused without --verdicts" "$picked_fix" --after "$pass_head" --body-changed
 expect_said "it asks for fresh verdicts" "graded again: pass --verdicts"
 expect_write refused "--body-changed goes with --after" "$picked_fix" --body-changed

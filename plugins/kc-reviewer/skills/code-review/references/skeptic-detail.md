@@ -100,11 +100,13 @@ selectedIds.includes(Number(widget.id))
 - An existing unit that grows for one caller's case is reshaped instead: the caller passes an override or composes the shared piece, or the state moves to the component that owns its readers. `unit-surface-growth.sh` lists a member added to an existing props or options type and a parameter added to an existing function (`grew` lines); each gets keep or a finding.
 - `touched-units.sh` lists each changed file and each existing file a new line imports, so a new caller of a messy helper lists the helper. Mess beside the change (dead code, a block repeated five times next to the new one) is a finding to clean in this change.
 - Examples: a shared button that took one more flag for one screen, passed down through four components; a spec file whose new cases were tidy while the old ones beside them repeated the same request five times.
+- Examples of a shared unit grown or avoided for one caller: a fallback changed in a shared link component for one page, which changed eleven other screens; a sticky header added to one form through props though fifty callers of the shared form would gain from it; a picker built as a local util beside a shared autocomplete that already exists. Ask how many callers the shared unit has and whether they should all get the change, or the shared one is already there to reuse.
 
 ### §SK4. It belongs where it is
 
 - Ask of each unit whose job it is. A component file exports its component; a constant or a second component it also exports is a question: does it belong in its own file, in a constants file beside the unit that owns the job, or in that owner? Every importer needs a reason to depend on the location: an import from a parent's file, or from an unrelated unit's constants, is a smell.
 - Asked of fixes too. When a fix moves something, the new home is chosen by who owns it and who uses it, the way a person writing it by hand would place it, never to make a finding go away. Example: a read-only props constant moved into a field component's constants file the field never uses, while its two callers import it from there.
+- More examples: a helper with a second user left in the first user's file; a helper moved along with its neighbours though only one screen uses it (move by consumer, one symbol at a time, after grepping its importers).
 
 ### §SK5. No author's notes
 

@@ -18,7 +18,8 @@ Code can be right line by line and the wrong shape. Write the design and compare
 7. Failure (§SH11): each way it breaks and the signal that shows it (an error, a count, a log line).
 8. Show the person the shape and quote their approval words (§SH17). Run `bash "${CLAUDE_PLUGIN_ROOT}/skills/shape-the-change/scripts/check-shape.sh" <file>`, then build.
 9. Reopen it when fixes stack: record each review finding with `bash "${CLAUDE_PLUGIN_ROOT}/skills/shape-the-change/scripts/note-finding.sh" "<unit>" "<reason>"`. A unit with a second finding needs a `- reopened: <finding> | <what the shape now says> | approval: "<the person's words>"` line, and `check-shape.sh` fails without it.
-10. A change with no new storage, no new unit and no behaviour move (a typo, a copy change, a fix inside one unit) needs no shape. Declare it as the file's first lines, and still answer Existing and Scope:
+10. A change a person sees (§SH13 is not n/a) needs a `design:` line: open every design the ticket, plan or spec links, then write its link and what it sets (sections, fields, order, behaviour; the app's own type, spacing and colour tokens still come from sibling screens), or `design: none: "<their words>"` when the person says there is none. `check-shape.sh` fails the shape without it.
+11. A change with no new storage, no new unit and no behaviour move (a typo, a copy change, a fix inside one unit) needs no shape. Declare it as the file's first lines, and still answer Existing and Scope:
 
 ```
 trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total
@@ -33,6 +34,7 @@ scope: 1 file, the total formatter
 ```markdown
 # Fulfilment mode on orders
 
+- design: https://mock.example/fulfilment (opened: the pickup choice sits under the address on the checkout form)
 - [x] §SH1 need: staff choose pickup or delivery per order, and reports and emails must follow it. | evidence: 3 readers must follow the choice: reports, emails, API
 - [x] §SH2 existing: nothing stores a fulfilment mode yet; the delivery boolean is the nearest thing. | evidence: search: grep -rn "fulfilment_mode" app => 0 hits
 - [x] §SH3 ownership: the order model owns the mode and its values; the checkout form sets it; readers only read it. | evidence: 1 owner, the order model

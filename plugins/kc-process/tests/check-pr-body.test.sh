@@ -2,7 +2,8 @@
 # shellcheck disable=SC2016 # single-quoted text holds literal Markdown backticks, not expansions
 # Tests scripts/check-pr-body.sh, the check behind kc-process:ready-for-human-review §H10: a long,
 # file-listing, diff-restating or essay-style description, or one naming a merged PR as a
-# dependency, fails; a short one passes; the hook denies `gh pr create|edit` with a failing body file.
+# dependency, fails; a short one passes; §H9: one with no video fails unless the receipt holds the
+# person's recorded no; the hook denies `gh pr create|edit` with a failing body file.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
@@ -32,13 +33,13 @@ run_hook() {
   local output
   output=$(jq -cn --arg command "$1" --arg cwd "$work_dir" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$script")
   printf '%s' "$output" > "$work_dir/last-output"
-  if printf '%s' "$output" | grep -q '"permissionDecision":"deny"'; then echo deny; else echo allow; fi
+  if grep -q '"permissionDecision":"deny"' <<< "$output"; then echo deny; else echo allow; fi
 }
 
-printf 'ABC-1\n\n## What changed\n- Shows the order total on the receipt.\n\n## How to test\n```bash\nnpm test\n```\n\n## Dependencies\n- Needs #13 first.\n' > "$work_dir/short.md"
+printf 'ABC-1\n\nhttps://github.com/user-attachments/assets/1b2c3d4e\n\n## What changed\n- Shows the order total on the receipt.\n\n## How to test\n```bash\nnpm test\n```\n\n## Dependencies\n- Needs #13 first.\n' > "$work_dir/short.md"
 expect_eq "§H10: a short description with a test command and an open dependency passes" pass "$(check_verdict "$work_dir/short.md")"
 
-: > "$work_dir/long.md"
+printf 'walkthrough.mp4\n' > "$work_dir/long.md"
 for n in $(seq 1 16); do printf -- '- point %s\n' "$n" >> "$work_dir/long.md"; done
 expect_eq "§H10: more bullets than the cap fails" fail "$(check_verdict "$work_dir/long.md")"
 expect_contains "the bullet cap is named" "16 bullets (cap 15)" "$(cat "$work_dir/last-output")"
@@ -58,12 +59,40 @@ expect_eq "§H10: a Risk section fails" fail "$(check_verdict "$work_dir/risk.md
 printf "## Why it's safe\nNothing reads it yet.\n" > "$work_dir/safe.md"
 expect_eq "§H10: a why-it's-safe section fails" fail "$(check_verdict "$work_dir/safe.md")"
 
-printf '## Merge order\n1. #12\n2. this PR\n' > "$work_dir/merged-dep.md"
+printf '## Merge order\n1. #12\n2. this PR\n\nwalkthrough.mp4\n' > "$work_dir/merged-dep.md"
 expect_eq "§H10: a merged PR listed as a dependency fails" fail "$(check_verdict "$work_dir/merged-dep.md")"
 expect_contains "the merged PR is named" "#12 is listed as a dependency but is already merged" "$(cat "$work_dir/last-output")"
-printf '## What changed\n- Follows up on #12.\n' > "$work_dir/merged-mention.md"
+printf '## What changed\n- Follows up on #12.\n\nwalkthrough.mp4\n' > "$work_dir/merged-mention.md"
 expect_eq "§H10: a merged PR mentioned outside the dependencies passes" pass "$(check_verdict "$work_dir/merged-mention.md")"
 expect_eq "§H10: without gh the dependency part is skipped" pass "$(PATH=/usr/bin:/bin bash "$script" check "$work_dir/merged-dep.md" > /dev/null && echo pass || echo fail)"
+
+# §H9: a description with no video fails, unless the receipt for HEAD holds the person's recorded no.
+printf '## What changed\n- Totals.\n\n![the receipt](https://github.com/user-attachments/assets/1b2c3d4e)\n' > "$work_dir/image-only.md"
+expect_eq "§H9: a description with only a screenshot fails" fail "$(check_verdict "$work_dir/image-only.md")"
+expect_contains "the missing video is named" "no walkthrough video" "$(cat "$work_dir/last-output")"
+printf '## What changed\n- Totals.\n' > "$work_dir/none.md"
+expect_eq "§H9: a description with no media fails" fail "$(check_verdict "$work_dir/none.md")"
+for video in 'https://github.com/user-attachments/assets/9f8e7d6c' '[demo](https://github.com/user-attachments/assets/9f8e7d6c)' 'https://example.test/demo.webm' 'https://example.test/demo.MOV?raw=1' '<video src="demo.mp4"></video>'; do
+  printf '## What changed\n- Totals.\n\n%s\n' "$video" > "$work_dir/with-video.md"
+  expect_eq "§H9: a video link passes ($video)" pass "$(check_verdict "$work_dir/with-video.md")"
+done
+video_repo="$work_dir/video-repo"
+git init -q -b main "$video_repo"
+git -C "$video_repo" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m base
+video_head=$(git -C "$video_repo" rev-parse HEAD)
+export KC_READY_DIR="$work_dir/receipts"
+mkdir -p "$KC_READY_DIR"
+printf 'sha=%s\nclean=yes\n' "$video_head" > "$KC_READY_DIR/$video_head"
+check_in_repo() { (cd "$video_repo" && bash "$script" check "$1" > "$work_dir/last-output" 2>&1 && echo pass || echo fail); }
+expect_eq "§H9: a receipt with no recorded no does not excuse a missing video" fail "$(check_in_repo "$work_dir/none.md")"
+printf 'sha=%s\nclean=yes\nno-video=no video, it is a copy change\n' "$video_head" > "$KC_READY_DIR/$video_head"
+expect_eq "§H9: the person's recorded no excuses a missing video" pass "$(check_in_repo "$work_dir/none.md")"
+run_hook_in_repo() {
+  jq -cn --arg command "gh pr edit 7 --body-file $work_dir/none.md" --arg cwd "$video_repo" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$script"
+}
+expect_eq "hook: the recorded no lets a body with no video through" "" "$(run_hook_in_repo)"
+rm "$KC_READY_DIR/$video_head"
+expect_contains "hook: with no recorded no, the denial names §H9" "§H9" "$(run_hook_in_repo)"
 
 expect_eq "hook: gh pr create with a failing body file is denied" deny "$(run_hook 'gh pr create --title T --body-file risk.md')"
 expect_contains "the denial names §H10" "§H10" "$(cat "$work_dir/last-output")"

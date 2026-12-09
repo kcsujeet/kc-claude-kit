@@ -28,7 +28,9 @@
 #     n/a with a reason) beside "ran" on an issue or suggestion, and a "seen" capture on a file
 #     people see rendered;
 #   - no name the body suggests is one letter from a name already in the repo
-#     (scripts/check-draft-names.sh, when run from inside the repo).
+#     (scripts/check-draft-names.sh, when run from inside the repo);
+#   - the bodies pass kc-handbook:write-for-humans' script (scripts/check-writing.sh --drafts): no step
+#     word, no sentence over 25 words, no two drafts opening or ending the same way.
 # Every failing draft is listed on stderr, and nothing is written.
 #
 # Output: one checked comment per draft at <out-dir>/comment-<i>.json,
@@ -95,7 +97,7 @@ command -v jq >/dev/null 2>&1 || {
 [ -r "$drafts_file" ] || input_error "cannot read drafts file: $drafts_file"
 [ -r "$diff_file" ] || input_error "cannot read diff file: $diff_file"
 [ -z "$body_file" ] || [ -r "$body_file" ] || input_error "cannot read body file: $body_file"
-printf '%s' "$head_sha" | grep -Eq '^[0-9a-f]{40}$' || input_error "head SHA must be the full 40-character SHA: $head_sha"
+grep -Eq '^[0-9a-f]{40}$' <<< "$head_sha" || input_error "head SHA must be the full 40-character SHA: $head_sha"
 jq -e 'type == "array"' "$drafts_file" >/dev/null 2>&1 || input_error "drafts file is not a JSON array: $drafts_file"
 
 # Every line each hunk covers: `R<TAB>path<TAB>line<TAB>hunk` on the new side,
@@ -210,6 +212,14 @@ for draft_check in check-draft-format check-draft-names check-draft-code; do
   check_problems=$(bash "$(dirname "$0")/$draft_check.sh" "$drafts_file" "$head_sha") || true
   [ -z "$check_problems" ] || problems=$(printf '%s\n%s\n' "$problems" "$check_problems" | grep . | sort -t' ' -k2,2n -s)
 done
+
+# The wording checks live in kc-handbook, which this plugin depends on.
+# shellcheck source=lib/kit-path.sh
+. "$(dirname "$0")/lib/kit-path.sh"
+handbook_root=$(kit_plugin_root kc-handbook || true)
+[ -f "$handbook_root/scripts/check-writing.sh" ] || input_error "kc-handbook (scripts/check-writing.sh) not found beside $(dirname "$0")"
+writing_problems=$(bash "$handbook_root/scripts/check-writing.sh" --drafts "$drafts_file") || true
+[ -z "$writing_problems" ] || problems=$(printf '%s\n%s\n' "$problems" "$writing_problems" | grep . | sort -t' ' -k2,2n -s)
 
 if [ -n "$problems" ]; then
   failing_count=$(printf '%s\n' "$problems" | sed 's/^draft \([0-9]*\).*/\1/' | sort -u | wc -l | tr -d ' ')

@@ -36,15 +36,15 @@ expect_hook() {
     fi
     if [ -z "$output" ]; then
       verdict=quiet
-    elif printf '%s' "$output" | grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this approved a pull request'; then
+    elif grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this approved a pull request' <<< "$output"; then
       verdict=remind
-    elif printf '%s' "$output" | grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this merged a pull request'; then
+    elif grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this merged a pull request' <<< "$output"; then
       verdict=remind-merge
-    elif printf '%s' "$output" | grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this set a pull request to merge once its requirements are met'; then
+    elif grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this set a pull request to merge once its requirements are met' <<< "$output"; then
       verdict=remind-queued-merge
-    elif printf '%s' "$output" | grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this output shows a pull request merged'; then
+    elif grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this output shows a pull request merged' <<< "$output"; then
       verdict=remind-seen-merged
-    elif printf '%s' "$output" | grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this output shows a pull request approved'; then
+    elif grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this output shows a pull request approved' <<< "$output"; then
       verdict=remind-seen-approved
     else
       verdict="unexpected output: $output"

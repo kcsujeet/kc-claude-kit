@@ -28,7 +28,7 @@
     "max_agents_per_unit": 200
   },
   "models": {
-    "workers": "sonnet",
+    "workers": "best",
     "staff": "best"
   }
 }

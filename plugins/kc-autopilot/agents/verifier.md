@@ -2,7 +2,7 @@
 name: verifier
 description: Independently verifies a unit against its contract and QA bugs. Dispatched by deliver; not invoked directly.
 tools: Read, Write, Bash, Grep, Glob
-model: sonnet
+model: inherit
 ---
 
 # autopilot verifier

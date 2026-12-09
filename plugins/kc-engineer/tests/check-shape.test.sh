@@ -44,6 +44,17 @@ make_variant() { sed -E "$2" "$work_dir/passing.md" > "$work_dir/$1.md"; }
 
 expect_verdict pass "§SH1-§SH17 filled: the skill's template passes" "$work_dir/passing.md"
 
+# A change a person sees (§SH13 not n/a) needs a design line: a link, or none with the person's words.
+grep -v '^- design:' "$work_dir/passing.md" > "$work_dir/no-design.md"
+expect_verdict fail "§SH13 a visible change with no design line fails" "$work_dir/no-design.md" "design: this change shows a person something"
+make_variant design-none-bare 's|^- design:.*|- design: none|'
+expect_verdict fail "a design of none with no quoted words fails" "$work_dir/design-none-bare.md" "design: none needs"
+make_variant design-none-quoted 's|^- design:.*|- design: none: "no mock exists, build from the plan"|'
+expect_verdict pass "a design of none with the person's words passes" "$work_dir/design-none-quoted.md"
+make_variant no-screen 's|(§SH13 user:.*[|] evidence:).*|\1 n/a: no screen changes at all|'
+grep -v '^- design:' "$work_dir/no-screen.md" > "$work_dir/no-screen-no-design.md"
+expect_verdict pass "§SH13 a change no person sees needs no design line" "$work_dir/no-screen-no-design.md"
+
 for box in §SH1 §SH2 §SH3 §SH4 §SH5 §SH6 §SH7 §SH8 §SH9 §SH10 §SH11 §SH12 §SH13 §SH14 §SH15 §SH16 §SH17; do
   grep -v "$box " "$work_dir/passing.md" > "$work_dir/missing-$box.md"
   expect_verdict fail "$box removed is reported" "$work_dir/missing-$box.md" "$box: missing"

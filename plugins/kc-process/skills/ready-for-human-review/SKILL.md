@@ -1,11 +1,13 @@
 ---
 name: ready-for-human-review
-description: "Is this change ready for a human reviewer? Confirms the self-correct record matches the content, grades the hand-off and PR body, runs CI's commands, writes the receipt the guards check. Use on \"ready for review\" or when a guard blocks a hand-off."
+description: "Is this change ready for a human reviewer? Confirms the self-correct record matches the content, grades the hand-off and PR body, writes the receipt. Use on \"ready for review\", a guard block, or \"is it ready?\" / \"can I mark it ready?\" (reads the checks, reports what is missing, runs nothing)."
 ---
 
 # Ready for human review
 
 Answers one question: is this change ready for a human reviewer? It does not review the code (`kc-process:self-correct` does, and records the content it reviewed); it confirms that record matches the content being handed over, grades the hand-off and writes the receipt `guard-hand-off.sh` and `guard-merge.sh` check. A PR merges only on a clean receipt. Full wording of each step: `${CLAUDE_PLUGIN_ROOT}/skills/ready-for-human-review/references/detail.md` (read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole).
+
+- A question ("is it ready?", "can I mark it ready?") is answered by reading the record, the checklist and the receipt: say what is missing, run nothing, write no receipt.
 
 ## Size
 
@@ -19,17 +21,18 @@ Answers one question: is this change ready for a human reviewer? It does not rev
 
 ## Hand-off
 
-1. Write the PR title (first line), a blank line and the body to `.git/kc-pr/<branch>.md`.
+1. Load `kc-handbook:write-for-humans`, then write the PR title (first line), a blank line and the body to `.git/kc-pr/<branch>.md`, following its steps.
 2. Grade each box of `.claude/hand-off-checklist.md` against the PR as it will be read (body file, ticket, paired PRs). Save `checklist.md` in the pass folder: the boxes with `[PASS]`, `[FAIL]` or `[N/A: reason]`. No such file: check against the repo's PR template and say so. A FAIL is fixed or goes to the person.
 3. Add a **Risk** section to the description: Impact (from the `risk:` lines), Rollback (two-way or one-way door), Detection (how a failure shows). High impact with a one-way door, or a failure nothing reports, goes to the person with the fix.
 4. Run CI's commands locally (`.claude/ci-commands`, else the test command plus lint and typecheck); fix a failure like a finding, through `kc-process:self-correct`.
+5. Record a walkthrough video of the change and attach it, with the screenshots, to the PR description (§H9). Never ask whether to. Skip it only when the person already said no to a video: put their words, word for word, in the receipt (`--no-video`), not in the PR body.
 
 ## Receipt
 
 1. Write the receipt, from the repo root. It checks only that the pushed content has a self-correct record and that nothing is open: the round close (`self-correct-record.sh write`) already checked the pass folder.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> [--verdicts <pass-folder>/checklist.md] [--task <ticket key>]
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> [--verdicts <pass-folder>/checklist.md] [--task <ticket key>] [--no-video "<their words>"]
 ```
 
 2. Open the PR from the body file (`--title` its first line, `--body-file` the rest); check `gh pr view --json headRefOid` is the commit. A stuck PR head: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=<base>`. Retry a server-side push error once.
@@ -69,4 +72,4 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> [--verdic
 - [ ] §H12 A user's skip is recorded once per branch (`KC_READY_SKIP=branch`) and honoured on later pushes; a push's redirections (`2>&1`) are not read as a remote or branch. Held by `guard-hand-off.sh`. (N/A: no skip)
 - [ ] §H13 A push after a review comment needs a clean record for its content and a reply on every comment; the checklist and body are graded only when they changed. Held by `ready-receipt.sh`. (N/A: first hand-off)
 - [ ] §H10 The PR description is short: what changed and why, how to test, evidence; no process notes or word counts; `check-pr-body.sh check <file>` passes (the hook runs it on `gh pr create`/`edit`). (N/A: never)
-- [ ] §H9 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)
+- [ ] §H9 Screenshots and a walkthrough video are in the PR description via `gh pr edit <n> --attach <file>` (or `gh pr create`; gh 2.101+); no video only on the person's recorded no. `check-pr-body.sh`. (N/A: never)

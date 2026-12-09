@@ -110,15 +110,16 @@
 
 ## Which model does what
 
-- The strongest model decides; a cheaper one does the hands-on work. See [`kc-process:delegate`](plugins/kc-process/skills/delegate/SKILL.md).
+- Everything runs on Opus. Agents inherit the main session's model, and reviewer agents run at medium effort. See [`kc-process:delegate`](plugins/kc-process/skills/delegate/SKILL.md).
+- We used to give the smaller work to Sonnet, but the results were not good enough, so it now all runs on Opus.
 
 ```mermaid
 flowchart TD
-  M["Main session<br/>Opus or Fable · high<br/>plans and routes work"]
+  M["Main session<br/>Opus · high<br/>plans and routes work"]
   T["Task and review sessions<br/>Opus · medium<br/>assess, judge, decide"]
-  X["Mechanical sessions<br/>Sonnet · medium<br/>exact steps, e.g. cleanup"]
-  H["Hands-on agents<br/>Sonnet<br/>code, tests, walks"]
-  G["Reviewer agent<br/>Sonnet<br/>grades topics box by box"]
+  X["Mechanical sessions<br/>Opus · medium<br/>exact steps, e.g. cleanup"]
+  H["Hands-on agents<br/>Opus (inherited)<br/>code, tests, walks"]
+  G["Reviewer agents<br/>Opus (inherited) · medium<br/>grades topics box by box"]
   U["Unnamed agents<br/>Opus (default)<br/>no model named"]
   M --> T
   M --> X
@@ -126,9 +127,7 @@ flowchart TD
   T --> G
   T --> U
   classDef decide fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
-  classDef execute fill:#f3f4f6,stroke:#6b7280,color:#111827
-  class M,T,U decide
-  class X,H,G execute
+  class M,T,U,X,H,G decide
 ```
 
 ## For contributors

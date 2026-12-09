@@ -23,9 +23,11 @@ record() {
     failures=$((failures + 1))
   fi
 }
+# The summary's run time ("slowest 0s") depends on the machine, so it is compared as "slowest Ns".
+without_timing() { sed -E 's/slowest [0-9]+s/slowest Ns/g' <<< "$1"; }
 expect_eq() {
   local label=$1 expected=$2 actual=$3
-  if [ "$expected" = "$actual" ]; then
+  if [ "$(without_timing "$expected")" = "$(without_timing "$actual")" ]; then
     record "$label" ok
   else
     record "$label" fail "expected: $expected

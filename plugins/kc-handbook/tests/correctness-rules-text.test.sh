@@ -50,6 +50,11 @@ box_has performance §PF3 'skips cached queries proves nothing' || fail "§PF3 b
 box_has performance §PF3 'if: proc' || fail "§PF3 detail must carry the serializer if: proc example"
 ! grep -qE '^- \[ \] §RL4c ' "$rails_skill" || fail "per-record serializer queries live in performance §PF3 only: rails §RL4c must stay removed"
 
+# §B15 detail carries three examples: part of a status enum tested, a fallback with another meaning, an access fallback that drops content.
+box_has correctness §B15 'some values of a status enum but not all' || fail "§B15 detail must carry the partial status enum example"
+box_has correctness §B15 'must not substitute a value with a different meaning' || fail "§B15 detail must say a fallback must not substitute a value with another meaning"
+box_has correctness §B15 'hide the link, not the content' || fail "§B15 detail must say that on missing access the link is hidden, not the content"
+
 for grader in flags-first-use-path flags-in-flight-write flags-ambient-context flags-moved-records-left-behind ; do
   [ -f "$evals_dir/graders/$grader.md" ] || fail "the correctness-boxes eval has no grader $grader"
 done

@@ -112,7 +112,7 @@ missing_status=$?
 set -e
 expect_eq "usage error: exit 2" "2" "$usage_status"
 expect_eq "no rules: exit 1" "1" "$missing_status"
-if printf '%s' "$missing_output" | grep -q 'no rules found at'; then
+if grep -q 'no rules found at' <<< "$missing_output"; then
   record "no rules: clear message" ok
 else
   record "no rules: clear message" fail "$missing_output"

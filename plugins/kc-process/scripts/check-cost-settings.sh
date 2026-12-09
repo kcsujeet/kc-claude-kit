@@ -8,7 +8,7 @@
 #   environment wins over every file.
 #
 # Findings:
-#  - subagents: CLAUDE_CODE_SUBAGENT_MODEL names a mid or small model (sonnet, haiku), so an agent
+#  - subagents: CLAUDE_CODE_SUBAGENT_MODEL names a weaker model (sonnet, haiku), so an agent
 #    spawned without a model, which may be one that decides, runs below the strongest tier.
 #  - settings: a file that is not valid JSON, whose values are then not read.
 set -euo pipefail
@@ -39,8 +39,8 @@ done
 
 subagent_model=${CLAUDE_CODE_SUBAGENT_MODEL:-$subagent_model}
 
-is_weak_model() { [ -n "$1" ] && printf '%s' "$1" | grep -Eiq "$weak_models"; }
+is_weak_model() { [ -n "$1" ] && grep -Eiq "$weak_models" <<< "$1"; }
 
 if is_weak_model "$subagent_model"; then
-  echo "subagents: CLAUDE_CODE_SUBAGENT_MODEL=$subagent_model runs every agent spawned without a model, deciding ones included, below the strongest tier. Set it to the strongest (opus) or remove it, and name a mid model per agent for hands-on work."
+  echo "subagents: CLAUDE_CODE_SUBAGENT_MODEL=$subagent_model runs every agent spawned without a model, deciding ones included, below the strongest tier. Set it to the strongest (opus) or remove it; the kit uses no weaker model for any agent."
 fi

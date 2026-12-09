@@ -10,7 +10,8 @@
 # tracked files of the same extension under that folder (repo-root, default the current directory):
 #   - same text: equal after lowercasing, dropping punctuation and naming every placeholder alike;
 #   - similar text: sharing at least MIN_SHARED_WORDS content words and at least half of the new
-#     value's content words.
+#     value's content words, or filling a template: the other message has a placeholder (a rich-text tag
+#     with nothing inside counts as one) and all its content words are in the new one, which has one too.
 # Prints `path:line: text [same text at path:line]` or `[similar text at path:line "<value>"]`, at most
 # MAX_PLACES places. Built for recall: each hit gets a verdict (reuse the key, or why the meaning
 # differs). Exits 0 with or without hits, 2 on a usage error. Portable to bash 3.2 and BSD awk.
@@ -85,6 +86,9 @@ awk -F '\t' -v values="$work_dir/values.tsv" -v added_locations="$work_dir/added
   }
   function normalize_value(value,   out) {
     out = tolower(value)
+    # A rich-text tag with nothing inside (<time></time>, <br/>) is a placeholder; any other tag is markup.
+    gsub(/<[a-z][a-z0-9]*[^>]*><\/[a-z][a-z0-9]*>|<[a-z][^>]*\/>/, " {} ", out)
+    gsub(/<\/?[a-z][^>]*>/, " ", out)
     gsub(/\{[^}]*\}|%\{[^}]*\}|%[sd]|\{\{[^}]*\}\}/, " {} ", out)
     gsub(/[^a-z0-9{} ]/, " ", out); gsub(/ +/, " ", out); gsub(/^ | $/, "", out)
     return out
@@ -152,12 +156,14 @@ awk -F '\t' -v values="$work_dir/values.tsv" -v added_locations="$work_dir/added
         place[matches] = "same text at " value_at[i]
         continue
       }
-      if (word_count < min_shared) continue
       their_count = collect_content_words(value_text[i], theirs)
       shared = 0
       for (word in mine) if (word in theirs) shared++
-      shares_enough_words = shared >= min_shared && shared * 100 >= word_count * min_shared_percent
-      if (!shares_enough_words) continue
+      shares_enough_words = word_count >= min_shared && shared >= min_shared && shared * 100 >= word_count * min_shared_percent
+      # A template: their message has a placeholder and every one of its content words is in this one,
+      # which has a placeholder too ("Shipped on {date}" in "Shipped, arrives about <time></time>").
+      fills_template = their_count > 0 && shared == their_count && index(value_norm[i], "{}") > 0 && index(norm, "{}") > 0
+      if (!shares_enough_words && !fills_template) continue
       matches++
       match_same[matches] = 0
       match_shared[matches] = shared

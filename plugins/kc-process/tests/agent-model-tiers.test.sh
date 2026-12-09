@@ -1,44 +1,41 @@
 #!/usr/bin/env bash
-# Checks every plugin agent file against kc-process:delegate's tree: each names its model, a deciding
-# agent runs on the strongest tier, and every other agent (topics, workers, script runners) on a mid
-# one. A new agent is executing until it is added to deciding_agents below, so none lands on a tier
-# by accident. Usage: agent-model-tiers.test.sh [<plugins dir>] (default: this repo's plugins/).
+# Checks every plugin agent file against kc-process:delegate: the kit uses no weaker model, so each agent
+# names its model as `inherit` (the parent session's, which runs the strongest) or a strongest one, and
+# the review agents (kc-reviewer's reviewer and skeptic) also say `effort: medium`.
+# Usage: agent-model-tiers.test.sh [<plugins dir>] (default: this repo's plugins/).
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugins_root=${1:-$(dirname "$(dirname "$tests_dir")")}
 
-# Agents that decide (judge findings, approaches or what ships), as <plugin>/<agent>.
-deciding_agents=" kc-autopilot/staff-reviewer "
-# Reviewed exceptions: agents that make a bounded call on a list they are handed, which a
-# strongest-tier reviewer checks downstream, so they stay on a mid tier. Each needs its reason.
-#   skeptic: two vote per finding, and a finding drops only when both refute it.
-#   triage:  fix or dismiss to a schema, each dismissal logged; staff-reviewer checks the final diff.
-bounded_mid_agents=" kc-autopilot/skeptic kc-autopilot/triage "
-strongest_models='^(best|opus|fable|claude-opus-.*|claude-fable-.*)$'
-mid_models='^(sonnet|claude-sonnet-.*)$'
+review_agents=" kc-reviewer/reviewer kc-reviewer/skeptic "
+allowed_models='^(inherit|best|opus|fable|claude-opus-.*|claude-fable-.*)$'
 
 failures=0
 checked=0
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
+front_matter_value() {
+  awk -v key="$1" 'NR==1 && /^---$/ { fm=1; next } fm && /^---$/ { exit } fm && index($0, key ":") == 1 { sub(/^[a-z]+:[[:space:]]*/, ""); print; exit }' "$2"
+}
 
 for agent_file in "$plugins_root"/*/agents/*.md; do
   [ -f "$agent_file" ] || continue
   checked=$((checked + 1))
   plugin=$(basename "$(dirname "$(dirname "$agent_file")")")
   agent="$plugin/$(basename "$agent_file" .md)"
-  model=$(awk 'NR==1 && /^---$/ { fm=1; next } fm && /^---$/ { exit } fm && /^model:/ { sub(/^model:[[:space:]]*/, ""); print; exit }' "$agent_file")
+  model=$(front_matter_value model "$agent_file")
   if [ -z "$model" ]; then
-    fail "$agent has no model: line, so it inherits whatever spawns it"
-  elif [[ "$deciding_agents" == *" $agent "* ]]; then
-    printf '%s\n' "$model" | grep -Eq "$strongest_models" || fail "$agent decides but runs on $model; use best"
-  elif [[ "$bounded_mid_agents" == *" $agent "* ]]; then
-    printf '%s\n' "$model" | grep -Eq "$mid_models" || fail "$agent is a reviewed mid-tier exception but runs on $model; move it to deciding_agents if that changed"
-  else
-    printf '%s\n' "$model" | grep -Eq "$mid_models" || fail "$agent executes but runs on $model; use sonnet, or add it to deciding_agents if it decides"
+    fail "$agent has no model: line, so it inherits whatever spawns it unnamed"
+  elif ! grep -Eq "$allowed_models" <<< "$model"; then
+    fail "$agent runs on $model; the kit uses no weaker model, say inherit or a strongest one"
+  fi
+  if [[ "$review_agents" == *" $agent "* ]]; then
+    [ "$model" = inherit ] || fail "$agent is a review agent and must say model: inherit, not ${model:-nothing}"
+    effort=$(front_matter_value effort "$agent_file")
+    [ "$effort" = medium ] || fail "$agent is a review agent and must say effort: medium, not ${effort:-nothing}"
   fi
 done
 
 [ "$checked" -gt 0 ] || fail "no agent files under $plugins_root"
-[ "$failures" -eq 0 ] && echo "ok   $checked agent files on their tree tier"
+[ "$failures" -eq 0 ] && echo "ok   $checked agent files on the strongest model"
 exit "$failures"

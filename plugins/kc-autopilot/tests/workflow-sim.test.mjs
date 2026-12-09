@@ -83,7 +83,7 @@ async function simulate({ units = [unit('U1', 0)], limits = {}, answer = () => u
     config: {
       launch: { login: null }, review: { extra_agents: [], skills: [] },
       limits: { max_fix_rounds: 2, max_parallel_units: 2, max_agents_per_unit: 120, qa_personas: { min: 1, max: 5 }, ...limits },
-      models: { workers: 'sonnet', staff: 'best' },
+      models: { workers: 'best', staff: 'best' },
       ...config,
     },
     units,
@@ -563,10 +563,10 @@ const tests = {
     })
     assert.deepEqual(calls.filter(c => !c.agentType).map(c => c.label), [])
     const prep = labelled(calls, 'U1 review prep')
-    assert.deepEqual(prep.map(c => [c.agentType, c.model]), [['kc-autopilot:review-prep', 'sonnet']])
+    assert.deepEqual(prep.map(c => [c.agentType, c.model]), [['kc-autopilot:review-prep', 'best']])
     const skeptics = calls.filter(c => c.label.includes('skeptic'))
     assert.equal(skeptics.length, 2)
-    assert.ok(skeptics.every(c => c.agentType === 'kc-autopilot:skeptic' && c.model === 'sonnet'))
+    assert.ok(skeptics.every(c => c.agentType === 'kc-autopilot:skeptic' && c.model === 'best'))
   },
 
   'a lens skip is recorded in the decision log': async () => {

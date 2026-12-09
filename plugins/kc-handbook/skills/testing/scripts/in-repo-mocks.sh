@@ -23,7 +23,7 @@ kc_require_diff_arg "$(basename "$0")" "$1" " [repo-root]"
 repo_root=${2:-.}
 
 kc_added_lines "$1" | KC_TEST=$KC_TEST_PATHS awk -F '\t' '$1 ~ ENVIRON["KC_TEST"]' | while IFS=$'\t' read -r path line text; do
-  if printf '%s\n' "$text" | grep -qE "(jest|vi)\.mock\([[:space:]]*['\"\`](\.{1,2}/|@/|~/|#)|mock\.module\([[:space:]]*['\"\`](\.{1,2}/|@/|~/|#)|(allow|expect)_any_instance_of\("; then
+  if grep -qE "(jest|vi)\.mock\([[:space:]]*['\"\`](\.{1,2}/|@/|~/|#)|mock\.module\([[:space:]]*['\"\`](\.{1,2}/|@/|~/|#)|(allow|expect)_any_instance_of\(" <<< "$text"; then
     printf '%s:%s: %s\n' "$path" "$line" "$text"
     continue
   fi

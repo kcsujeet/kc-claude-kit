@@ -79,16 +79,16 @@ kc-claude-kit/
 
 | Agent | Model | Does |
 |---|---|---|
-| `kc-autopilot:engineer` | `sonnet` | Proposes approaches, then builds the chosen one, tests first, in the unit's worktree |
+| `kc-autopilot:engineer` | `inherit` | Proposes approaches, then builds the chosen one, tests first, in the unit's worktree |
 | `kc-autopilot:staff-reviewer` | `best` | Picks the approach before any code; judges the final diff before a PR opens |
-| `kc-autopilot:review-prep` | `sonnet` | Runs `kc-reviewer`'s gather step and writes the SCOPE block; returns them verbatim |
-| `kc-autopilot:lens-reviewer` | `sonnet` | Reviews the diff through one lens (security, data, compatibility, and so on) |
-| `kc-autopilot:skeptic` | `sonnet` | Read-only: tries to refute one serious lens finding; two run per finding |
-| `kc-autopilot:triage` | `sonnet` | Sorts findings into fix or dismiss, with reasons |
-| `kc-autopilot:qa-persona` | `sonnet` | Drives the running app in a headless browser as one persona and reports bugs |
-| `kc-autopilot:verifier` | `sonnet` | Reproduces QA bugs and checks every criterion itself; never the author of the code |
-| `kc-autopilot:ops` | `sonnet` | Runs a bundled script and returns its output verbatim |
-| `kc-autopilot:shipper` | `sonnet` | Pushes the branch, opens the ready PR, stacks it, waits for CI |
+| `kc-autopilot:review-prep` | `inherit` | Runs `kc-reviewer`'s gather step and writes the SCOPE block; returns them verbatim |
+| `kc-autopilot:lens-reviewer` | `inherit` | Reviews the diff through one lens (security, data, compatibility, and so on) |
+| `kc-autopilot:skeptic` | `inherit` | Read-only: tries to refute one serious lens finding; two run per finding |
+| `kc-autopilot:triage` | `inherit` | Sorts findings into fix or dismiss, with reasons |
+| `kc-autopilot:qa-persona` | `inherit` | Drives the running app in a headless browser as one persona and reports bugs |
+| `kc-autopilot:verifier` | `inherit` | Reproduces QA bugs and checks every criterion itself; never the author of the code |
+| `kc-autopilot:ops` | `inherit` | Runs a bundled script and returns its output verbatim |
+| `kc-autopilot:shipper` | `inherit` | Pushes the branch, opens the ready PR, stacks it, waits for CI |
 
 - A topic skill's body has these sections, in this order:
 
@@ -141,7 +141,7 @@ kc-claude-kit/
 
 - **Orchestration is a workflow script.** A unit's loop (engineer, review, triage, QA, verify, fix, ship) is a fixed sequence with fan-out and a bounded number of rounds, which is what a workflow script is for: plain JavaScript that dispatches agents and returns a result, with no model deciding the control flow ([workflows](https://code.claude.com/docs/en/workflows)). The script keeps to the documented rules: a pure-literal `meta` first and no clocks, randomness or `import()`, so a run is resumable. A skill starts it by name: a skill that called the Workflow tool with `spike:s1` started a plugin workflow, and the commit landed only in the worktree it was given (spike S3). Approval-prompt behaviour could not be observed headlessly, so the README tells users to pre-allow `Workflow(kc-autopilot:deliver)` or use auto mode ([permission modes](https://code.claude.com/docs/en/permission-modes)).
 
-- **Judgment is the staff model, and only there.** The decisions a junior cannot be trusted with, the cross-unit approach, each unit's contract and personas, picking among the engineer's approaches and the final proportionality topic, belong to the `run` skill and `kc-autopilot:staff-reviewer`, on `best`. Everything mechanical runs on `sonnet`. Both come from `.claude/autopilot.json` `models` ([model config](https://code.claude.com/docs/en/model-config)), and the skill's own `model: best` applies to that skill's turn only, so the README suggests `/model best` for users who want the main session on it throughout.
+- **Judgment is the staff model, and only there.** The decisions a junior cannot be trusted with, the cross-unit approach, each unit's contract and personas, picking among the engineer's approaches and the final proportionality topic, belong to the `run` skill and `kc-autopilot:staff-reviewer`, on `best`. Everything else runs on the strongest model too (`workers` defaults to `best`; the kit uses no mid-tier model). Both come from `.claude/autopilot.json` `models` ([model config](https://code.claude.com/docs/en/model-config)), and the skill's own `model: best` applies to that skill's turn only, so the README suggests `/model best` for users who want the main session on it throughout.
 
 - **Workers are plugin agents.** A workflow resolves a plugin agent by `agentType`; the hook input for such an agent carries `agent_type` as `<plugin>:<name>`, here `kc-autopilot:engineer` (spike S1, [subagents](https://code.claude.com/docs/en/sub-agents)). A worktree is chosen by the absolute path in the agent's prompt: both the agents' and the hooks' `cwd` stay at the launch repo, not the worktree (spike S1, confirmed in the e2e run). So `guard.sh` decides on `tool_input` paths and never on `cwd`.
 

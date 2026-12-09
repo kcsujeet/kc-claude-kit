@@ -18,7 +18,7 @@ run_call() {
     {hook_event_name: "PreToolUse", tool_name: $tool,
      tool_input: ({(if $tool == "REPL" then "code" else "command" end): $script} + (if $timeout == "" then {} else {timeout: ($timeout | tonumber)} end))}' | bash "$guard")
   printf '%s' "$output" > "$work_dir/last-output"
-  if printf '%s' "$output" | grep -q '"permissionDecision":"deny"'; then echo deny; else echo allow; fi
+  if grep -q '"permissionDecision":"deny"' <<< "$output"; then echo deny; else echo allow; fi
 }
 
 expect_eq "§D1: one watch with no timeout set is allowed" allow "$(run_call Bash 'gh pr checks 140 --watch')"

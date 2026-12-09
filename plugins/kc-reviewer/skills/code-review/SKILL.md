@@ -6,17 +6,17 @@ description: "Topic-based code review of a PR, branch, ticket or changes in any 
 
 # Reviewing code
 
-Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a diff and report one PASSED or FAILED verdict in chat. The topics' rules live in the `kc-handbook` topic skills; how the reviewer grades a topic lives in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`. Run every script from the target repo's root and read what it prints. The full wording of each step and rule is in `${CLAUDE_PLUGIN_ROOT}/skills/code-review/references/detail.md`: read the detail of each step and box that applies before acting; a file under ~200 lines, read whole.
+Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a diff and report one PASSED or FAILED verdict in chat. The topics' rules live in the `kc-handbook` topic skills; how a topic is graded lives in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`. Run every script from the target repo's root. The full wording of each step and rule is in `${CLAUDE_PLUGIN_ROOT}/skills/code-review/references/detail.md`: read the detail of each step and box that applies before acting; a file under ~200 lines, read whole.
 
 ## Step 1: gather context
 
-- Input: a PR, a branch, or a ticket (a tracker link or a key such as `ABC-123`). For a ticket, list its open PRs with `gh search prs <key> --state open` (add `--repo <owner/name>` per repo the ticket touches) and run this whole skill for each. Report one section per PR; a ticket with no open PR says so.
+- Input: a PR, a branch, or a ticket (a tracker link or a key such as `ABC-123`). For a ticket, list its open PRs with `gh search prs <key> --state open` (`--repo <owner/name>` per repo it touches) and run this skill for each; report one section per PR.
 
 1. Diff: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gather-review.sh" <num>` for a PR, or `gather-review.sh --branch [<base>]` for a local branch. It saves `review.diff` and `changed-files.txt` and prints `meta.env` (`HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES`).
 2. When `meta.env` has `FETCH=`, run that command so topics can read files at the head SHA.
 3. On a PR, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scope-facts.sh" <num>`: author, other open PRs, body, linked issues.
 4. On a re-review `gather-review.sh <num>` saves only the delta (`SINCE=`). Then run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-threads.sh" <num> --mine <login>` and classify each author reply: commit SHA (verify the whole class), reasoned push-back (surface it, never re-post over it), no reply (re-raise).
-5. Uses: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/trace-uses.sh" "$DIFF_FILE" > <review-dir>/uses.txt` (`--also <dir>` for a sibling repo). Run the tests it lists (and the changed tests' own command): they must run. A test command that fails to load (a missing dependency, a syntax or import error) is fixed first, then run again; no finding is given while it errors. Record `tests: <command> exit 0` in the testing block (`verify-topic-blocks.sh` fails a code diff without it).
+5. Uses: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/trace-uses.sh" "$DIFF_FILE" > <review-dir>/uses.txt` (`--also <dir>` for a sibling repo). Run the tests it lists (and the changed tests' own command): they must run. A test command that fails to load is fixed first; no finding is given while it errors. Record `tests: <command> exit 0` in the testing block (`verify-topic-blocks.sh` fails a code diff without it).
 6. Read each changed file whole at the head with Read (in chunks when long), not only the diff or a sweep's hits; name each with its line count on the §G12 line.
 
 ### Scope checks
@@ -27,8 +27,8 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 
 1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-topics.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `TOPICS=`, a reason per topic, and `WALK=` (the walk is Step 5). On a later round (the delta of the author's own fixes) add `--later-round`.
 2. Skeptic first: one `kc-reviewer:skeptic` Agent call given `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES` and the repo root, nothing of the author's. Save its block to `<round-dir>/skeptic.txt`; `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skeptic-units.sh" check <round-dir>/skeptic.txt "$DIFF_FILE" <repo-root>` must pass. Its findings go under **Skeptic:** (detail.md says what waits on them).
-3. Then one `kc-reviewer:reviewer` Agent call per topic, all in one message.
-4. Give each the skeptic's inputs and its topic; add `uses.txt` for correctness. This session grades no topic itself.
+3. Lock the repo (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-lock.sh" start <round-dir> <repo-root>`, §G13), then one `kc-reviewer:reviewer` Agent call per topic, all in one message.
+4. Give each the skeptic's inputs and its topic, and put the block format first in every brief (`## Output` of `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`); add `uses.txt` for correctness. This session grades no topic itself.
 
 | Topic | Dispatch note |
 |-------|---------------|
@@ -46,8 +46,8 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 | (every row) | "code" is any file but prose and data (`.md .txt .json .yml/.yaml` except `.github/workflows/`, `.csv`), lockfiles, images, locale files and test fixture folders; heredoc bodies in shell files are never code |
 | project-conventions | the repo has `.claude/review-conventions.md` |
 
-5. Save each returned block verbatim to `verdicts/<topic>.txt`; a block with no per-box evidence goes back to the reviewer.
-6. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-review-report.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-receipts.sh" <round-dir>`. Fix every line they print. `build-review-report.sh` runs `verify-topic-blocks.sh` and saves its passing output to `verdicts/verification.txt`, the verification record, every round: no agent. What it prints after that is the report's findings part (Step 4).
+5. Save each returned block verbatim to `verdicts/<topic>.txt`. A failed block goes back to its own reviewer, regraded on the same saved diff, never a new round 1.
+6. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-review-report.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-receipts.sh" <round-dir>`. Fix every line they print. `build-review-report.sh` runs `verify-topic-blocks.sh` and saves its passing output to `verdicts/verification.txt`, the verification record, every round: no agent. A pass lifts the lock. What it prints after that is the report's findings part (Step 4).
 7. An agent type that does not exist: dispatch `general-purpose` told to follow its file in `${CLAUDE_PLUGIN_ROOT}/agents/`; report the fallback.
 
 - The reviewer returns, per topic, `TOPIC:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` for every box of the topic's checklist; `verify-topic-blocks.sh` fails a skipped box) and `FINDINGS:`. How a topic is graded lives only in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`.
@@ -111,9 +111,7 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 - One failed box is a finding; one finding fails its topic and the review. Never "looks good with nits".
 - Question the approach before the lines (§G5), and apply DRY, YAGNI and KISS to every diff.
 - Check a convention against 2-3 files in the repo before citing it; drop what you cannot confirm, never what you confirmed.
-- A round reviews one version of the code; fixes are the next round, on the fixes and the uses they change.
 - A sweep is complete: every hit gets a `file:line` verdict, none piped through `head`.
-- A fix you propose passes every topic and changes no state the fix is not for.
 - A finding asks for the whole fix in one comment: every place with the same case.
 - A finding about a screen is seen in the running app; a bug is reproduced.
 - A contested call is settled once and written to `.claude/review-conventions.md`.
@@ -134,7 +132,8 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 - [ ] §G8 QA walked once, after the review is settled: every state, audience, entry and first use; one "after" shot per flow. Held by `guard-review-walk.sh`. (N/A: `WALK=not-required`)
 - [ ] §G9 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
 - [ ] §G11 The skeptic ran first and passed `skeptic-units.sh check`; then one reviewer dispatch per topic; this session graded none. (N/A: never)
+- [ ] §G13 The repo was locked while topic reviewers ran, nothing was edited, a failed block was regraded by its own reviewer. Held by `guard-review-walk.sh`. (N/A: never)
 - [ ] §G12 Every changed file was read whole at the head, not only searched: the `SCOPE:` line names each with its line count. Held by `verify-topic-blocks.sh`. (N/A: never)
-- [ ] §G10 Screenshots and any video are in the PR description, uploaded with `gh pr create --attach <file>` or `gh pr edit <n> --attach <file>`; `gh --version` checked first. (N/A: no visual change)
+- [ ] §G10 Screenshots and a walkthrough video are in the PR description, attached as §H9 says. (N/A: never)
 
 - Full wording of each box, and the hard rules, output examples and iteration notes: `references/detail.md`.

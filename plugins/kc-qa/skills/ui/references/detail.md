@@ -133,7 +133,7 @@
 
 #### Tools
 
-- [ ] Use whatever the project already has: a browser tool if one is connected, the project's own screenshot or visual-regression setup, a simulator, or a dev server plus a manual look. Do not install a new visual testing framework to satisfy this skill; the point is to look at the screen, not to build an apparatus for looking at screens.
+- [ ] Walk in the built-in browser pane when the session has one (fronted, so the person sees the walk), else use whatever the project already has: a browser tool if one is connected, the project's own screenshot or visual-regression setup, a simulator, or a dev server plus a manual look. Do not install a new visual testing framework to satisfy this skill; the point is to look at the screen, not to build an apparatus for looking at screens.
 
 - If nothing is available and you genuinely cannot see the UI, say that plainly and let the user decide. A confident "looks good" from something that never rendered the page is the exact failure this skill exists to prevent.
 
@@ -174,3 +174,24 @@
 - The walk receipt's `design` line names the design (a prototype or mock link, or a file), and each browser item carries a capture of the design in the same state as a `design: <capture>` field. With no design, the line says `none: <why>`.
 - `check-walk-receipt.sh` refuses a browser walk without it, so the comparison can't be skipped quietly.
 - Example: a two-column drawer shipped with the alert above both columns and no column divider, while the linked prototype put the alert in the side column. The comparison was a prose box, and nothing asked for the prototype.
+
+### §UI25
+
+- The order: the agent's built-in browser pane first, fronted; then the project's own screenshot setup, a simulator or a dev server. Headless Playwright is for measurements and video frames (§UI23), never for a walk the person should see, and never `headless: false` or `--headed`: a separate visible browser needs its own sign-in and is not the one the person is watching.
+- The built-in pane's screenshots are saved as image files under the session's tool-results folder; cite those paths as the walk's captures. "It only returns images in chat" is a claim to test with one call, not assume.
+- A walk is not delegated to a background agent: it cannot drive the pane.
+- The receipt's `browser` line (`browser<TAB>built-in pane`, or `headless <tool>`) records it; `check-walk-receipt.sh` refuses a visible external browser. A hook (`guard-headed-browser.sh`) blocks a command that launches a browser with headless off when the session has the built-in browser tools.
+- Examples: a scroll test written with `headless: false` that opened a second window; a walk that signed in again in a separate Playwright browser because the pane's screenshots were thought to have no files.
+
+### §UI26
+
+- A visual fix is checked against what was painted. Computed style says what the browser was told, not what it drew, and a unit test in a simulated DOM ignores much of it (a border on an element whose `all: unset` or inline display never paints, a transparent sticky header). Take a screenshot of every state the fix touches (view and edit, narrow and wide) and put them on the receipt: a `visual-fix<TAB><what>` line and `shots: <file>; <file>` on each browser item, one per state listed. `check-walk-receipt.sh` fails a fix with fewer shots than states.
+- When the cause belongs to a pattern (one slot of a shared component styled the same way in many places), sweep every use of the pattern in the same change and say how many hits were checked.
+- Example: a divider added under a collapsible's heading showed in computed style, passed its unit test, and painted nothing; the edit state was fixed and the view state never looked at.
+
+### §UI27
+
+- Judge the look, not only the values. For each screen and state, on a real screenshot, compare with the design, with two or three sibling screens and with every repeated element on the same screen, and give a verdict on each of: alignment, spacing rhythm, type hierarchy, colour and emphasis, control affordance, edges and dividers, and anything floating, cramped, clipped or transparent.
+- A design is a reference, not a spec: it sets the sections, fields, order and behaviour; the app sets type sizes, spacing and colour tokens, matched to its siblings.
+- Redo it after each visual fix, in every mode the fix touches.
+- Example: a new settings panel set its helper text larger than every sibling panel, a toggle was grey where siblings use the accent colour, and a header divider ran full width where siblings inset it. Each was found only by looking.

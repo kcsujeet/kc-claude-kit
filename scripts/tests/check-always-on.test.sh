@@ -14,7 +14,7 @@ check() {
   local label=$1 want=$2 text=$3 output status=0
   shift 3
   output=$(bash "$scripts_dir/check-always-on.sh" --root "$work_dir/kit" "$@" 2>&1) || status=$?
-  if [ "$status" -eq "$want" ] && printf '%s' "$output" | grep -qF -- "$text"; then
+  if [ "$status" -eq "$want" ] && grep -qF -- "$text" <<< "$output"; then
     echo "ok   $label"
     passes=$((passes + 1))
   else

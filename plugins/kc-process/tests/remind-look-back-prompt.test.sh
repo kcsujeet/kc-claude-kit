@@ -29,7 +29,7 @@ expect_prompt() {
     fi
     if [ -z "$output" ]; then
       verdict=quiet
-    elif printf '%s' "$output" | grep -q '"hookEventName":"UserPromptSubmit","additionalContext":"kc-process: the person says a pull request was merged or approved'; then
+    elif grep -q '"hookEventName":"UserPromptSubmit","additionalContext":"kc-process: the person says a pull request was merged or approved' <<< "$output"; then
       verdict=remind
     else
       verdict="unexpected output: $output"

@@ -32,5 +32,14 @@ for dimension in entry in-flight first-use; do
   fi
 done
 
+ui_skill=$plugin_dir/skills/ui/SKILL.md
+check_has "kc-qa:ui Tools gives the walk order: the built-in pane first" "$(grep -n 'built-in browser pane' "$ui_skill" | head -n 1)" 'built-in browser pane when the session has one, fronted'
+check_has "kc-qa:ui says headless is for measurements and video frames only" "$(grep -n 'Headless Playwright only' "$ui_skill" | head -n 1)" 'measurements and video frames, never a visible external browser'
+check_has "kc-qa:ui says a walk is not delegated to a background agent" "$(grep -n 'never handed to a background agent' "$ui_skill" | head -n 1)" 'cannot drive the pane'
+for box in §UI25 §UI26 §UI27; do
+  check_has "kc-qa:ui has box $box" "$(grep -E "^- \\[ \\] $box " "$ui_skill")" "$box"
+done
+check_has "§UI26 names the shots field the receipt checker reads" "$(grep -E '^- \[ \] §UI26 ' "$ui_skill")" 'shots:'
+
 echo "$failures failed"
 [ "$failures" -eq 0 ]

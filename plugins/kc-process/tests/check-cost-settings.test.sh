@@ -26,7 +26,7 @@ expect() {
 run_with_clean_env() { env -u CLAUDE_CODE_SUBAGENT_MODEL "$@"; }
 write_settings_file() { printf '%s\n' "$2" > "$work_dir/$1"; echo "$work_dir/$1"; }
 
-weak_line() { echo "subagents: CLAUDE_CODE_SUBAGENT_MODEL=$1 runs every agent spawned without a model, deciding ones included, below the strongest tier. Set it to the strongest (opus) or remove it, and name a mid model per agent for hands-on work."; }
+weak_line() { echo "subagents: CLAUDE_CODE_SUBAGENT_MODEL=$1 runs every agent spawned without a model, deciding ones included, below the strongest tier. Set it to the strongest (opus) or remove it; the kit uses no weaker model for any agent."; }
 
 strongest_settings=$(write_settings_file strongest.json '{"env":{"CLAUDE_CODE_SUBAGENT_MODEL":"opus"}}')
 mid_subagent_settings=$(write_settings_file mid.json '{"env":{"CLAUDE_CODE_SUBAGENT_MODEL":"sonnet"}}')

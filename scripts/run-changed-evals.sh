@@ -29,7 +29,7 @@ set -euo pipefail
 readonly PROOF_FILE=proof.json
 # Model names, not versions: the run uses whichever version the name points at when it runs, and
 # the record says which claude ran it.
-readonly MODEL=sonnet
+readonly MODEL=opus
 readonly JUDGE_MODEL=haiku
 
 usage() { echo "usage: scripts/run-changed-evals.sh <base-ref> [--check]" >&2; exit 2; }

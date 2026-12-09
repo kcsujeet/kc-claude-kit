@@ -24,7 +24,7 @@ usage() {
 }
 
 is_count() {
-  printf '%s' "$1" | grep -Eqx '[0-9]+'
+  grep -Eqx '[0-9]+' <<< "$1"
 }
 
 add_line() {
