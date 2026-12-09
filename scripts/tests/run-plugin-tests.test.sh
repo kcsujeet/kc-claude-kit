@@ -10,7 +10,7 @@ expect_eq() {
   if [ "$2" = "$3" ]; then passed=$((passed + 1)); echo "ok   $1"; else failed=$((failed + 1)); echo "FAIL $1"; echo "     expected: $2"; echo "     actual:   $3"; fi
 }
 expect_has() {
-  if printf '%s\n' "$3" | grep -qF -- "$2"; then passed=$((passed + 1)); echo "ok   $1"; else failed=$((failed + 1)); echo "FAIL $1"; echo "     missing: $2"; fi
+  if grep -qF -- "$2" <<< "$3"; then passed=$((passed + 1)); echo "ok   $1"; else failed=$((failed + 1)); echo "FAIL $1"; echo "     missing: $2"; fi
 }
 
 reset_fake_repo() {

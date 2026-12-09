@@ -33,7 +33,7 @@ list_shared_runners() {
   while IFS= read -r runner; do
     [ "$runner" != plugins/kc-handbook/tests/run-sweeps.sh ] || continue
     runner_key="$1/$(basename "$runner")"
-    ! printf '%s\n' "$own_job_runners" | grep -qxF "$runner_key" || continue
+    ! grep -qxF "$runner_key" <<< "$own_job_runners" || continue
     echo "$runner"
   done < <(ls -S "plugins/$1"/tests/*.sh 2>/dev/null)
 }
