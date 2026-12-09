@@ -65,7 +65,7 @@ counted_files=0
 uncounted_files=0
 while IFS= read -r changed_path; do
   [ -n "$changed_path" ] || continue
-  if printf '%s\n' "$changed_path" | grep -qE "$uncounted_paths"; then
+  if grep -qE "$uncounted_paths" <<< "$changed_path"; then
     uncounted_files=$((uncounted_files + 1))
   else
     counted_files=$((counted_files + 1))

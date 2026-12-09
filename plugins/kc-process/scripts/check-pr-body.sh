@@ -16,6 +16,12 @@
 #   - an essay section: a heading on risk, why it is safe, rationale or background
 #   - a pull request listed under a Dependencies or Merge order heading that is already merged
 #     (asked of gh; skipped when gh is missing or cannot answer)
+#   - no walkthrough video (§H9) when the branch changes a file people see rendered (markup, a
+#     component or a stylesheet, tests and stories aside, against the default branch's merge base):
+#     a link to an mp4, mov or webm file, a <video> tag, or a GitHub user-attachments URL on a line
+#     of its own or as a plain link (how GitHub shows an uploaded video; an image is `![alt](url)`
+#     and does not count). A branch with no such file needs no video. Passes when the receipt of the
+#     checked repo's HEAD holds `no-video=<the person's words>` (ready-receipt.sh write <sha> --no-video)
 #
 # A hook never blocks what it can't read: no jq, an inline --body, a missing file exits 0.
 # Hook schema: https://code.claude.com/docs/en/hooks
@@ -25,10 +31,39 @@ max_bullets=${KC_PR_BODY_MAX_BULLETS:-15}
 readonly PATH_TOKEN='`?[A-Za-z0-9_.@-]*/[A-Za-z0-9_./@-]*\.[A-Za-z0-9]+`?'
 readonly SOURCE_FENCE='^[[:space:]]*```[[:space:]]*(diff|patch|rb|ruby|ts|tsx|js|jsx|javascript|typescript|py|python|go|java|kt|kotlin|swift|php|cs|rs|rust|erb|css|scss|html|vue|svelte)[[:space:]]*$'
 readonly ESSAY_HEADING='^#{1,6}[[:space:]]+.*([Rr]isks?|[Ww]hy (it|this).{0,4}safe|[Ww]hy safe|[Ss]afety|[Rr]ationale|[Bb]ackground)'
+readonly VIDEO_EVIDENCE='\.(mp4|mov|webm)([^A-Za-z0-9]|$)|<video|^[[:space:]]*https://github\.com/user-attachments/(assets|files)/[^[:space:]]+[[:space:]]*$|(^|[^!])\[[^]]*\]\(https://github\.com/user-attachments/'
+# A file people see rendered: markup, a component or a stylesheet. Tests and stories are not shipped UI.
+readonly RENDERED_UI_PATHS='\.(jsx|tsx|vue|svelte|astro|html|erb|haml|slim|css|scss|sass|less|styl)$'
+readonly NOT_SHIPPED_PATHS='(^|/)(tests?|specs?|__tests__|e2e|fixtures?)/|\.(test|spec|stories)\.[A-Za-z0-9]+$'
+SCRIPTS_DIR=$(cd "$(dirname "$0")" && pwd)
+readonly SCRIPTS_DIR
+# shellcheck source=lib/hook-input.sh
+. "$SCRIPTS_DIR/lib/hook-input.sh"
 
-# check_body <file>: prints the problems, one per line.
+# changes_rendered_ui <dir>: succeeds when the branch checked out at <dir> changes a file people see
+# rendered, from its merge base with the default branch. No default branch or no merge base: nothing
+# to compare, so no.
+changes_rendered_ui() {
+  local base merge_base changed
+  base=$(get_default_branch_ref "$1")
+  [ -n "$base" ] || return 1
+  merge_base=$(git -C "$1" merge-base "$base" HEAD 2>/dev/null) || return 1
+  changed=$(git -C "$1" diff --name-only "$merge_base" HEAD 2>/dev/null) || return 1
+  grep -E "$RENDERED_UI_PATHS" <<< "$changed" | grep -Evq "$NOT_SHIPPED_PATHS"
+}
+
+# has_recorded_no_video <dir>: succeeds when the receipt of the repo at <dir>, for its HEAD, holds the
+# person's no to a video.
+has_recorded_no_video() {
+  local head_sha receipt
+  head_sha=$(git -C "$1" rev-parse -q --verify HEAD 2>/dev/null) || return 1
+  receipt=$(cd "$1" && bash "$SCRIPTS_DIR/ready-receipt.sh" check "$head_sha" 2>/dev/null) || return 1
+  grep -q '^no-video=.' <<< "$receipt"
+}
+
+# check_body <file> <repo dir>: prints the problems, one per line.
 check_body() {
-  local body_file=$1 bullet_count path_bullets
+  local body_file=$1 repo_dir=$2 bullet_count path_bullets
   bullet_count=$(grep -cE '^[[:space:]]*[-*+][[:space:]]' "$body_file" || true)
   if [ "$bullet_count" -gt "$max_bullets" ]; then
     echo "$bullet_count bullets (cap $max_bullets): keep what changed and why, how to test, the evidence"
@@ -53,6 +88,10 @@ check_body() {
   done
 
   check_merged_dependencies "$body_file"
+
+  if changes_rendered_ui "$repo_dir" && ! grep -Eiq "$VIDEO_EVIDENCE" "$body_file" && ! has_recorded_no_video "$repo_dir"; then
+    echo 'no walkthrough video for a change people see: record one and attach it with gh pr edit <n> --attach <file> (§H9); only a no from the person skips it, recorded with ready-receipt.sh write <sha> --no-video "<their words>"'
+  fi
 }
 
 # check_merged_dependencies <file>: a PR under a Dependencies or Merge order heading that gh says
@@ -78,16 +117,13 @@ check_merged_dependencies() {
 
 if [ "${1:-}" = check ]; then
   [ "$#" -eq 2 ] && [ -r "$2" ] || { echo "usage: check-pr-body.sh check <body-file>" >&2; exit 2; }
-  problems=$(check_body "$2")
+  problems=$(check_body "$2" .)
   [ -z "$problems" ] && exit 0
   printf '%s\n' "$problems"
   exit 1
 fi
 
 # Hook mode.
-scripts_dir=$(dirname "$0")
-# shellcheck source=lib/hook-input.sh
-. "$scripts_dir/lib/hook-input.sh"
 command -v jq >/dev/null 2>&1 || exit 0
 payload=$(cat)
 command_text=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
@@ -102,7 +138,7 @@ body_file=$(printf '%s\n' "$command_text" | tr ' ' '\n' | awk '
 case "$body_file" in /*) ;; *) [ -z "$working_dir" ] || body_file="$working_dir/$body_file" ;; esac
 [ -f "$body_file" ] || exit 0
 
-problems=$(check_body "$body_file")
+problems=$(check_body "$body_file" "${working_dir:-.}")
 [ -n "$problems" ] || exit 0
 print_pretooluse_deny "Blocked by the kc-process plugin: the PR description fails kc-process:ready-for-human-review §H10 (it should read in under a minute): $(printf '%s' "$problems" | tr '\n' ';' | sed 's/;$//; s/;/; /g'). Fix $body_file, read it, then run the command again."
 exit 0

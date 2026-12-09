@@ -35,7 +35,7 @@ payload() {
 run() { payload "$@" | bash "$scripts/guard-tracker-transition.sh" 2>/dev/null; }
 verdict_of() {
   if [ -z "$1" ]; then echo allow
-  elif printf '%s' "$1" | grep -q '"permissionDecision":"deny"'; then echo deny
+  elif grep -q '"permissionDecision":"deny"' <<< "$1"; then echo deny
   else echo "unexpected: $1"; fi
 }
 check() {
@@ -95,9 +95,9 @@ rm "$KC_READY_DIR/$head_sha.checklist"
 # The hook is registered for those tools: its matcher covers each name above (jq reads hooks.json).
 matcher=$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("guard-tracker-transition"))) | .matcher' "$(dirname "$tests_dir")/hooks/hooks.json")
 for registered in mcp__tracker__transitionIssue mcp__tracker__executeWrite mcp__tracker__save_issue mcp__tracker__updateIssue mcp__tracker__update_issue mcp__tracker__issue_update; do
-  expect_eq "hooks.json matcher covers $registered" match "$(printf '%s' "$registered" | grep -Eq "^($matcher)$" && echo match || echo no-match)"
+  expect_eq "hooks.json matcher covers $registered" match "$(grep -Eq "^($matcher)$" <<< "$registered" && echo match || echo no-match)"
 done
-expect_eq "hooks.json matcher leaves a comment tool alone" no-match "$(printf '%s' mcp__tracker__addComment | grep -Eq "^($matcher)$" && echo match || echo no-match)"
+expect_eq "hooks.json matcher leaves a comment tool alone" no-match "$(grep -Eq "^($matcher)$" <<< mcp__tracker__addComment && echo match || echo no-match)"
 
 # The status pattern can be set.
 expect_eq "a status pattern from the environment: matching" deny "$(verdict_of "$(payload PreToolUse $TOOL '{"issueIdOrKey":"ABC-1","transitionName":"Ready for QA"}' "$list" | KC_REVIEW_STATUS_REGEX='review|qa' bash "$scripts/guard-tracker-transition.sh" 2>/dev/null)")"

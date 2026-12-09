@@ -463,3 +463,7 @@ const COLUMNS = [{ key: 'name' }, { key: 'size' }]
 ### §R42
 
 - A data cache shows a value at once, but whether a second caller also fetches it depends on freshness: with no fresh time (on the hook, in a preset spread into it, or as the query client's default), a component that mounts after the first fetch has settled fetches again (callers that mount together share the one request in flight). Read the app's query client setup before calling a read hook its parent already calls. Pass the value down from the component that already reads it, or mark the data fresh where it changes rarely. Examples: a mailbox field re-reading the inbox settings its panel holds; a summary re-reading the order its page holds; a profile card re-reading the profile its header holds.
+
+### §R43
+
+- A tooltip opens on hover and on keyboard focus, so its child must be able to take focus. Plain text, a `span` or a `Typography` cannot: a keyboard or screen-reader user never sees the tooltip. Wrap the child in a button or link, or give the element `tabIndex={0}` and a role when it is not interactive. A child that is another component may be focusable already: open it before dismissing the hit. Examples: a truncated name with its full text in a tooltip; a status word explained by a tooltip; an icon with no button around it.

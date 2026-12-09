@@ -54,7 +54,7 @@ prose_rule_files=""
 while IFS= read -r path; do
   added_lines=$(git -c core.quotePath=false diff --unified=0 --no-color --no-ext-diff "$merge_base" HEAD -- "$path" \
     | grep -E '^\+' | grep -vE '^\+\+\+ (b/|/dev/null)' | grep -vE '^\+[[:space:]]*$' || true)
-  if [ -n "$added_lines" ] && ! printf '%s\n' "$added_lines" | grep -qE '^\+[[:space:]]*- \[[ xX]\] §[A-Z]+[0-9]'; then
+  if [ -n "$added_lines" ] && ! grep -qE '^\+[[:space:]]*- \[[ xX]\] §[A-Z]+[0-9]' <<< "$added_lines"; then
     prose_rule_files="$prose_rule_files$path"$'\n'
   fi
 done <<< "$changed_rule_files"
@@ -97,7 +97,7 @@ if [ -n "$changed_proof_files" ]; then
     | sed -nE 's/^\+[[:space:]]*- \[[ xX]\] (§[A-Z]+[0-9]+(\.[0-9]+)*[a-z]?)([^.0-9a-z].*|\.([^0-9].*)?)?$/\1/p' | sort -u)
   unproven_box_ids=""
   for box_id in $changed_box_ids; do
-    if ! printf '%s\n' "$added_proof_lines" | grep -qE "${box_id//./\\.}(\\.?[^.0-9a-z]|\\.?\$)"; then
+    if ! grep -qE "${box_id//./\\.}(\\.?[^.0-9a-z]|\\.?\$)" <<< "$added_proof_lines"; then
       unproven_box_ids="$unproven_box_ids $box_id"
     fi
   done
@@ -134,7 +134,7 @@ if [ -n "$reason" ]; then
   missing_holders=""
   while IFS= read -r holder; do
     [ -n "$holder" ] || continue
-    printf '%s\n' "$changed_proof_files" | grep -qxF "$holder" || missing_holders="$missing_holders $holder"
+    grep -qxF "$holder" <<< "$changed_proof_files" || missing_holders="$missing_holders $holder"
   done <<< "$holders"
   if [ -n "$holders" ] && [ -z "$missing_holders" ]; then
     echo "ok   rules changed, wording only: $reason; held by: $(printf '%s' "$holders" | tr '\n' ' ')"

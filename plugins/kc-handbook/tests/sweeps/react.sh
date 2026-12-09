@@ -1016,3 +1016,72 @@ write_file 'repo/src/test-utils/queryClient.ts' <<'KC_FIXTURE_EOF'
 export const createTestQueryClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
 KC_FIXTURE_EOF
+
+# A tooltip around a child that cannot take focus (text, span, Typography) is a hit; a wrapped button,
+# a span with tabIndex, a component child, an expression child and a title prop holding a button are not.
+fixture tooltip-focus
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/shop/StockNote.tsx:3:       <Tooltip title="Counted at 9am"> [tooltip child is not focusable]
+src/shop/StockNote.tsx:11:       <Tooltip title="Reserved by open carts"><span>Reserved</span></Tooltip> [tooltip child is not focusable]
+src/shop/StockNote.tsx:13:       <Tooltip [tooltip child is not focusable]
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/shop/StockNote.tsx b/src/shop/StockNote.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/shop/StockNote.tsx
+@@ -0,0 +1,31 @@
++export const StockNote = ({ item, children }: Props) => (
++  <>
++      <Tooltip title="Counted at 9am">
++        In stock
++      </Tooltip>
++      <Tooltip title="Refresh">
++        <IconButton onClick={refresh}>
++          <RefreshIcon />
++        </IconButton>
++      </Tooltip>
++      <Tooltip title="Reserved by open carts"><span>Reserved</span></Tooltip>
++      <Tooltip title="Sold today">{children}</Tooltip>
++      <Tooltip
++        title={<Button onClick={undo}>Undo</Button>}
++      >
++        <Typography>Last sale</Typography>
++      </Tooltip>
++      <Tooltip title="Backordered">
++        <span tabIndex={0}>Backordered</span>
++      </Tooltip>
++      <Tooltip title="Supplier">
++        <SupplierBadge id={item.supplierId} />
++      </Tooltip>
++  </>
++)
+KC_FIXTURE_EOF
+write_file 'repo/src/shop/StockNote.tsx' <<'KC_FIXTURE_EOF'
+export const StockNote = ({ item, children }: Props) => (
+  <>
+      <Tooltip title="Counted at 9am">
+        In stock
+      </Tooltip>
+      <Tooltip title="Refresh">
+        <IconButton onClick={refresh}>
+          <RefreshIcon />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title="Reserved by open carts"><span>Reserved</span></Tooltip>
+      <Tooltip title="Sold today">{children}</Tooltip>
+      <Tooltip
+        title={<Button onClick={undo}>Undo</Button>}
+      >
+        <Typography>Last sale</Typography>
+      </Tooltip>
+      <Tooltip title="Backordered">
+        <span tabIndex={0}>Backordered</span>
+      </Tooltip>
+      <Tooltip title="Supplier">
+        <SupplierBadge id={item.supplierId} />
+      </Tooltip>
+  </>
+)
+KC_FIXTURE_EOF

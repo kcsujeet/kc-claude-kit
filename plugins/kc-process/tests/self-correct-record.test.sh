@@ -296,4 +296,95 @@ expect_contains "two findings each settled, one across two files, is clean" "(cl
 expect_eq "check needs a tree hash" no "$(record_status check not-a-hash)"
 expect_contains "help prints the usage" "self-correct-record.sh write" "$(bash "$scripts/self-correct-record.sh" help)"
 
+# --- §SC6 a merge of the base into the branch is not an edit since the round --------------------
+# Builds <name>: a base commit, a branch that adds b.txt (a five-line file) and a recorded round-1 pass of it.
+make_branch_repo() {
+  local name=$1
+  mrepo="$work_dir/$name"
+  git init -q -b main "$mrepo"
+  printf 'one\n' > "$mrepo/a.txt"
+  run_git_in "$mrepo" add -A
+  run_git_in "$mrepo" commit -q -m base
+  run_git_in "$mrepo" checkout -q -b feature
+  printf 'l1\nl2\nl3\nl4\nl5\n' > "$mrepo/b.txt"
+  run_git_in "$mrepo" add -A
+  run_git_in "$mrepo" commit -q -m "branch work"
+  mtree=$(cd "$mrepo" && bash "$reviewer_scripts/tree-hash.sh")
+  mpass="$work_dir/$name-pass"
+  mkdir -p "$mpass/round-1/verdicts"
+  printf 'REVIEWER: r1\nTOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: swept\nFINDINGS:\n' > "$mpass/round-1/verdicts/naming.txt"
+  printf 'SOURCE: verify-topic-blocks.sh\n' > "$mpass/round-1/verdicts/verification.txt"
+  printf 'HEAD_SHA=%s\nBASE=main\nTREE=%s\n' "$(git -C "$mrepo" rev-parse HEAD)" "$mtree" > "$mpass/round-1/meta.env"
+}
+merge_main_in() { # <file> <content>: a commit on main of that file, merged into the branch
+  run_git_in "$mrepo" checkout -q main
+  printf '%s\n' "$2" > "$mrepo/$1"
+  run_git_in "$mrepo" add -A
+  run_git_in "$mrepo" commit -q -m "main work on $1"
+  run_git_in "$mrepo" checkout -q feature
+  run_git_in "$mrepo" merge -q --no-edit main
+}
+write_in() { (cd "$mrepo" && bash "$scripts/self-correct-record.sh" write "$@" 2>&1); }
+
+make_branch_repo merged
+merge_main_in unrelated.txt "someone else's work"
+output=$(write_in --rounds 1 --open 0 --pass "$mpass") && written=yes || written=no
+expect_eq "§SC6 a file only the base changed, merged in after the round, is not an edit since it" yes "$written"
+expect_not_contains "it does not name the base's file" "unrelated.txt" "$output"
+expect_contains "and the record is clean" "(clean=yes)" "$output"
+
+make_branch_repo merged-both
+run_git_in "$mrepo" checkout -q main
+printf 'l1\nl2\nl3\nl4\nl5\n' > "$mrepo/b.txt"
+run_git_in "$mrepo" add -A
+run_git_in "$mrepo" commit -q -m "main adds the same file start"
+run_git_in "$mrepo" checkout -q feature
+printf 'x\n' > "$mrepo/unrelated.txt"
+merge_main_in unrelated.txt "from main"
+output=$(write_in --rounds 1 --open 0 --pass "$mpass") && written=yes || written=no
+expect_eq "§SC6 a file both sides hold, with the branch's change the same before and after the merge, is not an edit" yes "$written"
+
+make_branch_repo merged-edit
+merge_main_in unrelated.txt "someone else's work"
+printf 'l1\nchanged\nl3\nl4\nl5\n' > "$mrepo/b.txt"
+output=$(write_in --rounds 1 --open 0 --pass "$mpass") && written=yes || written=no
+expect_eq "§SC6 the branch's own edit after the merge is still refused" no "$written"
+expect_contains "it names the branch's file" "review the delta" "$output"
+printf 'fixed\tl2 reworded\tb.txt\n' > "$mpass/final.txt"
+output=$(write_in --rounds 1 --open 0 --pass "$mpass" --rounds-limited "stop at 1") && written=yes || written=no
+expect_eq "§SC6 and settled by final.txt, listing only the branch's file" yes "$written"
+
+# --- §SC9 a later push has one round: the branch is on its remote -------------------------------
+make_branch_repo pushed
+git init -q --bare "$work_dir/remote.git"
+run_git_in "$mrepo" remote add origin "$work_dir/remote.git"
+run_git_in "$mrepo" push -q origin feature
+edit_with_test() {
+  printf 'l1\nchanged\nl3\nl4\nl5\n' > "$mrepo/b.txt"
+  mkdir -p "$mrepo/tests"
+  printf 'check b\n' > "$mrepo/tests/b.test.sh"
+  printf 'fixed\tl2 reworded\ttests/b.test.sh\n' > "$mpass/fixes.txt"
+  printf 'fixed\tl2 reworded\tb.txt\nfixed\tl2 reworded\ttests/b.test.sh\n' > "$mpass/final.txt"
+}
+edit_with_test
+output=$(write_in --rounds 1 --open 0 --pass "$mpass") && written=yes || written=no
+expect_eq "§SC9 on its remote, an edit after round 1 needs the uses record" no "$written"
+expect_contains "it says what is missing" "round-1: no uses.txt and uses-verdicts.txt" "$output"
+: > "$mpass/round-1/uses.txt"; : > "$mpass/round-1/uses-verdicts.txt"
+output=$(write_in --rounds 1 --open 0 --pass "$mpass") && written=yes || written=no
+expect_eq "§SC9 on its remote, round 1 settled in final.txt is recorded with no words from the person" yes "$written"
+expect_contains "the record says the branch was on its remote" "on_remote=yes" "$(cat "$KC_SELF_CORRECT_DIR/$(cd "$mrepo" && bash "$reviewer_scripts/tree-hash.sh")")"
+mv "$mpass/fixes.txt" "$mpass/fixes.keep"
+output=$(write_in --rounds 1 --open 0 --pass "$mpass") && written=yes || written=no
+expect_eq "§SC9 on its remote, an edit with no fixes.txt naming its test is refused" no "$written"
+mv "$mpass/fixes.keep" "$mpass/fixes.txt"
+rm "$mpass/final.txt"
+output=$(write_in --rounds 1 --open 0 --pass "$mpass") && written=yes || written=no
+expect_eq "§SC9 on its remote, an edit no final.txt line names is refused" no "$written"
+make_branch_repo unpushed
+edit_with_test
+: > "$mpass/round-1/uses.txt"; : > "$mpass/round-1/uses-verdicts.txt"
+output=$(write_in --rounds 1 --open 0 --pass "$mpass") && written=yes || written=no
+expect_eq "§SC9 a branch not on a remote still needs another round, or the person's words" no "$written"
+
 finish

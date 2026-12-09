@@ -33,7 +33,7 @@ run_tool() {
   output=$(jq -cn --arg tool "$1" --argjson input "$2" --arg path "$transcript" \
     '{session_id: "s", transcript_path: $path, hook_event_name: "PreToolUse", tool_name: $tool, tool_use_id: "self", tool_input: $input}' | bash "$guard_script")
   printf '%s' "$output" > "$work_dir/last-output"
-  if printf '%s' "$output" | grep -q '"permissionDecision":"deny"'; then echo held; else echo out; fi
+  if grep -q '"permissionDecision":"deny"' <<< "$output"; then echo held; else echo out; fi
 }
 # run_bash <command>
 run_bash() { run_tool Bash "$(jq -cn --arg c "$1" '{command: $c}')"; }
@@ -150,9 +150,9 @@ hooks_json="$(dirname "$tests_dir")/hooks/hooks.json"
 expect_eq "the Bash PreToolUse group runs the guard" 1 "$(jq '[.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.command | contains("guard-unchecked-claim.sh"))] | length' "$hooks_json")"
 tracker_matcher=$(jq -r '[.hooks.PreToolUse[] | select(.hooks[].command | contains("guard-unchecked-claim.sh")) | select(.matcher | startswith("mcp__")) | .matcher] | first' "$hooks_json")
 for tracker_tool_name in mcp__claude_ai_Linear__save_comment mcp__atlassian__addCommentToJiraIssue mcp__claude_ai_Linear__save_issue; do
-  expect_eq "the matcher covers $tracker_tool_name" yes "$(printf '%s' "$tracker_tool_name" | grep -Eq "^($tracker_matcher)" && echo yes || echo no)"
+  expect_eq "the matcher covers $tracker_tool_name" yes "$(grep -Eq "^($tracker_matcher)" <<< "$tracker_tool_name" && echo yes || echo no)"
 done
-expect_eq "the matcher leaves a Slack message out" no "$(printf '%s' mcp__claude_ai_Slack__slack_send_message_draft | grep -Eq "^($tracker_matcher)" && echo yes || echo no)"
+expect_eq "the matcher leaves a Slack message out" no "$(grep -Eq "^($tracker_matcher)" <<< mcp__claude_ai_Slack__slack_send_message_draft && echo yes || echo no)"
 expect_eq "no Stop hook runs the guard" 0 "$(jq '[.hooks.Stop[]?.hooks[] | select(.command | contains("guard-unchecked-claim.sh"))] | length' "$hooks_json")"
 
 # A commit message about the diff being committed: the staged diff counts as read.

@@ -1,6 +1,6 @@
 ---
 name: structure
-description: "Code placement and module-shape conventions: one responsibility per unit, co-location, no barrels or dead wrappers, lookup objects over switch, named exports, one component per file. Use when writing or reviewing code that adds, moves or exports a file, function, hook or type, or branches on a type."
+description: "Code placement and module-shape conventions: one responsibility per unit, co-location, no barrels or dead wrappers, lookup objects over switch, named exports, one exported component per file. Use when writing or reviewing code that adds, moves or exports a file, function, hook or type, or branches on a type."
 user-invocable: false
 paths:
   - "**/*.{ts,tsx,js,jsx,mjs,cjs,rb,py,swift,go,java,kt,php,cs,rs}"

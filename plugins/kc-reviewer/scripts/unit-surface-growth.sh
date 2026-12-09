@@ -29,7 +29,7 @@ kc_added_files "$diff_copy" > "$work_dir/new-files.txt"
 kc_added_lines "$diff_copy" | while IFS=$'\t' read -r changed_path line_number text; do
   case "$changed_path" in *.ts | *.tsx | *.js | *.jsx | *.vue | *.svelte) ;; *) continue ;; esac
   if grep -qxF -- "$changed_path" "$work_dir/new-files.txt"; then continue; fi
-  printf '%s' "$text" | grep -Eq '^[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*\??:[[:space:]]' || continue
+  grep -Eq '^[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*\??:[[:space:]]' <<< "$text" || continue
   [ -f "$repo_root/$changed_path" ] || continue
   # The nearest declaration above the line, unless a closing brace at column 0 ends a block first.
   owner=$(awk -v stop="$line_number" '
@@ -37,7 +37,7 @@ kc_added_lines "$diff_copy" | while IFS=$'\t' read -r changed_path line_number t
     /^}/ { owner = "" }
     /^(export[[:space:]]+)?(interface|type)[[:space:]]+[A-Za-z0-9_]+/ { owner = $0 }
     END { print owner }' "$repo_root/$changed_path")
-  printf '%s' "$owner" | grep -Eq '(interface|type)[[:space:]]+[A-Za-z0-9_]*(Props|Options)([[:space:]<={]|$)' || continue
+  grep -Eq '(interface|type)[[:space:]]+[A-Za-z0-9_]*(Props|Options)([[:space:]<={]|$)' <<< "$owner" || continue
   printf '%s:%s: %s\n' "$changed_path" "$line_number" "$text"
 done
 

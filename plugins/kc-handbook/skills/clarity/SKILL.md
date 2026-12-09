@@ -32,7 +32,7 @@ paths:
 - [ ] §C13 An expression with 2+ non-trivial sub-expressions, a 3+ link call chain or 3+ deep nesting extracts named locals first; one verdict per `dense-expressions.sh` hit. (N/A: sweep 0 hits)
 - [ ] §C14 No circular imports introduced (soft). A cycle through a module that does work at definition time is correctness §B6, which fails. (N/A: no cross-module import change)
 - [ ] §C15 No nested, long, multi-line or non-trivial-branch ternary (objects, calls), in any position; a fix or proposed rewrite uses an early return; one verdict per `ternaries.sh` hit. (N/A: sweep 0 hits)
-- [ ] §C16 Bare numeric literals for dimensions, thresholds and timeouts are named constants with a one-line why (or a design token); a value repeated 2+ times is a DRY finding.
+- [ ] §C16 Bare numbers for dimensions, thresholds and timeouts are named constants with a why; UI colours and font sizes use the app's tokens (`raw-style-values.sh`); a value repeated 2+ times is DRY.
 - [ ] §C17 No type escape hatch: no `as` (incl. `as unknown as T`) silencing a mismatch, no `any`, no `value!`; enumerate with `as-casts.sh`, `any-types.sh`, `non-null-assertions.sh`.
 - [ ] §C18 No finding proposes removing a named intermediate that makes an expression readable because it looks redundant (`simplicity` §P6 and `structure` §S4 apply the same test).
 - [ ] §C19 No conditional spread, inline or built first (`...(flagA ? { key } : {})`, `const extra = flagA && { key }`); give the key a permanent slot set to `undefined`.
@@ -96,4 +96,10 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/numeric-literals.sh" <diff-file>
+  ```
+
+- `raw-style-values.sh` (§C16): added UI code lines holding a hex, rgb or hsl colour, or a px or bare font size, outside test and theme files. Receipt: `grepped raw style values: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/raw-style-values.sh" <diff-file>
   ```

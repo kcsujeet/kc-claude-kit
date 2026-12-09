@@ -18,6 +18,10 @@
 #   7. No Markdown file tells the reader to open a rule's detail only when a box, line or step is
 #      unclear: the detail of each box that applies is read before acting (a file under ~200
 #      lines, whole), so the old "read when a box is unclear" wording fails.
+#   8. A shell file with pipefail pipes no printf or echo into `grep -q`: grep stops reading at its first
+#      match, the writer then dies of a broken pipe, and pipefail fails the pipeline that matched. It
+#      flakes only once the text outgrows the pipe buffer, so CI sees it and a laptop does not. Use a
+#      here-string: `grep -q "$pattern" <<< "$text"`.
 #
 # Prints one line per problem and exits 1 when there is any, 0 otherwise.
 set -euo pipefail
@@ -59,7 +63,7 @@ for plugin_dir in $(printf '%s\n' "$markdown_files" | grep -oE '^plugins/[^/]+' 
   plugin_boxes=$(box_ids_in $plugin_markdown | sort -u)
   # shellcheck disable=SC2086
   for heading_id in $(heading_ids_in $plugin_markdown | sort -u); do
-    if ! printf '%s\n' "$plugin_boxes" | grep -qxE "${heading_id}[a-z]?"; then
+    if ! grep -qxE "${heading_id}[a-z]?" <<< "$plugin_boxes"; then
       report "$plugin_dir: rule $heading_id has a detail heading but no checklist box"
     fi
   done
@@ -71,7 +75,7 @@ defined_ids=$( { box_ids_in $markdown_files; heading_ids_in $markdown_files; } |
 # shellcheck disable=SC2086,SC2013  # one path per word; ids hold no spaces
 for reference in $(grep -ohE "$id_pattern" $markdown_files $shell_files 2>/dev/null | sort -u); do
   base=${reference%[a-z]}
-  if printf '%s\n' "$defined_ids" | grep -qxE "(${reference}|${base})|${reference}[a-z]"; then
+  if grep -qxE "(${reference}|${base})|${reference}[a-z]" <<< "$defined_ids"; then
     continue
   fi
   first_use=$(grep -lE "${reference}([^0-9a-z]|$)" $markdown_files $shell_files 2>/dev/null | head -n 1)
@@ -82,7 +86,7 @@ done
 script_names=$(git ls-files '*.sh' | sed 's#.*/##' | sort -u)
 # shellcheck disable=SC2086,SC2013,SC2016  # the backtick is literal Markdown
 for named_script in $(grep -ohE '`[^`]*\.sh' $markdown_files 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.sh$' | sort -u); do
-  if ! printf '%s\n' "$script_names" | grep -qxF "$named_script"; then
+  if ! grep -qxF "$named_script" <<< "$script_names"; then
     first_use=$(grep -lF "$named_script" $markdown_files | head -n 1)
     report "$first_use: names $named_script, which is not in the repo"
   fi
@@ -132,6 +136,14 @@ fi
 while IFS= read -r hit; do
   [ -n "$hit" ] && report "$hit: reads the detail only when unclear; say \"read the detail of each box that applies before acting; a file under ~200 lines, read whole\""
 done < <(grep -inE 'when (a|the|one) [a-z ]{0,30}is unclear|only when unclear' $markdown_files 2>/dev/null | cut -d: -f1-2 || true)
+
+# 8. printf or echo piped into grep -q under pipefail.
+while IFS= read -r shell_file; do
+  if [ -z "$shell_file" ] || ! grep -q 'pipefail' "$shell_file"; then continue; fi
+  while IFS= read -r hit; do
+    [ -n "$hit" ] && report "$shell_file:${hit%%:*}: pipes printf or echo into grep -q under pipefail, which flakes on a broken pipe; use grep -q ... <<< \"\$text\""
+  done < <(grep -nE '(^|[^A-Za-z0-9_])(printf|echo)[[:space:]][^|]*\|[[:space:]]*grep[[:space:]]+(-[A-Za-z]+[[:space:]]+)*-[A-Za-z]*q' "$shell_file" | grep -vE '^[0-9]+:[[:space:]]*#' || true)
+done <<< "$shell_files"
 
 if [ "$problems" -gt 0 ]; then
   echo "$problems problem(s)" >&2

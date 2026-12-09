@@ -27,7 +27,7 @@ default_local=${default#origin/}
 main_worktree=$(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10); exit}')
 
 merged=$(git for-each-ref --merged "$default" --format='%(refname:short)' refs/heads)
-is_merged() { printf '%s\n' "$merged" | grep -qxF -- "$1"; }
+is_merged() { grep -qxF -- "$1" <<< "$merged"; }
 
 echo "default branch: $default"
 echo "## merged worktrees (clean)"

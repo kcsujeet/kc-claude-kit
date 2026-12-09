@@ -1,26 +1,19 @@
 # Post review detail
 
-The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` headings are now `### `, `### ` now `#### `). Read the section a step or box points to.
+The long wording behind `SKILL.md`'s steps and boxes. Wording rules for the text itself are in `kc-handbook:write-for-humans`. Read the section a step or box points to.
 # Drafting and posting PR comments
 
 Load this skill before drafting any PR comment or reply, including replies to reviewers on your own PR, and any chat message or ticket comment the user will send as themselves: the rules below are the user's own voice, and drafts written from memory drift from it. Use it to draft, post, or convert review findings (usually from the `kc-reviewer:code-review` skill) into PR comments. Switch from the terse chat format to the [Conventional Comments](https://conventionalcomments.org/) format. The labels make it immediately clear to the author whether something is blocking, a nit, or just a thought, and they keep the tone consistent.
 
-### Before drafting (mandatory; visible to the user)
+### Checks before drafting
 
-- Before producing the first draft, paste this checklist in chat with each box explicitly answered. The drafts that follow must visibly conform; if they don't, the self-audit (below) catches them, but this pre-prompt is the first line of defense.
+- Walk each box for the draft set. Nothing is pasted in chat first. The wording of every draft is `kc-handbook:write-for-humans`'s, loaded before the first draft.
 
-```
-**Pre-draft self-prompt:**
-- [ ] Length: each draft will be ≤ 3 sentences (+ code if needed). Long is the exception, not the default; reserve for explaining a subtle tradeoff, pushing back with technical reasoning, or clarifying a non-obvious decision.
-- [ ] Format: label on its own line; no em dashes; no `§X` / `§<name>` / internal-rule-number citations in any draft; no praise openers (`Good catch`, `Good call`, `Fair`, `Real bug`, `Nice find`); no `(blocking)` decoration.
-- [ ] Clear ask: by the end of the second sentence the reader knows what would change. Opening with the problem is fine (it is how people talk); a paragraph of rationale before the ask is not. Every `suggestion` gives a brief reason (one clause or sentence) inside the three-sentence budget; other labels add rationale only when needed.
+- [ ] Length: each draft is at most 3 sentences (+ code if needed). Long is the exception, not the default; reserve for explaining a subtle tradeoff, pushing back with technical reasoning, or clarifying a non-obvious decision.
+- [ ] Format: label on its own line; no `§X` / `§<name>` / internal-rule-number citation in any draft (see "Never cite internal rule numbers" below); no `(blocking)` decoration.
+- [ ] Reason: every `suggestion` gives a brief reason (one clause or sentence) inside the three-sentence budget; other labels add rationale only when needed.
 - [ ] One topic per draft: a multi-bullet draft (three sub-points in one comment) means either split into separate threads or pick the single strongest framing.
-- [ ] Replies to feedback on OUR OWN PR are one sentence unless a listed exception applies (see "Replying to feedback on your own PR"). A reply that declines sounds like a person talking, humble and plain: a soft "I think we need this" is fine, a ruling ("I'd rather", "Keeping it") is not, and so is a stock close or emoji ("if that's okay", 🙂). No restating the reviewer's point, no explaining why they were right, no precedent for a change they already asked for.
-- [ ] Any draft the user will post under their own name (an issue tracker comment, a chat message), not only a PR comment, follows these tone rules and the user's voice (see "Tone rules"), checked against a few of the user's own past messages in that place, and written the way those messages are: their casing, length, punctuation, how they place links, the words they use. A draft tidier than their past messages there is not their voice. No option headings, bold labels or "(my recommendation)" tags; a recommendation is one plain sentence.
-- [ ] Courtesy, in the user's own voice: plainly say what is hard or wrong, then what would help, the way a person would say it out loud. There is no stock opener: not "Could we", not "Worth", not "Would be better", not any phrase used as a formula. Read the drafts side by side; if two open or are built the same way, rewrite one. Ask a question only when it is a real question. No bare command as the opener (`Drop`, `Rename`, `Move`, `Use`, etc.). Brevity does not excuse curtness: grounded and humble, never a performed softener, and the label (`issue` / `chore` / `suggestion`) already signals the weight.
-- [ ] Plain words: no press-release or trailer phrasing (`demonstrably`, `a real fix`, `worth shipping on its own`, `well-scoped`, `robust`, `elegant`). Read each draft aloud; if it sounds like an announcement, rewrite it as the plain statement (`fixes the bug`, `this breaks when X`).
-- [ ] Simple words, checked not felt: reread each draft as its author would. No hard or technical words, no sentence over about 25 words, and the author never has to open the code to follow it (see "Tone rules").
-- [ ] Proof fits the reader: proof (steps, error text, repro, example) only when asked for, when the reader will use it, or to back up a review point; otherwise just the result. No greeting, and no emoji anywhere in a comment or reply (opener, close or mid-sentence), no bold list labels, messages people read in quotes rather than backticks, no closing line that repeats the point (see "Tone rules").
+- [ ] Replies to feedback on OUR OWN PR are one sentence unless a listed exception applies (see "Replying to feedback on your own PR"). No restating the reviewer's point, no explaining why they were right, no precedent for a change they already asked for.
 - [ ] Worth a comment: small nits are left out of the draft set (see "Pick what to post"). Naming and "name this condition" comments stay.
 - [ ] Closed spec: the drafts use only the labels in the Labels table, the `**<label>**:` / body layout, plain fenced code blocks, and the posting shapes in "Posting via the GitHub API". No field, format, or decoration this file does not list (see "The spec is closed").
 - [ ] Label picked from the Labels table, not from the user's reaction. How strongly the user phrased their feedback is not an input to the label.
@@ -40,9 +33,6 @@ Load this skill before drafting any PR comment or reply, including replies to re
 - [ ] §PC10 Re-read before written to: anything shared (a pull request body, ticket, document, sheet) was fetched again just before the write, and a row was found by its content, not its old number.
 - [ ] §PC11 When the change alters someone else's work, the pull request says up front what of theirs is kept and what changed and why, with command output.
 - [ ] §PC12 Content handed to a tool that transforms it (editor, formatter, importer) is shaped to survive it and read back afterwards.
-```
-
-- Skipping this checklist (or producing it perfunctorily and then writing long drafts anyway) is the documented failure mode. The discipline only sticks when the checklist precedes the drafts in chat.
 
 ### Pick what to post
 
@@ -86,73 +76,10 @@ Load this skill before drafting any PR comment or reply, including replies to re
 
 ### Tone rules
 
-- No em dashes (`—`). Use periods, commas, parentheses, or semicolons.
-- Plain and grounded, in the user's voice: name what is hard, then what would help, in whatever words fit that comment. No phrase is the house opener. "Could we", "Worth" and "Would be better" are each fine once in a while, but a set where the drafts share an opener or a sentence shape reads like a template, and the user notices.
-- **Write so a ten-year-old could follow it.** Short sentences, everyday words, straight to the point, grounded and humble. The reader is an engineer: say what is hard and what would help, and skip the theory and the stage-setting (no recap of what the author already did, no design explained back to them). Words like "drift", "passthrough", "predicate", "derive", "co-locate", "invariant" and "semantics" get swapped for plain ones ("stay the same", "only hands it on", "condition", "work out"). Real comments in this voice:
-  - "I find this whole section very hard to read. This can be simplified in my opinion."
-  - "Would be better to create meaningful named variables for these conditions and reuse the variables."
+- The wording rules are `kc-handbook:write-for-humans`'s. What stays here is specific to a PR comment:
 
-  Stage-setting, first as drafted and then as a person would write it (neutral domain):
-
-  Bad:
-  ```
-  Thanks for the update, the totals now come from one place and the tests moved into the shared suite. The discount is still worked out in two places, the cart summary and the receipt, and since those use different rounding they can disagree, so it would be simpler to have one helper that both read, which would also let the rounding fix at the end go.
-  ```
-
-  Good:
-  ```
-  The cart and the receipt still work out the discount separately, so they can disagree on a 3-for-2 order. I think one shared helper is enough, and then the rounding fix isn't needed.
-  ```
-- **"Simple words" is a check you run, not a box you tick from memory.** It slips most when a draft explains a design, because it gets written the way the code was just read. Before ticking it, reread the draft as the author and walk three failure modes:
-  - **Hard words:** a technical or abstract word where an everyday one works. "Where the items come from" beats "the data source", "the cache" or "normalization".
-  - **Long sentences:** any sentence over about 25 words, or one that stacks two reasons with "since … so …". Split it.
-  - **Needs the code:** a sentence the author could only follow by opening the files. Say what it does or what the user sees instead.
-
-  Code names are not the problem. Naming the piece you mean helps the reader, so keep them; it's the hard words and stacked sentences around them that lose people. A real reply, first as drafted and then as approved (names changed):
-
-  Bad:
-  ```
-  The table and the add buttons are already shared (`ItemsTable`, `AddItemButton`, `AddManyItemsButton`), so what's left per screen is only where the rows come from and how they're shown. The invoice reads them from the invoice's cache with the invoice's formatters and labels, while the order loads them with its own query and the account's formatters, which is why `ItemForm` takes them as a slot.
-  ```
-
-  Good:
-  ```
-  Most of it is already shared: `ItemsTable`, `AddItemButton` and `AddManyItemsButton` are used on both screens. The only part that's different is where the items come from, so each screen hands its own list to the form.
-  ```
-- **Give proof when it helps the reader, not by default.** This applies to review comments, replies, and any comment written for the user (issue trackers, chat). Proof (how you tested, the exact error, a repro, an example) belongs in a comment in three cases:
-  1. The reader asked for it.
-  2. The reader will understand it and use it. QA gets the steps you tried; a lead who only needs the outcome gets the result.
-  3. You are making a point in a review. A bug comes with a short repro; a suggestion comes with an example of the change. Back the point up rather than just stating it.
-
-  Outside those three, say the result and stop. Each of these is checked on its own:
-  - **Proof nobody needed:** test steps, exact error text, or the list of cases tried, in a status reply to someone who only needs the outcome.
-  - **Greeting or emoji:** no "Hey", and no emoji anywhere (👋, 🙂, ✅ all read as filler in a review). Start with the mention, then the point.
-  - **Bold labels in lists:** plain list items, no `**Label:**` heads.
-  - **Code formatting on words people read:** an error message or a UI label goes in quotes ("id cannot be changed"); backticks are for code names and values.
-  - **A closing line that repeats:** drop a last sentence that restates the point or cites someone else's decision ("The PM said matching is fine, so no change here").
-
-  A real status reply to a lead, first as drafted and then as the user sent it:
-
-  Bad:
-  ```
-  2. Removing an item from the invoice only: no change, it matches the old editor. I tried each permission on its own. With "Edit non-price fields" on it works; with only the price permission, or none, it's blocked in both editors. The rule is in the backend, so nothing changes there.
-  ```
-
-  Good:
-  ```
-  2. Removing an item from the invoice only: no change, it matches the old editor.
-  ```
-
-  The same test steps stayed in the reply to QA, because QA checks them.
 - **A code example must make sense on its own.** Any new name it uses (a helper, a map, a hook) is either defined in the example or explained in one plain sentence: what it is, and whether it already exists or would be new (and where it could live). A reader who hits `inlineLinkTo(...)` with no definition can't tell if they missed an existing util or are meant to write one.
-- Plain words, no jargon. Concrete examples beat abstract principles. No press-release phrasing: "demonstrably", "a real fix", "worth shipping on its own", "well-scoped". Say "fixes the bug" or "this breaks when X".
-- No accusations or assumptions about the author's process. Describe the technical issue directly.
-- **No praise / emphasis openers when accepting feedback.** Drop "Good catch", "Good call", "Fair point", "Real bug", "Nice find". They read as performative agreement. State the action: "Switched both keys to `.filled` (...). Done in <sha>." If the change is non-obvious enough to warrant context, give it after the fact (one line, neutral) without leading with praise.
-- **Default to short replies. Long is fine when the situation calls for it.** When accepting feedback and the fix is straightforward, the ideal reply is one sentence: `Addressed in <sha>.` or `Done in <sha>.` Skip restating the suggestion or itemising what changed when the linked commit makes both obvious. Go long only when the reply needs to (a) explain a subtle tradeoff, (b) push back on the suggestion with technical reasoning, (c) clarify a non-obvious decision that lives in the commit. Brevity is the default; verbosity has to earn its place.
-- **Grounded and humble, always, at any length.** Write the way you'd talk to a teammate you respect: humble, plain, never rude. "Addressed in <sha>" is fine; "Yep, fixed" is curt. No phrasing that sounds like a ruling ("Declining", "Rejecting", "Not doing this", "I'd rather", "Keeping it as is"), even when the code stays the same. Sound human, not polite by formula: no stock closes or emoji ("if that's okay", "happy to change it if you'd prefer", 🙂). A soft first-person line like "I think we need this lock here." is how a person says it; use it where it fits, not on every reply.
-- No attribution footers ("Generated with Claude Code", thumbs reactions, etc.).
 - **Translation/locale findings must show a concrete before/after example, not just describe the rule.** A comment that says "this should be a plain label key in the shared strings file" leaves the author guessing at the exact shape. Include the corrected key (with its full value) and the updated call site, in fenced blocks. Mirror an existing key the codebase already has so the shape is unambiguous. See the worked example below.
-- **The user's voice, for questions and decisions posted under their name** (issue tracker comments, chat). Open with "Hey @Name, a question on <topic>." Give the situation in a few plain sentences, with the number that matters ("at least 50 accounts"). Lead into choices with "So I think we have 3 options:" and a numbered list, each option one or two plain sentences saying what the reader would see. Close with the ask, such as "Let me know which one you think works best." No bold labels, no option headings, no "(my recommendation)" tag, and no sign-off beyond the ask.
 - **Never cite internal rule numbers or checklist references in PR comments.** Internal markers like `§4.5`, `§clarity 9`, `§10.4`, `(§ Pricing math)`, "the prop-drilling rule from the skill", etc. mean nothing to the PR author and read as ceremony. State the technical issue plainly: "Box with display:'grid' is a hand-rolled Grid" beats "this is the §4.5 anti-pattern"; "the child takes 2 props derived entirely from a hook the parent had to call" beats "§clarity 9 / prop drilling". These refs are useful in chat findings (as a self-audit trail) but should be stripped before drafting comments.
 
 ### Examples
@@ -220,14 +147,14 @@ Addressed in <sha>.
 
 ```
 **Post-draft audit:**
-1. <file:line> | length: <N sentences> | label on own line ✓ | no §X / no jargon / no press-release phrasing ✓ | no em dashes ✓ | grounded and humble, own voice ✓ | clear ask ✓ | suggestion has a reason ✓/n-a | one topic ✓ | simple words ✓ | worth posting ✓ | every claim re-read at head: <file:line read for each> ✓ | asked-for change walked per state and run (`ran`), breaks nothing ✓/n-a | whole fix asked, every place named ✓ | code earns its place, stands alone, to repo conventions ✓/n-a
-2. <file:line> | length: <N sentences> | label on own line ✓ | no §X / no jargon / no press-release phrasing ✓ | no em dashes ✓ | grounded and humble, own voice ✓ | clear ask ✓ | suggestion has a reason ✓/n-a | one topic ✓ | simple words ✓ | worth posting ✓ | every claim re-read at head: <file:line read for each> ✓ | asked-for change walked per state and run (`ran`), breaks nothing ✓/n-a | whole fix asked, every place named ✓ | code earns its place, stands alone, to repo conventions ✓/n-a
+1. <file:line> | length: <N sentences> | label on own line ✓ | no §X ✓ | write-for-humans boxes walked ✓ | suggestion has a reason ✓/n-a | one topic ✓ | worth posting ✓ | every claim re-read at head: <file:line read for each> ✓ | asked-for change walked per state and run (`ran`), breaks nothing ✓/n-a | whole fix asked, every place named ✓ | code earns its place, stands alone, to repo conventions ✓/n-a
+2. <file:line> | length: <N sentences> | label on own line ✓ | no §X ✓ | write-for-humans boxes walked ✓ | suggestion has a reason ✓/n-a | one topic ✓ | worth posting ✓ | every claim re-read at head: <file:line read for each> ✓ | asked-for change walked per state and run (`ran`), breaks nothing ✓/n-a | whole fix asked, every place named ✓ | code earns its place, stands alone, to repo conventions ✓/n-a
 Top-level body: none ✓ | or: says <the one thing no inline says> ✓
 Posting: one review, <n> comments, one command ✓
 …
 ```
 
-- Any FAIL marks (length > 3 without justification, jargon citation, press-release phrasing, a top-level body that restates the inlines, em dashes, a bare command as the opener, two drafts that open or are built the same way (any stock phrase repeated), a `suggestion` with no reason, multi-topic, hard words or a sentence over about 25 words, a small nit that should have been left out, a claim about the code not re-read at the head SHA or one the code does not bear out, an asked-for change never walked per state or never run, or one that breaks a state it is not for, a snippet with an unexplained new name or one that would not pass this same review, comments split across several post commands) mean rewrite *before* asking for the post signal, not after the user catches it.
+- Any FAIL marks (length > 3 without justification, a `§` citation, a top-level body that restates the inlines, a `suggestion` with no reason, multi-topic, a small nit that should have been left out, a claim about the code not re-read at the head SHA or one the code does not bear out, an asked-for change never walked per state or never run, or one that breaks a state it is not for, a snippet with an unexplained new name or one that would not pass this same review, comments split across several post commands) mean rewrite *before* asking for the post signal, not after the user catches it.
 
 ### Top-level review body
 
@@ -314,22 +241,7 @@ Fixed in <sha>.
 2. What you did **differs** from what was asked, so the reviewer would be surprised by the diff.
 3. You **also changed something adjacent** the reviewer did not raise, so they know to look at it.
 
-- **Declining sounds human.** When you are not making the change (exception 1), say it the way you would to a teammate: humbly, then the reason in plain words. No ruling, and no stock close tacked on. "I think" is not a new formula either; the goal is sounding like a person, not a phrase on every reply.
-
-- Bad, reads as a ruling:
-```
-I'd rather keep it, since the old version crashes when the record is missing.
-```
-
-- Bad, polite by formula:
-```
-The old version crashes when the record is missing, so I'll keep this one if that's okay 🙂
-```
-
-- Good, humble and plain:
-```
-I think we need this lock here. Without it, a customer could start paying for an order right after the check, and the delete would quietly remove their payment too. The lock makes the payment wait and then fail cleanly.
-```
+- **Declining:** how it sounds is `kc-handbook:write-for-humans`'s (§WH8); this section only says a second sentence is allowed.
 
 - **Never earns a sentence:** restating the suggestion back (they wrote it, they know); explaining why the reviewer was right; citing precedent for a change they already asked for; listing what changed when the linked commit shows it; naming the call-site count or file list for a mechanical rename.
 
@@ -349,8 +261,8 @@ Fixed in <sha>, now "X". Also fixed `otherKey` below it, which was in the wrong 
 
 ```
 **Post-draft audit (replies):**
-1. <comment id> | sentences: 1 | full SHA, unbackticked ✓ | stance explicit ✓ | no em dashes ✓ | no restatement ✓ | sounds human, no stock phrase ✓ | exception used: none
-2. <comment id> | sentences: 2 | full SHA, unbackticked ✓ | stance explicit ✓ | no em dashes ✓ | no restatement ✓ | sounds human, no stock phrase ✓ | exception used: (3) adjacent change
+1. <comment id> | sentences: 1 | full SHA, unbackticked ✓ | stance explicit ✓ | no restatement ✓ | write-for-humans boxes walked ✓ | exception used: none
+2. <comment id> | sentences: 2 | full SHA, unbackticked ✓ | stance explicit ✓ | no restatement ✓ | write-for-humans boxes walked ✓ | exception used: (3) adjacent change
 ```
 
 - Any reply over one sentence with `exception used: none` is a rewrite before you show it, not after the user asks you to shorten it.
@@ -438,7 +350,7 @@ gh repo view --json nameWithOwner -q .nameWithOwner
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-comment-payloads.sh" drafts.json "$DIFF_FILE" "$HEAD_SHA" --pr <NUM>
 ```
 
-- `DIFF_FILE` and `HEAD_SHA` come from the `meta.env` that `kc-reviewer:code-review` wrote with `gather-review.sh`; run that script again if the head has moved. Pass `--body-file <file>` only when the review has a top-level body (see "Top-level review body"). The builder checks that each path is in the diff, that each `line` and `start_line` is a line a hunk covers on the comment's side, and that no body is empty. It also runs `scripts/check-draft-format.sh` on every body, which holds the Format and Length boxes by script: a label from the Labels table on its own line (`**suggestion**:` or `**suggestion:**`), no `(blocking)`, no em dash, no `§` citation, no emoji, no praise opener, at most three sentences of prose with none over 25 words, and at most two lines of code. Run from inside the repo, it also runs `scripts/check-draft-names.sh`: an identifier in a body's inline code that is not in the head commit's tree, and is one letter added, dropped or changed from one that is (`customersEmail` beside `customerEmail`), fails the draft; a draft that means it (a rename fixing a typo) carries `"names": "<why>"`. A draft that is long on purpose (the exceptions in the Length box) carries `"long": "<why>"`, and the check skips its length; one with more than two lines of code on purpose carries `"code": "<why>"`. An `issue` or `suggestion` draft carries `"ran"`: what its asked-for change passed on a scratch copy, or `n/a: <why>` (no behaviour change, or it asks for an outcome and a test rather than code), and `"walked"` beside it: the states the asked-for change reaches with what each shows before and after, or `n/a: <why>`; one without either fails. It lists every failing draft and writes nothing when any fails. When all pass it writes one checked comment per draft, gathers them into one review payload (`review.json`), and prints the one command that posts it, already prefixed with the approval token. It never posts.
+- `DIFF_FILE` and `HEAD_SHA` come from the `meta.env` that `kc-reviewer:code-review` wrote with `gather-review.sh`; run that script again if the head has moved. Pass `--body-file <file>` only when the review has a top-level body (see "Top-level review body"). The builder checks that each path is in the diff, that each `line` and `start_line` is a line a hunk covers on the comment's side, and that no body is empty. It also runs `scripts/check-draft-format.sh` on every body, which holds the Format and Length boxes by script: a label from the Labels table on its own line (`**suggestion**:` or `**suggestion:**`), no `(blocking)`, no em dash, no `§` citation, no emoji, no praise opener, at most three sentences of prose with none over 25 words, and at most two lines of code. It then runs kc-handbook's `scripts/check-writing.sh --drafts` over the set: a step word, a sentence over 25 words, or two drafts that open or end with the same two words fail (`kc-handbook:write-for-humans` §WH4, §WH2, §WH7). Run from inside the repo, it also runs `scripts/check-draft-names.sh`: an identifier in a body's inline code that is not in the head commit's tree, and is one letter added, dropped or changed from one that is (`customersEmail` beside `customerEmail`), fails the draft; a draft that means it (a rename fixing a typo) carries `"names": "<why>"`. A draft that is long on purpose (the exceptions in the Length box) carries `"long": "<why>"`, and the check skips its length; one with more than two lines of code on purpose carries `"code": "<why>"`. An `issue` or `suggestion` draft carries `"ran"`: what its asked-for change passed on a scratch copy, or `n/a: <why>` (no behaviour change, or it asks for an outcome and a test rather than code), and `"walked"` beside it: the states the asked-for change reaches with what each shows before and after, or `n/a: <why>`; one without either fails. It lists every failing draft and writes nothing when any fails. When all pass it writes one checked comment per draft, gathers them into one review payload (`review.json`), and prints the one command that posts it, already prefixed with the approval token. It never posts.
 
 - That printed command is what the user approves. Show it with the drafts, and after the post signal run it unchanged. The token in it is still governed by "The approval token" above: printing it is not permission to run it.
 

@@ -15,7 +15,7 @@ check() {
   local label=$1 checker=$2 repo=$3 expected=$4 output status=0
   output=$(cd "$repo" && git add -A && bash "$scripts_dir/$checker" 2>&1) || status=$?
   if { [ "$expected" = clean ] && [ "$status" -eq 0 ]; } ||
-    { [ "$expected" != clean ] && [ "$status" -ne 0 ] && printf '%s' "$output" | grep -qF "$expected"; }; then
+    { [ "$expected" != clean ] && [ "$status" -ne 0 ] && grep -qF "$expected" <<< "$output"; }; then
     echo "ok   $label"
     passes=$((passes + 1))
   else
@@ -54,6 +54,19 @@ EOF
 # --- rules lint -------------------------------------------------------------------------
 new_kit "$work_dir/clean"
 check "lint: sub-boxes, a reference sub-checklist and resolved citations are clean" lint-rules.sh "$work_dir/clean" clean
+
+# The pipe is passed in as an argument, so this file's own lines don't read as the pattern.
+pipe='|'
+new_kit "$work_dir/pipe-grep"
+# shellcheck disable=SC2016  # shell text for the fixture, not expanded here
+printf '#!/usr/bin/env bash\nset -euo pipefail\nprintf "%%s" "$list" %s grep -Fq "$name" && echo found\n' "$pipe" > "$work_dir/pipe-grep/plugins/kit-a/scripts/select-topics.sh"
+check "lint: printf piped into grep -q under pipefail fails" lint-rules.sh "$work_dir/pipe-grep" "select-topics.sh:3: pipes printf or echo into grep -q under pipefail"
+new_kit "$work_dir/here-string"
+# shellcheck disable=SC2016  # shell text for the fixture, not expanded here
+printf '#!/usr/bin/env bash\nset -euo pipefail\ngrep -Fq "$name" <<< "$list" && echo found\n# printf "%%s" "$list" %s grep -q in a comment\n' "$pipe" > "$work_dir/here-string/plugins/kit-a/scripts/select-topics.sh"
+# shellcheck disable=SC2016  # shell text for the fixture, not expanded here
+printf '#!/usr/bin/env bash\nprintf "%%s" "$list" %s grep -q x\n' "$pipe" > "$work_dir/here-string/plugins/kit-a/scripts/no-pipefail.sh"
+check "lint: a here-string, a comment and a script without pipefail are clean" lint-rules.sh "$work_dir/here-string" clean
 
 new_kit "$work_dir/changelog"
 # shellcheck disable=SC2016  # backticks are literal Markdown

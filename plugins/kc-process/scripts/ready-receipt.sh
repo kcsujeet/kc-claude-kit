@@ -15,6 +15,9 @@
 #       made before the commit, on the working tree, matches the commit. The receipt names the tree
 #       (tree=), and is also kept under tree-<tree>: another commit of the same content (an amend,
 #       a rebase, a squash) finds it, so check answers for content, not only for the one SHA.
+#       --no-video "<words>" records the person's no to a walkthrough video, word for word, as
+#       no-video=<words>: check-pr-body.sh then lets a description with no video through (it asks for
+#       one only when the branch changes a rendered UI file). An --after receipt keeps the pass's.
 #   ready-receipt.sh write <sha> --after <pass-sha> [--body-changed]
 #       After commits that only hold fixes to that pass: the ones the user
 #       picked from its open list, or a reviewer asked for. It lets the PR
@@ -94,7 +97,7 @@ usage() {
 }
 
 is_full_sha() {
-  printf '%s' "$1" | grep -Eqx '[0-9a-f]{40}'
+  grep -Eqx '[0-9a-f]{40}' <<< "$1"
 }
 
 problems=()
@@ -105,8 +108,8 @@ get_record_field() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -n 1; }
 
 write_pass_receipt() {
   local rounds=$1 open=$2 size=$3 sha_tree record="" clean=no
-  [ -z "$rounds" ] || printf '%s' "$rounds" | grep -Eqx '[1-9][0-9]*' || { echo "ready-receipt: --rounds is a count of topic rounds" >&2; exit 2; }
-  [ -z "$open" ] || printf '%s' "$open" | grep -Eqx '[0-9]+' || { echo "ready-receipt: --open is a count" >&2; exit 2; }
+  [ -z "$rounds" ] || grep -Eqx '[1-9][0-9]*' <<< "$rounds" || { echo "ready-receipt: --rounds is a count of topic rounds" >&2; exit 2; }
+  [ -z "$open" ] || grep -Eqx '[0-9]+' <<< "$open" || { echo "ready-receipt: --open is a count" >&2; exit 2; }
   case "$size" in '' | small | full) ;; *) echo "ready-receipt: --size is small or full" >&2; exit 2 ;; esac
   git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "ready-receipt: run it from the repo the pass reviewed" >&2; exit 2; }
   if ! sha_tree=$(git rev-parse -q --verify "$sha^{tree}" 2>/dev/null); then
@@ -130,6 +133,7 @@ write_pass_receipt() {
   {
     printf 'sha=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\ntree=%s\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "${open:-0}" "$clean" "$pass_dir" "$sha_tree"
     [ -z "$size" ] || printf 'size=%s\n' "$size"
+    [ -z "$no_video_words" ] || printf 'no-video=%s\n' "$no_video_words"
   } > "$receipts_dir/$sha"
   # Kept by content too, so another commit of the same tree finds it (see check_receipt).
   cp "$receipts_dir/$sha" "$receipts_dir/tree-$sha_tree"
@@ -444,6 +448,7 @@ write_receipt() {
   local rounds="" open="" after="" size="" checklist=false ledger_dir="" verdicts="" task="" body_changed=false after_tree
   shift
   pass_dir=""
+  no_video_words=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --checklist) checklist=true; shift ;;
@@ -454,6 +459,7 @@ write_receipt() {
       --after) after=$2; shift 2 ;;
       --body-changed) body_changed=true; shift ;;
       --pass) pass_dir=$2; shift 2 ;;
+      --no-video) [ "$#" -ge 2 ] && [ -n "$2" ] || usage; no_video_words=$(printf '%s' "$2" | tr '\n\r' '  '); shift 2 ;;
       --verdicts) [ "$#" -ge 2 ] || usage; verdicts=$2; shift 2 ;;
       --task) [ "$#" -ge 2 ] || usage; task=$2; shift 2 ;;
       *) usage ;;
@@ -498,7 +504,9 @@ write_receipt() {
     fi
     refuse_unanswered_comments
     ! is_clean_default_merge "$sha" || echo "ready-receipt: $sha only merges the default branch into a clean head, so it counts as clean: guard-merge.sh merges it with no new pass"
+    [ -n "$no_video_words" ] || no_video_words=$(sed -n 's/^no-video=//p' "$(find_receipt_file "$after")" | head -n 1)
     printf 'sha=%s\ndate=%s\nafter=%s\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$after" > "$receipts_dir/$sha"
+    [ -z "$no_video_words" ] || printf 'no-video=%s\n' "$no_video_words" >> "$receipts_dir/$sha"
     [ -n "$verdicts$task" ] || $body_changed || inherit_verdicts "$after" "$sha"
   else
     write_pass_receipt "$rounds" "$open" "$size"

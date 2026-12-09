@@ -137,6 +137,20 @@ expect_eq "format: a well-anchored draft with an em dash fails" 1 "$format_statu
 expect_contains "format: the em dash is named" "has an em dash" "$(cat "$work_dir/format.err")"
 expect_eq "format: nothing is written" "absent" "$([ -e "$work_dir/out-format/review.json" ] && echo present || echo absent)"
 
+# kc-handbook:write-for-humans' script runs over the set (§WH7, §WH4): two drafts that open the same way, or a draft
+# with a step word, get no payload.
+jq '.[0:2] | .[0].body = "**suggestion:**\nCould we name this total? It reads like a count." | .[1].body = "**nitpick:**\nCould we use the list helper here? It skips archived items."' "$valid" > "$work_dir/same-opener.json"
+writing_status=0
+bash "$builder" "$work_dir/same-opener.json" "$fixtures/review.diff" "$head_sha" --pr 12 --out-dir "$work_dir/out-writing" 2> "$work_dir/writing.err" > /dev/null || writing_status=$?
+expect_eq "§WH7 writing: two drafts that open the same way fail" 1 "$writing_status"
+expect_contains "§WH7 writing: the later draft is named" "draft 2: opens the same way as draft 1" "$(cat "$work_dir/writing.err")"
+expect_eq "§WH7 writing: nothing is written" "absent" "$([ -e "$work_dir/out-writing/review.json" ] && echo present || echo absent)"
+jq '.[0:1] | .[0].body = "**suggestion:**\nThe total is recounted each time it is shown. The count is enqueued twice."' "$valid" > "$work_dir/step-word.json"
+step_status=0
+bash "$builder" "$work_dir/step-word.json" "$fixtures/review.diff" "$head_sha" --pr 12 --out-dir "$work_dir/out-step" 2> "$work_dir/step.err" > /dev/null || step_status=$?
+expect_eq "§WH4 writing: a draft with a step word fails" 1 "$step_status"
+expect_contains "§WH4 writing: the step word is named" 'uses the step word "enqueued"' "$(cat "$work_dir/step.err")"
+
 # Run from the repo the comments are for, a suggested name one letter from an existing one gets
 # no payload either (check-draft-names.sh).
 names_repo="$work_dir/names-repo"

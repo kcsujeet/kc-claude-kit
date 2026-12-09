@@ -2,7 +2,7 @@
 name: lens-reviewer
 description: Reviews one unit's diff through a single lens. Dispatched by deliver; not invoked directly.
 tools: Read, Grep, Glob, Bash, Skill
-model: sonnet
+model: inherit
 ---
 
 # autopilot lens reviewer

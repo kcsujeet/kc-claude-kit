@@ -62,6 +62,9 @@
 # and its evidence can be its transcript (exit 0: run.txt). The check sees that the command is named, is one command and has
 # evidence; that it was run as written and is a tested one is for the reviewer.
 #
+# A browser item also needs the browser line (`browser<TAB>built-in pane`, or `headless <tool>`), and a
+# receipt with a `visual-fix<TAB><what>` line needs `shots: <file>; <file>` on each browser item, one per state.
+#
 # Prints one line per problem (`walk-item <path>: <problem>`, or `env: <problem>`): no receipt line,
 # nothing seen, evidence that is neither, or fewer than two states walked with no reason. Exits 0
 # when every item has a full line, 1 when any does not, 2 on a usage error or an unreadable <select-topics-output>. A missing or unreadable receipt is not an
@@ -122,10 +125,10 @@ get_curl_problem() {
 # when it is good.
 get_evidence_problem() {
   local allowed_evidence_kinds=" $1 " receipt_evidence=$2 evidence_kind
-  if printf '%s' "$receipt_evidence" | grep -Eq "$transcript_pattern"; then evidence_kind=transcript
-  elif printf '%s' "$receipt_evidence" | grep -Eq "$curl_pattern"; then evidence_kind=curl
-  elif printf '%s' "$receipt_evidence" | grep -Eiq "$KC_CAPTURE_PATH"; then evidence_kind=capture
-  elif printf '%s' "$receipt_evidence" | grep -Eq "$request_pattern"; then evidence_kind=request
+  if grep -Eq "$transcript_pattern" <<< "$receipt_evidence"; then evidence_kind=transcript
+  elif grep -Eq "$curl_pattern" <<< "$receipt_evidence"; then evidence_kind=curl
+  elif grep -Eiq "$KC_CAPTURE_PATH" <<< "$receipt_evidence"; then evidence_kind=capture
+  elif grep -Eq "$request_pattern" <<< "$receipt_evidence"; then evidence_kind=request
   else printf 'wrong-kind'; return 0; fi
   case "$allowed_evidence_kinds" in *" $evidence_kind "*) ;; *) printf 'wrong-kind'; return 0 ;; esac
   case "$evidence_kind" in
@@ -152,7 +155,7 @@ readonly PHONE_MAX_PX=600
 has_walked_states() {
   local text
   text=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-  if printf '%s' "$text" | grep -Eq '^[[:space:]]*only state:[[:space:]]*[^[:space:]]+([[:space:]]+[^[:space:]]+){2,}'; then return 0; fi
+  if grep -Eq '^[[:space:]]*only state:[[:space:]]*[^[:space:]]+([[:space:]]+[^[:space:]]+){2,}' <<< "$text"; then return 0; fi
   text=$(printf '%s' "$text" | sed -E 's/^[[:space:]]*states:[[:space:]]*//')
   [ "$(printf '%s' "$text" | tr ';' '\n' | grep -c '[^[:space:]]')" -ge "$MIN_STATES" ]
 }
@@ -186,29 +189,29 @@ get_uncovered_dimension() {
     locale)
       # Locale tags keep their capitals (de-DE, zh-Hans) unless the field says locale or lang, so a hyphenated word (no-op) is not one.
       locale_pattern='[a-z]{2}-([A-Z]{2}|[A-Z][a-z]{3})'
-      if printf '%s' "$states_text" | grep -Eq 'locale|lang'; then locale_pattern='[A-Za-z]{2}-([A-Za-z]{2}|[A-Za-z]{4})'; fi
+      if grep -Eq 'locale|lang' <<< "$states_text"; then locale_pattern='[A-Za-z]{2}-([A-Za-z]{2}|[A-Za-z]{4})'; fi
       locale_count=$(printf '%s' "$2" | grep -Ewo "$locale_pattern" | tr '[:upper:]' '[:lower:]' | sort -u | grep -c . || true)
       has_two_locales=false; has_rtl_locale=false; has_one_locale=false; mentions_rtl=false
       if [ "$locale_count" -ge 2 ]; then has_two_locales=true; fi
       if [ "$locale_count" -ge 1 ]; then has_one_locale=true; fi
-      if printf '%s' "$states_text" | grep -Eq 'rtl'; then mentions_rtl=true; fi
+      if grep -Eq 'rtl' <<< "$states_text"; then mentions_rtl=true; fi
       if $has_one_locale && $mentions_rtl; then has_rtl_locale=true; fi
       if $has_two_locales || $has_rtl_locale; then return 0; fi
       printf 'two locales such as de-DE and ar-SA, or one and rtl' ;;
-    print) printf '%s' "$states_text" | grep -Eq 'print|pdf' || printf 'a print or pdf state' ;;
+    print) grep -Eq 'print|pdf' <<< "$states_text" || printf 'a print or pdf state' ;;
     exits)
-      printf '%s' "$states_text" | grep -Eq 'submit|save|confirm|apply|send|(^|[^a-z])ok([^a-z]|$)' || printf 'a submit or confirm; '
-      printf '%s' "$states_text" | grep -Eq 'cancel|close|dismiss|escape|discard' || printf 'a cancel or close; '
-      printf '%s' "$states_text" | grep -Eq 'fail|error|reject|offline|timeout|(^|[^0-9a-z])[45][0-9][0-9]([^0-9a-z]|$)' || printf 'a failed save' ;;
+      grep -Eq 'submit|save|confirm|apply|send|(^|[^a-z])ok([^a-z]|$)' <<< "$states_text" || printf 'a submit or confirm; '
+      grep -Eq 'cancel|close|dismiss|escape|discard' <<< "$states_text" || printf 'a cancel or close; '
+      grep -Eq 'fail|error|reject|offline|timeout|(^|[^0-9a-z])[45][0-9][0-9]([^0-9a-z]|$)' <<< "$states_text" || printf 'a failed save' ;;
     entry)
       [ "$(printf '%s' "$states_text" | tr ';' '\n' | grep -Ec '(^|[^a-z])(from|via|entry|entries|deep.?link|notification|search result|bulk)([^a-z]|$)')" -ge 2 ] || printf 'two entry contexts the screen opens from (opened from a list; opened from a deep link or a search result with another selection)' ;;
     in-flight)
-      printf '%s' "$states_text" | grep -Eq 'in.?flight|mid.?(save|action|upload|request|write)|while (saving|uploading|sending|loading)|during (the )?(save|upload|send|request|write)|(clos|unmount|navigat|leav)[a-z]* (before|during|mid|while)|second (click|tap|press|submit)|double.?(click|submit|tap)' || printf 'the view closing before the write ends, or a second click' ;;
+      grep -Eq 'in.?flight|mid.?(save|action|upload|request|write)|while (saving|uploading|sending|loading)|during (the )?(save|upload|send|request|write)|(clos|unmount|navigat|leav)[a-z]* (before|during|mid|while)|second (click|tap|press|submit)|double.?(click|submit|tap)' <<< "$states_text" || printf 'the view closing before the write ends, or a second click' ;;
     first-use)
-      printf '%s' "$states_text" | grep -Eq 'first[ -](use|time|run|message|record|item|login|visit)|no (history|previous|prior)|brand new|never (used|saved)|fresh|new (account|user|shop)|zero history' || printf 'the first use, with no history yet' ;;
+      grep -Eq 'first[ -](use|time|run|message|record|item|login|visit)|no (history|previous|prior)|brand new|never (used|saved)|fresh|new (account|user|shop)|zero history' <<< "$states_text" || printf 'the first use, with no history yet' ;;
     data-size)
-      printf '%s' "$states_text" | grep -Eq 'empty|zero|no rows|no items' || printf 'an empty state; '
-      printf '%s' "$states_text" | grep -Eq 'many|long|large|overflow|truncat|paginat|[0-9]{2,} (rows|items|results|records)' || printf 'a large state' ;;
+      grep -Eq 'empty|zero|no rows|no items' <<< "$states_text" || printf 'an empty state; '
+      grep -Eq 'many|long|large|overflow|truncat|paginat|[0-9]{2,} (rows|items|results|records)' <<< "$states_text" || printf 'a large state' ;;
   esac
   return 0
 }
@@ -262,11 +265,11 @@ get_consumer_problem() {
     return 0
   fi
   entry_text=$(printf '%s' "${consumer_entry#"$consumer":}" | tr '[:upper:]' '[:lower:]')
-  if printf '%s' "$entry_text" | grep -Eq '^[[:space:]]*only state:[[:space:]]*[^[:space:]]+([[:space:]]+[^[:space:]]+){2,}'; then return 0; fi
+  if grep -Eq '^[[:space:]]*only state:[[:space:]]*[^[:space:]]+([[:space:]]+[^[:space:]]+){2,}' <<< "$entry_text"; then return 0; fi
   has_before=false; has_after=false
-  if printf '%s' "$entry_text" | grep -Eq 'before'; then has_before=true; fi
-  if printf '%s' "$entry_text" | grep -Eq 'after'; then has_after=true; fi
-  if ! printf '%s' "$entry_text" | grep -Eq 'omitted|partial|absent|missing|left out|not passed'; then
+  if grep -Eq 'before' <<< "$entry_text"; then has_before=true; fi
+  if grep -Eq 'after' <<< "$entry_text"; then has_after=true; fi
+  if ! grep -Eq 'omitted|partial|absent|missing|left out|not passed' <<< "$entry_text"; then
     printf 'consumer %s: walk it with an input left out or partial (omitted <input>), or give only state: <why>' "$consumer"
   elif ! $has_before || ! $has_after; then
     printf 'consumer %s: give what it received before and after the change (before <x>; after <y>), or only state: <why>' "$consumer"
@@ -329,7 +332,7 @@ while IFS= read -r item_line; do
   fi
   seen=$(printf '%s' "$line" | awk -F'\t' '{ print $2 }')
   evidence=$(printf '%s' "$line" | awk -F'\t' '{ print $3 }')
-  if ! printf '%s' "$seen" | grep -q '[^[:space:]]'; then
+  if ! grep -q '[^[:space:]]' <<< "$seen"; then
     record_walk_problem "$walk_item_path" "nothing seen: say what the walk showed for this file's behaviour"
     continue
   fi
@@ -382,10 +385,10 @@ if [ -n "$items" ]; then
   else
     env_command=$(printf '%s' "$env_line" | awk -F'\t' '{ print $2 }')
     env_evidence=$(printf '%s' "$env_line" | awk -F'\t' '{ print $3 }')
-    if ! printf '%s' "$env_command" | grep -q '[^[:space:]]'; then
+    if ! grep -q '[^[:space:]]' <<< "$env_command"; then
       echo "env: no command: name the one command that brought the environment up"
       problems=$((problems + 1))
-    elif printf '%s' "$env_command" | grep -Eq '&&|;|\|\||(^|[[:space:]])then([[:space:]]|$)'; then
+    elif grep -Eq '&&|;|\|\||(^|[[:space:]])then([[:space:]]|$)' <<< "$env_command"; then
       echo "env: more than one step ($env_command): put the steps in one script or target and run that, never by hand step by step"
       problems=$((problems + 1))
     fi
@@ -410,11 +413,11 @@ if [ "${#browser_items[@]}" -gt 0 ]; then
   design_line=""
   if [ -r "$receipt" ]; then design_line=$(awk -F'\t' '$1 == "design" { print; exit }' "$receipt"); fi
   design_source=$(printf '%s' "$design_line" | awk -F'\t' '{ print $2 }')
-  if [ -z "$design_line" ] || ! printf '%s' "$design_source" | grep -q '[^[:space:]]'; then
+  if [ -z "$design_line" ] || ! grep -q '[^[:space:]]' <<< "$design_source"; then
     echo "design: no design line in $receipt: write design<TAB><the design the change follows: a prototype or mock link, or a file> and add a capture of the design in the same state to each browser item (design: <capture>), or design<TAB>none: <why, three or more words>"
     problems=$((problems + 1))
-  elif printf '%s' "$design_source" | grep -Eiq '^[[:space:]]*none:'; then
-    if ! printf '%s' "$design_source" | grep -Eiq '^[[:space:]]*none:[[:space:]]*[^[:space:]]+([[:space:]]+[^[:space:]]+){2,}'; then
+  elif grep -Eiq '^[[:space:]]*none:' <<< "$design_source"; then
+    if ! grep -Eiq '^[[:space:]]*none:[[:space:]]*[^[:space:]]+([[:space:]]+[^[:space:]]+){2,}' <<< "$design_source"; then
       echo "design: none needs a reason of three or more words (none: the ticket links no design and the page has no mock)"
       problems=$((problems + 1))
     fi
@@ -430,6 +433,49 @@ if [ "${#browser_items[@]}" -gt 0 ]; then
       fi
     done
   fi
+fi
+
+# The browser line. A walk runs in the agent's built-in browser pane, fronted, so the person sees it; headless
+# Playwright only for measurements and video frames. The receipt names the browser it used:
+# browser<TAB>built-in pane, or browser<TAB>headless <tool>. A visible external browser (headed Chrome,
+# `--headed`) is refused.
+if [ "${#browser_items[@]}" -gt 0 ]; then
+  browser_line=""
+  if [ -r "$receipt" ]; then browser_line=$(awk -F'\t' '$1 == "browser" { print; exit }' "$receipt"); fi
+  browser_name=$(printf '%s' "$browser_line" | awk -F'\t' '{ print $2 }')
+  if [ -z "$browser_line" ] || ! grep -q '[^[:space:]]' <<< "$browser_name"; then
+    echo "browser: no browser line in $receipt: write browser<TAB>built-in pane (the agent's own browser, fronted), or browser<TAB>headless <tool> for a measurement or video frames"
+    problems=$((problems + 1))
+  elif ! grep -Eiq '^[[:space:]]*(built-in pane|headless)' <<< "$browser_name"; then
+    echo "browser: $browser_name is not allowed: walk in the built-in pane (fronted, so the person sees it); headless only for measurements and video frames; never a visible external browser (headed Chrome, --headed)"
+    problems=$((problems + 1))
+  fi
+fi
+
+# A visual fix is proven by what was painted, not by computed style or a unit test. A receipt with a
+# `visual-fix<TAB><what>` line needs, on each browser item, `shots: <file>; <file>`: one screenshot per state
+# the item lists, every file existing.
+if [ "${#browser_items[@]}" -gt 0 ] && [ -r "$receipt" ] && awk -F'\t' '$1 == "visual-fix" { found = 1 } END { exit !found }' "$receipt"; then
+  for browser_item in "${browser_items[@]}"; do
+    item_line=$(awk -F'\t' -v item="$browser_item" '$1 == item { print; exit }' "$receipt" 2>/dev/null || true)
+    [ -n "$item_line" ] || continue
+    item_states=$(printf '%s' "$item_line" | awk -F'\t' '{ print $4 }' | sed -E 's/^[[:space:]]*(only )?states?:[[:space:]]*//I')
+    state_count=$(printf '%s' "$item_states" | tr ';' '\n' | grep -c '[^[:space:]]' || true)
+    shots_field=$(printf '%s' "$item_line" | tr '\t' '\n' | sed -n 's/^[[:space:]]*shots:[[:space:]]*//p' | head -n 1)
+    shot_count=0
+    while IFS= read -r shot || [ -n "$shot" ]; do
+      shot=${shot#"${shot%%[![:space:]]*}"}; shot=${shot%"${shot##*[![:space:]]}"}
+      [ -n "$shot" ] || continue
+      if [ -z "$(find_evidence_file "$shot")" ]; then
+        record_walk_problem "$browser_item" "screenshot does not exist: $shot"
+      else
+        shot_count=$((shot_count + 1))
+      fi
+    done < <(printf '%s' "$shots_field" | tr ';' '\n')
+    if [ "$shot_count" -lt "$state_count" ]; then
+      record_walk_problem "$browser_item" "a visual fix needs a screenshot of every state it touches ($state_count states, $shot_count screenshots): add shots: <file>; <file> beside the states, painted pixels, never computed style or a unit test"
+    fi
+  done
 fi
 
 [ "$problems" -eq 0 ]

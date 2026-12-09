@@ -54,15 +54,15 @@ needs() {
     fi
   done
 }
-has() { printf '%s\n' "$added_code" | grep -Eq -- "$1"; }
+has() { grep -Eq -- "$1" <<< "$added_code"; }
 
-if printf '%s\n' "$changed" | grep -Eq '(^|/)(locales?|i18n|messages|translations)/.*\.json$'; then
+if grep -Eq '(^|/)(locales?|i18n|messages|translations)/.*\.json$' <<< "$changed"; then
   needs "locale files changed" i18n 'dupe:'
 fi
 if has '(&&|\|\||(===|!==|[^=!<>]==|!=)[ ]*(["'"'"'0-9]|[A-Z][A-Za-z0-9_]*[.)]))'; then
   needs "boolean logic added" naming 'grepped &&/\|\|: [0-9]+ hits?'
 fi
-if printf '%s\n' "$changed" | grep -Eq '\.(tsx?|jsx?)$'; then
+if grep -Eq '\.(tsx?|jsx?)$' <<< "$changed"; then
   has ' \? .* : ' && needs "ternary added" clarity 'grepped ternaries: [0-9]+ hits?'
   has '[[:space:])]as [A-Za-z{(]' && needs "cast added" clarity 'grepped as-casts: [0-9]+ hits?'
   has '(: any\b|<any>|as any\b)' && needs "any added" clarity 'grepped any: [0-9]+ hits?'
@@ -72,7 +72,7 @@ if printf '%s\n' "$changed" | grep -Eq '\.(tsx?|jsx?)$'; then
   has '(\bswitch \(|\belse if\b)' && needs "chain added" structure 'grepped switch/else-if/IIFE: [0-9]+ hits?'
   has '(useQuery|useMutation|export (const|function) use[A-Z])' && needs "hook, query or mutation added" react 'grepped mutateAsync: [0-9]+ hits?'
 fi
-if printf '%s\n' "$changed" | grep -Eq '(\.(test|spec)\.[a-z]+$|_spec\.rb$|_test\.[a-z]+$|(^|/)(tests?|spec|__tests__)/)'; then
+if grep -Eq '(\.(test|spec)\.[a-z]+$|_spec\.rb$|_test\.[a-z]+$|(^|/)(tests?|spec|__tests__)/)' <<< "$changed"; then
   needs "test file changed" testing 'grepped class assertions: [0-9]+ hits?' 'grepped loose assertions: [0-9]+ hits?'
 fi
 if [ -f "$round_dir/verdicts/security.txt" ] && ! grep -Eq '^STATUS: PASS \(N/A\)' "$round_dir/verdicts/security.txt"; then

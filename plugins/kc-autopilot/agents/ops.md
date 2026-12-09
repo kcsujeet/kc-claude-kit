@@ -2,7 +2,7 @@
 name: ops
 description: Runs a bundled autopilot script, returns output verbatim. Dispatched by deliver; not invoked directly.
 tools: Bash
-model: sonnet
+model: inherit
 ---
 
 # autopilot ops

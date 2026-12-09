@@ -14,7 +14,7 @@ run_command() {
   local output
   output=$(jq -cn --arg command "$1" --arg cwd "$work_dir" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$guard")
   printf '%s' "$output" > "$work_dir/last-output"
-  if printf '%s' "$output" | grep -q '"permissionDecision":"deny"'; then echo deny; else echo allow; fi
+  if grep -q '"permissionDecision":"deny"' <<< "$output"; then echo deny; else echo allow; fi
 }
 
 printf 'hint: if you need to wait for this pull request, use gh event listen\nORD-1\n\n## Description\nShows the order total.\n' > "$work_dir/pr-body.md"

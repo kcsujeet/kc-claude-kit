@@ -104,6 +104,31 @@ expect_eq "--topics naming: only naming is required" 0 "$last_status"
 run_verify --topics naming,clarity "$round" "$repo"
 expect_eq "--topics naming,clarity: a named topic with no block fails" 1 "$last_status"
 expect_contains "--topics: says which" "no TOPIC: clarity block" "$last_output"
+# --own-block: a topic reviewer checks its own block before it returns (§G11): the session's SCOPE: block is not asked for.
+build_round
+rm "$round/verdicts/scope.txt"
+for other in "$round"/verdicts/*; do [ "$(basename "$other")" = naming.txt ] || rm "$other"; done
+run_verify --topics naming "$round" "$repo"
+expect_eq "§G11 a lone block with no SCOPE: fails without --own-block" 1 "$last_status"
+expect_contains "§G11 and the problem is the missing SCOPE: block" "no SCOPE: block" "$last_output"
+run_verify --own-block --topics naming "$round" "$repo"
+expect_eq "§G11 --own-block checks the lone block with no SCOPE: and passes" 0 "$last_status"
+set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1\nFINDINGS:\n- none\n"
+run_verify --own-block --topics naming "$round" "$repo"
+expect_eq "§G11 --own-block still fails a block with a box that has no evidence" 1 "$last_status"
+# §G13 a passing round lifts its edit lock; a failing round and --own-block leave it.
+build_round
+printf 'repo=%s\n' "$repo" > "$round/review.lock"
+rm "$round/verdicts/scope.txt"
+run_verify "$round" "$repo"
+expect_eq "§G13 a failing round keeps its lock" yes "$([ -f "$round/review.lock" ] && echo yes || echo no)"
+build_round
+printf 'repo=%s\n' "$repo" > "$round/review.lock"
+run_verify --own-block --topics naming "$round" "$repo"
+expect_eq "§G13 --own-block keeps the round's lock" yes "$([ -f "$round/review.lock" ] && echo yes || echo no)"
+run_verify "$round" "$repo"
+expect_eq "§G13 a passing round exits 0" 0 "$last_status"
+expect_eq "§G13 a passing round lifts its lock" no "$([ -f "$round/review.lock" ] && echo yes || echo no)"
 build_round
 expect_clean "a complete round passes again"
 # A sandboxed shell denied the system temp folder: the scratch folder is made beside review.diff.
@@ -436,6 +461,12 @@ expect_eq "every box graded passes" 0 "$last_status"
 expect_contains "it counts the checklist boxes" "§V13: every box of each topic's checklist has a verdict with evidence (2 checklist box(es))" "$last_output"
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: fine\n- [N/A] §N2: no boolean added in the diff\nFINDINGS:\n- none\n"
 KC_TOPIC_CHECKLIST_ROOT=$checklists expect_problem "a box with no evidence" "naming: §N1 has no evidence: say what was checked and what was found"
+# A topic whose skill has no box stops with a reason, not silently under set -e.
+empty_checklists="$work_dir/empty-checklists"
+mkdir -p "$empty_checklists/naming"
+printf '## Review checklist\n\nNothing to tick yet.\n' > "$empty_checklists/naming/SKILL.md"
+build_round
+KC_TOPIC_CHECKLIST_ROOT=$empty_checklists expect_problem "a graded topic whose checklist has no box is named" "TOPIC: naming was graded, but its checklist has no box"
 
 # project-conventions grades the repo's own review conventions at the head.
 mkdir -p "$repo/.claude"

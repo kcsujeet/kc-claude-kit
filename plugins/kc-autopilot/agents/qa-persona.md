@@ -2,7 +2,7 @@
 name: qa-persona
 description: QA of one unit as one user persona, headless browser. Dispatched by deliver; not invoked directly.
 tools: Read, Write, Bash
-model: sonnet
+model: inherit
 skills:
   - kc-qa:ui
   - kc-qa:ux

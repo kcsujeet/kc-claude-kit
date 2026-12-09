@@ -2,7 +2,7 @@
 name: skeptic
 description: Tries to refute serious review findings; read-only. Dispatched by deliver; not invoked directly.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: inherit
 ---
 
 # autopilot skeptic

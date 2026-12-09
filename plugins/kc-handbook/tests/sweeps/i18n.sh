@@ -210,6 +210,42 @@ write_file 'repo/locales/fr/common.json' <<'KC_FIXTURE_EOF'
 }
 KC_FIXTURE_EOF
 
+# A new message that fills an existing message's template: every content word of a message with a
+# placeholder, and a placeholder of its own (a rich-text tag counts as one). Two shared words can never
+# be reached by a one-word template, so this is its own match. A one-word message with no placeholder
+# ("Shipped") is not a template, and a message missing a word of the template is not a match.
+fixture similar-locale-values.template
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+locales/en/orders.json:3:   "shippedArrives": "Shipped, arrives about <time></time>", [similar text at locales/en/common.json:3 "Shipped on {date}"]
+KC_FIXTURE_EOF
+write_file -n 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/locales/en/orders.json b/locales/en/orders.json
+--- a/locales/en/orders.json
++++ b/locales/en/orders.json
+@@ -1,4 +1,6 @@
+ {
+   "orderTotal": "Order total",
++  "shippedArrives": "Shipped, arrives about <time></time>",
++  "packedBy": "Packed by <name></name>",
+   "orderNumber": "Order number"
+ }
+KC_FIXTURE_EOF
+write_file 'repo/locales/en/orders.json' <<'KC_FIXTURE_EOF'
+{
+  "orderTotal": "Order total",
+  "shippedArrives": "Shipped, arrives about <time></time>",
+  "packedBy": "Packed by <name></name>",
+  "orderNumber": "Order number"
+}
+KC_FIXTURE_EOF
+write_file 'repo/locales/en/common.json' <<'KC_FIXTURE_EOF'
+{
+  "shipped": "Shipped",
+  "shippedOn": "Shipped on {date}",
+  "packedAndWrapped": "Packed and wrapped by {name}"
+}
+KC_FIXTURE_EOF
+
 # A repo root that is not a git work tree: nothing is tracked, so there is nothing to compare with.
 fixture similar-locale-values.not-git
 write_file -e 'expected.txt'

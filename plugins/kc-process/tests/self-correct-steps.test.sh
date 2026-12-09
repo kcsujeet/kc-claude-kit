@@ -31,6 +31,11 @@ grep -qE '^- \[ \] §SC5 The record names the content reviewed \(its tree hash\)
 grep -qE '^- \[ \] §H11 A .kc-process:self-correct. record matches the content handed over' "$human_review" || fail "§H11 must carry the record match"
 grep -q 'ready-receipt.sh. refuses while one has no reply from the author' "$human_review" || fail "the receipt refuses while a PR comment is unanswered"
 grep -qE '^- \[ \] §H5 .*every PR comment, bot reviewers included, has a reply' "$human_review" || fail "§H5 must carry the every-comment-answered check"
+# shellcheck disable=SC2016  # backticks are literal Markdown
+grep -qE '^- \[ \] §SC9 A later push .*one round, no QA walk.*`fixed` line naming a failing-first test' "$self_correct" || fail "§SC9 must hold a later push to one round, its own uses check and a failing-first test"
+# shellcheck disable=SC2016  # backticks are literal Markdown
+grep -q 'write --rounds 1` accepts content changed after round 1' "$self_correct" || fail "a later push step must say --rounds 1 settles in final.txt on its own"
+grep -q 'The first push of a branch gets up to two rounds and the QA walk' "$self_correct" || fail "the first push keeps two rounds and the QA walk"
 
 [ "$failures" -eq 0 ] && echo "ok   self-correct and ready-for-human-review steps"
 exit "$failures"

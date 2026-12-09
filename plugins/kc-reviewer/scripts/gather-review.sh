@@ -252,7 +252,7 @@ else
   pr_url=$(printf '%s\n' "$pr_view" | sed -n 3p)
   review_title=$(printf '%s\n' "$pr_view" | sed -n 4p)
   printf '%s\n' "$pr_view" | sed -n '5,$p' > "$files_tmp"
-  printf '%s' "$head_sha" | grep -Eq '^[0-9a-f]{40}$' || fail "gh returned no head SHA for PR $pr_number"
+  grep -Eq '^[0-9a-f]{40}$' <<< "$head_sha" || fail "gh returned no head SHA for PR $pr_number"
   gh pr diff "$pr_number" --color never > "$diff_tmp" || fail "gh pr diff $pr_number failed"
   local_head=$(git rev-parse HEAD 2>/dev/null || true)
   if [ "$local_head" != "$head_sha" ]; then

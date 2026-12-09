@@ -79,7 +79,7 @@ validate_cases() {
     while IFS=$'\t' read -r location line_text; do
       [ -n "$location" ] || continue
       expected_count=$((expected_count + 1))
-      printf '%s' "$location" | grep -Eqx "$LOCATION_PATTERN" || { echo "$case_name: expected location '$location' is not path:line"; problems=$((problems + 1)); continue; }
+      grep -Eqx "$LOCATION_PATTERN" <<< "$location" || { echo "$case_name: expected location '$location' is not path:line"; problems=$((problems + 1)); continue; }
       grep -qxF -- "$location" "$work/added.txt" || { echo "$case_name: expected $location is not a line review.diff adds"; problems=$((problems + 1)); }
       [ -n "$line_text" ] || { echo "$case_name: expected $location has no class (a one-line description after a tab)"; problems=$((problems + 1)); }
     done < "$case_dir/expected.tsv"
@@ -166,8 +166,8 @@ parse_options() {
     esac
     shift 2
   done
-  printf '%s' "$window" | grep -Eqx '[0-9]+' || usage
-  [ -z "$min_percent" ] || printf '%s' "$min_percent" | grep -Eqx '[0-9]+(\.[0-9]+)?' || usage
+  grep -Eqx '[0-9]+' <<< "$window" || usage
+  [ -z "$min_percent" ] || grep -Eqx '[0-9]+(\.[0-9]+)?' <<< "$min_percent" || usage
 }
 
 # Prints the recall fraction of score file $1 (`recall=<matched>/<expected>`).

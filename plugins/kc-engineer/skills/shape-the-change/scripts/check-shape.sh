@@ -11,6 +11,8 @@
 #   <path>:<line>                             a place in the repo; the file must exist and have that line
 #   <n> <what>                                a number, with what was counted or measured
 #   n/a: <reason of three or more words>      why the dimension does not apply; a bare n/a fails
+# A shape whose §SH13 (user) evidence is not n/a, so a person sees something change, also needs a
+# `design: <link or file>` line, or `design: none: "<the person's words>"`.
 # A file whose first line is `trivial: ...` answers only the existing: and scope: lines after it, with the
 # same kinds of evidence.
 #
@@ -71,7 +73,7 @@ awk_problems=$(awk -v evidence_file="$evidence_file" -v dimension_names="$DIMENS
   -v failures_box="$failures_box" -v approval_box="$approval_box" -v min_words="$min_words" \
   -v min_shapes="$min_shapes" -v min_reason_words="$min_reason_words" -v min_approval_words="$min_approval_words" -v min_na_words="$min_na_words" '
   function report_problem(text) { print text; problems++ }
-  BEGIN { split(dimension_names, dimension_list, " ") }
+  BEGIN { split(dimension_names, dimension_list, " "); for (k in dimension_list) if (dimension_list[k] == "user") user_box = k + 0 }
   function get_dimension_label(id,   label) { if (id == box_count) return "approval"; label = dimension_list[id]; gsub(/-/, " ", label); return label }
   function trim(text) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", text); return text }
   function count_words(text,   parts) { text = trim(text); if (text == "") return 0; return split(text, parts, /[[:space:]]+/) }
@@ -147,10 +149,12 @@ awk_problems=$(awk -v evidence_file="$evidence_file" -v dimension_names="$DIMENS
       answer_text = substr(answer_text, 1, RSTART - 1)
       print id "\t" trim(evidence_text) >> evidence_file
       has_evidence[id] = 1
+      evidence_of[id] = trim(evidence_text)
     }
     box_answers[id] = answer_text
     next
   }
+  /^[[:space:]]*(- )?design:/ { design_line = $0; next }
   current_box > 0 {
     box_answers[current_box] = box_answers[current_box] " " $0
     if ($0 ~ /^[[:space:]]*- shape [A-Za-z0-9]+:/) {
@@ -187,6 +191,15 @@ awk_problems=$(awk -v evidence_file="$evidence_file" -v dimension_names="$DIMENS
       if (count_words(box_answers[n]) < min_words) report_problem("§SH" n ": the answer is under " min_words " words")
       lowered_answer = tolower(box_answers[n])
       if (lowered_answer ~ /(^|[^a-z])(todo|tbd)([^a-z]|$)/ || lowered_answer ~ /fill in/) report_problem("§SH" n ": unfinished (TODO, TBD or fill in)")
+    }
+    # A change a person sees is shaped beside its design: a link or file, or `none:` with their words.
+    if ((user_box in evidence_of) && tolower(evidence_of[user_box]) !~ /^n\/a/) {
+      design_text = design_line; sub(/^[[:space:]]*(- )?design:[[:space:]]*/, "", design_text)
+      if (design_line == "" || trim(design_text) == "") report_problem("design: this change shows a person something (§SH" user_box " is not n/a), so the shape needs a \"design: <link or file>\" line, or \"design: none: <their words> in quotes\"; open the design before building")
+      else if (tolower(design_text) ~ /^none/) {
+        quoted_design = design_text; sub(/^[^"]*"/, "", quoted_design); sub(/".*$/, "", quoted_design)
+        if (design_text !~ /"[^"]+"/ || count_words(quoted_design) < min_approval_words) report_problem("design: none needs the own words of the person quoted (design: none: \"<their words>\"), at least " min_approval_words " words")
+      }
     }
     if ((shapes_box in seen) && shape_count < min_shapes) report_problem("§SH" shapes_box ": compare at least " min_shapes " shapes, as lines \"- shape A: ...\" and \"- shape B: ...\"")
     if (shapes_box in seen) check_pick_line(pick_line)
@@ -401,7 +414,7 @@ check_evidence() {
     if [ "$line_number" -lt 1 ] || [ "$line_number" -gt "$((file_lines + 1))" ]; then note_problem "$label: $token cites a line the file does not have ($file_lines lines)"; fi
   done < <(printf '%s' "$text" | grep -Eo '[A-Za-z0-9_./~-]+/[A-Za-z0-9_.-]+:[0-9]+|[A-Za-z0-9_-]+\.[A-Za-z0-9]+:[0-9]+' || true)
   if $found_location; then return 0; fi
-  printf '%s' "$text" | grep -Eq '[0-9]' || note_problem "$label: evidence is a search with its hit count, a path:line, a number or n/a: <reason>, got: $text"
+  grep -Eq '[0-9]' <<< "$text" || note_problem "$label: evidence is a search with its hit count, a path:line, a number or n/a: <reason>, got: $text"
 }
 
 while IFS=$'\t' read -r evidence_label evidence_text; do

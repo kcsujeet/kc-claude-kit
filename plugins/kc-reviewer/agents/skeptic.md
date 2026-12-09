@@ -2,7 +2,8 @@
 name: skeptic
 description: Questions every unit a diff adds and every existing file it grows (needed, belongs here, already exists, simplest form); returns one SKEPTIC block. Dispatched by kc-reviewer:code-review before the topics; not invoked directly.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: inherit
+effort: medium
 ---
 
 # Skeptic

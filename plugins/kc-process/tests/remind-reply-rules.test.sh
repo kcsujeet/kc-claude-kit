@@ -74,4 +74,16 @@ for mode in jq sed; do
   done
 done
 
+# --- a prompt for text a person reads gets the load-write-for-humans line -----------------------------------
+for mode in jq sed; do
+  for text_prompt in "draft a reply to the reviewer" "Write the PR description" "post a comment on the PR" "send a message to the team" "compose a DM to Sam" "reply to the review comments" "write up a short note for the ticket" "rewrite the review text" "respond with a short answer"; do
+    expect_contains "[$mode] a text prompt gets the load line: $text_prompt" "load kc-handbook:write-for-humans before drafting it" "$(run_prompt "$mode" "$text_prompt")"
+  done
+  for other_prompt in "next" "add a price column" "write a test for the message queue" "the message queue is slow" "fix the failing build" "why did the build fail?" "what's left?" "send the request again" "post the build to staging" "update the descriptions table"; do
+    expect_eq "[$mode] no load line for: $other_prompt" "" "$(run_prompt "$mode" "$other_prompt" | grep 'write-for-humans' || true)"
+  done
+done
+expect_eq "a payload with no prompt gets no load line" "" "$(printf '{}' | bash "$hook" | grep 'write-for-humans' || true)"
+expect_eq "the load line is one line" "1" "$(run_prompt jq "draft a reply" | grep -c 'write-for-humans')"
+
 finish

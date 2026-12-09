@@ -403,7 +403,7 @@ run_check() {
     git -C "$repo_dir" archive HEAD | tar -x -C "$reverted"
     while IFS= read -r path; do
       [ "$path" != "$test_file" ] || continue
-      if printf '%s\n' "$path" | grep -Eq "$KC_RISK_TEST_PATHS"; then continue; fi
+      if grep -Eq "$KC_RISK_TEST_PATHS" <<< "$path"; then continue; fi
       if git -C "$repo_dir" cat-file -e "$base_ref:$path" 2>/dev/null; then
         mkdir -p "$reverted/$(dirname "$path")"
         git -C "$repo_dir" show "$base_ref:$path" > "$reverted/$path"

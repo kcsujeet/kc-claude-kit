@@ -24,7 +24,7 @@ trap 'rm -rf "$work_dir"' EXIT
 diff_copy="$work_dir/review.diff"
 cat "$1" > "$diff_copy"
 
-is_source() { printf '%s' "$1" | grep -Eq "$KC_CODE_PATHS" && ! printf '%s' "$1" | grep -Eq "$KC_TEST_PATHS"; }
+is_source() { grep -Eq "$KC_CODE_PATHS" <<< "$1" && ! grep -Eq "$KC_TEST_PATHS" <<< "$1"; }
 
 # Prints the existing repo file a path (no extension needed) names, relative to the root.
 existing_file() {

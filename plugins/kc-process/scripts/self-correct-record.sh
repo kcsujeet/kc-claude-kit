@@ -31,6 +31,11 @@
 #       --rounds-limited "<the person's words>": the person said to stop reviewing before the round limit.
 #       The words are recorded (rounds_limited=); content changed after the last round is then settled as
 #       after the last round (final.txt names every file changed since), with no further review round.
+#       A later push (the current branch is already on its remote: git ls-remote) has one round: with
+#       --rounds 1 content changed after round 1 is settled in final.txt with no --rounds-limited words, when
+#       round-1 has uses.txt and uses-verdicts.txt (round 2's rule) for the fixes; the record says on_remote=yes.
+#       Only the branch's own edits count as changed since a round: a merge of the base into the branch
+#       brings files the base changed, and those (or a file whose branch-side change is the same) are not edits.
 #   self-correct-record.sh check <tree> [--clean]
 #       Prints the record and exits 0 when one exists for that tree (with --clean, a clean one);
 #       exits 1 otherwise.
@@ -49,7 +54,7 @@ usage() {
   exit 2
 }
 
-is_tree_hash() { printf '%s' "$1" | grep -Eqx '[0-9a-f]{40}'; }
+is_tree_hash() { grep -Eqx '[0-9a-f]{40}' <<< "$1"; }
 
 # Prints the number of findings a round's topic blocks list (bullets under FINDINGS:), file by file,
 # so a SCOPE: block's boxes in the next file are never read as findings of the block before it.
@@ -111,14 +116,14 @@ check_fixes_record() {
       fixed)
         if [ -z "$detail" ]; then
           problems+=("fixes.txt line $line_number: a fix names the test that fails when it is broken")
-        elif ! printf '%s\n' "$detail" | grep -Eq "$KC_RISK_TEST_PATHS"; then
+        elif ! grep -Eq "$KC_RISK_TEST_PATHS" <<< "$detail"; then
           problems+=("fixes.txt line $line_number: $detail is not a test file")
-        elif $can_diff && ! printf '%s\n' "$fix_files" | grep -qxF -- "$detail"; then
+        elif $can_diff && ! grep -qxF -- "$detail" <<< "$fix_files"; then
           problems+=("fixes.txt line $line_number: the fixes since round 1 don't add or change $detail")
         fi ;;
       mechanical | writer) ;;
       dismissed)
-        printf '%s' "$detail" | grep -Eq "$RULE_CITATION" \
+        grep -Eq "$RULE_CITATION" <<< "$detail" \
           || problems+=("fixes.txt line $line_number: a dismissal's reason cites the rule or convention it rests on (a box id, or an R<n> of .claude/review-conventions.md); got '$detail'") ;;
       open)
         open_lines=$((open_lines + 1))
@@ -187,8 +192,40 @@ check_fresh_judge() {
   done
 }
 
+# Prints the files the branch itself edited between the content a round read ($1, its meta.env TREE) and the
+# content now ($2): a file differing between them whose branch-side change (its +/- lines against the merge base
+# of the base ref and the head, then and now) differs. A merge of the base into the branch changes the files the
+# base changed, and those are not edits. $3 is the round's meta.env: without its BASE and HEAD_SHA (or a base
+# or merge base git cannot find) every file that differs is listed.
+list_own_changed_files() {
+  local before_tree=$1 now_tree=$2 meta=$3 base_ref before_head old_base new_base changed_file
+  base_ref=$(sed -n 's/^BASE=//p' "$meta" 2>/dev/null | head -n 1 | tr -d "'" || true)
+  before_head=$(sed -nE "s/^HEAD_SHA='?([0-9a-f]{40})'?$/\1/p" "$meta" 2>/dev/null | head -n 1 || true)
+  if [ -n "$base_ref" ] && [ -n "$before_head" ] \
+    && old_base=$(git merge-base "$base_ref" "$before_head" 2>/dev/null) \
+    && new_base=$(git merge-base "$base_ref" HEAD 2>/dev/null); then
+    while IFS= read -r changed_file; do
+      [ -n "$changed_file" ] || continue
+      if [ "$(git diff --no-ext-diff -U0 "$old_base" "$before_tree" -- "$changed_file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)" \
+        != "$(git diff --no-ext-diff -U0 "$new_base" "$now_tree" -- "$changed_file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)" ]; then
+        printf '%s\n' "$changed_file"
+      fi
+    done < <(git -c core.quotePath=false diff --name-only "$before_tree" "$now_tree")
+  else
+    git -c core.quotePath=false diff --name-only "$before_tree" "$now_tree"
+  fi
+}
+
+# True when the current branch is already on its remote: a later push, which has one round.
+is_branch_on_remote() {
+  local branch remote
+  branch=$(git symbolic-ref --short -q HEAD 2>/dev/null) || return 1
+  remote=$(git config "branch.$branch.remote" 2>/dev/null || echo origin)
+  git ls-remote --exit-code --heads "$remote" "$branch" >/dev/null 2>&1
+}
+
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count
+  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count own_changed on_remote=no
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -202,9 +239,9 @@ write_record() {
     esac
     shift 2
   done
-  printf '%s' "$rounds" | grep -Eqx '[1-9]' || { echo "self-correct-record: --rounds is the count of rounds, 1 to $MAX_ROUNDS" >&2; exit 2; }
+  grep -Eqx '[1-9]' <<< "$rounds" || { echo "self-correct-record: --rounds is the count of rounds, 1 to $MAX_ROUNDS" >&2; exit 2; }
   [ "$rounds" -le "$MAX_ROUNDS" ] || { echo "self-correct-record: at most $MAX_ROUNDS rounds: past that the fixes keep making findings, so stop and ask the person whether the approach is wrong" >&2; exit 2; }
-  printf '%s' "$open" | grep -Eqx '[0-9]+' || { echo "self-correct-record: --open is a count" >&2; exit 2; }
+  grep -Eqx '[0-9]+' <<< "$open" || { echo "self-correct-record: --open is a count" >&2; exit 2; }
   case "$size" in '' | small | full) ;; *) echo "self-correct-record: --size is small or full" >&2; exit 2 ;; esac
   [ -d "$pass_dir" ] || { echo "self-correct-record: --pass <dir> is the pass folder" >&2; exit 2; }
   [ -n "$tree" ] || tree=$(bash "$reviewer_scripts/tree-hash.sh") || exit 1
@@ -213,6 +250,7 @@ write_record() {
   # The last review round is the limit (MAX_ROUNDS) or the round the person said to stop at: after it, final.txt settles the findings.
   rounds_exhausted=false
   if [ "$rounds" -eq "$MAX_ROUNDS" ] || [ -n "$rounds_limited" ]; then rounds_exhausted=true; fi
+  if [ "$rounds" -eq 1 ] && ! $rounds_exhausted && is_branch_on_remote; then rounds_exhausted=true; on_remote=yes; fi
 
   for ((round = 1; round <= rounds; round++)); do
     dir=$pass_dir/round-$round
@@ -233,15 +271,22 @@ write_record() {
   done
   meta_tree=$(sed -n 's/^TREE=//p' "$pass_dir/round-$rounds/meta.env" 2>/dev/null | head -n 1 || true)
   if [ -n "$meta_tree" ] && [ "$meta_tree" != "$tree" ]; then
-    if $rounds_exhausted && [ -f "$pass_dir/final.txt" ]; then
+    own_changed=$(list_own_changed_files "$meta_tree" "$tree" "$pass_dir/round-$rounds/meta.env")
+    if [ -z "$own_changed" ]; then
+      :
+    elif $rounds_exhausted && [ -f "$pass_dir/final.txt" ]; then
       settled_from=$meta_tree
       listed=$(awk -F '\t' '$1 == "fixed" && $3 != "" { print $3 }' "$pass_dir/final.txt")
       while IFS= read -r changed_file; do
         [ -n "$changed_file" ] || continue
-        printf '%s\n' "$listed" | grep -qxF -- "$changed_file" || problems+=("$changed_file changed after round $rounds but no final.txt fixed line names it (fixed<TAB>finding<TAB>$changed_file): round $rounds is the last review round, so every edit since must settle a finding listed there")
-      done < <(git -c core.quotePath=false diff --name-only "$meta_tree" "$tree")
+        grep -qxF -- "$changed_file" <<< "$listed" || problems+=("$changed_file changed after round $rounds but no final.txt fixed line names it (fixed<TAB>finding<TAB>$changed_file): round $rounds is the last review round, so every edit since must settle a finding listed there")
+      done <<< "$own_changed"
+      if [ "$on_remote" = yes ]; then
+        [ -f "$pass_dir/fixes.txt" ] || problems+=("no fixes.txt: each fix since round 1 is a fixed line naming the test that fails when it is broken")
+        check_uses_record "$pass_dir" 1
+      fi
     else
-    problems+=("the content changed after round $rounds reviewed it (its TREE is $meta_tree, the content is $tree): review the delta as another round, within the $MAX_ROUNDS-round limit; after the last round, settle the findings in final.txt instead")
+      problems+=("the content changed after round $rounds reviewed it (its TREE is $meta_tree, the content is $tree): review the delta as another round, within the $MAX_ROUNDS-round limit; after the last round, settle the findings in final.txt instead")
     fi
   fi
   if [ "${#problems[@]}" -gt 0 ]; then
@@ -273,6 +318,7 @@ write_record() {
     printf 'tree=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\n' "$tree" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "$open" "$clean" "$pass_dir"
     [ -z "$size" ] || printf 'size=%s\n' "$size"
     [ -z "$settled_from" ] || printf 'settled_from=%s\n' "$settled_from"
+    [ "$on_remote" = no ] || printf 'on_remote=yes\n'
     [ -z "$rounds_limited" ] || printf 'rounds_limited=%s\n' "$rounds_limited"
   } > "$records_dir/$tree"
   echo "self-correct record written: $records_dir/$tree (clean=$clean)"

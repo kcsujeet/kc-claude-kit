@@ -5,7 +5,7 @@ description: "Review and QA your own change, committed or not, and fix every fin
 
 # Self-correct
 
-Reviews your own change with `kc-reviewer:code-review` (its skeptic, its topics, then its QA walk) and fixes every finding, code review and QA alike, until clean. The change may be committed or still in the working tree. The reviewer after it should find nothing the project's rules already say. Round 1 reviews the whole change; round 2 runs only when round 1's fixes changed non-test code, on those fixes and every use of what they changed, for the topics they touch; there is no round 3, and what is left goes to the person and the human reviewer. The record it writes is keyed on the content it reviewed (its git tree hash), so a later commit of the same content matches it. Full wording of each step: `${CLAUDE_PLUGIN_ROOT}/skills/self-correct/references/detail.md` (read the detail of each step and box that applies before acting; a file under ~200 lines, read whole).
+Reviews your own change with `kc-reviewer:code-review` (its skeptic, its topics, then its QA walk) and fixes every finding, code review and QA alike, until clean. The change may be committed or still in the working tree. The reviewer after it should find nothing the project's rules already say. Round 1 reviews the whole change; round 2 runs only when round 1's fixes changed non-test code, on those fixes and every use of what they changed, for the topics they touch (a later push has no round 2, see "A later push"); there is no round 3, and what is left goes to the person and the human reviewer. The record it writes is keyed on the content it reviewed (its git tree hash), so a later commit of the same content matches it. Full wording of each step: `${CLAUDE_PLUGIN_ROOT}/skills/self-correct/references/detail.md` (read the detail of each step and box that applies before acting; a file under ~200 lines, read whole).
 
 ## Before round 1
 
@@ -38,10 +38,19 @@ Reviews your own change with `kc-reviewer:code-review` (its skeptic, its topics,
 4. Round 2 is the last round, and no fix is reviewed again after it. What it still finds is fixed, dismissed or asked: settle each in `final.txt` (`fixed<TAB>finding<TAB>file`, one line per file changed; `dismissed`; or `asked` with the person's words), then tell the person the approach. When the person limits the rounds ("stop at 1"), write the record with `--rounds-limited "<their words>"`.
 5. Judge round 2 with an agent other than the one that wrote its fixes: `fixes.txt` carries `writer<TAB><round><TAB><id>` and each verdict file `REVIEWER: <id>`; `self-correct-record.sh` refuses the same id.
 
+## A later push
+
+- The first push of a branch gets up to two rounds and the QA walk. Any later push (the branch is already on its remote, or a PR exists) gets one round and no QA walk:
+
+1. Round 1 runs as above on the whole change; its blocks are regraded by their own reviewer when malformed, never by a new round 1.
+2. You check your own round-1 fixes: `trace-uses.sh` on them saved as `round-1/uses.txt` with a verdict per use in `round-1/uses-verdicts.txt` (as round 2's), and a failing-first test per fix, each a `fixed` line of `fixes.txt` naming that test file. No second agent round.
+3. Settle what round 1 found in `final.txt`. `self-correct-record.sh write --rounds 1` accepts content changed after round 1 on that, with no `--rounds-limited` words, when the current branch is on its remote (`git ls-remote`).
+4. Merging the base into the branch is not an edit: only the branch's own changes since the round count.
+
 ## Record
 
 1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" write --rounds <1-2> --open <n> --size <small|full> --pass <pass>`. This is the round close: every check of the pass folder runs here once (fixes.txt included), and the push receipt only asks whether a clean record names the pushed content. It keys the record on the working tree's content and refuses when the content changed after the last round, except after the last round: every file changed since must be named by a `final.txt` `fixed` line.
-2. With a clean record, `kc-reviewer:code-review` Step 5 walks the finished change once (QA), each changed behaviour with `kc-qa:ui`, `kc-qa:ux` and `kc-qa:e2e`; a walk finding is fixed and settled in `final.txt`, a product call goes to the person first.
+2. With a clean record on a first push, `kc-reviewer:code-review` Step 5 walks the finished change once (QA), each changed behaviour with `kc-qa:ui`, `kc-qa:ux` and `kc-qa:e2e`; a walk finding is fixed and settled in `final.txt`, a product call goes to the person first.
 3. Content changed since the record (a fix, a reviewer's change, a squash that alters it): run this skill again on the delta, as a later round.
 4. Leftovers go to the person: each open finding with its reason and a one-line fix.
 
@@ -73,6 +82,7 @@ Reviews your own change with `kc-reviewer:code-review` (its skeptic, its topics,
 - [ ] §SC3 Only what lets something wrong through was fixed; the rest is `open` with its reason or `dismissed` citing a rule or convention; "pre-existing" names the check on the base. (N/A: round 1 found nothing)
 - [ ] §SC4 Each behaviour fix has a test that fails when it is broken; dead code was run through every input state (null, undefined, empty) first; duplication fixed by consolidating to one copy. (N/A: no fixes)
 - [ ] §SC5 The record names the content reviewed (the tree hash), not a commit, and the last round read that content. Held by `self-correct-record.sh`. (N/A: never)
-- [ ] §SC6 After the last round no round runs: each file changed since it is named by a `final.txt` `fixed` line. Held by `self-correct-record.sh`. (N/A: the last round found nothing)
+- [ ] §SC6 After the last round no round runs: each file the branch itself changed since (a base merge is no edit) is in by a `final.txt` `fixed` line. Held by `self-correct-record.sh`. (N/A: last round found nothing)
 - [ ] §SC7 A later round was judged by an agent other than the one that wrote its fixes, and a limit on rounds is recorded with the person's words. Held by `self-correct-record.sh`. (N/A: one round)
+- [ ] §SC9 A later push (branch on its remote) had one round, no QA walk, `uses.txt` verdicts and a `fixed` line naming a failing-first test. Held by `self-correct-record.sh`. (N/A: first push)
 - [ ] §SC8 Each use a later round lists was read; its verdict says why in 3+ words (what was read and found), never one reason stamped on all. Held by `self-correct-record.sh`. (N/A: one round)

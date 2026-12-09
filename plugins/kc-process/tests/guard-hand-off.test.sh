@@ -102,7 +102,7 @@ check() {
     fi
     if [ -z "$output" ]; then
       verdict=allow
-    elif printf '%s' "$output" | grep -q '"permissionDecision":"deny"'; then
+    elif grep -q '"permissionDecision":"deny"' <<< "$output"; then
       verdict=deny
     else
       verdict="unexpected output: $output"

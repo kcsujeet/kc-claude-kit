@@ -2,7 +2,7 @@
 name: engineer
 description: Implements one unit in its worktree, tests first. Dispatched by deliver; not invoked directly.
 tools: Read, Edit, Write, Grep, Glob, Bash
-model: sonnet
+model: inherit
 ---
 
 # autopilot engineer

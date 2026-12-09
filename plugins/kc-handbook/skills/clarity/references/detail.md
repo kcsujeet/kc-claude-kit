@@ -44,6 +44,8 @@ const value = maybeThing() ?? fallbackThing()
 
 - [ ] Walk every new `as T` in the diff: if the un-cast expression already types as `T`, the cast is redundant.
 
+- Raw style values in UI code are the same question. A colour (`#6b7280`, `rgba(0, 0, 0, 0.4)`) or a font size (`13px`) typed into a screen drifts from its sibling screens, which read the same values from the app's theme. Use the token the siblings use; open two or three of them to find it. Comparing the text styles with the siblings stays a review judgement. Examples: a helper text larger than every sibling panel's; a grey toggle where siblings use the accent colour; a badge colour copied from a design file. **Enumerate with `raw-style-values.sh`**, one verdict per hit (the token, or why none fits).
+
 - **Checklist wording (moved from SKILL.md):** No redundant `as T` assertion on a value the compiler already infers as `T`. **Enumerate with the `as-casts.sh` sweep, do not eyeball**; the evidence format is in §C15's detail file. (N/A: only when `as-casts.sh` returns 0 hits, stated as `grepped as-casts: 0 hits`)
 
 ### §C5. Side effects out of render/computation closures

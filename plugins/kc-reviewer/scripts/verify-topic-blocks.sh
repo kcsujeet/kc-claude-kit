@@ -3,8 +3,12 @@
 # blocks and fails with one line per problem, so a round is not sent back to an agent, three
 # times, for things a script counts. It does not re-grade the diff or judge a finding.
 #
-# Usage: verify-topic-blocks.sh [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>
+# Usage: verify-topic-blocks.sh [--later-round] [--own-block] [--topics <a,b,...>] <round-dir> <repo-root>
 #
+#   --own-block   A topic reviewer checking its own block before it returns: the round's `SCOPE:` block and
+#                 later-round receipt lines are the session's and are not asked for, so give it the topics
+#                 graded (--topics) and a folder with review.diff, changed-files.txt, meta.env and
+#                 verdicts/<topic>.txt. Every other check runs.
 #   --topics      The topics the caller dispatched, instead of the list select-topics.sh prints: a
 #                 caller that reviews a fix grades only the topics its findings touched.
 #
@@ -52,6 +56,8 @@
 #   - the later-round lines above.
 # A verification block that carries `SOURCE: verify-topic-blocks.sh` is this script's own output and
 # is not read back as a topic block.
+# When it passes it also removes the round's edit lock (<round-dir>/review.lock, review-lock.sh start), unless
+# --own-block.
 #
 # Prints the problems and exits 1; when there are none, prints a `TOPIC: verification` block in the
 # shape ready-receipt.sh reads, with what it checked as evidence, and exits 0. Exits 2 on a usage
@@ -63,21 +69,25 @@ set -euo pipefail
 # is not valid in the session's locale, and a multibyte sed or awk then stops on it ("illegal byte sequence").
 export LC_ALL=C
 script_name=$(basename "$0")
+# A command that fails under set -e names itself, so the script never stops with no word of why.
+trap 'echo "$script_name: stopped at line $LINENO (exit $?) on: $BASH_COMMAND" >&2' ERR
 scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/kit-path.sh
 . "$scripts_dir/lib/kit-path.sh"
 # shellcheck source=lib/location.sh
 . "$scripts_dir/lib/location.sh"
 usage() {
-  echo "usage: $script_name [--later-round] [--topics <a,b,...>] <round-dir> <repo-root>" >&2
+  echo "usage: $script_name [--later-round] [--own-block] [--topics <a,b,...>] <round-dir> <repo-root>" >&2
   exit 2
 }
 
 is_later_round=false
+is_own_block=false
 topics_override=""
 while [ "$#" -gt 2 ]; do
   case "$1" in
     --later-round) is_later_round=true; shift ;;
+    --own-block) is_own_block=true; shift ;;
     --topics) [ "$#" -gt 3 ] || usage; topics_override=$2; shift 2 ;;
     *) usage ;;
   esac
@@ -389,7 +399,7 @@ fi
 
 tests_ran_line=""
 # The tests line (see the header): required while the testing topic is graded over a diff that changes source.
-if printf '%s\n' "$topic_report" | grep -qx 'WALK=required' && printf ',%s,' "$topics" | grep -q ',testing,'; then
+if grep -qx 'WALK=required' <<< "$topic_report" && grep -q ',testing,' <<< ",$topics,"; then
   if [ -f "$work/awk.txt" ]; then
     while IFS=$'\t' read -r _ tests_code tests_text; do
       if [ "$tests_code" = 0 ]; then tests_ran_line=$tests_text
@@ -409,7 +419,7 @@ fi
 checklist_root=${KC_TOPIC_CHECKLIST_ROOT:-${conventions_root:+$conventions_root/skills}}
 required_box_count=0
 # Prints the box ids of a checklist file, without their §, one per line.
-list_checklist_ids() { grep -oE '^- \[ \] (§)?[A-Za-z]+[0-9]+[a-z]?' "$1" | sed -E 's/^- \[ \] (§)?//' | sort -u; }
+list_checklist_ids() { { grep -oE '^- \[ \] (§)?[A-Za-z]+[0-9]+[a-z]?' "$1" || true; } | sed -E 's/^- \[ \] (§)?//' | sort -u; }
 if [ -f "$work/awk.txt" ]; then
   while IFS= read -r graded_topic; do
     checklist_file=$work/checklist-$graded_topic.md
@@ -420,6 +430,7 @@ if [ -f "$work/awk.txt" ]; then
       cp "$checklist_root/$graded_topic/SKILL.md" "$checklist_file"
     fi
     list_checklist_ids "$checklist_file" > "$work/required.txt"
+    [ -s "$work/required.txt" ] || problem "TOPIC: $graded_topic was graded, but its checklist has no box (- [ ] §X1 ...): the topic has nothing to grade; drop it from the round or give its skill a checklist"
     required_box_count=$((required_box_count + $(grep -c . "$work/required.txt" || true)))
     awk -F '\t' -v topic="$graded_topic" '$1 == "I" && $2 == topic { id = $3; sub(/^§/, "", id); if (match(id, /^[A-Za-z]+[0-9]+[a-z]?/)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
     missing_ids=$(comm -23 "$work/required.txt" "$work/graded.txt" | paste -sd ' ' -)
@@ -567,7 +578,7 @@ if [ "${#files[@]}" -gt 0 ]; then
 fi
 
 # Round 1 has a SCOPE: block marking each of §G1 to §G5 once, and a §G12 line.
-if ! $is_later_round; then
+if ! $is_later_round && ! $is_own_block; then
   if [ ! -f "$work/awk.txt" ] || ! grep -q '^K	scope$' "$work/awk.txt"; then
     problem "verdicts/: no SCOPE: block"
   else
@@ -606,7 +617,7 @@ sort "$reviewer_ids" | awk -F '\t' '
 
 # A later round's receipt lines.
 rename_count=0
-if $is_later_round; then
+if $is_later_round && ! $is_own_block; then
   receipt_text=""
   [ "${#files[@]}" -eq 0 ] || receipt_text=$(cat "${files[@]}")
   for receipt_line in "fixes re-checked" "rewrites checked" "rename-only lines kept"; do
@@ -626,6 +637,9 @@ if [ -s "$problems" ]; then
   cat "$problems"
   exit 1
 fi
+# Every block is in and the checks pass: the round's edit lock (review-lock.sh) is lifted. A reviewer checking
+# its own block (--own-block) lifts nothing.
+$is_own_block || rm -f "$round_dir/review.lock"
 
 short_sha_length=7
 short_head=${head_sha:0:short_sha_length}
@@ -636,7 +650,9 @@ short_head=${head_sha:0:short_sha_length}
   echo "- [PASS] §V3: $block_count topic block(s), $box_count box(es): each STATUS matches its boxes, no box contradicts its verdict, $sweep_count sweep receipt(s) each followed by its per-hit path:line verdicts, a block for every topic select-topics.sh lists ($topics)${tests_ran_line:+; $tests_ran_line}"
   echo "- [PASS] §V13: every box of each topic's checklist has a verdict with evidence ($required_box_count checklist box(es))"
   echo "- [PASS] §V12: $citation_count citation(s) path:line@sha, every one resolves at head $short_head"
-  if $is_later_round; then
+  if $is_own_block; then
+    :
+  elif $is_later_round; then
     echo "- [PASS] §V8: the round's \"fixes re-checked\" and \"rewrites checked\" lines are in verdicts/"
     echo "- [PASS] §V9: $rename_count rename-only lines kept, as rename-only-lines.sh lists for the round's diff"
   else

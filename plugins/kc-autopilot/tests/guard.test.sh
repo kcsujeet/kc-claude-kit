@@ -25,7 +25,7 @@ check() {
   local expectation=$1 label=$2 payload=$3 output verdict
   output=$(printf '%s' "$payload" | bash "$guard")
   if [ -z "$output" ]; then verdict=allow
-  elif printf '%s' "$output" | grep -q '"permissionDecision":"deny"'; then verdict=deny
+  elif grep -q '"permissionDecision":"deny"' <<< "$output"; then verdict=deny
   else verdict="unexpected: $output"; fi
   if [ "$verdict" = "$expectation" ]; then echo "ok   $label"; passes=$((passes + 1))
   else echo "FAIL $label"; echo "     expected $expectation, got $verdict"; failures=$((failures + 1)); fi
@@ -256,7 +256,7 @@ check allow "28 cd before heredoc"        "$(bash_payload $S "cd $wt${nl}cat > s
 check_full() {
   local expectation=$1 label=$2 payload=$3 prelude=$4 output
   output=$(printf '%s' "$payload" | bash -c "$prelude; exec bash \"\$0\"" "$guard")
-  if printf '%s' "$output" | grep -q "\"permissionDecision\":\"deny\".*$expectation"; then
+  if grep -q "\"permissionDecision\":\"deny\".*$expectation" <<< "$output"; then
     echo "ok   $label"; passes=$((passes + 1))
   else echo "FAIL $label"; echo "     expected deny with '$expectation', got: $output"; failures=$((failures + 1)); fi
 }
@@ -293,7 +293,7 @@ for tool in bash cat grep sed tr printf dirname; do
   path=$(command -v "$tool" || true); [ -n "$path" ] && ln -s "$path" "$nojq/$tool"
 done
 out=$(bash_payload $E 'ls' | PATH="$nojq" bash "$guard")
-if printf '%s' "$out" | grep -q 'jq is required'; then echo "ok   9 fail closed without jq"; passes=$((passes + 1))
+if grep -q 'jq is required' <<< "$out"; then echo "ok   9 fail closed without jq"; passes=$((passes + 1))
 else echo "FAIL 9 fail closed without jq"; echo "     got: $out"; failures=$((failures + 1)); fi
 
 echo "guard: $passes passed, $failures failed"

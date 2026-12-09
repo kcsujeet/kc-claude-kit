@@ -56,7 +56,7 @@ stale_pid=$!
 for _ in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:4900/ 2>/dev/null && break; sleep 0.5; done
 status=0
 err=$(bash "$scripts/boot-app.sh" "$tmp/exits.json" "$tmp/wt" 0 "$tmp/state" 2>&1 >/dev/null) || status=$?
-if [ "$status" = 1 ] && printf '%s' "$err" | grep -q 'port 4900 already serves'; then pass "stale server on the port fails"; else fail "stale server on the port fails" "status=$status err=$err"; fi
+if [ "$status" = 1 ] && grep -q 'port 4900 already serves' <<< "$err"; then pass "stale server on the port fails"; else fail "stale server on the port fails" "status=$status err=$err"; fi
 kill "$stale_pid" 2>/dev/null; wait "$stale_pid" 2>/dev/null || true
 stale_pid=""
 
@@ -65,7 +65,7 @@ sleep 1
 status=0
 started=$SECONDS
 err=$(bash "$scripts/boot-app.sh" "$tmp/exits.json" "$tmp/wt" 0 "$tmp/state" 2>&1 >/dev/null) || status=$?
-if [ "$status" = 1 ] && printf '%s' "$err" | grep -q 'app exited early' && [ $((SECONDS - started)) -lt 10 ]; then pass "start that exits fails early"; else fail "start that exits fails early" "status=$status after $((SECONDS - started))s err=$err"; fi
+if [ "$status" = 1 ] && grep -q 'app exited early' <<< "$err" && [ $((SECONDS - started)) -lt 10 ]; then pass "start that exits fails early"; else fail "start that exits fails early" "status=$status after $((SECONDS - started))s err=$err"; fi
 
 # A bad or self-referential pgid file is removed and nothing is killed.
 own_pgid=$(ps -o pgid= -p $$ | tr -d ' ')

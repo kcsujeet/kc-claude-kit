@@ -31,7 +31,7 @@ expect_hook() {
     fi
     if [ -z "$output" ]; then
       verdict=quiet
-    elif printf '%s' "$output" | grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this changed the installed plugins'; then
+    elif grep -q '"hookEventName":"PostToolUse","additionalContext":"kc-process: this changed the installed plugins' <<< "$output"; then
       verdict=remind
     else
       verdict="unexpected output: $output"
@@ -68,7 +68,7 @@ expect_contains "the desktop statement says there is nothing to type" "there is 
 expect_contains "the desktop statement goes first in the reply" "Make it the first line of your reply" "$desktop_output"
 expect_contains "the desktop statement says never leave the person guessing" "never be left guessing" "$desktop_output"
 expect_eq "the desktop app is not asked for /reload-plugins" no \
-  "$(printf '%s' "$desktop_output" | grep -q 'Ask the person for /reload-plugins' && echo yes || echo no)"
+  "$(grep -q 'Ask the person for /reload-plugins' <<< "$desktop_output" && echo yes || echo no)"
 expect_eq "nothing for a non-plugin command in the desktop app" "" \
   "$(build_payload "git push origin main" | CLAUDE_CODE_ENTRYPOINT=claude-desktop bash "$hook")"
 expect_contains "another host's reminder also says never leave the person guessing" "never be left guessing" \

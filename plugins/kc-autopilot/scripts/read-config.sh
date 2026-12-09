@@ -56,7 +56,7 @@ readonly NORMALIZE='
         qa_personas: { min: ($qa.min // 3), max: ($qa.max // 5) },
         max_agents_per_unit: ($lim.max_agents_per_unit // 200)
       },
-      models: { workers: ($m.workers // "sonnet"), staff: ($m.staff // "best") }
+      models: { workers: ($m.workers // "best"), staff: ($m.staff // "best") }
     }'
 
 # jq program: $-variables are jq's, not the shell's.

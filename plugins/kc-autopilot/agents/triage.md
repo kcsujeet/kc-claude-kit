@@ -2,7 +2,7 @@
 name: triage
 description: Sorts review findings into fix or dismiss. Dispatched by deliver; not invoked directly.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: inherit
 ---
 
 # autopilot triage
