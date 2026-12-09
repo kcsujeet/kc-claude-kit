@@ -31,7 +31,8 @@ build_mcp_payload() { jq -n --arg tool "$1" --arg cwd "$2" '{tool_name: $tool, c
 expect_hook_verdict() {
   local expectation=$1 label=$2 payload=$3 mode=${4:-jq} output verdict
   if [ "$mode" = nojq ]; then
-    output=$(printf '%s' "$payload" | PATH="$no_jq_bin" bash "$hook" 2>&1)
+    # SIGPIPE ignored, as on CI runners, so a write into a pipe with no reader prints an error.
+    output=$(printf '%s' "$payload" | PATH="$no_jq_bin" bash -c 'trap "" PIPE; exec bash "$0"' "$hook" 2>&1)
   else
     output=$(printf '%s' "$payload" | bash "$hook" 2>&1)
   fi
@@ -68,6 +69,10 @@ no_jq_bin="$work_dir/no-jq-bin"
 mkdir -p "$no_jq_bin"
 for tool in bash cat dirname; do ln -s "$(command -v "$tool")" "$no_jq_bin/$tool"; done
 expect_hook_verdict allow "§INV5 missing: with no jq the hook reads nothing and allows" "$(build_bash_payload 'gh pr create --fill' "$repo")" nojq
+# A payload larger than a pipe buffer (64 KiB on Linux): reading it with no jq must not leave a broken-pipe error.
+large_body_bytes=100000
+large_body=$(printf 'x%.0s' $(seq 1 "$large_body_bytes"))
+expect_hook_verdict allow "§INV5 missing: with no jq a large payload is allowed silently" "$(build_bash_payload "gh pr create --fill --body '$large_body'" "$repo")" nojq
 expect_hook_verdict deny "§INV5 missing: the denial names the problem" "$(build_bash_payload 'gh pr create --fill' "$repo")"
 if printf '%s' "$last_output" | jq -r '.hookSpecificOutput.permissionDecisionReason' | grep -qF '§INV5: missing'; then
   echo "ok   the reason carries the checker's problem"; passes=$((passes + 1))

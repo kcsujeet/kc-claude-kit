@@ -51,6 +51,7 @@ escape_json() {
 handle_investigation_hook() {
   local hook_input tool_name command dir branch write_up problems
   hook_input=$(cat)
+  command -v jq >/dev/null 2>&1 || exit 0
   tool_name=$(get_field "$hook_input" '.tool_name')
   dir=$(get_field "$hook_input" '.cwd')
   case "$tool_name" in
