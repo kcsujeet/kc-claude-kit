@@ -43,7 +43,7 @@ asks_text() {
   printf '%s' "$text" | grep -Eq "(^|[^[:alnum:]])(reply|respond) (to|with)([^[:alnum:]]|$)"
 }
 
-echo "Reply rules for this turn: answer first, under $REPLY_MAX_WORDS words of prose (code blocks and tables don't count), with no recap, background or explanation nobody asked for. Before answering, stating or proposing anything about what can change (code, rules, libraries, docs), read its source this turn and cite it, not memory. Before handing over an account CLI's command, check its access. Write in plain words: short sentences, everyday words, no code names or rule ids without saying what they are (kc-handbook:write-for-humans)."
+echo "Reply rules for this turn: answer first, under $REPLY_MAX_WORDS words of prose (not code or tables), no unasked recap or background. Before answering, stating or proposing anything about what can change, read its source this turn and cite it, not memory. Check an account CLI's access before handing over its command. Plain words: short sentences, no unexplained code names or rule ids."
 
 if is_question "$(extract_field "$input" prompt)"; then
   echo "This prompt is a question: your first sentence answers exactly that question in its own terms (a \"when\" gets a time, a \"why\" the cause, a yes/no question a yes or no), and no tool work or other action starts before it unless answering needs a lookup."
