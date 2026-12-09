@@ -96,6 +96,13 @@ make_repo "$no_ui_repo" lib/total.rb scripts/build.sh README.md app/page.test.ts
 expect_eq "§H9, §G10: a branch with no rendered UI file needs no video and no recorded no" pass "$(check_in_repo "$no_ui_repo" "$work_dir/none.md")"
 no_ui_hook=$(jq -cn --arg command "gh pr create --title T --body-file $work_dir/none.md" --arg cwd "$no_ui_repo" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$script")
 expect_eq "hook: a no-UI branch with no video is allowed" "" "$no_ui_hook"
+# The hook judges the repo the command runs in: a `cd` before `gh pr` moves it, both ways.
+# run_hook_after_cd <session folder> <cd target>: the hook on a body with no video.
+run_hook_after_cd() {
+  jq -cn --arg command "cd $2 && gh pr create --title T --body-file $work_dir/none.md" --arg cwd "$1" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}' | bash "$script"
+}
+expect_eq "hook: cd from a UI repo into a no-UI repo needs no video" "" "$(run_hook_after_cd "$video_repo" "$no_ui_repo")"
+expect_contains "hook: cd from a no-UI repo into a UI repo still needs one" "§H9" "$(run_hook_after_cd "$no_ui_repo" "$video_repo")"
 video_head=$(git -C "$video_repo" rev-parse HEAD)
 export KC_READY_DIR="$work_dir/receipts"
 mkdir -p "$KC_READY_DIR"
@@ -120,6 +127,16 @@ expect_eq "hook: an approved plan that skips the video lets the body through" ""
 sed -i.bak 's/^video\tskip/video\tdo/' "$plan_file"
 expect_contains "hook: a plan that does the video still needs one" "§H9" "$(run_hook_in_repo "$work_dir/plan-transcript.jsonl")"
 rm -f "$plan_file" "$plan_file.bak"
+# The person's typed "approve no video" with KC_NO_VIDEO=1 skips the video with no receipt (no finished review).
+run_no_video_hook() {
+  jq -cn --arg command "$1 gh pr create --title T --body-file $work_dir/none.md" --arg cwd "$video_repo" --arg transcript "$2" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, transcript_path: $transcript, tool_input: {command: $command}}' | bash "$script"
+}
+{ typed_entry "open the PR"; typed_entry "approve no video"; } > "$work_dir/no-video-transcript.jsonl"
+{ typed_entry "open the PR"; typed_entry "go ahead"; } > "$work_dir/other-transcript.jsonl"
+expect_eq "hook: KC_NO_VIDEO=1 with the typed phrase skips the video" "" "$(run_no_video_hook KC_NO_VIDEO=1 "$work_dir/no-video-transcript.jsonl")"
+expect_contains "hook: KC_NO_VIDEO=1 without the typed phrase is still denied" "§H9" "$(run_no_video_hook KC_NO_VIDEO=1 "$work_dir/other-transcript.jsonl")"
+expect_contains "hook: the typed phrase without the token is still denied" "§H9" "$(run_no_video_hook "" "$work_dir/no-video-transcript.jsonl")"
+expect_contains "hook: the denial names the phrase to type" "approve no video" "$(run_no_video_hook "" "$work_dir/other-transcript.jsonl")"
 
 expect_eq "hook: gh pr create with a failing body file is denied" deny "$(run_hook 'gh pr create --title T --body-file risk.md')"
 expect_contains "the denial names §H10" "§H10" "$(cat "$work_dir/last-output")"
