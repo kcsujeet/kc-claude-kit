@@ -3,6 +3,7 @@
 # a reason, its approved words are the whole of a message the person typed on the branch, and the work
 # stays inside its scope. Each guard's own test file holds the guard's plan cases. Real repos in a temp
 # folder.
+# The plan is kc-process:do-a-task §DT14.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)

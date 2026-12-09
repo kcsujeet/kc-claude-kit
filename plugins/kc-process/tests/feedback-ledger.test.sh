@@ -348,6 +348,7 @@ expect_contains "it says a lesson needs 3 unlike cases" "F2: lesson examples: ha
 build_ledger_with_f2_fields "$(get_record_without examples)"$'\texamples:a case; ; another'
 expect_check failed "a lesson with an empty example fails"
 expect_contains "it names the empty example" "F2: lesson examples: has an empty example" "$last_output"
+# §LB5: each lesson names a case its check must leave alone, or why none is exempt.
 build_ledger_with_f2_fields "$(get_record_without must-not-fire)"$'\tmust-not-fire:none'
 expect_check failed "a bare none for must-not-fire fails"
 expect_contains "it asks for a case or a reason" "F2: lesson must-not-fire:none needs a case the rule must leave alone" "$last_output"
