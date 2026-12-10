@@ -20,7 +20,7 @@
 #
 #   <diff-file>      The unified diff (gather-review.sh's review.diff).
 #   <changed-files>  One path per line (gather-review.sh's changed-files.txt).
-#   <repo-root>      Where the changed files and the review guidance files (review-guides.sh)
+#   <repo-root>      Where the changed files and .claude/review-conventions.md
 #                    are read (default: the current directory).
 #
 # Prints `TOPICS=<topic>,<topic>,...` (the ones to dispatch, in table order), then
@@ -368,11 +368,10 @@ else
   skip_topic dependencies "no package manifest or lockfile changed"
 fi
 
-review_guides=$(bash "$plugin_root/scripts/review-guides.sh" "$changed_files" "$repo_root" | paste -sd ' ' -)
-if [ -n "$review_guides" ]; then
-  run_topic project-conventions "the repo's review guidance applies: $review_guides"
+if [ -f "$repo_root/.claude/review-conventions.md" ]; then
+  run_topic project-conventions ".claude/review-conventions.md exists"
 else
-  skip_topic project-conventions "the repo has no .claude/review-conventions.md, review.md or review-*.md over the changed files"
+  skip_topic project-conventions "the repo has no .claude/review-conventions.md"
 fi
 
 topics_csv=$(IFS=,; printf '%s' "${selected_topics[*]}")

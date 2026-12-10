@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.1.2
+## 1.1.3
 
-- New `review-guides.sh` lists the review guidance files that apply to a diff: `.claude/review-conventions.md`, and `review.md` or `review-*.md` in any case at the repo root and in each folder above a changed file; `select-topics.sh` runs project-conventions when it lists any, `verify-topic-blocks.sh` holds the topic to the boxes of all of them, and the reviewer cites each rule by its file
+- Reverts 1.1.2: `review-guides.sh` is gone; project-conventions again reads only the repo's `.claude/review-conventions.md`, as before 1.1.2
 
 ## 1.0.3
 
