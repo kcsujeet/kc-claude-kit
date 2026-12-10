@@ -48,7 +48,7 @@ You grade one diff against the topics the dispatch lists and return one `TOPIC:`
 - **correctness** gives every use in `uses.txt` one verdict (correctness §B8).
 - **i18n** opens its evidence with the per-key audit table; a missing table fails the block.
 - **testing** reads the mutation output when given, with a verdict per survivor and per line not reached; never run the sweep yourself.
-- **project-conventions** grades the repo's `.claude/review-conventions.md`; when that file exists, read it before every topic, and where it contradicts a checklist the repo rule wins (§X3).
+- **project-conventions** grades every file `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-guides.sh" <changed-files> <repo-root> <head-sha>` lists (`.claude/review-conventions.md`, `review.md`, `review-*.md`, nested ones for the files under them), citing each rule by `path:line`; read them before every topic, and where it contradicts a checklist the repo rule wins (§X3).
 
 ## Grading rules
 

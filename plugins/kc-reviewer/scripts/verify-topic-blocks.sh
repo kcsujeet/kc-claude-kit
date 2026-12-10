@@ -41,7 +41,7 @@
 #   - a box marked FAIL whose text opens with PASS or N/A, or marked PASS or N/A whose text opens
 #     with FAIL;
 #   - a topic block missing a verdict for a box of its checklist (the kc-handbook skill of its name, or the
-#     repo's .claude/review-conventions.md for project-conventions), or a box with no evidence (fewer
+#     repo's review guidance files for project-conventions, see review-guides.sh), or a box with no evidence (fewer
 #     than three words saying what was checked and what was found);
 #   - a topic's STATUS that its boxes contradict (PASS with a FAIL box, FAIL with none, PASS (N/A)
 #     with a box that is not N/A), or no STATUS;
@@ -289,7 +289,10 @@ select_args=()
 $is_later_round && select_args+=(--later-round)
 topic_report=$(bash "$scripts_dir/select-topics.sh" "${select_args[@]+"${select_args[@]}"}" "$round_dir/review.diff" "$round_dir/changed-files.txt" "$repo_root")
 topics=$(printf '%s\n' "$topic_report" | sed -n 's/^TOPICS=//p')
-git -C "$repo_root" cat-file -e "$head_sha:.claude/review-conventions.md" 2>/dev/null || topics=${topics/,project-conventions/}
+# A worktree round reads the guides in its TREE, the content reviewed, so an uncommitted guide counts.
+guides_ref=${round_tree:-$head_sha}
+review_guides=$(bash "$scripts_dir/review-guides.sh" "$round_dir/changed-files.txt" "$repo_root" "$guides_ref")
+[ -n "$review_guides" ] || topics=${topics/,project-conventions/}
 [ -z "$topics_override" ] || topics=$topics_override
 for topic in ${topics//,/ }; do
   if ! { [ -f "$work/awk.txt" ] && grep -q "^G	$topic$" "$work/awk.txt"; }; then
@@ -414,8 +417,10 @@ fi
 
 # Every box of a topic's checklist has a verdict (§V13): a topic that grades a few boxes and skips the
 # rest passes nothing it skipped. A handbook topic's checklist is the kc-handbook skill of its name
-# (KC_TOPIC_CHECKLIST_ROOT overrides the skills folder); project-conventions' is the repo's
-# .claude/review-conventions.md at the head. A topic with no checklist found is not held to one.
+# (KC_TOPIC_CHECKLIST_ROOT overrides the skills folder); project-conventions' is every review guidance
+# file review-guides.sh lists at the round's ref, the head or a worktree round's TREE
+# (.claude/review-conventions.md, review.md, review-*.md).
+# A topic with no checklist found is not held to one.
 checklist_root=${KC_TOPIC_CHECKLIST_ROOT:-${conventions_root:+$conventions_root/skills}}
 required_box_count=0
 # Prints the box ids of a checklist file, without their §, one per line.
@@ -424,13 +429,18 @@ if [ -f "$work/awk.txt" ]; then
   while IFS= read -r graded_topic; do
     checklist_file=$work/checklist-$graded_topic.md
     if [ "$graded_topic" = project-conventions ]; then
-      git -C "$repo_root" show "$head_sha:.claude/review-conventions.md" > "$checklist_file" 2>/dev/null || continue
+      : > "$checklist_file"
+      while IFS= read -r guide_path; do
+        [ -z "$guide_path" ] || git -C "$repo_root" show "$guides_ref:$guide_path" >> "$checklist_file" 2>/dev/null || true
+      done <<< "$review_guides"
+      [ -s "$checklist_file" ] || continue
     else
       [ -n "$checklist_root" ] && [ -f "$checklist_root/$graded_topic/SKILL.md" ] || continue
       cp "$checklist_root/$graded_topic/SKILL.md" "$checklist_file"
     fi
     list_checklist_ids "$checklist_file" > "$work/required.txt"
-    [ -s "$work/required.txt" ] || problem "TOPIC: $graded_topic was graded, but its checklist has no box (- [ ] §X1 ...): the topic has nothing to grade; drop it from the round or give its skill a checklist"
+    # A prose guide (review.md) has no box ids: the reviewer derives one box per rule (§X1), which no id can check.
+    [ -s "$work/required.txt" ] || [ "$graded_topic" = project-conventions ] || problem "TOPIC: $graded_topic was graded, but its checklist has no box (- [ ] §X1 ...): the topic has nothing to grade; drop it from the round or give its skill a checklist"
     required_box_count=$((required_box_count + $(grep -c . "$work/required.txt" || true)))
     awk -F '\t' -v topic="$graded_topic" '$1 == "I" && $2 == topic { id = $3; sub(/^§/, "", id); if (match(id, /^[A-Za-z]+[0-9]+[a-z]?/)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
     missing_ids=$(comm -23 "$work/required.txt" "$work/graded.txt" | paste -sd ' ' -)
