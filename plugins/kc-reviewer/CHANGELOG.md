@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- Reverts 1.1.2: `review-guides.sh` is gone; project-conventions again reads only the repo's `.claude/review-conventions.md`, as before 1.1.2
+
 ## 1.0.3
 
 - `verify-topic-blocks.sh` re-runs every sweep a graded topic lists and checks each receipt's count and per-hit verdicts; the walk surface is picked by `qa-surface.sh` from the changed path or the repo's committed `.claude/qa-surfaces.txt`, asked of the person only after a failed try; a `walk <surface> <command>` line there is printed by `select-topics.sh` as `walk-command:`, so the walker runs it
