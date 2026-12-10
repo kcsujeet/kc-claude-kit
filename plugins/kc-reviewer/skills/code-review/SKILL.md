@@ -44,7 +44,7 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 | error-handling | an added line raises, rescues, catches, logs or returns an error |
 | dependencies | a package manifest or lockfile changed |
 | (every row) | "code" is any file but prose and data (`.md .txt .json .yml/.yaml` except `.github/workflows/`, `.csv`), lockfiles, images, locale files and test fixture folders; heredoc bodies in shell files are never code |
-| project-conventions | `review-guides.sh` lists a guide: `.claude/review-conventions.md`, or `review.md` / `review-*.md` (any case) at the root or above a changed file |
+| project-conventions | the repo has `.claude/review-conventions.md` |
 
 5. Save each returned block verbatim to `verdicts/<topic>.txt`. A failed block goes back to its own reviewer, regraded on the same saved diff, never a new round 1.
 6. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-review-report.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-receipts.sh" <round-dir>`. Fix every line they print. `build-review-report.sh` runs `verify-topic-blocks.sh` and saves its passing output to `verdicts/verification.txt`, the verification record, every round: no agent. A pass lifts the lock. What it prints after that is the report's findings part (Step 4).
