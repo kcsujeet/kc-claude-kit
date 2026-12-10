@@ -21,7 +21,7 @@ printf 'shop/orders/refunds/refund.rb\n' > "$work_dir/changed.txt"
 expected="$work_dir/expected.txt"
 printf '%s\n' .claude/review-conventions.md REVIEW.md review-security.md shop/Review.md shop/orders/review-orders.md > "$expected"
 bash "$review_guides" "$work_dir/changed.txt" "$repo" > "$work_dir/actual.txt"
-expect_file "working tree: root and nested guides, any case, nearest last; untouched folders and other names ignored" "$expected" "$work_dir/actual.txt"
+expect_file "§X1 working tree: root and nested guides, any case, nearest last; untouched folders and other names ignored" "$expected" "$work_dir/actual.txt"
 
 run_git_in "$repo" init -q
 run_git_in "$repo" add -A
