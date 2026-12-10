@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- New `review-guides.sh` lists the review guidance files that apply to a diff: `.claude/review-conventions.md`, and `review.md` or `review-*.md` in any case at the repo root and in each folder above a changed file; `select-topics.sh` runs project-conventions when it lists any, `verify-topic-blocks.sh` holds the topic to the boxes of all of them, and the reviewer cites each rule by its file
+
 ## 1.0.3
 
 - `verify-topic-blocks.sh` re-runs every sweep a graded topic lists and checks each receipt's count and per-hit verdicts; the walk surface is picked by `qa-surface.sh` from the changed path or the repo's committed `.claude/qa-surfaces.txt`, asked of the person only after a failed try; a `walk <surface> <command>` line there is printed by `select-topics.sh` as `walk-command:`, so the walker runs it

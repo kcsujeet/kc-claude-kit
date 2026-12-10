@@ -90,6 +90,16 @@ printf '# Conventions\n' > "$work_dir/conventions/repo/.claude/review-convention
 expect_contains "review-conventions.md runs project-conventions" \
   "performance,project-conventions" "$(topics_for "$work_dir/conventions")"
 
+make_case "$work_dir/review-guide" '  def total = 0' app/models/order.rb
+printf '# Review\n' > "$work_dir/review-guide/repo/app/REVIEW.md"
+expect_contains "a REVIEW.md over a changed file runs project-conventions" \
+  "performance,project-conventions" "$(topics_for "$work_dir/review-guide")"
+make_case "$work_dir/review-guide-elsewhere" '  def total = 0' app/models/order.rb
+mkdir -p "$work_dir/review-guide-elsewhere/repo/docs"
+printf '# Review\n' > "$work_dir/review-guide-elsewhere/repo/docs/review-api.md"
+expect_contains "a review guide in an untouched folder does not" \
+  "project-conventions: N/A" "$(select_topics_output "$work_dir/review-guide-elsewhere")"
+
 # --- security: request handling runs it, and nothing else does -----------------
 # (lib/risk-paths.sh is sourced here and by pass-size.sh, so both tests run its code.)
 make_case "$work_dir/controller" '  def show; end' app/controllers/orders_controller.rb

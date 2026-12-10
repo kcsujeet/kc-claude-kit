@@ -22,8 +22,12 @@ run_git add -A && run_git commit -q -m base
 base=$(run_git rev-parse HEAD)
 printf 'f\ng\nh\n' >> "$repo/shop/total.sh"
 run_git add -A && run_git commit -q -m change
-head_sha=$(run_git rev-parse HEAD)
-short_sha=$(run_git rev-parse --short "$head_sha")
+# Points head_sha and short_sha at the commit just made.
+refresh_head() {
+  head_sha=$(run_git rev-parse HEAD)
+  short_sha=$(run_git rev-parse --short "$head_sha")
+}
+refresh_head
 
 # A round folder for base..head with a passing block for each topic select-topics.sh lists, a
 # verification block and a SCOPE: block: the good case every other case edits.
@@ -474,13 +478,35 @@ mkdir -p "$repo/.claude"
 printf 'a\nb\nc\nd\ne\nf\ng\nh\n' > "$repo/shop/total.sh"
 printf '## Checklist\n\n- [ ] R1: settings read from the environment first.\n' > "$repo/.claude/review-conventions.md"
 run_git add -A && run_git commit -q -m conventions
-head_sha=$(run_git rev-parse HEAD)
-short_sha=$(run_git rev-parse --short "$head_sha")
+refresh_head
 build_round
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] none: nothing to grade here\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_problem "project-conventions skips a rule of the repo" "TOPIC: project-conventions has no verdict for R1"
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_clean "project-conventions grading each rule passes"
+
+# §X1: a review.md or review-*.md (any case) over a changed file adds its rules to project-conventions.
+printf -- '- [ ] R2: totals are rounded once, at the end.\n' > "$repo/shop/Review-totals.md"
+run_git add -A && run_git commit -q -m "nested review guide"
+refresh_head
+build_round
+printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+expect_problem "project-conventions skips a rule of a nested review guide" "TOPIC: project-conventions has no verdict for R2"
+printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\n- [N/A] R2: the diff rounds no total\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+expect_clean "project-conventions grading the nested guide's rule passes"
+rm "$round/verdicts/project-conventions.txt"
+expect_problem "a guide at the head asks for a project-conventions block" "no TOPIC: project-conventions block"
+run_git rm -q shop/Review-totals.md && run_git commit -q -m "drop nested review guide"
+refresh_head
+
+# A worktree round grades the guides in the tree it reviewed: one not committed yet still counts.
+printf -- '- [ ] R3: a total is never negative.\n' > "$repo/shop/review-totals.md"
+build_round
+printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+expect_clean "a commit round ignores a guide the head does not hold"
+printf 'MODE=worktree\nTREE=%s\n' "$(cd "$repo" && bash "$scripts/tree-hash.sh")" >> "$round/meta.env"
+expect_problem "a worktree round grades an uncommitted guide" "TOPIC: project-conventions has no verdict for R3"
+rm "$repo/shop/review-totals.md"
 
 # --- a working-tree round (MODE=worktree) ------------------------------------------
 # The review read uncommitted content: a file HEAD does not have yet. Its citation carries the head's
@@ -502,8 +528,18 @@ expect_contains "it says the TREE is missing" "has MODE=worktree and names no TR
 # shop/total.sh lines 1-5 are at the base; the diff adds lines 6-8. The repo's review conventions come out first,
 # so these rounds need no project-conventions block.
 run_git rm -q .claude/review-conventions.md && run_git commit -q -m "drop conventions"
-head_sha=$(run_git rev-parse HEAD)
-short_sha=$(run_git rev-parse --short "$head_sha")
+refresh_head
+# §X1: a prose review.md (no box ids) still runs project-conventions; its rules are derived one box each,
+# so no id is required and the block is not failed for a checklist with no box.
+printf '# Review\n\nTotals are rounded once, at the end.\n' > "$repo/review.md"
+run_git add -A && run_git commit -q -m "prose review guide"
+refresh_head
+build_round
+expect_eq "a prose review.md still runs project-conventions" yes "$([ -f "$round/verdicts/project-conventions.txt" ] && echo yes || echo no)"
+printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] review.md:3 totals: the diff rounds no total\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
+expect_clean "a prose review.md graded one box per rule passes"
+run_git rm -q review.md && run_git commit -q -m "drop prose review guide"
+refresh_head
 build_round
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: unchanged: shop/total.sh:2, read the surrounding names\nFINDINGS:\n- none\n"
 expect_clean "§V14: a line the base has, tagged unchanged, passes"
@@ -587,8 +623,7 @@ expect_problem "§V15: a see-list without the failing topic still conflicts" "sh
 # --- every rule of the repo's CLAUDE.md gets a verdict (§V16) ---------------------------------------
 printf '# Rules\n\n- **Settings come from the environment first.** Read the variable, then the file.\n- **No raw SQL:** use the query builder.\n- Plain bullets are not rules.\n' > "$repo/CLAUDE.md"
 run_git add -A && run_git commit -q -m claude
-head_sha=$(run_git rev-parse HEAD)
-short_sha=$(run_git rev-parse --short "$head_sha")
+refresh_head
 build_round
 printf 'TOPIC: project-conventions\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] R1: the diff reads no setting\nFINDINGS:\n- none\n' > "$round/verdicts/project-conventions.txt"
 expect_problem "§V16: a CLAUDE.md rule with no verdict" "no verdict for the CLAUDE.md rule \"Settings come from the environment first\""
@@ -627,8 +662,7 @@ base=$(run_git rev-parse HEAD)
 for part in 11 12 13; do printf 'x\n' > "$repo/big/part$part.sh"; done
 print_sum_function_body count > "$repo/lib/add.sh"
 run_git add -A && run_git commit -q -m "sweep repo change"
-head_sha=$(run_git rev-parse HEAD)
-short_sha=$(run_git rev-parse --short "$head_sha")
+refresh_head
 build_round
 set_topic structure "TOPIC: structure\nSTATUS: PASS\nBOXES:\n- [PASS] §S23: the new parts sit with their siblings\nFINDINGS:\n- none\n"
 run_verify "$round" "$repo"
