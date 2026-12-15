@@ -121,10 +121,10 @@ expect_contains "hook: with no recorded no, the denial names §H9" "§H9" "$(run
 plan_words="yes, no video for this one"
 plan_file=$(bash "$(dirname "$script")/process-plan.sh" path --dir "$video_repo")
 mkdir -p "$(dirname "$plan_file")"
-printf 'approved\t%s\nscope\tapp/\nscope\tlib/\nreview\t1\tsmall\nwalk\tskip\tx\nvideo\t%s\tcopy only\nledger\tskip\tx\nrework\tskip\tx\n' "$plan_words" skip > "$plan_file"
+printf -- '- [x] §SH17 approval: "%s"\n- path: app/\n- path: lib/\n- step review: 1 | reason: small\n- step walk: skip | reason: x\n- step video: %s | reason: copy only\n- step rework: skip | reason: x\n' "$plan_words" skip > "$plan_file"
 { typed_entry "write the PR body"; typed_entry "$plan_words"; } > "$work_dir/plan-transcript.jsonl"
 expect_eq "hook: an approved plan that skips the video lets the body through" "" "$(run_hook_in_repo "$work_dir/plan-transcript.jsonl")"
-sed -i.bak 's/^video\tskip/video\tdo/' "$plan_file"
+sed -i.bak 's/^- step video: skip/- step video: do/' "$plan_file"
 expect_contains "hook: a plan that does the video still needs one" "§H9" "$(run_hook_in_repo "$work_dir/plan-transcript.jsonl")"
 rm -f "$plan_file" "$plan_file.bak"
 # The person's typed "approve no video" with KC_NO_VIDEO=1 skips the video with no receipt (no finished review).

@@ -1,5 +1,6 @@
 # Retry failed webhook calls
 
+- wheel: sends emails later in the background and retries the ones that fail | searched: dependencies and jobs for a queue or retry => 1 hits | verdict: the jobs library is installed and already runs and retries background work
 - [x] §SH1 need: a failed webhook call is retried a few times before the shop is told. | evidence: 3 retries at most
 - [x] §SH2 existing: the queue library already retries and is used for mail; a timer loop would copy it. | evidence: search: grep -rn "enqueue(" src => 2 hits
 - [x] §SH3 ownership: the queue owns retry and backoff; the webhook code only enqueues the call. | evidence: src/jobs.ts:3
@@ -22,3 +23,11 @@
 - [x] §SH15 cost to keep: nothing new to maintain beside the reused unit. | evidence: 0 new files to maintain
 - [x] §SH16 scope: only the files named here. | evidence: 1 file, the webhook sender
 - [x] §SH17 approval: "shape B, reuse what is there" (shop owner, in chat)
+
+## Plan
+
+- step review: 1 | reason: one reused unit, one round is enough
+- step walk: skip | reason: no screen changes
+- step video: skip | reason: no screen changes
+- step rework: skip | reason: small change
+- path: src/

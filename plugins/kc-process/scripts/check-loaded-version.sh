@@ -12,7 +12,7 @@
 # version, reading the hook payload's session_id from stdin. Without jq it stays quiet. Always exits 0.
 #
 # With --print-stale it only prints the installed versions (comma separated) when this session's
-# loaded copy is not among them, and nothing otherwise: guard-lesson-ledger.sh uses it to refuse a
+# loaded copy is not among them, and nothing otherwise: a guard may use it to refuse a
 # commit, push or merge from a stale session.
 
 set -u

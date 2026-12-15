@@ -36,21 +36,12 @@
 #       default branch did not have (only a plugin manifest's version field or
 #       CHANGELOG entry order resolved), is clean with no new pass: the write
 #       says so, and check --clean accepts it (guard-merge.sh merges it).
-#   ready-receipt.sh write <sha> --checklist [--ledger <dir>]
+#   ready-receipt.sh write <sha> --checklist
 #       After walking the repo's hand-off checklist alone, before opening a
-#       draft PR in a repo whose checklist applies to drafts. A checklist whose
-#       front matter holds `ledger: true` (a repo whose PRs carry lessons)
-#       also needs --ledger: a folder with feedback.tsv (feedback-ledger.sh
-#       list's output) and ledger.tsv (a verdict per item), which must pass
-#       feedback-ledger.sh check against this PR's diff from the default
-#       branch, plus any *.diff in the folder (a lesson PR in another repo).
-#       A `covered` verdict is checked against the rules as they were at the
-#       merge-base, plus each folder inside the ledger folder (another repo's
-#       rules as they were). --ledger without --checklist is a usage error.
-#       Each lesson also needs the record fields feedback-ledger.sh describes
-#       (class, examples, mechanism, why-not-higher, proof). Front matter
-#       with `public: true` (a public repo) makes this PR's own diff a
-#       --public-diff, so it must name no client term of the terms file.
+#       draft PR in a repo whose checklist applies to drafts. Front matter
+#       with `public: true` (a public repo) also scans this PR's diff for the
+#       private client terms (guard-client-terms.sh scan); a hit refuses the
+#       receipt. The look-back's ledger is never checked here.
 #   ready-receipt.sh write <sha> --verdicts <graded-checklist> [--task <KEY>]
 #       Records the checklist verdicts of the repo's hand-off checklist as it
 #       is at <sha> (.claude/hand-off-checklist.md), beside the receipt, in
@@ -268,7 +259,7 @@ check_receipt() {
 }
 
 # Succeeds when the repo's hand-off checklist opens with front matter holding
-# `<key>: true` (ledger: true, public: true).
+# `<key>: true` (public: true).
 is_checklist_flag_set() {
   local key=$1 checklist
   checklist="$(git rev-parse --show-toplevel 2>/dev/null)/.claude/hand-off-checklist.md"
@@ -281,45 +272,24 @@ is_checklist_flag_set() {
        END { exit !found }' "$checklist"
 }
 
-# Refuses the checklist receipt unless the look-back's ledger passes: every
-# piece of feedback the session got has a verdict, and each lesson's rule is
-# added by this PR (or a *.diff beside the ledger), and each covered rule
-# existed before it. Needed when the checklist asks for it; checked whenever
-# one is given.
-check_ledger() {
-  local dir=$1 root default_branch base diffs=() lesson_diff rules_dirs=() sibling_rules
-  if [ -z "$dir" ]; then
-    is_checklist_flag_set ledger || return 0
-    echo "ready-receipt: this repo's checklist has ledger: true; pass --ledger <dir> with feedback.tsv and ledger.tsv from feedback-ledger.sh" >&2
-    exit 1
-  fi
-  [ -r "$dir/feedback.tsv" ] && [ -r "$dir/ledger.tsv" ] || { echo "ready-receipt: $dir needs feedback.tsv and ledger.tsv" >&2; exit 1; }
+# Refuses the checklist receipt of a public repo (checklist front matter `public: true`) whose PR diff from the
+# default branch names a private client term (guard-client-terms.sh scan). The look-back's ledger is never
+# checked here: it is kept and updated, and blocks nothing.
+check_client_terms() {
+  local root default_branch base scan_work scan_output
+  is_checklist_flag_set public || return 0
   root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "ready-receipt: run it from the repo the PR is in" >&2; exit 2; }
   default_branch=$(git -C "$root" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || echo main)
   base=$(git -C "$root" merge-base "$default_branch" "$sha" 2>/dev/null) || { echo "ready-receipt: $sha shares no commit with $default_branch" >&2; exit 1; }
-  ledger_work=$(mktemp -d)
-  trap 'rm -rf "$ledger_work"' EXIT
-  git -C "$root" diff --no-color --no-ext-diff "$base" "$sha" > "$ledger_work/pr.diff"
-  # A public repo's own diff must also name no client term (feedback-ledger.sh --public-diff).
-  if is_checklist_flag_set public; then
-    diffs=(--public-diff "$ledger_work/pr.diff")
-  else
-    diffs=(--diff "$ledger_work/pr.diff")
-  fi
-  for lesson_diff in "$dir"/*.diff; do
-    [ -e "$lesson_diff" ] && diffs+=(--diff "$lesson_diff")
-  done
-  # The rules as they were before this PR, so a rule it adds can't count as covered.
-  mkdir "$ledger_work/rules-before"
-  git -C "$root" archive "$base" | tar -x -C "$ledger_work/rules-before"
-  rules_dirs=(--rules "$ledger_work/rules-before")
-  for sibling_rules in "$dir"/*/; do
-    [ -d "$sibling_rules" ] && rules_dirs+=(--rules "$sibling_rules")
-  done
-  if ! bash "$scripts_dir/feedback-ledger.sh" check "$dir/feedback.tsv" "$dir/ledger.tsv" "${diffs[@]}" "${rules_dirs[@]}" >&2; then
-    echo "ready-receipt: the look-back's ledger is incomplete; give every listed item a verdict" >&2
+  scan_work=$(mktemp -d)
+  git -C "$root" diff --no-color --no-ext-diff "$base" "$sha" > "$scan_work/pr.diff"
+  if ! scan_output=$(bash "$scripts_dir/guard-client-terms.sh" scan "$scan_work/pr.diff"); then
+    rm -rf "$scan_work"
+    printf '%s\n' "$scan_output" >&2
+    echo "ready-receipt: this repo is public and the PR names a private client term; rewrite it neutrally" >&2
     exit 1
   fi
+  rm -rf "$scan_work"
 }
 
 readonly CHECKLIST_PATH=.claude/hand-off-checklist.md
@@ -445,14 +415,13 @@ check_task_verdicts() {
 }
 
 write_receipt() {
-  local rounds="" open="" after="" size="" checklist=false ledger_dir="" verdicts="" task="" body_changed=false after_tree
+  local rounds="" open="" after="" size="" checklist=false verdicts="" task="" body_changed=false after_tree
   shift
   pass_dir=""
   no_video_words=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --checklist) checklist=true; shift ;;
-      --ledger) [ "$#" -ge 2 ] || usage; ledger_dir=$2; shift 2 ;;
       --rounds) rounds=$2; shift 2 ;;
       --open) open=$2; shift 2 ;;
       --size) size=$2; shift 2 ;;
@@ -465,10 +434,6 @@ write_receipt() {
       *) usage ;;
     esac
   done
-  if [ -n "$ledger_dir" ] && ! $checklist; then
-    echo "ready-receipt: --ledger goes with --checklist" >&2
-    exit 2
-  fi
   if $body_changed && [ -z "$after" ]; then
     echo "ready-receipt: --body-changed goes with --after" >&2
     exit 2
@@ -479,7 +444,7 @@ write_receipt() {
     return
   fi
   if $checklist; then
-    check_ledger "$ledger_dir"
+    check_client_terms
     printf 'sha=%s\ndate=%s\nchecklist=walked\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$receipts_dir/$sha"
   elif [ -n "$after" ]; then
     is_full_sha "$after" || { echo "ready-receipt: --after needs a full SHA" >&2; exit 2; }

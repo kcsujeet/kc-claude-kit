@@ -38,6 +38,7 @@ paths:
 - [ ] §T19 A test that fails only in CI was reproduced locally (slow the suspected gap until it fails the way CI does) and the fix passes under the same delay. (N/A: no CI-only failure)
 - [ ] §T20 Where e2e runs in a harness or fixture app, each headline feature also has one test driving the shipped app with default configuration and seed data. (N/A: no such suite or feature)
 - [ ] §T21 A test mocks only what the project does not own (network, clock, browser, vendor SDK); its own hooks, stores and services run with real state (`in-repo-mocks.sh`), a verdict per hit.
+- [ ] §T22 A shared component or helper that gains an option is tested with each input absent or odd: no id, no label, native mode, the caller's own nested settings or slots, a ref. (N/A: no shared signature changed)
 
 - Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
 

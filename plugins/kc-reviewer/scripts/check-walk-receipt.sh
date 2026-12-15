@@ -89,6 +89,17 @@ receipt_dir=$(dirname "$receipt")
 
 items=$(sed -n 's/^walk-item: //p' "$select_output")
 
+# The person skipped the walk: `skipped<TAB>person: <their words>`. guard-github-post.sh writes the line only after a
+# message the person typed holds "skip walk" or "post without walk", and refuses one it did not write.
+if [ -n "$items" ] && [ -r "$receipt" ]; then
+  skip_line=$(awk -F'\t' '$1 == "skipped" { print; exit }' "$receipt")
+  if [ -n "$skip_line" ]; then
+    if printf '%s' "$skip_line" | awk -F'\t' '{ print $2 }' | grep -Eq '^person:[[:space:]]*[^[:space:]]'; then exit 0; fi
+    echo "skipped: the line needs the person's words: skipped<TAB>person: <what they typed>"
+    exit 1
+  fi
+fi
+
 request_pattern='^(GET|HEAD|POST|PUT|PATCH|DELETE)[[:space:]]+[^[:space:]]+.*[[:space:]][1-5][0-9][0-9]([^0-9]|$)'
 readonly MIN_STATES=2
 transcript_pattern='^exit [0-9]+:[[:space:]]*[^[:space:]].*$'

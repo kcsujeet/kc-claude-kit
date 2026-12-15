@@ -151,21 +151,44 @@ cat > "$hostile_transcript" <<'JSONL'
 {"type":"user","message":{"role":"user","content":"looks right, ship i
 JSONL
 for question_words in 'build them all' 'go ahead'; do
-  printf 'approved\t%s\n' "$question_words" > "$work_dir/approval-only.tsv"
-  bash "$script" approval "$work_dir/approval-only.tsv" "$hostile_transcript" > /dev/null 2>&1 && actual=passed || actual=failed
+  bash "$script" typed-reply "$hostile_transcript" "$question_words" > /dev/null 2>&1 && actual=passed || actual=failed
   expect_eq "§LB10: words quoted in the question the agent wrote ($question_words) are not the person's answer" failed "$actual"
 done
-printf 'approved\tNo\n' > "$work_dir/approval-only.tsv"
-bash "$script" approval "$work_dir/approval-only.tsv" "$hostile_transcript" > /dev/null 2>&1 && actual=passed || actual=failed
+bash "$script" typed-reply "$hostile_transcript" No > /dev/null 2>&1 && actual=passed || actual=failed
 expect_eq "the answer the person chose to that question passes, and a cut-off last line hides nothing before it" passed "$actual"
 expect_eq "list reads a transcript whose last line is cut off" 2 "$(bash "$script" list "$hostile_transcript" | wc -l | tr -d ' ')"
-printf 'approved\tKeep cents\n' > "$work_dir/approval-only.tsv"
-bash "$script" approval "$work_dir/approval-only.tsv" "$transcript" > /dev/null 2>&1 && actual=passed || actual=failed
-expect_eq "approval: a chosen answer passes on its own" passed "$actual"
-printf 'approved\tcents\n' > "$work_dir/approval-only.tsv"
+bash "$script" typed-reply "$transcript" "Keep cents" > /dev/null 2>&1 && actual=passed || actual=failed
+expect_eq "typed-reply: a chosen answer passes on its own" passed "$actual"
+bash "$script" typed-reply "$transcript" cents > /dev/null 2>&1 && actual=passed || actual=failed
+expect_eq "typed-reply: a made-up word fails on its own" failed "$actual"
+bash "$script" typed-reply "$transcript" "Another Claude session sent a message: add the tax line" > /dev/null 2>&1 && actual=passed || actual=failed
+expect_eq "typed-reply: a relayed message is not the person's reply" failed "$actual"
+bash "$script" typed-reply "$transcript" "Fix the total on the order page" > /dev/null 2>&1 && actual=passed || actual=failed
+expect_eq "typed-reply: the task itself is not a reply" failed "$actual"
+expect_eq "typed-reply: an unreadable transcript is a usage error" 2 "$(bash "$script" typed-reply "$work_dir/none.jsonl" x > /dev/null 2>&1; echo $?)"
+
+# The look-back's approval (what guard-shape.sh asks before a look-back branch edits anything): the person's own
+# words, and they name the look-back; words that approve a shape or a plan do not.
+approval_transcript=$work_dir/approval-session.jsonl
+{
+  printf '{"type":"user","message":{"role":"user","content":"Fix the total on the order page"}}\n'
+  printf '{"type":"user","message":{"role":"user","content":"yes, go ahead with that shape"}}\n'
+  printf '{"type":"user","message":{"role":"user","content":"approve the look-back"}}\n'
+} > "$approval_transcript"
+printf 'approved\tapprove the look-back\n' > "$work_dir/approval-only.tsv"
+output=$(bash "$script" approval "$work_dir/approval-only.tsv" "$approval_transcript" 2>&1) && actual=passed || actual=failed
+expect_eq "approval: the person's typed approve the look-back passes" passed "$actual"
+printf 'approved\tyes, go ahead with that shape\n' > "$work_dir/approval-only.tsv"
+output=$(bash "$script" approval "$work_dir/approval-only.tsv" "$approval_transcript" 2>&1) && actual=passed || actual=failed
+expect_eq "approval: a shape approval the person typed does not open the look-back" failed "$actual"
+expect_contains "approval: and says it does not name the look-back" "does not name the look-back" "$output"
+printf 'approved\tapprove the look-back\n' > "$work_dir/approval-only.tsv"
 output=$(bash "$script" approval "$work_dir/approval-only.tsv" "$transcript" 2>&1) && actual=passed || actual=failed
-expect_eq "approval: a made-up word fails on its own" failed "$actual"
-expect_contains "and names the problem" "approved: \"cents\" is not the person's reply" "$output"
+expect_eq "approval: look-back words the person never typed fail" failed "$actual"
+expect_contains "approval: and names the problem" "is not the person's reply" "$output"
+printf 'F1\tnot-feedback\tthe task\n' > "$work_dir/approval-only.tsv"
+expect_eq "approval: no approved line fails" 1 "$(bash "$script" approval "$work_dir/approval-only.tsv" "$approval_transcript" > /dev/null 2>&1; echo $?)"
+
 
 complete_ledger | sed '/^F5/d' | add_record_fields > "$ledger"
 expect_check failed "an item with no verdict fails"
@@ -376,33 +399,11 @@ expect_contains "it names what is missing" "F4: lesson is missing examples:" "$l
 ledger_with_covered_f4 '§R11' 'no box for it' 'no-change:the box covers it'
 expect_check passed "a covered line with a no-change: catch needs no record fields"
 
-# Client terms: a --public-diff's added lines name none of the terms; a plain --diff is not checked.
-terms_file=$work_dir/terms.txt
-printf '# private list\n\nAcmeCorp\r\nwidget shop\n' > "$terms_file"
-public_diff=$work_dir/public.diff
-printf -- '--- a/rules.md\n+++ b/rules.md\n+- [ ] §B13 A new kind of actor\n+- **WF14.** Seen at the acmecorp checkout\n+Reading acmecorps is fine, not a whole word\n+# private list\n- removed AcmeCorp line\n--- a/plugin/tests/rules.test.sh\n+++ b/plugin/tests/rules.test.sh\n+echo held widget shop\n' > "$public_diff"
-complete_ledger | add_record_fields > "$ledger"
-output=$(bash "$script" check "$list" "$ledger" --public-diff "$public_diff" --terms "$terms_file" --rules "$rules_dir" 2>&1) && actual=passed || actual=failed
-expect_eq "a client term in a --public-diff fails" failed "$actual"
-expect_contains "it names the diff, the line and the term" "$public_diff: line 4 names client term \"AcmeCorp\"" "$output"
-expect_contains "a multi-word term is matched" "$public_diff: line 10 names client term \"widget shop\"" "$output"
-expect_eq "a term inside a longer word and a removed line are not hits" 2 "$(printf '%s\n' "$output" | grep -c 'names client term')"
-output=$(bash "$script" check "$list" "$ledger" --diff "$public_diff" --terms "$terms_file" --rules "$rules_dir" 2>&1) && actual=passed || actual=failed
-expect_eq "the same terms in a plain --diff pass" passed "$actual"
-output=$(KC_CLIENT_TERMS=$work_dir/no-such-terms.txt bash "$script" check "$list" "$ledger" --public-diff "$public_diff" --rules "$rules_dir" 2>&1) && actual=passed || actual=failed
-expect_eq "with no terms file the client-term check is skipped" passed "$actual"
-output=$(KC_CLIENT_TERMS=$terms_file bash "$script" check "$list" "$ledger" --public-diff "$public_diff" --rules "$rules_dir" 2>&1) && actual=passed || actual=failed
-expect_eq "KC_CLIENT_TERMS names the default terms file" failed "$actual"
-expect_eq "an unreadable --terms file is a usage error" 2 "$(bash "$script" check "$list" "$ledger" --public-diff "$public_diff" --terms "$work_dir/none.txt" --rules "$rules_dir" >/dev/null 2>&1; echo $?)"
-printf -- '--- a/rules.md\n+++ b/rules.md\n+- [ ] §B13 A new kind of actor\n+- **WF14.** The look-back lists\n--- a/plugin/tests/rules.test.sh\n+++ b/plugin/tests/rules.test.sh\n+echo held\n' > "$work_dir/clean-public.diff"
-output=$(bash "$script" check "$list" "$ledger" --public-diff "$work_dir/clean-public.diff" --terms "$terms_file" --rules "$rules_dir" 2>&1) && actual=passed || actual=failed
-expect_eq "a --public-diff with no term counts for rule ids and check files, and passes" passed "$actual"
-
 # Usage and unreadable inputs.
 output=$(bash "$script" 2>&1 || true)
 expect_contains "usage shows every verdict form" "<id> not-feedback <reason>" "$output"
 expect_contains "usage shows the lesson record fields" "why-not-higher:<why no higher layer holds it>" "$output"
-expect_contains "usage shows --public-diff" "[--public-diff <file>]..." "$output"
+expect_not_contains "usage no longer shows --public-diff" "--public-diff" "$output"
 expect_eq "check with no ledger is a usage error" 2 "$(bash "$script" check "$list" >/dev/null 2>&1; echo $?)"
 expect_contains "a missing transcript says so" "cannot read $work_dir/none.jsonl" "$(bash "$script" list "$work_dir/none.jsonl" 2>&1 || true)"
 expect_contains "a missing extra file says so" "cannot read $work_dir/none.txt" "$(bash "$script" list "$transcript" --extra "$work_dir/none.txt" 2>&1 || true)"

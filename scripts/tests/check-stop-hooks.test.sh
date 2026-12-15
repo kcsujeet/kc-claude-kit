@@ -94,6 +94,16 @@ expect_output "the failure says it may only record" "may only record state"
 printf '%s\n' "$recorder" > "$repo/plugins/shop/scripts/remind-orders.sh"
 expect_verdict pass "the recorder passes again"
 
+# A reason that starts with backstop: lists a hook that blocks on purpose; any other listed script may not.
+printf '#!/usr/bin/env bash\necho '"'"'{"decision":"block","reason":"x"}'"'"'\n' > "$repo/plugins/shop/scripts/remind-orders.sh"
+write_allowed "shop Stop remind-orders.sh backstop: a script can write past the guards, so the turn's end compares content"
+expect_verdict pass "a backstop-listed Stop hook may block"
+write_allowed "shop Stop remind-orders.sh a script can write past the guards, so the turn's end compares content"
+expect_verdict fail "the same hook without the backstop marker still fails"
+write_allowed "shop Stop remind-orders.sh backstop: short"
+expect_verdict fail "a backstop reason still needs six words"
+printf '%s\n' "$recorder" > "$repo/plugins/shop/scripts/remind-orders.sh"
+
 # Other events are left alone.
 cat > "$repo/plugins/shop/hooks/hooks.json" <<'JSON'
 {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/remind.sh\""}]}], "PostToolUse": [{"hooks": [{"type": "command", "command": "x.sh"}]}]}}

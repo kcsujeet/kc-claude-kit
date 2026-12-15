@@ -8,6 +8,16 @@ make_work_dir() { mktemp -d "${TMPDIR:-/tmp}/lesson-example.XXXXXX"; }
 fence=$(printf '\140\140\140')
 
 # --- review verdicts: verify-topic-blocks.sh on a scratch repo and round -------------------------------------------
+# A simplicity block answers every unit of the diff (skeptic-units.sh check-simplicity): add the answers to the default one.
+add_simplicity_units() {
+  local round=$1 repo=$2 unit units_text="UNITS:"$'\n'
+  [ -f "$round/verdicts/simplicity.txt" ] || return 0
+  while IFS= read -r unit; do
+    [ -z "$unit" ] || units_text+="- $unit: simplest: the plain form, nothing shorter; one caller: no prop or branch for one caller, read the callers; built-in: searched the repo and its libraries, 0 hits"$'\n'
+  done <<< "$(bash "$KIT/plugins/kc-reviewer/scripts/skeptic-units.sh" list "$round/review.diff" "$repo")"
+  UNITS_TEXT="$units_text" awk '{ print } /^STATUS:/ { printf "%s", ENVIRON["UNITS_TEXT"] }' "$round/verdicts/simplicity.txt" > "$round/verdicts/simplicity.tmp"
+  mv "$round/verdicts/simplicity.tmp" "$round/verdicts/simplicity.txt"
+}
 # build_verify_round <work> <scenario> <mode>: a repo whose base has shop/total.sh lines 1-5 and whose head adds 6-8,
 # a CLAUDE.md with two bold-led rules, and a round folder whose blocks pass; the scenario's verdict files replace them.
 build_verify_round() {
@@ -32,6 +42,7 @@ build_verify_round() {
   done
   [ ! -f "$round/verdicts/testing.txt" ] || printf 'TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s and found nothing to fix\nFINDINGS:\n- none\n' "$short_sha" > "$round/verdicts/testing.txt"
   printf 'SCOPE:\nBOXES:\n- [N/A] §G1: a local diff, no other PR\n- [PASS] §G2: matches the title\n- [N/A] §G3: no linked issue\n- [N/A] §G4: read the diff whole\n- [PASS] §G5: weighed one other script\n- [PASS] §G12: read whole at the head: %s\n' "$(tr '\n' ' ' < "$round/changed-files.txt")" > "$round/verdicts/scope.txt"
+  add_simplicity_units "$round" "$repo"
   cp "$EXAMPLES/verify/$scenario/$mode"/*.txt "$round/verdicts/"
   # Fixture verdicts carry an @HEAD placeholder, replaced here with the scenario repo's short sha.
   sed -i.bak "s/@HEAD/@$short_sha/" "$round"/verdicts/*.txt && rm -f "$round"/verdicts/*.txt.bak
@@ -164,14 +175,20 @@ make_guard_shape_repo() {
 }
 run_guard_shape() {
   local output
-  output=$(jq -n --arg p "$2" --arg d "$1" '{tool_name:"Edit",cwd:$d,tool_input:{file_path:$p}}' | bash "$KIT/plugins/kc-engineer/hooks/guard-shape.sh" 2>&1)
+  output=$(jq -n --arg p "$2" --arg d "$1" --arg t "${3:-}" '{tool_name:"Edit",cwd:$d,transcript_path:$t,tool_input:{file_path:$p}}' | bash "$KIT/plugins/kc-engineer/hooks/guard-shape.sh" 2>&1)
   printf '%s\n' "$output" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty' 2>/dev/null
   ! printf '%s' "$output" | grep -q '"permissionDecision":"deny"'
 }
 sc_guard_design_edit() {
   local mode=$1 work repo; work=$(make_work_dir); repo=$(make_guard_shape_repo "$work")
-  if [ "$mode" = pass ]; then extract_shape_template > "$repo/.git/kc-shape/feature/change.md"; fi
-  run_guard_shape "$repo" "$repo/plugins/shop/skills/pricing/SKILL.md"
+  local transcript="$work/session.jsonl"
+  if [ "$mode" = pass ]; then
+    { extract_shape_template; printf -- '- path: plugins/\n'; } > "$repo/.git/kc-shape/feature/change.md"
+    # The approval counts only as the whole of a message the person typed after the task.
+    { jq -nc '{type:"user",message:{role:"user",content:"add the pricing skill"}}'
+      jq -nc '{type:"user",message:{role:"user",content:"shape B, ship it behind the pilot flag"}}'; } > "$transcript"
+  fi
+  run_guard_shape "$repo" "$repo/plugins/shop/skills/pricing/SKILL.md" "$transcript"
 }
 sc_guard_stacked() {
   local mode=$1 work repo; work=$(make_work_dir); repo=$(make_guard_shape_repo "$work")
@@ -198,6 +215,9 @@ run_walk_guard() {
     redirect) payload=$(jq -cn --arg c "printf 'x' > $round/walk-receipt.tsv" --arg cwd "$repo" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_name:"Bash",tool_input:{command:$c}}') ;;
     *) payload=$(jq -cn --arg f "$round/walk-receipt.tsv" --arg cwd "$repo" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_name:"Write",tool_input:{file_path:$f,content:"x"}}') ;;
   esac
+  # The walk is on only when the review turned it on (qa-flag.sh); the passing twin does that after its clean record.
+  export KC_QA_DIR="$work/qa"
+  if [ "$mode" = pass ]; then (cd "$repo" && bash "$KIT/plugins/kc-reviewer/scripts/qa-flag.sh" on --own > /dev/null); fi
   output=$(printf '%s' "$payload" | bash "$KIT/plugins/kc-reviewer/scripts/guard-review-walk.sh")
   printf '%s\n' "$output"
   ! printf '%s' "$output" | grep -q '"permissionDecision":"deny"'

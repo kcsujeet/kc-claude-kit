@@ -33,6 +33,7 @@ paths:
 - [ ] §P16 The whole change is the simplest shape that works: state the goal, compare one other way; two mechanisms for one job or a redundant layer FAILS when the other is materially simpler.
 - [ ] §P17 Familiar flows (sign-up, sign-in, reset, checkout, settings) keep the order and behaviour people know; a dropped, merged or added step FAILS unless the diff says why; enumerate each flow.
 - [ ] §P19 New code has precedent: each `no-precedent.sh` hit (a package, CSS property, global or config pattern no other code uses) FAILS unless the repo's way is used or a comment says why.
+- [ ] §P20 Each unit of `units.txt` has a `UNITS:` line answering `simplest`, `one caller`, `built-in` (hit count), each with a real reason; a stock reason FAILS.
 - [ ] §P18 A value a shared unit derives by convention (a name from a name, a default from a pattern) is not made cleverer for one caller; that caller passes an optional override.
 
 - Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).

@@ -29,7 +29,7 @@ is_source() { grep -Eq "$KC_CODE_PATHS" <<< "$1" && ! grep -Eq "$KC_TEST_PATHS" 
 # Prints the existing repo file a path (no extension needed) names, relative to the root.
 existing_file() {
   local base=$1 suffix
-  for suffix in "" .ts .tsx .js .jsx .mjs .cjs .vue .svelte .rb .py /index.ts /index.tsx /index.js /index.jsx; do
+  for suffix in "" $KC_MODULE_SUFFIXES; do
     if [ -f "$base$suffix" ]; then
       printf '%s\n' "$(cd "$(dirname "$base$suffix")" && pwd -P)/$(basename "$base$suffix")" | sed "s|^$repo_root/||"
       return 0

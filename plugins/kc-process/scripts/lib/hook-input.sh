@@ -299,8 +299,21 @@ get_branch_created_time() {
 # message is read as feedback-ledger.sh reads one (kc-reviewer's lib/typed-message.jq); no transcript, no jq
 # or no typed message means not approved.
 user_approved() {
-  local transcript=$1 phrase=$2 dir=${3:-.} since created=""
-  [ -n "$transcript" ] && [ -r "$transcript" ] && command -v jq >/dev/null 2>&1 || return 1
+  get_typed_texts "$1" "${3:-.}" | grep -qiF -- "$2"
+}
+
+# count_typed_phrase <transcript> <phrase> [<dir>]: how many lines of the messages user_approved reads contain
+# <phrase>, case-insensitive; 0 when none or when the transcript cannot be read. A guard that lets one more
+# step through for each typed phrase counts them.
+count_typed_phrase() {
+  get_typed_texts "$1" "${3:-.}" | grep -ciF -- "$2" || true
+}
+
+# get_typed_texts <transcript> [<dir>]: prints the messages user_approved reads, one text per line; nothing when
+# the transcript cannot be read.
+get_typed_texts() {
+  local transcript=$1 dir=${2:-.} since created=""
+  [ -n "$transcript" ] && [ -r "$transcript" ] && command -v jq >/dev/null 2>&1 || return 0
   since=$(branch_start_time "$dir")
   [ -n "$since" ] || created=$(get_branch_created_time "$dir")
   jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" --argjson created "${created:-null}" 'include "typed-message";
@@ -309,11 +322,11 @@ user_approved() {
     if $since == null and $created == null then latest_typed
     elif $since == null then
       # A new branch with no commit yet: every message typed since it was created, and the latest one.
-      latest_typed, (.[] | select(is_typed_message and typed_at >= $created) | typed_texts)
+      (map(is_typed_message) | rindex(true)) as $last
+      | to_entries[] | select(.value | is_typed_message) | select(.key == $last or (.value | typed_at) >= $created) | .value | typed_texts
     else
       .[] | select(is_typed_message and typed_at >= $since) | typed_texts
-    end' "$transcript" 2>/dev/null \
-    | grep -qiF -- "$phrase"
+    end' "$transcript" 2>/dev/null
 }
 
 # get_plan_value <step> <dir> <transcript>: prints the step's value from the branch's approved process

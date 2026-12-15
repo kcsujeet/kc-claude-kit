@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Bash, Write, Edit, MultiEdit): denies launching a visible browser for a walk when the
+# PreToolUse hook (Bash, REPL, Write, Edit, MultiEdit): denies launching a visible browser for a walk when the
 # session already has the agent's built-in browser tools (kc-qa:ui §UI25). A walk runs in the built-in pane,
 # fronted, so the person watching sees it; a second visible browser needs its own sign-in and is not the
 # one they are watching. Headless is for measurements and video frames only.
 #
 # Denied, when the session's transcript names the built-in browser tools (mcp__Claude_Browser__*):
-#   - a Bash command with `headless: false`, `headless=False`, `--headed`, or a Chrome or Chromium start
-#     (`open -a "Google Chrome"`, `google-chrome`, `chromium`) with no `--headless`;
-#   - a script written with Write, Edit or MultiEdit whose text sets headless to false or says `--headed`.
+#   - a Bash command (or the shell commands of REPL code, the text inside $`...`) that has `--headed` outside
+#     quotes, or a Chrome or Chromium start (`open -a "Google Chrome"`, `google-chrome`, `chromium`) with no
+#     `--headless`;
+#   - any of those tools whose text sets headless to false outside a quoted string, or in a launch call
+#     inside quotes, as in `node -e "launch({ headless: false })"`.
+# Quoted text is a message or a string, not a launch: a commit message, an echo, or a script that only checks for
+# the flag (`args.includes('--headed')`) passes.
 # The message points to the built-in pane and to its saved screenshots (image files in the session's
 # tool-results folder), so a second browser is not needed to get files.
 # A command that starts with `KC_HEADED_BROWSER_OK=1` is let through: only on the person's own words.
@@ -17,7 +21,9 @@
 set -u
 
 readonly BUILT_IN_TOOLS='mcp__Claude_Browser__'
-readonly HEADLESS_OFF='headless[[:space:]"'"'"']*[:=][[:space:]]*(false|False|0)|--headed|headless[[:space:]]*:[[:space:]]*false'
+readonly HEADLESS_OFF='headless[[:space:]"'"'"']*[:=][[:space:]]*(false|False|0)'
+readonly HEADED_FLAG='(^|[[:space:]])--headed([[:space:]`]|$)'
+readonly LAUNCH_HEADLESS_OFF='launch[A-Za-z]*[[:space:]]*\([^)]*headless[[:space:]"'"'"']*[:=][[:space:]]*(false|False|0)'
 readonly VISIBLE_BROWSER_START='(open[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*"?(Google Chrome|Chromium)|(^|[[:space:];&|(])(google-chrome|google-chrome-stable|chromium|chromium-browser)([[:space:]]|$))'
 
 command -v jq >/dev/null 2>&1 || exit 0
@@ -25,8 +31,10 @@ payload=$(cat)
 [ "$(printf '%s' "$payload" | jq -r '.hook_event_name // empty' 2>/dev/null)" = PreToolUse ] || exit 0
 tool_name=$(printf '%s' "$payload" | jq -r '.tool_name // empty' 2>/dev/null)
 
+# shellcheck disable=SC2016  # the REPL pattern is a literal dollar-backtick
 case "$tool_name" in
   Bash) text=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null) ;;
+  REPL) text=$(printf '%s' "$payload" | jq -r '.tool_input.code // empty' 2>/dev/null | { grep -oE '\$`[^`]*`' || true; }) ;;
   Write) text=$(printf '%s' "$payload" | jq -r '.tool_input.content // empty' 2>/dev/null) ;;
   Edit) text=$(printf '%s' "$payload" | jq -r '.tool_input.new_string // empty' 2>/dev/null) ;;
   MultiEdit) text=$(printf '%s' "$payload" | jq -r '[.tool_input.edits[]?.new_string] | join("\n")' 2>/dev/null) ;;
@@ -34,16 +42,23 @@ case "$tool_name" in
 esac
 [ -n "$text" ] || exit 0
 # Text about a launch (a test, a fixture, a doc) is not a launch.
-if [ "$tool_name" != Bash ]; then
+if [ "$tool_name" != Bash ] && [ "$tool_name" != REPL ]; then
   file_path=$(printf '%s' "$payload" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
   if grep -Eq '(^|/)(tests?|specs?|fixtures|evals)/|\.(md|txt)$' <<< "$file_path"; then exit 0; fi
 fi
 
+# Quoted text (a message, a string) is not a launch; only what stays outside quotes is judged, except a launch call
+# whose headless option is off, which counts quoted too (node -e "...").
+unquoted=$(printf '%s' "$text" | sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g")
 is_launch=false
-if grep -Eq "$HEADLESS_OFF" <<< "$text"; then is_launch=true; fi
-if [ "$tool_name" = Bash ] && grep -Eq "$VISIBLE_BROWSER_START" <<< "$text" && ! grep -Eq -- '--headless' <<< "$text"; then is_launch=true; fi
+if grep -Eq "$LAUNCH_HEADLESS_OFF" <<< "$text"; then is_launch=true; fi
+if grep -Eq "$HEADLESS_OFF" <<< "$unquoted"; then is_launch=true; fi
+if [ "$tool_name" = Bash ] || [ "$tool_name" = REPL ]; then
+  if grep -Eq "$HEADED_FLAG" <<< "$unquoted"; then is_launch=true; fi
+  if grep -Eq "$VISIBLE_BROWSER_START" <<< "$text" && ! grep -Eq -- '--headless' <<< "$text"; then is_launch=true; fi
+fi
 [ "$is_launch" = true ] || exit 0
-if [ "$tool_name" = Bash ] && grep -Eq '^[[:space:]]*KC_HEADED_BROWSER_OK=1([[:space:]]|$)' <<< "$text"; then exit 0; fi
+if grep -Eq '^[[:space:]]*(\$`)?KC_HEADED_BROWSER_OK=1([[:space:]]|$)' <<< "$text"; then exit 0; fi
 
 # The built-in tools are in the session only when its transcript names them.
 transcript_path=$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null)

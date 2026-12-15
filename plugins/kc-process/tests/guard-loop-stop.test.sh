@@ -65,7 +65,7 @@ expect_hook_verdict "$scripts/guard-loop-stop.sh" allow "loop-stop-pass: the app
 expect_hook_verdict "$scripts/guard-loop-stop.sh" allow "loop-stop-pass: the plan read is that of the repo a cd enters" "cd $repo && git commit -m 'round 2 fix'" "$work_dir" "$plan_transcript"
 write_approved_plan "$repo" "$plan_transcript" f rework skip
 expect_hook_verdict "$scripts/guard-loop-stop.sh" deny "loop-stop-pass: the approved plan's rework skip still holds it" "git commit -m 'round 2 fix'" "$repo" "$plan_transcript"
-rm -rf "$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-plan)"
+rm -rf "$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-shape)"
 reset_repo "$repo"
 
 edit_line "$repo" f.txt 4

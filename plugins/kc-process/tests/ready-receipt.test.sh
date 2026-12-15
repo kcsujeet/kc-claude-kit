@@ -119,7 +119,8 @@ expect_write refused "an --open that is no count is refused" "$fixed_head" --rou
 expect_said "it asks for a count" "--open is a count"
 expect_write written "--checklist needs no pass folder" "$(make_fake_sha e)" --checklist
 expect_contains "--checklist records the walk" "checklist=walked" "$(bash "$scripts/ready-receipt.sh" check "$(make_fake_sha e)")"
-# A checklist with `ledger: true` needs the look-back's ledger, and it must pass.
+# The look-back's ledger blocks nothing: a checklist with `ledger: true` gets its receipt with no ledger folder, and the
+# option is gone.
 build_repo
 mkdir -p "$repo/.claude"
 printf -- '---\nledger: true\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
@@ -127,73 +128,34 @@ printf -- '- [ ] §X2 Totals print cents.\n' > "$repo/RULES.md"
 lesson_head=$(commit_all "lesson")
 run_git update-ref refs/remotes/origin/main "$base"
 run_git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
-expect_write refused "a checklist asking for the ledger refuses a receipt without one" "$lesson_head" --checklist
-expect_said "it asks for the ledger" "pass --ledger <dir>"
-ledger_dir=$work_dir/ledger-$RANDOM
-record_fields=$'\tclass:a total that drops cents\texamples:an order total; a refund amount; a tax line\tmust-not-fire:a total that is a whole number of units\tmechanism:check\tproof:shop/total.test.sh\tladder:a rounding slip -> a total test -> a total that drops cents\thome:shop/total.sh\tpurpose:sums an order'
-mkdir -p "$ledger_dir"
-printf 'F1\ttyped\tprint cents\nF2\ttyped\tgo ahead\n' > "$ledger_dir/feedback.tsv"
-printf 'approved\tgo ahead\nF1\tlesson\t§X2%s\n' "$record_fields" > "$ledger_dir/ledger.tsv"
-expect_write refused "a ledger with an item left out is refused" "$lesson_head" --checklist --ledger "$ledger_dir"
-expect_said "it names the item" "F2: no verdict in the ledger"
-printf 'approved\tgo ahead\nF1\tlesson\t§X3%s\nF2\tnot-feedback\tthe go-ahead\n' "$record_fields" > "$ledger_dir/ledger.tsv"
-expect_write refused "a lesson the PR doesn't add is refused" "$lesson_head" --checklist --ledger "$ledger_dir"
-printf -- '+- **X3.** From the sibling repo\n' > "$ledger_dir/sibling.diff"
-expect_write written "a lesson added by a sibling repo's diff beside the ledger counts" "$lesson_head" --checklist --ledger "$ledger_dir"
-rm "$ledger_dir/sibling.diff"
-printf 'approved\tgo ahead\nF1\tlesson\t§X2%s\nF2\tnot-feedback\tthe go-ahead\n' "$record_fields" > "$ledger_dir/ledger.tsv"
-expect_write written "a complete ledger whose lessons the PR adds is written" "$lesson_head" --checklist --ledger "$ledger_dir"
-printf 'approved\tgo ahead\nF1\tlesson\t§X2\nF2\tnot-feedback\tthe go-ahead\n' > "$ledger_dir/ledger.tsv"
-expect_write refused "a lesson with no class, examples, mechanism or proof is refused" "$lesson_head" --checklist --ledger "$ledger_dir"
-expect_said "it names the missing field" "F1: lesson is missing class:"
-printf 'approved\tgo ahead\nF1\tlesson\t§X2%s\nF2\tnot-feedback\tthe go-ahead\n' "$record_fields" > "$ledger_dir/ledger.tsv"
-# `public: true` makes the PR's own diff a --public-diff: it must name no client term.
+expect_write written "a checklist with ledger: true needs no ledger: it blocks nothing" "$lesson_head" --checklist
+expect_write refused "--ledger is no longer an option" "$lesson_head" --checklist --ledger "$work_dir"
+# `public: true` scans the PR's own diff (guard-client-terms.sh scan): it must name no client term.
 terms_file=$work_dir/terms.txt
 printf 'cents\n' > "$terms_file"
-printf -- '---\nledger: true\npublic: true\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
+printf -- '---\npublic: true\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
 public_head=$(commit_all "public checklist")
-expect_write written "public: true with no terms file asks for no client-term check" "$public_head" --checklist --ledger "$ledger_dir"
-last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$public_head" --checklist --ledger "$ledger_dir" 2>&1) && actual=written || actual=refused
+expect_write written "public: true with no terms file asks for no client-term check" "$public_head" --checklist
+last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$public_head" --checklist 2>&1) && actual=written || actual=refused
 expect_eq "public: true refuses a PR diff that names a client term" refused "$actual"
 expect_said "it names the term" "names client term \"cents\""
-printf -- '---\nledger: true\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
+printf -- '---\nname: kit\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
 private_head=$(commit_all "private checklist")
-last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$private_head" --checklist --ledger "$ledger_dir" 2>&1) && actual=written || actual=refused
+last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$private_head" --checklist 2>&1) && actual=written || actual=refused
 expect_eq "without public: true the same diff is not checked for client terms" written "$actual"
-# A covered rule must have existed before this PR: the base's rules, or a sibling repo's folder.
-printf 'approved\tgo ahead\nF1\tcovered\t§X2\tadded here, not missed\tlesson:§X2%s\nF2\tnot-feedback\tthe go-ahead\n' "$record_fields" > "$ledger_dir/ledger.tsv"
-expect_write refused "a rule this PR adds is not covered" "$lesson_head" --checklist --ledger "$ledger_dir"
-expect_said "it says the rule wasn't there" "F1: covered by §X2, which no rule file had"
-mkdir -p "$ledger_dir/sibling-rules"
-printf -- '- **X2.** In the sibling repo\n' > "$ledger_dir/sibling-rules/rules.md"
-expect_write written "a rule from a sibling repo's rules folder counts as covered" "$lesson_head" --checklist --ledger "$ledger_dir"
-rm -r "$ledger_dir/sibling-rules"
-printf 'approved\tgo ahead\nF1\tlesson\t§X2%s\nF2\tnot-feedback\tthe go-ahead\n' "$record_fields" > "$ledger_dir/ledger.tsv"
-expect_write refused "--ledger without --checklist is a usage error" "$lesson_head" --after "$lesson_head" --ledger "$ledger_dir"
-expect_said "it says where --ledger goes" "--ledger goes with --checklist"
-expect_write refused "--ledger with no folder is a usage error" "$lesson_head" --checklist --ledger
+printf -- '---\npublic: true\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
+public_head=$(commit_all "public again")
 orphan=$(run_git commit-tree "$(run_git write-tree)" -m orphan)
-expect_write refused "a commit with no history in common with the default branch is refused" "$orphan" --checklist --ledger "$ledger_dir"
+last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$orphan" --checklist 2>&1) && actual=written || actual=refused
+expect_eq "a public repo's commit with no history in common with the default branch is refused" refused "$actual"
 expect_said "it says so" "shares no commit with origin/main"
 run_git symbolic-ref --delete refs/remotes/origin/HEAD
 run_git checkout -q --detach
 run_git branch -q -f main "$base"
-expect_write written "with no origin/HEAD, the default branch is main" "$lesson_head" --checklist --ledger "$ledger_dir"
-rm -f "$ledger_dir/ledger.tsv"
-expect_write refused "a ledger folder without the ledger is refused" "$lesson_head" --checklist --ledger "$ledger_dir"
-expect_said "it names both files" "$ledger_dir needs feedback.tsv and ledger.tsv"
-printf 'approved\tgo ahead\nF1\tlesson\t§X2%s\n' "$record_fields" > "$ledger_dir/ledger.tsv"
-rm -f "$ledger_dir/feedback.tsv"
-expect_write refused "a ledger folder without the feedback list is refused" "$lesson_head" --checklist --ledger "$ledger_dir"
-expect_said "it names both files" "$ledger_dir needs feedback.tsv and ledger.tsv"
-
-# Only `ledger: true` in the checklist's front matter asks for the ledger.
-printf -- '---\nname: kit\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
-expect_write written "front matter without ledger: true asks for no ledger" "$lesson_head" --checklist
-printf -- '---\nname: kit\n---\nledger: true\n' > "$repo/.claude/hand-off-checklist.md"
-expect_write written "ledger: true in the body, not the front matter, asks for no ledger" "$lesson_head" --checklist
+last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$public_head" --checklist 2>&1) && actual=written || actual=refused
+expect_eq "with no origin/HEAD, the default branch is main, and the term is still found" refused "$actual"
 rm "$repo/.claude/hand-off-checklist.md"
-expect_write written "a repo with no checklist asks for no ledger" "$lesson_head" --checklist
+expect_write written "a repo with no checklist asks for no client-term check" "$lesson_head" --checklist
 expect_eq "and prints nothing else" "receipt written: $KC_READY_DIR/$lesson_head" "$last_output"
 
 expect_write refused "--after refuses a commit with only the checklist's receipt" "$(make_fake_sha 9)" --after "$(make_fake_sha e)"

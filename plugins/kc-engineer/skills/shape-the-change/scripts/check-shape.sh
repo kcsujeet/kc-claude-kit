@@ -11,8 +11,14 @@
 #   <path>:<line>                             a place in the repo; the file must exist and have that line
 #   <n> <what>                                a number, with what was counted or measured
 #   n/a: <reason of three or more words>      why the dimension does not apply; a bare n/a fails
+# A shape that is not trivial also carries one `- wheel: <job in plain words> | searched: <what> => <n> hits | verdict:
+# <three or more words>` line: what the whole change does and what was searched for something that already does it.
 # A shape whose §SH13 (user) evidence is not n/a, so a person sees something change, also needs a
-# `design: <link or file>` line, or `design: none: "<the person's words>"`.
+# `design: <link or file>` line. When the agent finds no design (the ticket, its description, its project), the
+# line is `design: none found` plus where it looked (two or more words); the person is never asked. The older
+# `design: none: "<the person's words>"` still passes.
+# The plan (§SH17's approval line, `- path:` lines and `- step <name>:` lines) is graded too, by kc-process's
+# process-plan.sh check, when kc-process is installed; its problems are printed with a "plan:" prefix.
 # A file whose first line is `trivial: ...` answers only the existing: and scope: lines after it, with the
 # same kinds of evidence.
 #
@@ -29,6 +35,8 @@
 set -euo pipefail
 
 script_name=$(basename "$0")
+# shellcheck source=../../../scripts/lib/kit-path.sh
+. "$(dirname "$0")/../../../scripts/lib/kit-path.sh"
 readonly DIMENSIONS="need existing ownership simplicity scale correctness data compatibility performance security failure testability user convention cost-to-keep scope"
 usage() { echo "usage: $script_name <shape-file.md> [--root <repo>] [--findings <file>] | $script_name --dimensions" >&2; exit 2; }
 if [ "${1:-}" = --dimensions ]; then
@@ -66,12 +74,13 @@ trap 'rm -f "$evidence_file"' EXIT
 min_words=4
 min_na_words=3
 min_shapes=2
+min_looked_words=2
 min_reason_words=3
 min_approval_words=2
 
 awk_problems=$(awk -v evidence_file="$evidence_file" -v dimension_names="$DIMENSIONS" -v dimension_count="$dimension_count" -v box_count="$box_count" -v shapes_box="$shapes_box" -v rollout_box="$rollout_box" \
   -v failures_box="$failures_box" -v approval_box="$approval_box" -v min_words="$min_words" \
-  -v min_shapes="$min_shapes" -v min_reason_words="$min_reason_words" -v min_approval_words="$min_approval_words" -v min_na_words="$min_na_words" '
+  -v min_looked_words="$min_looked_words" -v min_shapes="$min_shapes" -v min_reason_words="$min_reason_words" -v min_approval_words="$min_approval_words" -v min_na_words="$min_na_words" '
   function report_problem(text) { print text; problems++ }
   BEGIN { split(dimension_names, dimension_list, " "); for (k in dimension_list) if (dimension_list[k] == "user") user_box = k + 0 }
   function get_dimension_label(id,   label) { if (id == box_count) return "approval"; label = dimension_list[id]; gsub(/-/, " ", label); return label }
@@ -195,8 +204,11 @@ awk_problems=$(awk -v evidence_file="$evidence_file" -v dimension_names="$DIMENS
     # A change a person sees is shaped beside its design: a link or file, or `none:` with their words.
     if ((user_box in evidence_of) && tolower(evidence_of[user_box]) !~ /^n\/a/) {
       design_text = design_line; sub(/^[[:space:]]*(- )?design:[[:space:]]*/, "", design_text)
-      if (design_line == "" || trim(design_text) == "") report_problem("design: this change shows a person something (§SH" user_box " is not n/a), so the shape needs a \"design: <link or file>\" line, or \"design: none: <their words> in quotes\"; open the design before building")
-      else if (tolower(design_text) ~ /^none/) {
+      if (design_line == "" || trim(design_text) == "") report_problem("design: this change shows a person something (§SH" user_box " is not n/a), so the shape needs a \"design: <link or file>\" line, or \"design: none found\" plus where you looked (the ticket, its description, its project); open the design before building")
+      else if (tolower(design_text) ~ /^none found/) {
+        looked_in = design_text; sub(/^[Nn][Oo][Nn][Ee] [Ff][Oo][Uu][Nn][Dd]/, "", looked_in); gsub(/[^A-Za-z0-9]+/, " ", looked_in)
+        if (count_words(looked_in) < min_looked_words) report_problem("design: none found needs where you looked, at least " min_looked_words " words (design: none found: looked in the ticket, its description and its project)")
+      } else if (tolower(design_text) ~ /^none/) {
         quoted_design = design_text; sub(/^[^"]*"/, "", quoted_design); sub(/".*$/, "", quoted_design)
         if (design_text !~ /"[^"]+"/ || count_words(quoted_design) < min_approval_words) report_problem("design: none needs the own words of the person quoted (design: none: \"<their words>\"), at least " min_approval_words " words")
       }
@@ -422,6 +434,35 @@ while IFS=$'\t' read -r evidence_label evidence_text; do
   case "$evidence_label" in 2 | trivial-existing) rerun=yes ;; esac
   check_evidence "$evidence_label" "$evidence_text" "$rerun"
 done < "$evidence_file"
+
+# The wheel line (L13): a shape that is not trivial says what the whole change does in plain words and what was
+# searched for something that already does that job, before any code.
+if ! head -n 1 "$shape_file" | grep -qi '^trivial:'; then
+  wheel_line=$(grep -m 1 -E '^[[:space:]]*- wheel:' "$shape_file" || true)
+  if [ -z "$wheel_line" ]; then
+    note_problem "wheel: no \"- wheel: <what the whole change does, in plain words> | searched: <what> => <n> hits | verdict: <what each hit is>\" line: ask what already does this whole job (a route, a library, a component) before the shapes"
+  else
+    wheel_text=${wheel_line#*wheel:}
+    IFS='|' read -r wheel_job wheel_searched wheel_verdict wheel_rest <<< "$wheel_text"
+    wheel_job=${wheel_job#"${wheel_job%%[![:space:]]*}"}
+    lacks_search_count=0
+    grep -qE '^[[:space:]]*searched:[[:space:]]*.+[0-9]' <<< "${wheel_searched:-}" || lacks_search_count=1
+    lacks_verdict_words=0
+    grep -qE '^[[:space:]]*verdict:[[:space:]]*\S+( \S+){2,}' <<< "${wheel_verdict:-}" || lacks_verdict_words=1
+    if [ -n "${wheel_rest:-}" ] || [ "$lacks_search_count" = 1 ] || [ "$lacks_verdict_words" = 1 ]; then
+      note_problem "wheel: the line reads \"- wheel: <job> | searched: <what> => <n> hits | verdict: <three or more words>\", got: $wheel_line"
+    elif [ "$(wc -w <<< "$wheel_job" | tr -d ' ')" -lt 5 ] || grep -qE '`|[a-z][A-Z]|[A-Za-z]_[A-Za-z]|[A-Za-z]\(\)|[A-Za-z]+\.(rb|py|js|jsx|ts|tsx|go|java|kt|json|ya?ml|sh|erb)([^A-Za-z]|$)|[A-Za-z]/[A-Za-z]' <<< "$wheel_job"; then
+      note_problem "wheel: the job is five or more words in plain words, with no identifiers, file names or paths, got:$wheel_job"
+    fi
+  fi
+fi
+
+# The plan (approval, paths, steps) is graded where the guards read it: process-plan.sh in kc-process.
+if plan_root=$(kit_plugin_root kc-process 2>/dev/null) && [ -f "$plan_root/scripts/process-plan.sh" ]; then
+  while IFS= read -r plan_problem; do
+    [ -z "$plan_problem" ] || note_problem "plan: $plan_problem"
+  done < <(bash "$plan_root/scripts/process-plan.sh" check "$shape_file" || true)
+fi
 
 # A fix after a review finding (step 9): a unit with two or more findings reopens the shape.
 if [ -n "$findings_file" ]; then

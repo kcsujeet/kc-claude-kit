@@ -17,6 +17,10 @@ KC_CODE_PATHS='\.(sh|bash|js|jsx|ts|tsx|mjs|cjs|rb|py|swift|go|java|kt|php|cs|rs
 # shellcheck disable=SC2034  # read by the scripts that source this file
 KC_TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)test_[^/]*\.py$|(^|/)(test|tests|spec|__tests__|__mocks__|e2e)/)'
 
+# The endings tried, after the bare path, to find the file a relative import names (a space between each).
+# shellcheck disable=SC2034  # read by the scripts that source this file
+KC_MODULE_SUFFIXES=".ts .tsx .js .jsx .mjs .cjs .vue .svelte .rb .py /index.ts /index.tsx /index.js /index.jsx"
+
 # Prints a new scratch folder for a sweep. A sandboxed shell can lose TMPDIR and be denied the
 # system temp folder while the folder holding the diff under review stays writable, so the folder
 # is made beside <diff-file> when the system one fails (never for `-`, which has no folder).
@@ -49,21 +53,30 @@ kc_require_diff_arg() {
 # Prints every added line as `path<TAB>new-line-number<TAB>text`.
 # Hunk bodies are walked by their line counts, so an added line whose own text
 # starts with `++` or `--` is never mistaken for a file header.
+# An added line that matches a line the same change block removes, apart from a trailing comma or trailing
+# whitespace (a comma added after an old key, a stray space dropped), is the old line unchanged and is not
+# printed: a check reading the diff must not re-flag a line the author did not write. A line whose text
+# changed as well still prints.
 kc_added_lines() {
   awk '
-    function reset_hunk() { old_left = 0; new_left = 0 }
+    function reset_hunk() { old_left = 0; new_left = 0; split("", removed) }
+    function get_same_line_key(text) { sub(/[ \t]+$/, "", text); sub(/,$/, "", text); sub(/[ \t]+$/, "", text); return text }
     BEGIN { path = ""; reset_hunk() }
     old_left > 0 || new_left > 0 {
       marker = substr($0, 1, 1)
       if (marker == "+") {
-        if (path != "") printf "%s\t%d\t%s\n", path, new_line, substr($0, 2)
+        key = get_same_line_key(substr($0, 2))
+        if (removed[key] > 0) removed[key]--
+        else if (path != "") printf "%s\t%d\t%s\n", path, new_line, substr($0, 2)
         new_line++; new_left--
       } else if (marker == "-") {
+        removed[get_same_line_key(substr($0, 2))]++
         old_left--
       } else if (marker == "\\") {
         # "\ No newline at end of file" belongs to neither side.
       } else {
         new_line++; new_left--; old_left--
+        split("", removed)
       }
       next
     }

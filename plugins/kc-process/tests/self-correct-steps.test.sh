@@ -36,6 +36,11 @@ grep -qE '^- \[ \] §SC9 A later push .*one round, no QA walk.*`fixed` line nami
 # shellcheck disable=SC2016  # backticks are literal Markdown
 grep -q 'write --rounds 1` accepts content changed after round 1' "$self_correct" || fail "a later push step must say --rounds 1 settles in final.txt on its own"
 grep -q 'The first push of a branch gets up to two rounds and the QA walk' "$self_correct" || fail "the first push keeps two rounds and the QA walk"
+# shellcheck disable=SC2016  # backticks are literal Markdown
+grep -q '^## Feedback during an open round' "$self_correct" || fail "tweak 2 the skill says what to do with feedback that arrives during an open round"
+grep -q 'is noted, not built' "$self_correct" || fail "tweak 2 feedback during an open round is noted, not built"
+grep -q 'checked once, in the next round the plan allows' "$self_correct" || fail "tweak 2 noted feedback is checked once in the next round the plan allows"
+grep -q 'With no round left, check it yourself' "$self_correct" || fail "tweak 2 with no round left the agent checks it itself"
 
 [ "$failures" -eq 0 ] && echo "ok   self-correct and ready-for-human-review steps"
 exit "$failures"

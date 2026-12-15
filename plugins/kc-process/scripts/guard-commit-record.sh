@@ -9,6 +9,9 @@
 # `self-correct-record.sh check <tree> --clean`. Read forms: -m, -am, --amend, `git -C <dir> commit`,
 # and a commit after `cd` or `&&`.
 #
+# Refused first, whatever the record says: a commit that holds changes on a branch with no approved plan (kc-engineer's
+# guard-shape.sh unapproved: no shape and plan with the person's typed approval, or no look-back approval), which
+# only a script's write can have produced past the edit guards; the files are listed.
 # Allowed with no check: a command that is not a commit (or only --dry-run or --help), a directory
 # outside a git repo (no branch to read), a detached HEAD, the repo's default branch (as the push guard never blocks a
 # push to it), a commit with no staged change (its tree is HEAD's), the commit that concludes a merge
@@ -98,6 +101,24 @@ is_default_branch() {
   return 1
 }
 
+# get_unapproved_files <dir> <head tree> <tree>: when the branch has no approved plan (kc-engineer's guard-shape.sh
+# unapproved), sets unapproved_reason and unapproved_files to why and to the files the commit holds that differ
+# from HEAD (not the commit step's own version bump) and succeeds; fails when the plan is approved or
+# cannot be judged. The edit guards read command text, so a script's write got past them: the last net.
+get_unapproved_files() {
+  local dir=$1 head_tree=$2 tree=$3 engineer_root reviewer_root
+  engineer_root=$(kit_plugin_root kc-engineer 2>/dev/null) || return 1
+  reviewer_root=$(kit_plugin_root kc-reviewer 2>/dev/null) || return 1
+  [ -f "$engineer_root/hooks/guard-shape.sh" ] || return 1
+  unapproved_reason=$(bash "$engineer_root/hooks/guard-shape.sh" unapproved "$dir" "$session_transcript") && return 1
+  unapproved_files=$(cd "$dir" && bash "$reviewer_root/scripts/tree-changes.sh" "$head_tree" "$tree" 2>/dev/null | head -n 20 | paste -sd ' ' -)
+  [ -n "$unapproved_files" ]
+}
+
+deny_unapproved() {
+  print_pretooluse_deny "Blocked by the kc-process plugin: this commit holds changes ($unapproved_files) on branch '$1', whose plan is not approved ($unapproved_reason). The edit guards refuse such edits, so these files came by another route, such as a script. Tell the person how each file changed and why, before going on; then write the shape and plan, propose them and wait for their typed approval. Don't work around this. Any other route is caught."
+}
+
 # $1 is the tree, $2 the branch.
 deny_no_record() {
   print_pretooluse_deny "Blocked by the kc-process plugin: this commit's content (tree $1) has no clean kc-process:self-correct record, and branch '$2' is not on its remote yet. Run /kc-process:self-correct on this content until it is clean, then commit exactly what it reviewed (the record is keyed on the tree), so a gap shows now and not at the first push. Only when the user has said in their latest message to skip it, prefix the command with KC_READY_SKIP=1 (for all of this branch's commits and PRs: KC_READY_SKIP=branch once). Never add either on your own."
@@ -120,6 +141,10 @@ check_commit() {
   tree=$(get_would_be_tree "$dir" "$@") || return 0
   head_tree=$(git -C "$dir" rev-parse -q --verify 'HEAD^{tree}' 2>/dev/null) || head_tree=$(git -C "$dir" hash-object -t tree /dev/null)
   [ "$tree" != "$head_tree" ] || return 0
+  if get_unapproved_files "$dir" "$head_tree" "$tree"; then
+    deny_unapproved "$branch"
+    return 1
+  fi
   bash "$scripts_dir/self-correct-record.sh" check "$tree" --clean >/dev/null 2>&1 && return 0
   is_branch_on_remote "$dir" "$branch" && return 0
   # The person's approved plan for this branch skips the review pass (process-plan.sh review 0).
