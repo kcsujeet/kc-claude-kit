@@ -209,6 +209,11 @@ expect_token_phrase_before_first_commit() {
   expect_hook_verdict "$hook_script" deny "$token with the phrase typed before the branch was created, first commit made" "$token $command" "$new_repo" "$transcript"
 }
 
+# write_good_report <file>: a finished review report that passes check-review-report.sh.
+write_good_report() {
+  printf '%s\n' '**Does it work / what can it break**' '- Measured: before 420 ms -> after 38 ms (1,000 orders).' '- Uses: 4 traced, 3 run, 1 read.' '' '**Topic status:**' > "$1"
+}
+
 finish() {
   echo "$passes passed, $failures failed"
   [ "$failures" -eq 0 ]

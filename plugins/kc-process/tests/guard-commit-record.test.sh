@@ -17,7 +17,11 @@ require_jq
 export KC_SELF_CORRECT_DIR="$work_dir/self-correct" KC_READY_DIR="$work_dir/ready"
 mkdir -p "$KC_SELF_CORRECT_DIR" "$KC_READY_DIR"
 
-verdict() { expect_hook_verdict "$scripts/guard-commit-record.sh" "$@"; }
+# Every case runs with a transcript in which the person approved the branch's plan (approve_branch_plan), so the
+# last-net check on unapproved work passes; the cases for that check remove the plan.
+default_transcript="$work_dir/default-transcript.jsonl"
+approve_branch_plan() { write_approved_plan "$1" "$default_transcript" "orders shop refunds" review 1; }
+verdict() { expect_hook_verdict "$scripts/guard-commit-record.sh" "$1" "$2" "$3" "$4" "${5:-$default_transcript}"; }
 # write_record <tree> [yes|no]: a self-correct record for a tree, clean unless told otherwise.
 write_record() { printf 'tree=%s\nrounds=1\nopen=0\nclean=%s\n' "$1" "${2:-yes}" > "$KC_SELF_CORRECT_DIR/$1"; }
 clear_records() { rm -f "${KC_SELF_CORRECT_DIR:?}"/* "${KC_READY_DIR:?}"/*; }
@@ -43,6 +47,7 @@ run_git_in "$repo" commit -q -m base
 run_git_in "$repo" push -q origin main
 git -C "$repo" remote set-head origin main >/dev/null
 run_git_in "$repo" checkout -q -b abc-1-feature
+approve_branch_plan "$repo"
 
 # Blocked: a staged change, no record, the branch is not on the remote.
 echo 'one more order' >> "$repo/orders.txt"
@@ -64,7 +69,7 @@ expect_hook_verdict "$scripts/guard-commit-record.sh" allow "allowed: the approv
 expect_hook_verdict "$scripts/guard-commit-record.sh" allow "allowed: the plan read is that of the repo a cd enters" "cd $repo && git commit -m x" "$work_dir" "$plan_transcript"
 write_approved_plan "$repo" "$plan_transcript" orders review 1
 expect_hook_verdict "$scripts/guard-commit-record.sh" deny "blocked: the approved plan's review 1 still needs the record" "git commit -m x" "$repo" "$plan_transcript"
-rm -rf "$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-plan)"
+approve_branch_plan "$repo"
 
 # A clean record for the staged tree passes; one that is not clean blocks.
 write_record "$tree" no
@@ -99,6 +104,34 @@ clear_records
 write_record "$all"
 verdict allow "allowed: -am, the record is for the would-be tree" "git commit -am x" "$repo"
 verdict deny "blocked: plain commit, the record is for the -a tree and not the staged one" "git commit -m x" "$repo"
+reset_repo
+
+# The last net: a commit that holds changes on a branch with no approved plan came past the edit guards (a script wrote
+# it), so it is refused whatever the record says, with the files listed; the commit step's version bump is no change.
+reset_repo
+echo 'one more order' >> "$repo/orders.txt"
+run_git_in "$repo" add orders.txt
+write_record "$(staged_tree)"
+rm -rf "$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-shape)"
+verdict deny "blocked: a clean record does not help a commit on a branch with no approved plan" "git commit -m x" "$repo"
+expect_contains "the block lists the file the commit holds" "orders.txt" "$last_hook_output"
+expect_contains "the block says to explain to the person" "Tell the person how each file changed" "$last_hook_output"
+expect_contains "the block says other routes are caught" "Don't work around this. Any other route is caught." "$last_hook_output"
+approve_branch_plan "$repo"
+verdict allow "allowed: the same commit once the plan is approved" "git commit -m x" "$repo"
+reset_repo
+echo 'elsewhere' > "$repo/elsewhere.txt"
+run_git_in "$repo" add elsewhere.txt
+write_record "$(staged_tree)"
+verdict deny "blocked: a file outside the approved paths (the plan grew)" "git commit -m x" "$repo"
+reset_repo
+mkdir -p "$repo/plugins/p/.claude-plugin"
+echo '{"version": "1.0.1"}' > "$repo/plugins/p/.claude-plugin/plugin.json"
+run_git_in "$repo" add plugins
+write_record "$(staged_tree)"
+rm -rf "$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-shape)"
+verdict allow "allowed: a version bump alone is not a change without a plan" "git commit -m x" "$repo"
+approve_branch_plan "$repo"
 reset_repo
 
 # Staging in the same command is replayed on a copy of the index; the real one is not touched.
@@ -143,6 +176,7 @@ reset_repo
 unborn="$work_dir/unborn"
 git init -q -b feature "$unborn"
 git -C "$unborn" remote add origin "$work_dir/origin.git"
+approve_branch_plan "$unborn"
 echo 'first order' > "$unborn/orders.txt"
 run_git_in "$unborn" add orders.txt
 verdict deny "blocked: the first commit of a repo with no commit yet, no record" "git commit -m x" "$unborn"
@@ -162,6 +196,7 @@ echo 'first order' > "$fresh/orders.txt"
 run_git_in "$fresh" add orders.txt
 verdict allow "allowed: the default branch (main by name), the remote lacks it" "git commit -m x" "$fresh"
 run_git_in "$fresh" checkout -q -b abc-2-feature
+approve_branch_plan "$fresh"
 verdict deny "blocked: the same content on a branch the remote lacks" "git commit -m x" "$fresh"
 
 # Concluding a merge of the default branch, as staged, is not this branch's content.

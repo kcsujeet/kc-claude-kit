@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests the guards of a publish for one command that commits, switches branch or pulls and then
-# publishes (guard-lesson-ledger.sh, guard-hand-off.sh). Real repos in a temp folder. Each hook case
+# publishes (guard-hand-off.sh). Real repos in a temp folder. Each hook case
 # runs twice, once with jq and once through the sed fallback.
 set -euo pipefail
 
@@ -12,7 +12,6 @@ require_jq
 # The guards compare the session's loaded plugin with the installed one; these cases are not about that.
 unset CLAUDE_PLUGIN_ROOT CLAUDE_CONFIG_DIR
 
-ledger_verdict() { expect_hook_verdict "$scripts/guard-lesson-ledger.sh" "$1" "$2" "$3" "${4:-$repo}"; }
 hand_off_verdict() { expect_hook_verdict "$scripts/guard-hand-off.sh" "$1" "$2" "$3" "$repo"; }
 
 repo="$work_dir/repo"
@@ -33,17 +32,9 @@ expect_eq "--configured: a folder that is not a repo" 1 "$(lint_status "$work_di
 
 # One command that commits (or switches branch or pulls) then pushes is judged on a HEAD and branch from before it.
 run_git_in "$repo" checkout -q -b lesson
-ledger_verdict deny "blocked: commit then push in a ledger repo" "git commit -m x && git push -u origin lesson"
-expect_contains "the block says to commit first" "Commit in one command" "$last_hook_output"
-ledger_verdict allow "allowed: a commit whose message text names git push and gh pr create" 'git commit -q -m \"x\" -m \"remind-better-line.sh fires on git push, gh pr create and gh pr ready.\"'
 hand_off_verdict allow "allowed: a commit whose message text names git push and gh pr create" 'git commit -q -m \"x\" -m \"remind-better-line.sh fires on git push, gh pr create and gh pr ready.\"'
-ledger_verdict deny "blocked: pull then push in a ledger repo" "git pull && git push -u origin lesson"
 run_git_in "$repo" checkout -q main
-ledger_verdict deny "blocked: a switch to a feature branch, then its push, from main" "git checkout -b lesson2 && git push -u origin lesson2"
-ledger_verdict deny "blocked: git switch -c then push" "git switch -c lesson3 && git push -u origin lesson3"
 run_git_in "$repo" checkout -q lesson
-ledger_verdict deny "blocked: the push alone still needs its ledger" "git push -u origin lesson"
-expect_not_contains "the plain push is refused for its ledger, not for the chain" "Commit in one command" "$last_hook_output"
 
 # The same for the guard of a push that reads the receipt and the lint (guard-hand-off.sh).
 remote="$work_dir/remote.git"

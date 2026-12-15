@@ -76,5 +76,5 @@ FINDINGS:
 ```
 
 - [ ] List every box of the checklist, each with evidence saying what was checked and what was found; an N/A box states its condition. A box with no verdict fails `verify-topic-blocks.sh`. No em dash (U+2014) in a block.
-- [ ] Before you return, check your own blocks. In a scratch folder outside the repo, copy the round's `review.diff`, `changed-files.txt` and `meta.env`, save each block as `verdicts/<topic>.txt`, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-blocks.sh" [--later-round] --own-block --topics <your topics> <scratch> <repo-root>`. Fix every problem it prints and run it again; return only blocks that pass.
+- [ ] Before you return, check your own blocks and write nothing (the round's edit lock refuses writes in the repo): pipe each block into `printf '%s\n' "<block>" | bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-blocks.sh" [--later-round] --own-block --stdin --topics <your topics> <round-dir> <repo-root>`, which reads the round's saved files and makes its own temp folder. Fix every problem; return only blocks that pass.
 - A box is FAIL if ANY matching construct violates it; the STATUS is FAIL if ANY box is FAIL; a PASS that lists a finding means FAIL. A single 🟡 fails its box.

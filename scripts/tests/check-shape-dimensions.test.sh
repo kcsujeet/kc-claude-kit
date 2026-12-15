@@ -14,9 +14,9 @@ failures=0
 passes=0
 expect() { if [ "$2" = "$3" ]; then echo "ok   $1"; passes=$((passes + 1)); else echo "FAIL $1: expected '$2', got '$3'"; failures=$((failures + 1)); fi; }
 
-# A copy of just the three files the script reads.
+# A copy of just the files the script reads (check-shape.sh sources the engineer plugin's kit-path.sh).
 copy_root="$work_dir/kit"
-for file in plugins/kc-engineer/skills/shape-the-change/SKILL.md plugins/kc-engineer/skills/shape-the-change/scripts/check-shape.sh plugins/kc-reviewer/skills/code-review/references/detail.md; do
+for file in plugins/kc-engineer/skills/shape-the-change/SKILL.md plugins/kc-engineer/skills/shape-the-change/scripts/check-shape.sh plugins/kc-engineer/scripts/lib/kit-path.sh plugins/kc-reviewer/skills/code-review/references/detail.md; do
   mkdir -p "$copy_root/$(dirname "$file")"
   cp "$repo_root/$file" "$copy_root/$file"
 done

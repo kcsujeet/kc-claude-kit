@@ -39,6 +39,7 @@ paths:
 - [ ] §S19 The caller asks, the provider serves: no provider code removes, rewrites or second-guesses the caller's fields, includes or filters, or returns extra; enumerate request-shaping code.
 - [ ] §S21 No generated file is edited by hand: changes go through the source and generator and the repo's drift check passes; list changed files that look generated. (N/A: no generated file changed)
 - [ ] §S23 A unit of several files (its component, hook, helpers, tests) gets its own folder, not loose in a crowded one; one verdict per `crowded-folders.sh` hit. (N/A: sweep 0 hits)
+- [ ] §S24 Every `default-exports.sh` hit has a verdict: a named export instead, or what requires the default; a default in a changed file, old or new, is never left unasked.
 - [ ] §S22 Dependencies flow one way: shared code is used anywhere, features import only from shared, the app imports both; shared code lives at the app level. (N/A: no new import between layers)
 
 - Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
@@ -69,6 +70,12 @@ paths:
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/component-file-exports.sh" <diff-file>
+  ```
+
+- `default-exports.sh` (§S24): each default export on an added line, and each one already in a file the diff touches (it reads the files, so pass the repo root); page, layout, route and other framework files, config files and stories are left out. Receipt: `grepped default exports: N hits`.
+
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/default-exports.sh" <diff-file> <repo-root>
   ```
 
 - `misplaced-modules.sh` (§S11): a context, hook, or non-component module under a components folder, over every changed and untracked file. It reads the files and `git ls-files`, so run it from the repo root, or pass the root as a second argument. A file-level hit is reported at line 1 with its reason in place of the line text. Receipt: `grepped misplaced modules: N hits`.

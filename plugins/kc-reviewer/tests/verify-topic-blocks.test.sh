@@ -37,6 +37,7 @@ build_round() {
   for topic in $(bash "$scripts/select-topics.sh" "$round/review.diff" "$round/changed-files.txt" "$repo" | sed -n 's/^TOPICS=//p' | tr ',' ' '); do
     printf 'TOPIC: %s\nSTATUS: PASS\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@%s and found nothing to fix\nFINDINGS:\n- none\n' "$topic" "$short_sha" > "$round/verdicts/$topic.txt"
   done
+  [ ! -f "$round/verdicts/simplicity.txt" ] || add_simplicity_units
   # The diff changes source, so the testing block carries the run its findings rest on.
   [ ! -f "$round/verdicts/testing.txt" ] || set_topic testing "TOPIC: testing\nSTATUS: PASS\ntests: bash tests/total.test.sh exit 0\nBOXES:\n- [PASS] §X1: read shop/total.sh:7@$short_sha and found nothing to fix\nFINDINGS:\n- none\n"
   # shellcheck disable=SC2016 # the fence is part of a pasted block.
@@ -61,7 +62,22 @@ expect_problem() {
   expect_contains "$label: says" "$needle" "$last_output"
 }
 # Overwrites a topic's verdict file with the given text (\n escapes expanded).
-set_topic() { printf '%b' "$2" > "$round/verdicts/$1.txt"; }
+# A simplicity block answers every unit of the diff (L5: skeptic-units.sh check-simplicity), so the fixtures that are not
+# about that check get the answers added; write_own_simplicity_block writes one as an agent would, with none added.
+simplicity_answers="simplest: the plain form, nothing shorter; one caller: no prop or branch for one caller, read the callers; built-in: searched the repo and its libraries, 0 hits"
+add_simplicity_units() {
+  local units_text="UNITS:"$'\n' unit
+  while IFS= read -r unit; do
+    [ -z "$unit" ] || units_text+="- $unit: $simplicity_answers"$'\n'
+  done <<< "$(bash "$scripts/skeptic-units.sh" list "$round/review.diff" "$repo")"
+  UNITS_TEXT="$units_text" awk '/^UNITS:$/ || /^- .*: simplest: / { next } { print } /^STATUS:/ { printf "%s", ENVIRON["UNITS_TEXT"] }' "$round/verdicts/simplicity.txt" > "$round/verdicts/simplicity.tmp"
+  mv "$round/verdicts/simplicity.tmp" "$round/verdicts/simplicity.txt"
+}
+write_own_simplicity_block() { printf '%b' "$1" > "$round/verdicts/simplicity.txt"; }
+set_topic() {
+  printf '%b' "$2" > "$round/verdicts/$1.txt"
+  if [ "$1" = simplicity ]; then add_simplicity_units; fi
+}
 
 build_round
 expect_clean "a complete round passes"
@@ -129,6 +145,69 @@ expect_eq "§G13 --own-block keeps the round's lock" yes "$([ -f "$round/review.
 run_verify "$round" "$repo"
 expect_eq "§G13 a passing round exits 0" 0 "$last_status"
 expect_eq "§G13 a passing round lifts its lock" no "$([ -f "$round/review.lock" ] && echo yes || echo no)"
+# L15: review-lock.sh start records the repo's content; a round that closes on other content (a script wrote past the
+# edit guard) is void: the lock lifts, the files are listed, and the person hears of it before the work goes on.
+build_round
+bash "$scripts/review-lock.sh" start "$round" "$repo" > /dev/null
+expect_eq "L15 the lock records the content the round opened on" yes "$(grep -Eq '^tree=[0-9a-f]{40}$' "$round/review.lock" && echo yes || echo no)"
+run_verify "$round" "$repo"
+expect_eq "L15 unchanged content: the round passes" 0 "$last_status"
+build_round
+bash "$scripts/review-lock.sh" start "$round" "$repo" > /dev/null
+printf 'echo sneaky\n' > "$repo/shop/sneaky.sh"
+run_verify "$round" "$repo"
+expect_eq "L15 a file written during the round voids it" 1 "$last_status"
+expect_contains "L15 the result says the round is void" "this round's result is void" "$last_output"
+expect_contains "L15 it lists the file" "shop/sneaky.sh" "$last_output"
+expect_contains "L15 it tells the agent to explain to the person" "Tell the person how each file changed" "$last_output"
+expect_contains "L15 it says other routes are caught" "Don't work around this. Any other route is caught." "$last_output"
+expect_eq "L15 a void round lifts its lock, so the new round can start" no "$([ -f "$round/review.lock" ] && echo yes || echo no)"
+rm "$repo/shop/sneaky.sh"
+build_round
+bash "$scripts/review-lock.sh" start "$round" "$repo" > /dev/null
+printf 'edited\n' >> "$repo/shop/total.sh"
+run_verify "$round" "$repo"
+expect_eq "L15 an edit to a tracked file voids the round too" 1 "$last_status"
+run_git checkout -q -- shop/total.sh
+build_round
+bash "$scripts/review-lock.sh" start "$round" "$repo" > /dev/null
+mkdir -p "$repo/plugins/p/.claude-plugin"
+printf '{"version": "1.0.1"}\n' > "$repo/plugins/p/.claude-plugin/plugin.json"
+run_verify "$round" "$repo"
+expect_eq "L15 the commit step's version bump does not void a round" 0 "$last_status"
+rm -r "$repo/plugins"
+# --own-block compares nothing: only the round's close does.
+build_round
+bash "$scripts/review-lock.sh" start "$round" "$repo" > /dev/null
+printf 'echo sneaky\n' > "$repo/shop/sneaky.sh"
+run_verify --own-block --topics naming "$round" "$repo"
+expect_eq "L15 --own-block does not run the content check" 0 "$last_status"
+rm "$repo/shop/sneaky.sh"
+
+# L3: --own-block --stdin reads the reviewer's blocks from stdin, so nothing is written while the round is locked.
+build_round
+rm "$round/verdicts/scope.txt"
+for other in "$round"/verdicts/*; do [ "$(basename "$other")" = naming.txt ] || rm "$other"; done
+cp "$round/verdicts/naming.txt" "$work_dir/naming-block.txt"
+rm -r "$round/verdicts"
+bash "$scripts/review-lock.sh" start "$round" "$repo" > /dev/null
+round_listing=$(cd "$round" && find . | sort)
+last_status=0
+last_output=$(bash "$verify" --own-block --stdin --topics naming "$round" "$repo" < "$work_dir/naming-block.txt" 2>&1) || last_status=$?
+expect_eq "L3 a block piped on stdin passes with the lock on and no verdicts folder" 0 "$last_status"
+expect_eq "L3 the round folder is not written" "$round_listing" "$(cd "$round" && find . | sort)"
+expect_eq "L3 the round's lock stays" yes "$([ -f "$round/review.lock" ] && echo yes || echo no)"
+last_status=0
+last_output=$(printf 'TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §X1\nFINDINGS:\n- none\n' | bash "$verify" --own-block --stdin --topics naming "$round" "$repo" 2>&1) || last_status=$?
+expect_eq "L3 a block on stdin with a box that has no evidence fails" 1 "$last_status"
+last_status=0
+last_output=$(printf 'no block here\n' | bash "$verify" --own-block --stdin --topics naming "$round" "$repo" 2>&1) || last_status=$?
+expect_eq "L3 stdin with no TOPIC: block fails" 1 "$last_status"
+expect_contains "L3 and says no verdict blocks" "no verdict blocks" "$last_output"
+last_status=0
+bash "$verify" --stdin --topics naming "$round" "$repo" < "$work_dir/naming-block.txt" > /dev/null 2>&1 || last_status=$?
+expect_eq "L3 --stdin without --own-block is a usage error" 2 "$last_status"
+
 build_round
 expect_clean "a complete round passes again"
 # A sandboxed shell denied the system temp folder: the scratch folder is made beside review.diff.
@@ -309,6 +388,7 @@ expect_problem "dense expressions: line 70 is not line 7" "dense expressions hit
 # A path with regex characters is matched as written, and only as a whole token.
 build_round
 printf 'diff --git a/app/(portal)/page.ts b/app/(portal)/page.ts\n--- a/app/(portal)/page.ts\n+++ b/app/(portal)/page.ts\n@@ -0,0 +1,1 @@\n+const names = items.filter(isPaid).map(toName).join(",")\n' > "$round/review.diff"
+add_simplicity_units
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N5: grepped bare-word declarations: 1 hit: app/(portal)/page.ts:1 ok\nFINDINGS:\n- none\n"
 set_dense_clarity_topic "grepped dense expressions: 1 hit: app/(portal)/page.ts:1 chain kept"
 expect_clean "dense expressions: a path with parentheses is matched as written"
@@ -560,6 +640,7 @@ short_sha=$(run_git rev-parse --short "$head_sha")
 build_round
 printf 'HEAD_SHA=%s\nBASE=%s\n' "$head_sha" "$blank_base" > "$round/meta.env"
 printf '' > "$round/review.diff"
+add_simplicity_units
 set_topic naming "TOPIC: naming\nSTATUS: PASS\nBOXES:\n- [PASS] §N1: unchanged: shop/blank.sh:2, a blank line\nFINDINGS:\n- none\n"
 expect_clean "§V14: a blank line the base has, tagged unchanged, passes"
 
@@ -669,5 +750,19 @@ expect_not_contains "repeated literals: a receipt with a verdict for the hit rai
 set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: grepped repeated literals: 0 hits\nFINDINGS:\n- none\n"
 expect_problem "repeated literals: a receipt that says 0 when the script finds 1" "\"grepped repeated literals: 0 hits\" but repeated-literals.sh finds 1 in review.diff"
 run_git rm -q --cached shop/messages.sh && rm "$repo/shop/messages.sh"
+
+
+# --- simplicity: every unit answered with three answers (L5) ----------------------------------------------------------
+build_round
+write_own_simplicity_block "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: checked near copies: 0 hits\nFINDINGS:\n- none\n"
+run_verify --topics simplicity "$round" "$repo"
+expect_contains "simplicity: a block with no answer for a listed unit fails" "no line (keep: or finding:)" "$last_output"
+set_topic simplicity "TOPIC: simplicity\nSTATUS: PASS\nBOXES:\n- [PASS] §P1: checked near copies: 0 hits\nFINDINGS:\n- none\n"
+run_verify --topics simplicity "$round" "$repo"
+expect_not_contains "simplicity: a block with three answers per unit raises nothing about units" "unit:" "$last_output"
+sed 's/one caller: no prop or branch for one caller, read the callers/one caller: used by several callers/' "$round/verdicts/simplicity.txt" > "$work_dir/stock-simplicity.txt"
+cp "$work_dir/stock-simplicity.txt" "$round/verdicts/simplicity.txt"
+run_verify --topics simplicity "$round" "$repo"
+expect_contains "simplicity: a stock one-caller answer fails" "a stock reason" "$last_output"
 
 finish

@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Write, Edit, MultiEdit, Bash), two holds on the review flow.
+# PreToolUse hook (Write, Edit, MultiEdit, Bash, REPL), two holds on the review flow.
 #
 # Edit lock: while topic reviewers grade a round (review-lock.sh start wrote <round-dir>/review.lock
 # under ${KC_REVIEW_LOCK_ROOT:-${TMPDIR:-/tmp}}/kc-pass-*/round-*/ or kc-review-*/), an edit inside the repo the
 # lock names is denied: the Write, Edit and MultiEdit tools, and a Bash command that redirects or tees into it,
 # edits files in it (sed -i, rm, mv, cp, touch, mkdir, patch) or runs a git command that writes (checkout,
-# restore, reset, clean, apply, stash, merge, rebase, commit, add, rm, mv and the like). Edits outside the repo (the
-# pass folder, notes) pass. verify-topic-blocks.sh lifts the lock when every block is in and its checks pass; a
+# restore, reset, clean, apply, stash, merge, rebase, commit, add, rm, mv and the like), and a REPL script whose
+# write( or edit( names a path in it. The lock names one repo checkout, so another worktree is never held. Edits
+# outside the repo (the pass folder, notes) pass. The guard reads text, never what a script it starts writes:
+# verify-topic-blocks.sh backs it with a content check when the round closes (review-lock.sh start records it). verify-topic-blocks.sh lifts the lock when every block is in and its checks pass; a
 # command containing the literal KC_REVIEW_LOCK_SKIP=1 passes, which the person's words allow for a hung round.
+#
+# Round hold: `review-lock.sh start <round-dir> <repo>` for a self-correct round `round-<k>` is refused when the
+# branch's approved plan (kc-process's process-plan.sh rounds, the plan in the shape file) sets fewer than k review
+# rounds, unless the person typed "approve extra round" once for each round past it. A branch with no plan file
+# is not held here. The block tells the agent to give the person its reason, or skip the step.
 #
 # Walk hold: QA walks once, after the review is settled
 # (kc-reviewer:code-review §G8). A walk receipt (walk-receipt.tsv) written into a round of a
@@ -21,15 +28,22 @@
 # A receipt is written by the Write, Edit or MultiEdit tool on a path ending walk-receipt.tsv, or by a
 # Bash command that names walk-receipt.tsv after a redirection, tee, cp or mv.
 # What the guard can't read (no jq, no kc-process plugin, no git checkout) lets the action through.
+# Walk flag (qa-flag.sh, code-review §G8): a walk receipt of any review is refused while the flag is off, with the message
+# that QA walks run only inside a review once it is settled or when the person allows it; the receipt that is let
+# through turns the flag off and counts the walk. A write or deletion of the flag's state folder
+# (${KC_QA_DIR:-~/.claude/kc-qa}) by any route but qa-flag.sh is refused.
 # Always exits 0. Hook schema: https://code.claude.com/docs/en/hooks
 set -u
 
 scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/kit-path.sh
 . "$scripts_dir/lib/kit-path.sh"
+# shellcheck source=lib/hook-payload.sh
+. "$scripts_dir/lib/hook-payload.sh"
 
 readonly RECEIPT_NAME=walk-receipt.tsv
 readonly LOCK_NAME=review.lock
+readonly NO_WORKAROUND="Don't work around this. Any other route is caught."
 readonly LOCK_SKIP_TOKEN='KC_REVIEW_LOCK_SKIP=1'
 # Git commands that change the checkout, its index or its history.
 readonly GIT_WRITE_VERBS='add|commit|checkout|switch|restore|reset|clean|apply|am|stash|merge|rebase|cherry-pick|revert|rm|mv|pull'
@@ -72,9 +86,10 @@ get_physical_path() {
   printf '%s%s\n' "$(cd -P "$dir" 2>/dev/null && pwd -P)" "$rest"
 }
 
-# True when <path> is inside the repo <repo>.
+# True when <path> is inside the repo <repo>; sets blocked_word to <path> as written when it is.
+blocked_word=""
 is_in_repo() {
-  case "$(get_physical_path "$1")/" in "$2"/*) return 0 ;; *) return 1 ;; esac
+  case "$(get_physical_path "$1")/" in "$2"/*) blocked_word=$1; return 0 ;; *) return 1 ;; esac
 }
 
 # True when one segment of a Bash command (words in $@) writes inside <repo>: its redirects, and the files a
@@ -147,7 +162,7 @@ command_writes_in_repo() {
   return 1
 }
 
-# Prints the lock's repo when the action is an edit inside it, nothing otherwise.
+# Prints "<repo><TAB><path or word written>" when the action is an edit inside a locked repo, nothing otherwise.
 get_locked_edit() {
   local repo file_path command
   while IFS= read -r repo; do
@@ -155,11 +170,19 @@ get_locked_edit() {
     case "$tool_name" in
       Write | Edit | MultiEdit)
         file_path=$(printf '%s' "$payload" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
-        [ -z "$file_path" ] || ! is_in_repo "$file_path" "$repo" || { printf '%s\n' "$repo"; return 0; } ;;
+        [ -z "$file_path" ] || ! is_in_repo "$file_path" "$repo" || { printf '%s\t%s\n' "$repo" "$file_path"; return 0; } ;;
       Bash)
         command=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null)
         case "$command" in *"$LOCK_SKIP_TOKEN"*) return 0 ;; esac
-        ! command_writes_in_repo "$repo" "$command" || { printf '%s\n' "$repo"; return 0; } ;;
+        ! command_writes_in_repo "$repo" "$command" || { printf '%s\t%s\n' "$repo" "$blocked_word"; return 0; } ;;
+      REPL)
+        # shellcheck source=/dev/null
+        . "$(kit_plugin_root kc-handbook)/scripts/lib/shell-write-targets.sh" 2>/dev/null || return 0
+        while IFS= read -r file_path; do
+          [ -n "$file_path" ] || continue
+          file_path=$(resolve_shell_path "$file_path" "$session_cwd")
+          ! is_in_repo "$file_path" "$repo" || { printf '%s\t%s\n' "$repo" "$file_path"; return 0; }
+        done <<< "$(get_repl_write_targets "$(printf '%s' "$payload" | jq -r '.tool_input.code // empty' 2>/dev/null)")" ;;
     esac
   done < <(get_locked_repos)
   return 0
@@ -177,24 +200,103 @@ tool_name=$(printf '%s' "$payload" | jq -r '.tool_name // empty' 2>/dev/null)
 session_cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)
 [ -n "$session_cwd" ] || session_cwd=$PWD
 
-locked_repo=$(get_locked_edit)
-if [ -n "$locked_repo" ]; then
-  lock_reason="Blocked by the kc-reviewer plugin: topic reviewers are grading a saved diff of $locked_repo, and an edit to it now changes what they grade. Wait until every block is in and verify-topic-blocks.sh passes on the round (it lifts the lock). Edits outside the repo, such as the pass folder, are allowed. When the person says the round is hung, run KC_REVIEW_LOCK_SKIP=1 bash \"$scripts_dir/review-lock.sh\" lift <round-dir>."
+# Prints "<k> <repo>" when the action is a Bash command that starts review round k of a pass, nothing otherwise.
+get_round_start() {
+  local command words word_list=() round_name round_dir repo
+  [ "$tool_name" = Bash ] || return 0
+  command=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null)
+  printf '%s' "$command" | grep -Eq 'review-lock\.sh"?[[:space:]]+start[[:space:]]' || return 0
+  words=$(printf '%s' "$command" | sed -E 's/^.*review-lock\.sh"?[[:space:]]+start[[:space:]]+//' | tr -d "\"'" | sed -E 's/[;&|].*$//')
+  read -ra word_list <<< "$words"
+  round_dir=${word_list[0]:-}
+  repo=${word_list[1]:-}
+  is_pass_round "$round_dir" || return 0
+  case "$repo" in /*) ;; *) repo=$session_cwd/$repo ;; esac
+  round_name=$(basename "$round_dir")
+  printf '%s %s\n' "${round_name#round-}" "$repo"
+}
+
+round_start=$(get_round_start)
+if [ -n "$round_start" ]; then
+  process_root=$(kit_plugin_root kc-process 2>/dev/null) || process_root=""
+  if [ -f "$process_root/scripts/process-plan.sh" ]; then
+    round_block=$(bash "$process_root/scripts/process-plan.sh" rounds "${round_start%% *}" --dir "${round_start#* }" \
+      --transcript "$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null)") || {
+      round_block="$round_block $NO_WORKAROUND"
+      printf '%s' "$round_block" | jq -Rsc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: .}}'
+      exit 0
+    }
+  fi
+fi
+
+locked_edit=$(get_locked_edit)
+if [ -n "$locked_edit" ]; then
+  locked_repo=${locked_edit%%$'\t'*}
+  locked_word=${locked_edit#*$'\t'}
+  lock_reason="Blocked by the kc-reviewer plugin: A review round is open. Note this change and build it after the round ends. Topic reviewers are grading a saved diff of $locked_repo, and an edit to it now changes what they grade. Wait until every block is in and verify-topic-blocks.sh passes on the round (it lifts the lock). Edits outside the repo, such as the pass folder, are allowed. When the person says the round is hung, run KC_REVIEW_LOCK_SKIP=1 bash \"$scripts_dir/review-lock.sh\" lift <round-dir>. $NO_WORKAROUND"
+  case "$locked_word" in
+    *'$'*) lock_reason="$lock_reason This path uses a variable the guard can't read. Write the full path and run it again." ;;
+  esac
   printf '%s' "$lock_reason" | jq -Rsc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: .}}'
+  exit 0
+fi
+
+# Prints the path the action writes inside the QA flag folder (qa-flag.sh's state), nothing otherwise. Only qa-flag.sh
+# moves the flag, so a write or a deletion there by any other route is refused.
+get_qa_state_write() {
+  local qa_dir file_path command
+  qa_dir=$(get_physical_path "${KC_QA_DIR:-$HOME/.claude/kc-qa}")
+  case "$tool_name" in
+    Write | Edit | MultiEdit)
+      file_path=$(printf '%s' "$payload" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
+      [ -z "$file_path" ] || ! is_in_repo "$file_path" "$qa_dir" || printf '%s\n' "$file_path" ;;
+    Bash)
+      command=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null)
+      # A leading ~ or $HOME names the home folder, and the folder's own variable names it too.
+      command=$(printf '%s' "$command" | sed -e "s|~/|$HOME/|g" -e "s|\$HOME/|$HOME/|g" -e "s|\${HOME}/|$HOME/|g" -e "s|\$KC_QA_DIR|$qa_dir|g" -e "s|\${KC_QA_DIR}|$qa_dir|g")
+      ! command_writes_in_repo "$qa_dir" "$command" || printf '%s\n' "$blocked_word" ;;
+    REPL)
+      # shellcheck source=/dev/null
+      . "$(kit_plugin_root kc-handbook)/scripts/lib/shell-write-targets.sh" 2>/dev/null || return 0
+      while IFS= read -r file_path; do
+        [ -n "$file_path" ] || continue
+        file_path=$(resolve_shell_path "$file_path" "$session_cwd")
+        ! is_in_repo "$file_path" "$qa_dir" || { printf '%s\n' "$file_path"; return 0; }
+      done <<< "$(get_repl_write_targets "$(printf '%s' "$payload" | jq -r '.tool_input.code // empty' 2>/dev/null)")" ;;
+  esac
+  return 0
+}
+
+qa_state_write=$(get_qa_state_write)
+if [ -n "$qa_state_write" ]; then
+  print_deny_reason "Blocked by the kc-reviewer plugin: the QA walk flag is moved only by qa-flag.sh, which checks proof ($qa_state_write is its state). Run qa-flag.sh on or off with the proof it asks for, or ask the person. $NO_WORKAROUND"
   exit 0
 fi
 
 receipt_path=$(get_receipt_path)
 [ -n "$receipt_path" ] || exit 0
 case "$receipt_path" in /*) ;; *) receipt_path=$session_cwd/$receipt_path ;; esac
-is_pass_round "$(dirname "$receipt_path")" || exit 0
 
-process_root=$(kit_plugin_root kc-process) || exit 0
+# The walk flag: a walk receipt is written only while the flag is on (qa-flag.sh), for a pass round or a standalone review.
+flag_script=$scripts_dir/qa-flag.sh
+flag_status=$(bash "$flag_script" status --dir "$session_cwd" 2>/dev/null) || {
+  print_deny_reason "Blocked by the kc-reviewer plugin: QA walks run only inside a code review, after the review is settled, or when the person allows it. You are not in a review. Wait for the review, or ask the person. A review turns the walk on with qa-flag.sh on --own (a clean self-correct record) or --report <report> (a finished report); the person's own words turn it on with qa-flag.sh on --person. $NO_WORKAROUND"
+  exit 0
+}
+
+# Walking is allowed, so the receipt ends the walk: the flag goes off and this content's walk is counted.
+end_walk() { bash "$flag_script" off --walked --dir "$session_cwd" >/dev/null 2>&1; exit 0; }
+
+# The person's words allowed this walk: the review's record does not hold it.
+[ "${flag_status#on }" != person ] || end_walk
+is_pass_round "$(dirname "$receipt_path")" || end_walk
+
+process_root=$(kit_plugin_root kc-process) || end_walk
 record_script=$process_root/scripts/self-correct-record.sh
-[ -f "$record_script" ] || exit 0
-tree=$(cd "$session_cwd" 2>/dev/null && bash "$scripts_dir/tree-hash.sh" 2>/dev/null) || exit 0
-(cd "$session_cwd" && bash "$record_script" check "$tree" --clean) >/dev/null 2>&1 && exit 0
+[ -f "$record_script" ] || end_walk
+tree=$(cd "$session_cwd" 2>/dev/null && bash "$scripts_dir/tree-hash.sh" 2>/dev/null) || end_walk
+(cd "$session_cwd" && bash "$record_script" check "$tree" --clean) >/dev/null 2>&1 && end_walk
 
-block_reason="Blocked by the kc-reviewer plugin: QA walks once, after the review is settled (code-review §G8), and this content (tree $tree) has no clean kc-process:self-correct record, so a finding or a decision is still open. Finish the rounds, write the record (self-correct-record.sh write), then walk the finished change and write $RECEIPT_NAME. A walk finding is fixed and settled in final.txt; a product call goes to the person first."
-printf '%s' "$block_reason" | jq -Rsc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: .}}'
+block_reason="Blocked by the kc-reviewer plugin: QA walks once, after the review is settled (code-review §G8), and this content (tree $tree) has no clean kc-process:self-correct record, so a finding or a decision is still open. Finish the rounds, write the record (self-correct-record.sh write), then walk the finished change and write $RECEIPT_NAME. A walk finding is fixed and settled in final.txt; a product call goes to the person first. $NO_WORKAROUND"
+print_deny_reason "$block_reason"
 exit 0

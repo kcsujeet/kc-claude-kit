@@ -55,6 +55,18 @@ box_has correctness §B15 'some values of a status enum but not all' || fail "§
 box_has correctness §B15 'must not substitute a value with a different meaning' || fail "§B15 detail must say a fallback must not substitute a value with another meaning"
 box_has correctness §B15 'hide the link, not the content' || fail "§B15 detail must say that on missing access the link is hidden, not the content"
 
+# N3: turning work off turns off its in-progress state; N4: a list two units keep lives in one place; L7: odd inputs.
+box_has correctness §B22 'in-progress state' || fail "§B22 box must say that turning work off also turns off its in-progress state"
+for example in 'disabled poller' 'skipped background job' 'flag' 'disabled for a closed day'; do
+  box_has correctness §B22 "$example" || fail "§B22 detail must give the example: $example"
+done
+for example in 'statuses a guard accepts' 'repos a setup script prepares' 'ticket prefixes a hook accepts'; do
+  box_has correctness §B17 "$example" || fail "§B17 detail must give the shared-list example: $example"
+done
+for odd_input in 'no id' 'no label' 'native mode' 'nested settings' 'a ref'; do
+  box_has testing §T22 "$odd_input" || fail "§T22 must name the odd input: $odd_input"
+done
+
 for grader in flags-first-use-path flags-in-flight-write flags-ambient-context flags-moved-records-left-behind ; do
   [ -f "$evals_dir/graders/$grader.md" ] || fail "the correctness-boxes eval has no grader $grader"
 done

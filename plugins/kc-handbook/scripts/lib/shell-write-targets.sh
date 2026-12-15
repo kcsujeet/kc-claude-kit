@@ -94,3 +94,13 @@ resolve_shell_path() {
     *) printf '%s\n' "$2/$1" ;;
   esac
 }
+
+# get_repl_write_targets <code>: prints the quoted paths a REPL script names when it writes with write(, edit( or a
+# fs write, best effort (a path built at run time is not in the text).
+get_repl_write_targets() {
+  local code=$1 quote_chars backtick
+  backtick=$(printf '\140') # a literal backtick would end this file's own quoting
+  quote_chars="\"'$backtick"
+  printf '%s' "$code" | grep -Eq '(^|[^A-Za-z0-9_.])(write|edit)\(|writeFile|appendFile' || return 0
+  printf '%s' "$code" | grep -oE "[${quote_chars}][^${quote_chars}[:space:]]+\.[A-Za-z][A-Za-z0-9]*[${quote_chars}]" | tr -d "${quote_chars}"
+}

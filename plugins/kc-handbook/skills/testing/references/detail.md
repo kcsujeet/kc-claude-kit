@@ -241,6 +241,12 @@ expect(response.body.data.attributes).toMatchObject({ number: 'ABC-1', total: 42
 
 - **Checklist wording (moved from SKILL.md):** When the end-to-end suite runs in a harness or fixture app, each headline user-facing feature also has one test driving the shipped app with its default configuration and seed data. (N/A: no such suite or feature)
 
+### §T22
+
+- A shared piece is built for the case that asked for the option, and tested with that case's inputs. The next caller passes something the first never did. Test the option against each of these before it is called done: **no id** (the option builds an id or a label link from a prop the caller left out), **no label** (it reads or wraps a label that is not there), **native mode** (the component can render the platform's own control, and the option is written for the custom one), **the caller's own nested settings or slots** (a prop that is an object or a slot the caller already fills; the option must merge with it, never replace it), **a ref** (the caller's ref still reaches the element once the option wraps or moves it).
+- Each is one small test of the option: the odd input in, the rendered or returned result checked, the caller's own value still there. Examples: a field wrapper that adds a helper line wired to the field's id, and no id given; a select option that reads the label text, and none passed; a style option that replaces the caller's own nested style settings instead of merging with them; a wrapper that stops forwarding the ref.
+- A case that cannot happen for this component (it never has a native mode) is N/A with that reason, never skipped without one.
+
 ### §T21
 
 - A mock of the project's own module (a sibling hook, a store, a permission check, a service) freezes that module's shape and skips the path the app runs, so the test can pass on code the app would fail. Mock only what the project does not own (the network, the clock, the browser, a vendor SDK), and set the project's state through its real setup: a store's setter, a fixture, a factory, a stubbed endpoint. `in-repo-mocks.sh` lists each candidate; a verdict per hit (replace it with real state, or why this module cannot run in a test). Examples: a permission hook mocked to return true; a cart store mocked to return a fixed list; a notifier class stubbed on any instance.

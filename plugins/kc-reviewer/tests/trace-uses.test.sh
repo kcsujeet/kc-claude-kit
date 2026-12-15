@@ -254,6 +254,150 @@ serializer=$(printf '%s\n' '--- a/app/serializers/order_serializer.rb' '+++ b/ap
   '-  attributes :total' '+  attributes :total, :currency' | (cd "$shop" && bash "$trace_uses" -))
 expect_contains "every field an attributes list names is still a name" "name currency (field, app/serializers/order_serializer.rb)" "$serializer"
 
+# --- the same line kept elsewhere (a fix left undone): text, any language -----------------------------
+copies="$work_dir/copies"
+mkdir -p "$copies"
+git -C "$copies" init -q -b main
+write "$copies/src/pages/Hero.tsx" <<'EOF'
+const heroStyle = {
+  minHeight: '100vh',
+  display: 'flex',
+  flag: true,
+}
+const empty = ''
+EOF
+write "$copies/src/pages/Cart.tsx" <<'EOF'
+const cartStyle = {
+  minHeight: "100vh",
+}
+EOF
+write "$copies/src/pages/Account.tsx" <<'EOF'
+const accountStyle = { minHeight:   '100vh', padding: 0 }
+EOF
+write "$copies/src/pages/Hero.test.tsx" <<'EOF'
+const testStyle = {
+  minHeight: '100vh',
+}
+EOF
+write "$copies/lib/client.rb" <<'EOF'
+class Client
+  request_timeout = 30
+  max_retries = 3
+  url_prefix = "/api/v1/orders"
+  seen = ''
+  def ok
+    return 0
+  end
+end
+EOF
+write "$copies/lib/sync.rb" <<'EOF'
+class Sync
+  request_timeout   = 30
+  max_retries = 3
+  url_prefix = '/api/v1/orders'
+  def ok
+    return 0
+  end
+end
+EOF
+write "$copies/lib/batch.rb" <<'EOF'
+class Batch
+  retries_before_giving_up = 9
+  def ok
+    return 0
+  end
+end
+EOF
+write "$copies/spec/batch_spec.rb" <<'EOF'
+retries_before_giving_up = 9
+EOF
+git -C "$copies" add -A
+git -C "$copies" -c user.email=t@example.com -c user.name=t commit -qm base
+write "$copies/src/pages/Hero.tsx" <<'EOF'
+const heroStyle = {
+  minHeight: '100%',
+  display: 'flex',
+  flag: false,
+}
+const empty = 'x'
+EOF
+write "$copies/lib/client.rb" <<'EOF'
+class Client
+  request_timeout = 60
+  max_retries = 5
+  url_prefix = "/api/v2/orders"
+  seen = 'y'
+  def ok
+    return 1
+  end
+end
+EOF
+write "$copies/lib/batch.rb" <<'EOF'
+class Batch
+  retries_before_giving_up = 2
+  def ok
+    return 1
+  end
+end
+EOF
+git -C "$copies" add -A
+git -C "$copies" -c user.email=t@example.com -c user.name=t commit -qm change
+git -C "$copies" diff HEAD~1 HEAD > "$work_dir/copies.diff"
+copies_out=$(cd "$copies" && bash "$trace_uses" "$work_dir/copies.diff")
+expect_contains "a viewport height kept on another page is a lead" "name minHeight: '100vh' (line, src/pages/Hero.tsx): 2 uses" "$copies_out"
+expect_contains "the copy in another quote style is listed" "  src/pages/Cart.tsx:2:   minHeight: \"100vh\"," "$copies_out"
+expect_contains "the copy with other spacing, inline in an object, is listed" "  src/pages/Account.tsx:1: const accountStyle = { minHeight:   '100vh', padding: 0 }" "$copies_out"
+line_block=$(printf '%s\n' "$copies_out" | awk '/^name /{ in_block = index($0, "(line, ") > 0 } in_block')
+expect_eq "the copy in a test file is not in the line's block" "" "$(printf '%s\n' "$line_block" | grep -F 'Hero.test.tsx' || true)"
+expect_contains "a hard-coded timeout kept in another file is a lead" "name request_timeout = 30 (line, lib/client.rb): 1 uses" "$copies_out"
+expect_contains "the timeout copy is listed with its own spacing" "  lib/sync.rb:2:   request_timeout   = 30" "$copies_out"
+expect_contains "a retry count kept in another file is a lead" "name max_retries = 3 (line, lib/client.rb): 1 uses" "$copies_out"
+expect_contains "a URL prefix kept in another file is a lead" "name url_prefix = '/api/v1/orders' (line, lib/client.rb): 1 uses" "$copies_out"
+expect_contains "the prefix copy is listed in the other quote style" "  lib/sync.rb:4:   url_prefix = '/api/v1/orders'" "$copies_out"
+expect_eq "a removed line is not its own use" "" "$(printf '%s\n' "$copies_out" | grep -E '^  (lib/client.rb:2|src/pages/Hero.tsx:2):' || true)"
+# A copy kept in the same file moves up when the removed line above it goes: its new line number can equal the
+# removed line's old one, and it is still a copy.
+shifted="$work_dir/shifted"
+mkdir -p "$shifted/lib"
+write "$shifted/lib/client.rb" <<'EOF'
+class Client
+  request_timeout = 30
+  retries = 1
+  request_timeout   = 30
+end
+EOF
+git -C "$shifted" init -q -b main
+git -C "$shifted" add -A
+git -C "$shifted" -c user.email=t@example.com -c user.name=t commit -qm base
+write "$shifted/lib/client.rb" <<'EOF'
+class Client
+  request_timeout   = 30
+end
+EOF
+git -C "$shifted" add -A
+git -C "$shifted" -c user.email=t@example.com -c user.name=t commit -qm change
+git -C "$shifted" diff HEAD~1 HEAD > "$work_dir/shifted.diff"
+shifted_out=$(cd "$shifted" && bash "$trace_uses" "$work_dir/shifted.diff")
+expect_contains "a copy that moved up to the removed line's old number is still a lead" "  lib/client.rb:2:   request_timeout   = 30" "$shifted_out"
+expect_eq "a lone true is not traced" "" "$(printf '%s\n' "$copies_out" | grep -F 'name flag: true' || true)"
+expect_eq "a lone '' is not traced" "" "$(printf '%s\n' "$copies_out" | grep -F "name const empty" || true)"
+expect_eq "return 0 is not traced" "" "$(printf '%s\n' "$copies_out" | grep -F 'name return 0' || true)"
+expect_eq "a copy only in a test file is not a lead" "" "$(printf '%s\n' "$copies_out" | grep -F 'retries_before_giving_up' || true)"
+expect_eq "every lead is a use line the verdict check reads" "$(printf '%s\n' "$copies_out" | grep -c '(line, ')" "$(printf '%s\n' "$copies_out" | grep -c '^name .*(line, ')"
+
+# A line with many copies is an idiom, not a lead.
+idiom="$work_dir/idiom"
+mkdir -p "$idiom"
+git -C "$idiom" init -q -b main
+for number in $(seq 1 22); do printf 'value_%s = compute_default_total()\n' "$number" > "$idiom/f$number.rb"; printf 'x = compute_default_total()\n' >> "$idiom/f$number.rb"; done
+git -C "$idiom" add -A
+git -C "$idiom" -c user.email=t@example.com -c user.name=t commit -qm base
+printf 'x = compute_default_total(1)\n' > "$idiom/f1.rb"
+git -C "$idiom" add -A
+git -C "$idiom" -c user.email=t@example.com -c user.name=t commit -qm change
+git -C "$idiom" diff HEAD~1 HEAD > "$work_dir/idiom.diff"
+expect_eq "a removed line with more than 20 other copies is not a lead" "" "$(cd "$idiom" && bash "$trace_uses" "$work_dir/idiom.diff" | grep -F '(line, ' || true)"
+
 # --- usage ------------------------------------------------------------------------------------
 set +e
 bash "$trace_uses" >/dev/null 2>&1; no_args=$?
@@ -265,5 +409,27 @@ expect_eq "no arguments: exit 2" 2 "$no_args"
 expect_eq "unreadable diff: exit 2" 2 "$missing"
 expect_eq "outside a repo: exit 2" 2 "$outside"
 expect_eq "--also that is not a repo: exit 2" 2 "$bad_also"
+
+
+# N1: a line that only gained a trailing comma is the old line unchanged, so it is not hunted for copies; a line
+# whose text changed as well still is.
+comma="$work_dir/comma"
+mkdir -p "$comma"
+git -C "$comma" init -q -b main
+printf 'const a = {\n  readTimeoutMs: 30000\n}\n' > "$comma/a.ts"
+printf 'const b = {\n  retryLimitCount: 5\n}\n' > "$comma/b.ts"
+git -C "$comma" add -A
+git -C "$comma" -c user.email=t@example.com -c user.name=t commit -qm base
+printf 'const a = {\n  readTimeoutMs: 30000,\n  extraSetting: 1,\n}\n' > "$comma/a.ts"
+printf 'const b = {\n  readTimeoutMs: 30000\n}\n' > "$comma/b.ts"
+git -C "$comma" add -A
+git -C "$comma" -c user.email=t@example.com -c user.name=t commit -qm comma
+git -C "$comma" diff HEAD~1 HEAD > "$work_dir/comma.diff"
+expect_eq "N1 a comma added after an old line is not hunted for copies" "" "$(cd "$comma" && bash "$trace_uses" "$work_dir/comma.diff" | grep -F '(line, ' || true)"
+printf 'const a = {\n  readTimeoutMs: 45000,\n  extraSetting: 1,\n}\n' > "$comma/a.ts"
+git -C "$comma" add -A
+git -C "$comma" -c user.email=t@example.com -c user.name=t commit -qm changed
+git -C "$comma" diff HEAD~1 HEAD > "$work_dir/comma-changed.diff"
+expect_contains "N1 a line whose text changed as well as its comma is still hunted, and its other copy found" "(line, a.ts)" "$(cd "$comma" && bash "$trace_uses" "$work_dir/comma-changed.diff" | grep -F '(line, ' || true)"
 
 finish

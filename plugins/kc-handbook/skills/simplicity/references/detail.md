@@ -221,6 +221,13 @@ render(<OwnerBadge order={{ ...mockOrder, owner: undefined }} />) // this case i
 
 - **Checklist wording (moved from SKILL.md):** New code has precedent in the codebase: every hit of the `no-precedent.sh` sweep (a package, CSS unit or property, browser global, test-mocking call, config key or file-name pattern the diff introduces that nothing else in the repo uses at the base) FAILS unless the author uses the way the repo already does that job (name the file that does it) or a comment or the description says why it can't. Receipt: `grepped no precedent: N hits`, one verdict per hit. (N/A: `grepped no precedent: 0 hits`)
 
+### §P20. One line per unit, three answers
+
+- The dispatch gives `units.txt`, the list of every unit the diff adds, grows or touches. The block opens `UNITS:` and writes one line per unit, the unit copied exactly, then `: simplest: <answer>; one caller: <answer>; built-in: <answer>`.
+- **simplest:** the form the unit takes and why nothing shorter does the job. **one caller:** who calls it; a prop, parameter or branch that one caller passes is a finding (the caller owns it, or composes the shared piece). **built-in:** what you searched for the language, library or UI kit already doing it, with the hit count (`searched the UI library and the repo: 0 hits`).
+- A reason is three or more real words. "Used by several callers" and "holds shared knowledge" are stock reasons and count as none: they are what a unit kept without a question sounds like. `skeptic-units.sh check-simplicity` (run by `verify-topic-blocks.sh`) refuses a missing unit, a missing answer and a stock reason.
+- Examples: a field height constant beside a theme that already holds field sizes; a card style object copied from another card; a column width constant a table component already exposes as a prop; a prop only one caller passes.
+
 ### §P2
 
 - **Checklist wording (moved from SKILL.md):** YAGNI: no speculative or unused code — no unused params/props, no abstraction with a single caller built for a hypothetical second one, no config option nothing passes, no dead branch. (N/A: no new abstraction, param, prop, or config option in the diff)

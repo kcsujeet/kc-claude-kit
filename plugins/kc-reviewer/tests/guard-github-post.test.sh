@@ -300,6 +300,58 @@ check deny  "walk: no token is still the old deny" "gh pr review 12 --approve"
 expect_last_reason "walk: no token gives the approval-token deny, not the receipt one" "without the approval token"
 check allow "walk: a review of another pull request needs no receipt" "$walk_token gh pr review 99 --approve"
 
+# Skipping the walk is the person's call: a message they typed holds "skip walk" or "post without walk".
+write_review app/models/order.rb
+rm -f "$review_folder/walk-receipt.tsv"
+skip_transcript=$walk_tmp/skip-transcript.jsonl
+build_typed_line() { jq -nc --arg text "$1" '{type: "user", message: {role: "user", content: $text}}'; }
+check_skip() {
+  local expectation=$1 label=$2 command=$3 transcript=$4 output verdict
+  output=$(printf '{"session_id":"s","transcript_path":"%s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"},"tool_use_id":"t"}' "$transcript" "$command" | bash "$guard")
+  last_output=$output
+  if [ -z "$output" ]; then verdict=allow
+  elif grep -q '"permissionDecision":"deny"' <<< "$output"; then verdict=deny
+  else verdict="unexpected output: $output"; fi
+  if [ "$verdict" = "$expectation" ]; then echo "ok   $label"; passes=$((passes + 1))
+  else echo "FAIL $label"; echo "     expected: $expectation"; echo "     actual:   $verdict $output"; failures=$((failures + 1)); fi
+}
+if command -v jq > /dev/null 2>&1; then
+  build_typed_line "looks good, post it" > "$skip_transcript"
+  check_skip deny "skip walk: no walk and no typed skip is refused" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  expect_last_reason "skip walk: the refusal names the phrases as the person's call" "skipping it is the person's call: if they want to skip it, they type skip walk or post without walk" 
+  check_skip deny "skip walk: the refused post wrote no skip line" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  expect_eq_text() { if [ "$2" = "$3" ]; then echo "ok   $1"; passes=$((passes + 1)); else echo "FAIL $1 (expected $2, got $3)"; failures=$((failures + 1)); fi; }
+  expect_eq_text "skip walk: a refusal leaves the receipt unwritten" no "$([ -e "$review_folder/walk-receipt.tsv" ] && echo yes || echo no)"
+  { build_typed_line "go on"; jq -nc '{type: "assistant", message: {role: "assistant", content: [{type: "text", text: "skip walk"}]}}'; } > "$skip_transcript"
+  check_skip deny "skip walk: the phrase only in the agent's own text is refused" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  { build_typed_line "go on"; jq -nc '{type: "user", message: {role: "user", content: [{type: "tool_result", tool_use_id: "t", content: "skip walk"}]}}'; } > "$skip_transcript"
+  check_skip deny "skip walk: the phrase only in a tool result is refused" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  printf 'skipped\tperson: skip walk\n' > "$review_folder/walk-receipt.tsv"
+  build_typed_line "go on" > "$skip_transcript"
+  check_skip deny "skip walk: a skipped line the agent wrote, with no typed words, is refused" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  expect_last_reason "skip walk: the refusal says only the person's typed words skip it" "has not typed skip walk or post without walk"
+  rm -f "$review_folder/walk-receipt.tsv"
+  build_typed_line "ok, skip walk" > "$skip_transcript"
+  check_skip allow "skip walk: a typed skip walk lets the post through" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  expect_eq_text "skip walk: the receipt holds the person's words" "skipped	person: ok, skip walk" "$(cat "$review_folder/walk-receipt.tsv")"
+  check_skip allow "skip walk: a second post with the skip recorded passes" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  expect_eq_text "skip walk: the line is written once" 1 "$(grep -c '^skipped' "$review_folder/walk-receipt.tsv")"
+  rm -f "$review_folder/walk-receipt.tsv"
+  build_typed_line "Please POST WITHOUT WALK" > "$skip_transcript"
+  check_skip allow "skip walk: post without walk (any case) lets the post through" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  expect_eq_text "skip walk: the receipt holds those words" "skipped	person: Please POST WITHOUT WALK" "$(cat "$review_folder/walk-receipt.tsv")"
+  rm -f "$review_folder/walk-receipt.tsv"
+  write_review docs/notes.md
+  check_skip allow "skip walk: WALK=not-required still passes" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  expect_eq_text "skip walk: WALK=not-required writes no skip line" no "$([ -e "$review_folder/walk-receipt.tsv" ] && echo yes || echo no)"
+  printf 'skipped\tperson: x\n' > "$review_folder/walk-receipt.tsv"
+  build_typed_line "go on" > "$skip_transcript"
+  check_skip allow "skip walk: WALK=not-required ignores a stray skipped line" "$walk_token gh pr review 12 --approve" "$skip_transcript"
+  rm -f "$review_folder/walk-receipt.tsv"
+fi
+write_review app/models/order.rb
+rm -f "$review_folder/walk-receipt.tsv"
+
 # KC_REVIEW_DIR names the review whatever pull request the command names.
 export KC_REVIEW_DIR=$review_folder
 check deny  "walk: KC_REVIEW_DIR is checked for a command naming another pull request" "$walk_token gh pr review 99 --approve"

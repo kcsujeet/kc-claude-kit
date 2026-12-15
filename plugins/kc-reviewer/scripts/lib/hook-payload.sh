@@ -39,3 +39,12 @@ split_segments() {
 /g' -e 's/|/\
 /g'
 }
+
+# Prints the PreToolUse deny JSON for <reason>, any text (jq encodes it; without jq the quotes and backslashes are dropped).
+print_deny_reason() {
+  if command -v jq > /dev/null 2>&1; then
+    printf '%s' "$1" | jq -Rsc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: .}}'
+  else
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$(printf '%s' "$1" | sed 's/["\\]//g')"
+  fi
+}

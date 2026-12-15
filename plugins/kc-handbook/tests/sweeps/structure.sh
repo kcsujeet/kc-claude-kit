@@ -280,6 +280,69 @@ write_file 'repo/src/cart/useCartNote.ts' <<'KC_FIXTURE_EOF'
 export const x = 1
 KC_FIXTURE_EOF
 
+fixture default-exports
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/shop/Card.tsx:3: export default Card
+src/shop/LabelAboveField.tsx:2: export default function LabelAboveField() { return null }
+src/shop/Tag.tsx:2: export { Tag as default }
+src/shop/index.ts:1: export { default } from './LabelAboveField'
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/shop/LabelAboveField.tsx b/src/shop/LabelAboveField.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/shop/LabelAboveField.tsx
+@@ -0,0 +1,2 @@
++export const labelGap = 4
++export default function LabelAboveField() { return null }
+diff --git a/src/shop/index.ts b/src/shop/index.ts
+new file mode 100644
+--- /dev/null
++++ b/src/shop/index.ts
+@@ -0,0 +1,1 @@
++export { default } from './LabelAboveField'
+diff --git a/src/shop/Tag.tsx b/src/shop/Tag.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/shop/Tag.tsx
+@@ -0,0 +1,2 @@
++const Tag = () => null
++export { Tag as default }
+diff --git a/src/shop/Badge.tsx b/src/shop/Badge.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/shop/Badge.tsx
+@@ -0,0 +1,1 @@
++export const Badge = () => null
+diff --git a/src/app/page.tsx b/src/app/page.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/app/page.tsx
+@@ -0,0 +1,1 @@
++export default function Page() { return null }
+diff --git a/vite.config.ts b/vite.config.ts
+new file mode 100644
+--- /dev/null
++++ b/vite.config.ts
+@@ -0,0 +1,1 @@
++export default {}
+diff --git a/src/shop/Card.tsx b/src/shop/Card.tsx
+--- a/src/shop/Card.tsx
++++ b/src/shop/Card.tsx
+@@ -1,2 +1,3 @@
+ export const Card = () => null
++export const cardSize = 4
+ export default Card
+KC_FIXTURE_EOF
+write_file 'repo/src/shop/Card.tsx' <<'KC_FIXTURE_EOF'
+export const Card = () => null
+export const cardSize = 4
+export default Card
+KC_FIXTURE_EOF
+write_file 'repo/src/shop/Other.tsx' <<'KC_FIXTURE_EOF'
+export default function Other() { return null }
+KC_FIXTURE_EOF
+
 fixture misplaced-modules
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/components/format-price.ts:1: non-component module under components/, likely a util, type, or context

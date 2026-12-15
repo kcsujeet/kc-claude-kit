@@ -14,16 +14,16 @@ Full wording, layers and examples: `references/detail.md`.
 3. Start once the task is handed off (PR merged or with its reviewer), unasked. It stays on the visible task list until `feedback-ledger.sh check` passes. A look-back at an earlier hand-off does not cover later feedback: run it again.
 4. A review of someone else's work ends the same way once it closes; your own misses across its rounds are the feedback.
 5. List, don't recall: `feedback-ledger.sh list` over the session transcript (`~/.claude/projects/<working directory, / as ->/<session id>.jsonl`), with review comments and QA rows as `--extra` files, one per line.
-6. Give each item one verdict in a ledger: a lesson (and the rule id it became; a check, never prose only), covered (why it was still missed, what catches it now), a one-off call, or not feedback.
+6. Give each item one verdict in the look-back ledger (`lookback-feedback.tsv` in the branch's ledger folder; always kept and updated, it blocks nothing): a lesson (and the rule id it became; a check, never prose only), covered (why it was still missed, what catches it now), a one-off call, or not feedback.
 7. Give each lesson line tab-separated fields: `class:<one sentence>`, `examples:<a>; <b>` (two or more unlike), `must-not-fire:<a case the rule must leave alone>` (or `none, applies to all <reason>`), `mechanism:<check|guard|path-rule|skill|always-on>`, `why-not-higher:<why>` (unless `check`), `proof:<test, eval, script or box id>`, `held-by:<test file>[::<case>]`, `home:<skill or file>`, `purpose:<words quoted from its description>`.
-8. Run `feedback-ledger.sh check --repo <checkout> --base <ref>` on every lesson PR. It fails on an item with no verdict, a lesson whose rule the PR does not add, a PR that changes no check file, and a test that still passes with the lesson's non-test changes reverted. A public repo (`public: true`) names no private client term from `~/.claude/kc-client-terms.txt`.
+8. Run `feedback-ledger.sh check --repo <checkout> --base <ref>` on every lesson PR. It fails on an item with no verdict, a lesson whose rule the PR does not add, a PR that changes no check file, and a test that still passes with the lesson's non-test changes reverted. A `git push` from a public repo (`public: true`) is held while the branch names a private client term from `~/.claude/kc-client-terms.txt` (`guard-client-terms.sh`).
 9. Place each lesson at the first layer that holds it: check, guard, path-scoped rule, skill, always-on line (last, short, names its skill).
 10. Then place it by purpose: read each candidate skill's description and put the lesson where it already fits, never in the nearest box; when none fits, propose a new skill. Questions and what not to do: `references/detail.md`, "Placing a lesson by purpose".
 11. Apply the bar: it came from the person, a human reviewer or real harm; twice, or once at real cost; smaller than the problem; no rule already says it (widen that one).
 12. When the thing to fix came from your last fix, or findings stop shrinking, stop and say so.
-13. Show the person every lesson with the check that will hold it, and what is left to judgement, before building any; record their reply as `approved<TAB><their words>` in the ledger. Name the branch `lesson-...`.
+13. Discuss every lesson with the person, with the check that will hold it and what is left to judgement. Nothing is edited, prose included, until they type "approve the look-back" (or similar); record their words as `approved<TAB><their words>` in `lookback-feedback.tsv`. `guard-shape.sh` holds every edit on the look-back branch (name it `lesson-...`) until then, and a shape or plan approval never counts. Never write the words yourself.
 14. Write the lessons as one batch, not one pull request per comment.
-15. Tick the Checklist in the ledger folder's `checklist.md` (`- [x] §LBn ...`). `guard-lesson-ledger.sh` blocks `git push`, `gh pr create` and `gh pr merge` on a lesson PR until the check passes and every box is ticked.
+15. Tick the Checklist in the ledger folder's `checklist.md` (`- [x] §LBn ...`). It is a record: no push, PR or merge waits on it.
 
 ## Checklist
 
@@ -35,5 +35,5 @@ Full wording, layers and examples: `references/detail.md`.
 - [ ] §LB6 A correction became one imperative line in the repo file that acts on it: `CLAUDE.md` (write, run, test), `.claude/review-conventions.md` (review flags), `.claude/hand-off-checklist.md` (PR carries).
 - [ ] §LB7 The line is specific to that repo; general advice goes in the portable rules, and a procedure goes in a skill the project file links to.
 - [ ] §LB9 Each lesson sits in the skill whose description covers it (`home:`, `purpose:`), or a new one; a topic never names a role. Held by `feedback-ledger.sh check`, `check-skill-composition.sh`.
-- [ ] §LB10 The person saw every lesson and its check and agreed before any check was built: the ledger's `approved` line quotes their typed words. Held by `feedback-ledger.sh check`, `guard-lesson-approval.sh`.
+- [ ] §LB10 The person typed "approve the look-back" before any edit; the ledger's `approved` line quotes it. Held by `feedback-ledger.sh approval`, `guard-shape.sh`.
 - [ ] §LB8 Those lines were written in the look-back with the task's other lessons and mentioned in the summary; only what auto memory would not derive is written down.

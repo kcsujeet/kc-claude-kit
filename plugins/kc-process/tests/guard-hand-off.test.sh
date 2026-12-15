@@ -134,7 +134,7 @@ expect_hook_verdict "$scripts/guard-hand-off.sh" allow "allowed: the plan read i
 write_approved_plan "$work_dir/draft-repo" "$plan_transcript" . review 1
 expect_hook_verdict "$scripts/guard-hand-off.sh" deny "blocked: the approved plan's review 1 opens nothing unreviewed" "gh pr create --fill" "$work_dir/draft-repo" "$plan_transcript"
 expect_hook_verdict "$scripts/guard-hand-off.sh" deny "blocked: the approved plan's review 1 pushes nothing unreviewed" "git push -u origin feature-new" "$work_dir/draft-repo" "$plan_transcript"
-rm -rf "$(git -C "$work_dir/draft-repo" rev-parse --path-format=absolute --git-path kc-plan)"
+rm -rf "$(git -C "$work_dir/draft-repo" rev-parse --path-format=absolute --git-path kc-shape)"
 check deny  "blocked: head commit cannot be found" \
   "gh pr ready 99"
 

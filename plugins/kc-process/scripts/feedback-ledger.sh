@@ -14,7 +14,7 @@
 #       non-empty line of an --extra file (review comments, QA rows, one per line) is one item,
 #       its source the file's name. Listing only: nothing is judged here.
 #
-#   feedback-ledger.sh check <list> <ledger> [--diff <file>]... [--public-diff <file>]... [--terms <file>]
+#   feedback-ledger.sh check <list> <ledger> [--diff <file>]...
 #                            [--rules <dir>]... [--repo <dir> --base <ref> [--held-by-cache-only]]
 #       Fails unless the ledger gives every listed item one verdict, as a tab-separated line:
 #         <id> lesson <rule id>[,<rule id>]...       a --diff (the lesson PR) adds a line that
@@ -90,20 +90,23 @@
 #                                        or a file in the checkout, and when that file has a
 #                                        description: line, purpose must appear in it (case and
 #                                        spacing ignored)
-#       A --public-diff is a lesson diff like --diff (it counts for rule ids and check files)
-#       whose added lines must also name no client term: a word of --terms <file> (default
-#       ${KC_CLIENT_TERMS:-$HOME/.claude/kc-client-terms.txt}), one term per line, blank and #
-#       lines ignored, matched case-insensitively as whole words. Each hit is reported as
-#       "<diff file>: line N names client term". With no terms file the check is skipped. The
-#       terms are private: a --diff (a lesson diff for a private repo) is never checked for them.
 #       A rule id is written as the rules write it (`§B13`, `B13`, `WF14`). A line defines it when
 #       it starts with it, after any list marker, checkbox or heading marks (`- [ ] §B13 ...`,
 #       `### §B13. ...`, `- **B13.** ...`); a line that only cites it does not. --rules defaults
 #       to the current directory, and only its Markdown files are read.
 #
 #   feedback-ledger.sh approval <ledger> [<transcript.jsonl>]
-#       The `approved` line alone, as `check` judges it: prints the problem and exits 1, or exits 0.
-#       The write guard guard-lesson-approval.sh asks this before a lesson branch builds a check.
+#       The look-back's approval: the `approved` line of the ledger (lookback-feedback.tsv in the branch's ledger
+#       folder), as `check` judges it, and its words must name the look-back ("approve the look-back"), so
+#       the words of a shape or plan approval never open a look-back. Prints the problem and exits 1, or
+#       exits 0. kc-engineer's guard-shape.sh asks this before a look-back branch edits anything.
+#       The ledger is always kept and updated; no check or guard of it blocks a push or a hand-off.
+#
+#   feedback-ledger.sh typed-reply <transcript.jsonl> <words>
+#       Exits 0 when <words> are the whole of a message the person typed after the task (or an answer they
+#       chose to a question tool call) in the transcript, as `list` reads it; 1 otherwise. A message another
+#       session relayed, the agent's own text and a piece of a longer message never count. The plan guard
+#       (process-plan.sh) asks this of its approval line.
 #
 # Needs jq for `list`. Exits 0 when the ledger is complete, 1 with one line per problem, 2 on
 # usage errors.
@@ -213,11 +216,24 @@ get_approval_problem() {
     || echo "\"$approval_words\" is not the person's reply in $transcript (the whole of a message they typed after the task, or of an answer they chose): quote their words, never write them; an approval given in an earlier session is asked again"
 }
 
+# True when <words> are a reply of the person in <transcript>: exit 2 on usage, handled by the caller.
+run_typed_reply() {
+  [ "$#" -eq 2 ] || usage
+  [ -r "$1" ] || { echo "$script_name: cannot read $1" >&2; exit 2; }
+  is_person_reply "$1" "$2"
+}
+
 run_approval() {
   [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
   [ -r "$1" ] || { echo "$script_name: cannot read $1" >&2; exit 2; }
-  local problem
+  local problem approval_words
   problem=$(get_approval_problem "$1" "${2:-}")
+  if [ -z "$problem" ]; then
+    # The approval of a look-back, not of a shape or a plan: its words name the look-back.
+    approval_words=$(awk -F'\t' '$1 == "approved" { print $2 }' "$1")
+    grep -Eiq 'look[ -]?back' <<< "$approval_words" \
+      || problem="\"$approval_words\" does not name the look-back: a shape or plan approval never opens look-back edits; discuss every lesson, then ask the person to type \"approve the look-back\" and record that as approved<TAB><their words>"
+  fi
   [ -n "$problem" ] || return 0
   echo "approved: $problem"
   return 1
@@ -267,14 +283,12 @@ readonly RULE_FILE_PATH='(^|/)(rules|\.claude)/|(^|/)(CLAUDE|AGENTS|SKILL)\.md$'
 run_check() {
   # shellcheck source=/dev/null
   . "$reviewer_lib/risk-paths.sh"
-  local feedback_list=${1:-} ledger=${2:-} diffs=() public_diffs=() rules_dirs=() repo_dir="" base_ref="" terms_file="" held_by_cache_only=false transcript=""
+  local feedback_list=${1:-} ledger=${2:-} diffs=() rules_dirs=() repo_dir="" base_ref="" held_by_cache_only=false transcript=""
   [ -n "$feedback_list" ] && [ -n "$ledger" ] || usage
   shift 2
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --diff) [ "$#" -ge 2 ] || usage; diffs+=("$2"); shift 2 ;;
-      --public-diff) [ "$#" -ge 2 ] || usage; diffs+=("$2"); public_diffs+=("$2"); shift 2 ;;
-      --terms) [ "$#" -ge 2 ] || usage; terms_file=$2; shift 2 ;;
       --rules) [ "$#" -ge 2 ] || usage; rules_dirs+=("$2"); shift 2 ;;
       --repo) [ "$#" -ge 2 ] || usage; repo_dir=$2; shift 2 ;;
       --base) [ "$#" -ge 2 ] || usage; base_ref=$2; shift 2 ;;
@@ -291,7 +305,6 @@ run_check() {
   "$neither_option_given" || "$both_options_given" || usage
   ! $held_by_cache_only || [ -n "$repo_dir" ] || usage
   local input_path
-  [ -z "$terms_file" ] || [ -r "$terms_file" ] || { echo "$script_name: cannot read $terms_file" >&2; exit 2; }
   for input_path in "$feedback_list" "$ledger" ${transcript:+"$transcript"} ${diffs[@]+"${diffs[@]}"}; do
     [ -r "$input_path" ] || { echo "$script_name: cannot read $input_path" >&2; exit 2; }
   done
@@ -589,26 +602,6 @@ run_check() {
     [ "$has_check_file" = true ] && return 0
     record_problem "$1: lesson is prose with no check: the lesson diff adds or changes no script, hook, test, eval, CI workflow or lint-rule file"
   }
-  # No client term in the added lines of a --public-diff (private terms, one per line; no file, no check).
-  check_client_terms() {
-    local public_diff term added_text added_numbers hit
-    [ "${#public_diffs[@]}" -gt 0 ] || return 0
-    [ -n "$terms_file" ] || terms_file=${KC_CLIENT_TERMS:-$HOME/.claude/kc-client-terms.txt}
-    [ -r "$terms_file" ] || return 0
-    for public_diff in "${public_diffs[@]}"; do
-      added_text=$scratch_dir/public-text
-      added_numbers=$scratch_dir/public-numbers
-      awk '/^\+\+\+ / { next } /^\+/ { print substr($0, 2) }' "$public_diff" > "$added_text"
-      awk '/^\+\+\+ / { next } /^\+/ { print NR }' "$public_diff" > "$added_numbers"
-      while IFS= read -r term || [ -n "$term" ]; do
-        term=${term%$'\r'}
-        case "$term" in "" | "#"*) continue ;; esac
-        while IFS=: read -r hit _; do
-          record_problem "$public_diff: line $(sed -n "${hit}p" "$added_numbers") names client term \"$term\""
-        done < <(grep -n -i -w -F -e "$term" "$added_text" || true)
-      done < "$terms_file"
-    done
-  }
   # The lessons were shown and agreed before they were built: an `approved` line, its words typed by the person.
   check_lesson_approval() {
     "$has_lesson" || return 0
@@ -658,7 +651,6 @@ run_check() {
   done < "$ledger"
 
   check_lesson_approval
-  check_client_terms
   local listed_id
   while IFS=$'\t' read -r listed_id _; do
     [ -n "$listed_id" ] || continue
@@ -679,5 +671,6 @@ case "$subcommand" in
   list) run_list "$@" ;;
   check) run_check "$@" ;;
   approval) run_approval "$@" ;;
+  typed-reply) run_typed_reply "$@" ;;
   *) usage ;;
 esac

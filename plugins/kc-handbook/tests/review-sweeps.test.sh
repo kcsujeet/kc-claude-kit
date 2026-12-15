@@ -80,6 +80,13 @@ check "§C12 flags a thin function in a file the diff only touches, and says the
 check "§C12 does not say that of a touched file that holds other code too" lacks 'mixed.ts:1: .*holds only' "$touched_output"
 
 check "§S15 box names component-file-exports.sh" box_names_sweep '§S15' 'component-file-exports\.sh' structure
+check "§S24 box names default-exports.sh" box_names_sweep '§S24' 'default-exports\.sh' structure
+output=$(run_sweep structure default-exports)
+for hit in 'Card.tsx:3: export default Card' 'LabelAboveField.tsx:2' 'Tag.tsx:2: export { Tag as default }' "index.ts:1: export { default } from"; do
+  check "§S24 lists $hit" grep -qF "$hit" <<< "$output"
+done
+check "§S24 lists an existing default in a touched file, and an added one" grep -q 'Card.tsx:3' <<< "$output"
+check "§S24 leaves out a named export, a page file, a config file and a file the diff never touches" lacks 'Badge\|page.tsx\|vite.config\|Other.tsx' "$output"
 inline_output=$(bash "$plugin_dir/skills/naming/scripts/and-or-chains.sh" "$fixtures_dir/naming/and-or-chains.inline-comparisons/input.diff")
 check "§N2 flags a field compared with a constant as a ternary's test" grep -q "cart-badge.tsx:2: .*order.status === 'paid' ?" <<< "$inline_output"
 check "§N2 flags a field compared with a constant passed as an argument" grep -q "cart-badge.tsx:4: .*setActive(tab !== 'home')" <<< "$inline_output"

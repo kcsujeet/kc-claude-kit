@@ -1,5 +1,6 @@
 # Send a quote step
 
+- wheel: sends a quote email to a customer after they ask for one | searched: steps and runners for a quote or a send step => 2 hits | verdict: send-invoice and send-receipt share one runner, so the job is built on it
 - [x] §SH1 need: the shop sends a quote email after a customer asks for one. | evidence: 1 new email step
 - [x] §SH2 existing: two steps already share one runner; a third copy of the same step would be a near-duplicate. | evidence: search: grep -rn "runStep(" src => 3 hits
 - [x] §SH3 ownership: the runner owns start and done logging; each step only supplies its action. | evidence: src/steps/run-step.ts:1
@@ -22,3 +23,11 @@
 - [x] §SH15 cost to keep: nothing new to maintain beside the reused unit. | evidence: 0 new files to maintain
 - [x] §SH16 scope: only the files named here. | evidence: 1 new file, src/steps/send-quote.ts
 - [x] §SH17 approval: "shape B, reuse what is there" (shop owner, in chat)
+
+## Plan
+
+- step review: 1 | reason: one reused unit, one round is enough
+- step walk: skip | reason: no screen changes
+- step video: skip | reason: no screen changes
+- step rework: skip | reason: small change
+- path: src/

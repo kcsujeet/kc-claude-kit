@@ -15,6 +15,10 @@
 # inside its plugin is also read (its own text only, not the files it sources): a block decision, exit 2, additionalContext, systemMessage or a
 # permission decision in it fails the check.
 #
+# One exception: a reason that starts with `backstop:` lists a hook that blocks on purpose, a content check behind
+# a guard that reads only command text (a script's write passes it), so the change can only be caught once the
+# turn ends. Its script is not scanned for a block; the reason still has to say what it catches.
+#
 # Usage: check-stop-hooks.sh [repo-root]   (default: the current directory; CI runs it at the root)
 # Prints one line per problem and exits 1 when there is any, 0 otherwise.
 set -euo pipefail
@@ -57,6 +61,7 @@ for hooks_file in "$root"/plugins/*/hooks/hooks.json; do
     if [ "$reason_word_count" -lt "$min_reason_words" ]; then
       note_problem "$plugin: $event hook '$name' is listed with a reason of fewer than $min_reason_words words; say why it must run at the end of the turn and that it neither reminds nor blocks."
     fi
+    case "$reason" in backstop:*) continue ;; esac
     # shellcheck disable=SC2016 # the literal variable name as hooks.json writes it
     case "$command" in
       *'${CLAUDE_PLUGIN_ROOT}'/*)

@@ -5,7 +5,8 @@ The wording behind each box of `${CLAUDE_PLUGIN_ROOT}/agents/skeptic.md`. Read t
 ### §SK1. Every unit gets an answer
 
 - `skeptic-units.sh list` is built for recall: it lists every file the diff adds, every declaration an added line makes (in any layer: a component, a hook, a job, a constant, a test, a config key), every existing type or function that grew and every existing file the change touches or a new line imports. A loose match costs one `keep:` line; a unit left off the list is a question never asked. Examples it catches: a one-expression helper in a file of its own; a component file that also exports a constant and a second component; a folder holding one file; a poll added beside one that already refreshes the same data.
-- `keep:` gives the reason in three or more words: what breaks if the unit is deleted, or why it lives here. `keep: fine` says the unit was not questioned, and `skeptic-units.sh check` refuses it.
+- `keep:` answers the questions of the unit's kind, each as `<label>: <answer>` joined by `; `: a new unit, `needed:` and `exists:` (the search, with its hit count); a new file also `home:` and `scale:`; `grew` and `touched`, `shared owner:`; `orphan`, `needed:`. An answer is three or more real words, and a stock reason ("used by several callers", "holds shared knowledge") counts as none: it is what a helper kept without a question sounds like. `keep: fine` says the unit was not questioned, and `skeptic-units.sh check` refuses it.
+- A helper that fails needed (nothing breaks when it is inlined), a needed copy that fails home (a URL-query helper kept in a feature folder though it is about URL handling), and a helper in the right folder that fails scale (one file per function: a hundred helpers would be a hundred files) are three different findings.
 
 ### §SK2. Needed, and not already there
 
@@ -95,7 +96,9 @@ selectedIds.includes(Number(widget.id))
 
 - **Checklist wording (moved from SKILL.md):** A helper earns its place: every new or proposed helper (util, hook, small component) carries knowledge its callers should not hold (an API call, a data format or conversion, a domain rule, several steps). A helper around one plain expression FAILS at any caller count (clarity §C12's `thin-wrappers.sh` lists them), and so does a finding that proposes one. So does a helper whose body is one call to an existing function or built-in on a field of its argument (`toWidgetId = (widget) => toNumber(widget.id)`): the called function already holds the knowledge, and a comment calling it a conversion doesn't change that. The evidence shows how the repo writes the same expression elsewhere. (N/A: no helper added or proposed)
 
-### §SK3. What the change touched is left no worse
+### §SK7. Shared owner, and what the change touched is left no worse
+
+- **Shared owner.** For each `grew` or `touched` unit ask: does this change make up for something a shared piece it uses is missing (a component, class, module, service, helper, base type or library wrapper)? If so the finding is `move`: fix it in the shared piece, so every user of it gets the fix. Examples: an empty state patched in one search form while the shared dropdown lacks it; a nil check added in one caller of a shared service; a date format fixed in one caller of a shared formatter. Answer `shared owner:` with what you read in the shared piece and how many other users it has.
 
 - An existing unit that grows for one caller's case is reshaped instead: the caller passes an override or composes the shared piece, or the state moves to the component that owns its readers. `unit-surface-growth.sh` lists a member added to an existing props or options type and a parameter added to an existing function (`grew` lines); each gets keep or a finding.
 - `touched-units.sh` lists each changed file and each existing file a new line imports, so a new caller of a messy helper lists the helper. Mess beside the change (dead code, a block repeated five times next to the new one) is a finding to clean in this change.
@@ -103,6 +106,8 @@ selectedIds.includes(Number(widget.id))
 - Examples of a shared unit grown or avoided for one caller: a fallback changed in a shared link component for one page, which changed eleven other screens; a sticky header added to one form through props though fifty callers of the shared form would gain from it; a picker built as a local util beside a shared autocomplete that already exists. Ask how many callers the shared unit has and whether they should all get the change, or the shared one is already there to reuse.
 
 ### §SK4. It belongs where it is
+
+- **Home and scale for a new file.** The folder follows the subject, not the first caller: a helper about URL handling lives with URL handling, not in the folder of the feature that wrote it first. Scale: when a second sibling arrives (a second helper of the same subject), where does it go? Group by subject (one module for URL helpers); a file per function does not survive the hundredth.
 
 - Ask of each unit whose job it is. A component file exports its component; a constant or a second component it also exports is a question: does it belong in its own file, in a constants file beside the unit that owns the job, or in that owner? Every importer needs a reason to depend on the location: an import from a parent's file, or from an unrelated unit's constants, is a smell.
 - Asked of fixes too. When a fix moves something, the new home is chosen by who owns it and who uses it, the way a person writing it by hand would place it, never to make a finding go away. Example: a read-only props constant moved into a field component's constants file the field never uses, while its two callers import it from there.
@@ -112,6 +117,16 @@ selectedIds.includes(Number(widget.id))
 
 - The author's notes argue for the units: a PR description, commit messages, a shape file, `fixes.txt`, a hand-off. Read them and the doubt is gone before it starts. Judge from the diff and the repo; when a unit's reason can only come from the notes, the finding asks the author for it.
 
-### §SK6. The simplest form
+### Moved to the simplicity topic
 
-- A kept unit can still be bigger than its job: three states where one derived value does, a class where a function does, a hook wrapping one call. Give the simpler form in the finding, and fold the line findings it would delete under it.
+- The simplest form (formerly the simplest-form box) of a unit, and whether one caller uses a prop or parameter, are graded by the simplicity reviewer: it answers `simplest`, `one caller` and `built-in` for each unit `skeptic-units.sh list` prints (`skeptic-units.sh check-simplicity`). The skeptic keeps whether a unit should exist and where it lives.
+
+### §SK8. Orphans
+
+- `orphan-units.sh` (run by `skeptic-units.sh list`) takes each import line the diff removes and checks whether the module it named still has an importer other than its own test. A module with none is an `orphan` unit: delete it (a finding), or name who still imports it. Entry points a framework loads by path (pages, routes, layouts) are exempt. Example: a corner-radius constant and its test left behind when the last component using it dropped the import.
+
+### §SK9. The job, and the wheel
+
+- **JOB:** is what the whole diff does in plain words, written from the code alone (no identifiers, paths or file names, so it does not borrow the author's framing). Example: "narrows the list of emails to one email by its id" for a diff that adds an id filter to a list endpoint.
+- **WHEEL:** asks the one question no unit-by-unit check asks: does something in the repo or its libraries already do this job? `wheel-leads.sh` gives starting points (the routes for each touched resource, files with similar names, the project's libraries) and never limits the search. Search with your own judgment: an endpoint that already returns the thing, a library function, a component of the UI library. Write each search as `- searched <what>: <hit count>, <a verdict per hit>`. A real hit is a `reuse` finding naming its path; a genuinely new job passes with searches that found nothing.
+- Examples: an id filter added to a list endpoint when the show endpoint already returns one record; a date helper written beside a date library the project already installs; a modal component written when the UI library has one.

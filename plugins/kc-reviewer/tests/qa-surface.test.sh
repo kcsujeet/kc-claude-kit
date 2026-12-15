@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/lib/qa-surface.sh and the receipt check's use of it: each changed file gets one QA
-# surface, and the walk receipt takes only that surface's evidence (verification-topic §V11). Kept
-# small so the lesson-ledger guard can run it twice inside its timeout.
+# surface, and the walk receipt takes only that surface's evidence (verification-topic §V11).
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)

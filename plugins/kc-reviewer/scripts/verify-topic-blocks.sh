@@ -3,12 +3,16 @@
 # blocks and fails with one line per problem, so a round is not sent back to an agent, three
 # times, for things a script counts. It does not re-grade the diff or judge a finding.
 #
-# Usage: verify-topic-blocks.sh [--later-round] [--own-block] [--topics <a,b,...>] <round-dir> <repo-root>
+# Usage: verify-topic-blocks.sh [--later-round] [--own-block [--stdin]] [--topics <a,b,...>] <round-dir> <repo-root>
 #
 #   --own-block   A topic reviewer checking its own block before it returns: the round's `SCOPE:` block and
 #                 later-round receipt lines are the session's and are not asked for, so give it the topics
 #                 graded (--topics) and a folder with review.diff, changed-files.txt, meta.env and
 #                 verdicts/<topic>.txt. Every other check runs.
+#   --stdin       With --own-block: the blocks come on stdin, so the reviewer writes nothing while the round's edit
+#                 lock holds. The script splits them by `TOPIC:` line into its own temporary folder (removed on
+#                 exit) beside copies of the round's review.diff, changed-files.txt and meta.env; the round folder
+#                 needs no verdicts/ and is never written.
 #   --topics      The topics the caller dispatched, instead of the list select-topics.sh prints: a
 #                 caller that reviews a fix grades only the topics its findings touched.
 #
@@ -57,7 +61,9 @@
 # A verification block that carries `SOURCE: verify-topic-blocks.sh` is this script's own output and
 # is not read back as a topic block.
 # When it passes it also removes the round's edit lock (<round-dir>/review.lock, review-lock.sh start), unless
-# --own-block.
+# --own-block, after a content check: when the repo's files differ from what review-lock.sh start recorded (a
+# script wrote them past the edit guard), the lock is lifted, the round's result is void and the script exits 1
+# naming the files.
 #
 # Prints the problems and exits 1; when there are none, prints a `TOPIC: verification` block in the
 # shape ready-receipt.sh reads, with what it checked as evidence, and exits 0. Exits 2 on a usage
@@ -77,28 +83,42 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/location.sh
 . "$scripts_dir/lib/location.sh"
 usage() {
-  echo "usage: $script_name [--later-round] [--own-block] [--topics <a,b,...>] <round-dir> <repo-root>" >&2
+  echo "usage: $script_name [--later-round] [--own-block [--stdin]] [--topics <a,b,...>] <round-dir> <repo-root>" >&2
   exit 2
 }
 
 is_later_round=false
 is_own_block=false
+is_stdin=false
 topics_override=""
 while [ "$#" -gt 2 ]; do
   case "$1" in
     --later-round) is_later_round=true; shift ;;
     --own-block) is_own_block=true; shift ;;
+    --stdin) is_stdin=true; shift ;;
     --topics) [ "$#" -gt 3 ] || usage; topics_override=$2; shift 2 ;;
     *) usage ;;
   esac
 done
 [ "$#" -eq 2 ] || usage
+! $is_stdin || $is_own_block || usage
 round_dir=$1
 repo_root=$2
-[ -d "$round_dir/verdicts" ] || { echo "$script_name: no $round_dir/verdicts" >&2; exit 2; }
+$is_stdin || [ -d "$round_dir/verdicts" ] || { echo "$script_name: no $round_dir/verdicts" >&2; exit 2; }
 for required in review.diff changed-files.txt meta.env; do
   [ -f "$round_dir/$required" ] || { echo "$script_name: no $round_dir/$required" >&2; exit 2; }
 done
+stdin_round=""
+if $is_stdin; then
+  # The blocks on stdin, one verdicts/<topic>.txt each, in a folder of the script's own.
+  # shellcheck source=lib/work-dir.sh
+  . "$scripts_dir/lib/work-dir.sh"
+  stdin_round=$(kc_review_work_dir "$round_dir/review.diff")
+  mkdir "$stdin_round/verdicts"
+  cp "$round_dir/review.diff" "$round_dir/changed-files.txt" "$round_dir/meta.env" "$stdin_round/"
+  awk -v dir="$stdin_round/verdicts" '/^TOPIC:/ { topic = $2; gsub(/[^A-Za-z0-9_-]/, "", topic); out = dir "/" topic ".txt" } out != "" { print > out }' || true
+  round_dir=$stdin_round
+fi
 head_sha=$(sed -nE "s/^HEAD_SHA='?([0-9a-f]{40})'?$/\1/p" "$round_dir/meta.env" | head -n 1)
 [ -n "$head_sha" ] || { echo "$script_name: $round_dir/meta.env names no HEAD_SHA" >&2; exit 2; }
 git -C "$repo_root" cat-file -e "$head_sha^{commit}" 2>/dev/null || { echo "$script_name: $head_sha is not a commit in $repo_root" >&2; exit 2; }
@@ -114,7 +134,7 @@ fi
 # shellcheck source=lib/work-dir.sh
 . "$scripts_dir/lib/work-dir.sh"
 work=$(kc_review_work_dir "$round_dir/review.diff")
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$stdin_round"' EXIT
 problems=$work/problems.txt
 facts=$work/facts.txt
 : > "$problems"
@@ -412,6 +432,21 @@ if grep -qx 'WALK=required' <<< "$topic_report" && grep -q ',testing,' <<< ",$to
   fi
 fi
 
+# The simplicity topic answers each unit skeptic-units.sh lists with simplest, one caller and built-in, each with a
+# reason that is not a stock phrase (skeptic-units.sh check-simplicity): a unit left out or answered "used by several
+# callers" fails here, not in a reader's head.
+if grep -q ',simplicity,' <<< ",$topics,"; then
+  for verdict_file in "${files[@]+"${files[@]}"}"; do
+    grep -q '^TOPIC:[[:space:]]*simplicity' "$verdict_file" || continue
+    if ! simplicity_out=$(bash "$scripts_dir/skeptic-units.sh" check-simplicity "$verdict_file" "$round_dir/review.diff" "$repo_root" 2>&1); then
+      while IFS= read -r simplicity_line; do
+        [ -n "$simplicity_line" ] || continue
+        problem "$(basename "$verdict_file"): $simplicity_line"
+      done <<< "$(grep '^  ' <<< "$simplicity_out" || true)"
+    fi
+  done
+fi
+
 # Every box of a topic's checklist has a verdict (§V13): a topic that grades a few boxes and skips the
 # rest passes nothing it skipped. A handbook topic's checklist is the kc-handbook skill of its name
 # (KC_TOPIC_CHECKLIST_ROOT overrides the skills folder); project-conventions' is the repo's
@@ -639,7 +674,22 @@ if [ -s "$problems" ]; then
 fi
 # Every block is in and the checks pass: the round's edit lock (review-lock.sh) is lifted. A reviewer checking
 # its own block (--own-block) lifts nothing.
-$is_own_block || rm -f "$round_dir/review.lock"
+if ! $is_own_block; then
+  # The content check behind the lock: a guard reads a command's text, never what a script it starts writes, so
+  # the repo's content is compared with what the round opened on. A change voids the round's result.
+  locked_tree=$(sed -n 's/^tree=//p' "$round_dir/review.lock" 2>/dev/null | head -n 1 || true)
+  if [ -n "$locked_tree" ]; then
+    closing_tree=$(cd "$repo_root" && bash "$scripts_dir/tree-hash.sh" 2>/dev/null) || closing_tree=""
+    changed_since_lock=""
+    [ -z "$closing_tree" ] || changed_since_lock=$(cd "$repo_root" && bash "$scripts_dir/tree-changes.sh" "$locked_tree" "$closing_tree" 2>/dev/null | head -n 20 | paste -sd ' ' - || true)
+    if [ -n "$changed_since_lock" ]; then
+      rm -f "$round_dir/review.lock"
+      echo "$script_name: this round's result is void: the repo changed while the reviewers graded it, in files no edit guard saw written: $changed_since_lock. The review graded other content. Tell the person how each file changed and why before going on, then start a new round (the plan's round count applies). Don't work around this. Any other route is caught."
+      exit 1
+    fi
+  fi
+  rm -f "$round_dir/review.lock"
+fi
 
 short_sha_length=7
 short_head=${head_sha:0:short_sha_length}

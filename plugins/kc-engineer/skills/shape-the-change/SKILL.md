@@ -11,15 +11,15 @@ Code can be right line by line and the wrong shape. Write the design and compare
 
 1. Write the shape file at `$(git rev-parse --git-path kc-shape)/<branch>.md` in the checkout the work happens in (nothing is committed). Copy the template below and fill each box.
 2. Each of the 16 dimensions (§SH1 to §SH16) is one line: the answer, then `| evidence: ` and a search with its hit count, a `path:line`, a number, or `n/a: <reason of 3 or more words>`. A bare n/a fails.
-3. Existing first: search for what the codebase already does for this job. `check-shape.sh` runs the §SH2 search again from the repo root and fails when the hit count differs; a cited `path:line` must exist.
+3. Wheel and existing first: before any shape, ask what already does the whole job (a route that returns it, a library function, a component of the UI library), starting from `wheel-leads.sh` in kc-reviewer when installed, and write the one `- wheel:` line. Then search for what the codebase already does for this job. `check-shape.sh` runs the §SH2 search again from the repo root and fails when the hit count differs; a cited `path:line` must exist.
 4. Facts and owners: a fact the product needs is stored once, as itself, where it is decided; deriving it at read time is a second shape to compare. Name the unit that owns each job; two units deciding the same thing is a finding to fix now.
 5. Compare at least two shapes (§SH4) on fewer mechanisms, fewer places that know the same fact, less code. Pick one and say why.
 6. Compatibility (§SH8): what moves (migration, backfill) and how live callers keep working meanwhile. One flag line per change: yes or no, the reason, who decided. A flag is a product rollout decision; never cover for a data or deploy gap.
 7. Failure (§SH11): each way it breaks and the signal that shows it (an error, a count, a log line).
-8. Show the person the shape and quote their approval words (§SH17). Run `bash "${CLAUDE_PLUGIN_ROOT}/skills/shape-the-change/scripts/check-shape.sh" <file>`, then build.
+8. Decide the steps yourself from the size of the change and write them in the shape file's `## Plan`: `- step review: 0|1|2 | reason: ...` (self-correct rounds), `- step walk: do|skip`, `- step video: do|skip`, `- step rework: do|skip`, each with a one-line reason, and one `- path: <prefix>` per folder the work stays inside (tests included). Show the person the shape and the steps in one message, and quote their approval words (§SH17): the whole of a message they typed. The plan holds for the branch's whole life, review and QA fixes included; a change that touches a file outside the paths voids the approval, so propose the new shape ("The plan has grown...") and wait for a new typed approval. A review round past the plan's count is refused unless the person types "approve extra round". Run `bash "${CLAUDE_PLUGIN_ROOT}/skills/shape-the-change/scripts/check-shape.sh" <file>`, then build.
 9. Reopen it when fixes stack: record each review finding with `bash "${CLAUDE_PLUGIN_ROOT}/skills/shape-the-change/scripts/note-finding.sh" "<unit>" "<reason>"`. A unit with a second finding needs a `- reopened: <finding> | <what the shape now says> | approval: "<the person's words>"` line, and `check-shape.sh` fails without it.
-10. A change a person sees (§SH13 is not n/a) needs a `design:` line: open every design the ticket, plan or spec links, then write its link and what it sets (sections, fields, order, behaviour; the app's own type, spacing and colour tokens still come from sibling screens), or `design: none: "<their words>"` when the person says there is none. `check-shape.sh` fails the shape without it.
-11. A change with no new storage, no new unit and no behaviour move (a typo, a copy change, a fix inside one unit) needs no shape. Declare it as the file's first lines, and still answer Existing and Scope:
+10. A change a person sees (§SH13 is not n/a) needs a `design:` line: look for the design yourself (the ticket, its description, its project), open every design it links, then write its link and what it sets (sections, fields, order, behaviour; the app's own type, spacing and colour tokens still come from sibling screens). No design found is `design: none found` plus where you looked, and you carry on: the person is never asked for one. `check-shape.sh` fails the shape without the line.
+11. A change with no new storage, no new unit and no behaviour move (a typo, a copy change, a fix inside one unit) gets a short shape: declare it as the file's first lines, still answer Existing and Scope, and still add the plan steps and the person's typed approval (the `trivial:` line never stands in for it):
 
 ```
 trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total
@@ -27,7 +27,7 @@ existing: search: grep -rn "roundTotal" src => 1 hits
 scope: 1 file, the total formatter
 ```
 
-- `guard-shape.sh` denies an edit or write (Edit, Write, MultiEdit, a shell redirect, `sed -i`, `tee`, `cp`, `mv`, a REPL `write(` or `edit(` call) to a non-test source file, or a design file (a skill, script, hook or architecture doc), on a branch whose shape file is missing or has no approval line (`- [x] §SH17 approval: "<words>"`) and no first line starting with `trivial:`. It does not grade the plan: run `check-shape.sh` once, before asking for approval. The default branch, a detached head, test files and other non-source files are never blocked.
+- `guard-shape.sh` denies an edit or write (Edit, Write, MultiEdit, a shell redirect, `sed -i`, `tee`, `cp`, `mv`, a REPL `write(` or `edit(` call) to any file inside the checkout of a branch other than the default one, tests included, until the shape file's approval line quotes the whole of a message the person typed in this session and the plan is complete (`process-plan.sh approved`). The agent's own words, a message another session relayed and a `trivial:` line never count. A look-back branch needs the look-back's approval instead, never this one. The default branch, a detached head, files outside the checkout and git-dir files (this shape file, the ledger folder) are never blocked.
 
 ## The shape file
 
@@ -35,6 +35,7 @@ scope: 1 file, the total formatter
 # Fulfilment mode on orders
 
 - design: https://mock.example/fulfilment (opened: the pickup choice sits under the address on the checkout form)
+- wheel: lets staff choose pickup or delivery for each order and shows the choice everywhere | searched: routes, settings and libraries for a fulfilment choice => 2 hits | verdict: a delivery boolean on orders, no choice of mode; nothing does the whole job
 - [x] §SH1 need: staff choose pickup or delivery per order, and reports and emails must follow it. | evidence: 3 readers must follow the choice: reports, emails, API
 - [x] §SH2 existing: nothing stores a fulfilment mode yet; the delivery boolean is the nearest thing. | evidence: search: grep -rn "fulfilment_mode" app => 0 hits
 - [x] §SH3 ownership: the order model owns the mode and its values; the checkout form sets it; readers only read it. | evidence: 1 owner, the order model
@@ -59,6 +60,15 @@ scope: 1 file, the total formatter
 - [x] §SH15 cost to keep: one column and one backfill to delete after the last phase. | evidence: 2 things to remove later
 - [x] §SH16 scope: the model, the checkout form, reports and emails; nothing else. | evidence: 4 areas touched
 - [x] §SH17 approval: "shape B, ship it behind the pilot flag" (shop owner, in chat)
+
+## Plan
+
+- step review: 1 | reason: one round is enough for a change this size, with one place that knows the rule
+- step walk: do | reason: staff see the mode on the order list and at checkout
+- step video: skip | reason: no screen is new, the mode is one more control on the checkout form
+- step rework: skip | reason: a fix here never rewrites an earlier round's fix
+- path: app/orders/
+- path: spec/orders/
 ```
 
 ## Checklist

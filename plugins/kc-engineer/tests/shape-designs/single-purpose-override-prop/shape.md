@@ -1,5 +1,6 @@
 # Save button on the settings panel
 
+- wheel: lets one panel show a different heading style than the others | searched: components and props for a heading override => 1 hits | verdict: the panel takes a title slot already, so no new prop is needed
 - [x] §SH1 need: the settings panel shows a save button in its footer. | evidence: 1 button on 1 panel
 - [x] §SH2 existing: the shared panel already has a footer slot, so a single-purpose prop is not needed. | evidence: search: grep -n "renderFooter" src/Panel.tsx => 3 hits
 - [x] §SH3 ownership: the panel owns the layout; the settings screen owns what goes in its footer. | evidence: src/Panel.tsx:3
@@ -22,3 +23,11 @@
 - [x] §SH15 cost to keep: nothing new to maintain beside the reused unit. | evidence: 0 new files to maintain
 - [x] §SH16 scope: only the files named here. | evidence: 1 file, the settings screen
 - [x] §SH17 approval: "shape B, reuse what is there" (shop owner, in chat)
+
+## Plan
+
+- step review: 1 | reason: one reused unit, one round is enough
+- step walk: skip | reason: no screen changes
+- step video: skip | reason: no screen changes
+- step rework: skip | reason: small change
+- path: src/

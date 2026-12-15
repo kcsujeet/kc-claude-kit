@@ -445,4 +445,15 @@ expect_eq "§V11: an item with no consumer outside itself and its tests needs no
 status=0
 bash "$walk_receipt_checker" "$select_output" "$receipt" "$work_dir/no-such-uses.txt" > /dev/null 2>&1 || status=$?
 expect_eq "an unreadable uses file exits 2" 2 "$status"
+
+# A skipped line the person's typed words earned (guard-github-post.sh writes it) stands for the walk.
+printf 'skipped\tperson: skip walk\n' > "$receipt"
+expect_eq "skip: a skipped line with the person's words passes" clean "$(run_walk_receipt_check)"
+printf 'skipped\tperson: \n' > "$receipt"
+expect_contains "skip: a skipped line with no words fails" "the line needs the person's words" "$(run_walk_receipt_check)"
+printf 'skipped\tI decided to skip\n' > "$receipt"
+expect_contains "skip: a skipped line that is not the person's fails" "the line needs the person's words" "$(run_walk_receipt_check)"
+printf 'skipped\tperson: skip walk\n' > "$receipt"
+printf 'TOPICS=naming\nWALK=not-required\n' > "$work_dir/none.txt"
+expect_eq "skip: nothing to walk passes with or without the line" 0 "$(bash "$walk_receipt_checker" "$work_dir/none.txt" "$receipt" > /dev/null; echo $?)"
 finish

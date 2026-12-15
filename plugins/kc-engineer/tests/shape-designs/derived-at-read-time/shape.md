@@ -1,5 +1,6 @@
 # Fulfilment mode on orders
 
+- wheel: lets staff choose how an order is fulfilled and shows the choice in every report | searched: settings and fields for a fulfilment choice => 1 hits | verdict: only a delivery boolean exists, no field holds the choice
 - [x] §SH1 need: staff choose pickup or delivery per order, and reports and emails follow it. | evidence: 2 readers must follow the choice
 - [x] §SH2 existing: two readers already derive the mode from a boolean; a third would copy the rule again. | evidence: search: grep -rn "isDelivery" src => 3 hits
 - [x] §SH3 ownership: the order type owns the mode; reports and emails only read it. | evidence: src/order.ts:3
@@ -22,3 +23,11 @@
 - [x] §SH15 cost to keep: nothing new to maintain beside the reused unit. | evidence: 0 new files to maintain
 - [x] §SH16 scope: only the files named here. | evidence: 3 files: order, report, email
 - [x] §SH17 approval: "shape B, reuse what is there" (shop owner, in chat)
+
+## Plan
+
+- step review: 1 | reason: one reused unit, one round is enough
+- step walk: skip | reason: no screen changes
+- step video: skip | reason: no screen changes
+- step rework: skip | reason: small change
+- path: src/

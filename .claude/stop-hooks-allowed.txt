@@ -3,5 +3,6 @@
 # end of the turn and that it neither reminds nor blocks. A reminder or a block at the end of a turn
 # runs after the person read the reply: put it on the action instead (PreToolUse, or additionalContext
 # from UserPromptSubmit or PostToolUse).
+kc-engineer Stop guard-shape.sh backstop: a script can write past the edit guards, so at the end of each turn the worktree is compared with HEAD and a change on a branch with no approved plan blocks the stop once, with its files
 kc-process Stop check-reply-sources.sh needs the finished reply to record a miss silently for the next turn; prints nothing, never blocks
 kc-process Stop check-reply-length.sh needs the finished reply to count its words and record a miss silently for the next turn; prints nothing, never blocks

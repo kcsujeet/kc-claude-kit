@@ -51,6 +51,27 @@ make_variant design-none-bare 's|^- design:.*|- design: none|'
 expect_verdict fail "a design of none with no quoted words fails" "$work_dir/design-none-bare.md" "design: none needs"
 make_variant design-none-quoted 's|^- design:.*|- design: none: "no mock exists, build from the plan"|'
 expect_verdict pass "a design of none with the person's words passes" "$work_dir/design-none-quoted.md"
+# L14: a missing design never blocks coding: the agent looks for one itself and writes where it looked.
+make_variant design-none-found 's|^- design:.*|- design: none found: looked in the ticket, its description and its project|'
+expect_verdict pass "design: none found with the places looked in passes, with no quote" "$work_dir/design-none-found.md"
+make_variant design-none-found-bare 's|^- design:.*|- design: none found|'
+expect_verdict fail "design: none found with no places is refused" "$work_dir/design-none-found-bare.md" "design: none found needs where you looked"
+make_variant design-none-found-one 's|^- design:.*|- design: none found: nowhere|'
+expect_verdict fail "design: none found with one word of places is refused" "$work_dir/design-none-found-one.md" "design: none found needs where you looked"
+expect_verdict fail "no design line at all is still refused" "$work_dir/no-design.md" "design: this change shows a person something"
+expect_verdict pass "a linked design passes" "$work_dir/passing.md"
+
+# The plan (approval, paths, steps) is graded by kc-process's process-plan.sh check.
+grep -v '^## Plan' "$work_dir/passing.md" | grep -v '^- step\|^- path' > "$work_dir/no-plan.md"
+expect_verdict fail "a shape with no steps is refused" "$work_dir/no-plan.md" "plan: step review: 0 lines"
+expect_verdict fail "a shape with no path is refused" "$work_dir/no-plan.md" 'plan: no "- path:'
+grep -v '^- step walk' "$work_dir/passing.md" > "$work_dir/no-walk-step.md"
+expect_verdict fail "a shape missing one step is refused" "$work_dir/no-walk-step.md" "plan: step walk: 0 lines"
+make_variant step-bad-value 's|^- step review: 1|- step review: 5|'
+expect_verdict fail "a step with a value outside its set is refused" "$work_dir/step-bad-value.md" "step review: value '5'"
+make_variant step-ledger 's|^- step rework:|- step ledger:|'
+expect_verdict fail "the removed ledger step is refused" "$work_dir/step-ledger.md" "step ledger: not a plan step"
+
 make_variant no-screen 's|(§SH13 user:.*[|] evidence:).*|\1 n/a: no screen changes at all|'
 grep -v '^- design:' "$work_dir/no-screen.md" > "$work_dir/no-screen-no-design.md"
 expect_verdict pass "§SH13 a change no person sees needs no design line" "$work_dir/no-screen-no-design.md"
@@ -114,9 +135,15 @@ make_variant one-word-quote 's/^(- \[x\] §SH17 approval:).*/\1 "ok" said the sh
 expect_verdict fail "a one-word quote fails" "$work_dir/one-word-quote.md" "at least 2 words"
 
 # A trivial declaration: its first line, then Existing and Scope.
+trivial_plan='- [x] §SH17 approval: "yes, go ahead with the rounding fix"
+- path: src/
+- step review: 1 | reason: a one-line fix
+- step walk: skip | reason: no screen changes
+- step video: skip | reason: no screen changes
+- step rework: skip | reason: small change'
 trivial_tail='existing: search: grep -rn "roundTotal" src => 0 hits
 scope: 1 file, the total formatter'
-write_trivial() { printf '%s\n%s\n' "$2" "$trivial_tail" > "$work_dir/$1.md"; }
+write_trivial() { printf '%s\n%s\n%s\n' "$2" "$trivial_tail" "$trivial_plan" > "$work_dir/$1.md"; }
 write_trivial trivial 'trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total'
 expect_verdict pass "the trivial declaration with Existing and Scope passes" "$work_dir/trivial.md"
 write_trivial trivial-storage 'trivial: no new unit, no behaviour move: fixes the rounding of one displayed total'
@@ -127,7 +154,7 @@ write_trivial trivial-move 'trivial: no new storage, no new unit: fixes the roun
 expect_verdict fail "trivial without \"no behaviour move\" fails" "$work_dir/trivial-move.md" "no behaviour move"
 write_trivial trivial-reason 'trivial: no new storage, no new unit, no behaviour move: typo'
 expect_verdict fail "trivial with no reason fails" "$work_dir/trivial-reason.md" "give the reason"
-printf 'a note first\ntrivial: no new storage, no new unit, no behaviour move: fixes a total\n%s\n' "$trivial_tail" > "$work_dir/trivial-late.md"
+printf 'a note first\ntrivial: no new storage, no new unit, no behaviour move: fixes a total\n%s\n%s\n' "$trivial_tail" "$trivial_plan" > "$work_dir/trivial-late.md"
 expect_verdict fail "a trivial line that is not first fails" "$work_dir/trivial-late.md" "§SH1: missing"
 printf 'trivial: no new storage, no new unit, no behaviour move: fixes the rounding of one displayed total\n' > "$work_dir/trivial-bare.md"
 expect_verdict fail "trivial with no Existing line fails" "$work_dir/trivial-bare.md" "also answer \"existing:"
@@ -287,6 +314,21 @@ checker_args=(--findings "$work_dir/findings-one.tsv")
 expect_verdict pass "one finding per unit needs no reopened line" "$work_dir/passing.md"
 expect_verdict pass "one finding per unit leaves a trivial declaration alone" "$work_dir/trivial.md"
 checker_args=()
+
+# --- L13: the wheel line, what already does the whole job, comes before any shape -----------------------------------
+grep -v '^- wheel:' "$work_dir/passing.md" > "$work_dir/no-wheel.md"
+expect_verdict fail "L13 a shape with no wheel line fails" "$work_dir/no-wheel.md" "wheel: no"
+make_variant wheel-code 's/^- wheel: [^|]*\|/- wheel: adds fulfilmentMode to order.rb and reads it from OrderForm |/'
+expect_verdict fail "L13 a wheel job with code identifiers fails" "$work_dir/wheel-code.md" "plain words"
+make_variant wheel-short 's/^- wheel: [^|]*\|/- wheel: adds a mode |/'
+expect_verdict fail "L13 a wheel job under five words fails" "$work_dir/wheel-short.md" "five or more words"
+make_variant wheel-no-count 's/searched: [^|]*\|/searched: routes and libraries |/'
+expect_verdict fail "L13 a wheel with no search count fails" "$work_dir/wheel-no-count.md" "wheel: the line reads"
+make_variant wheel-stock 's/verdict: .*$/verdict: none/'
+expect_verdict fail "L13 a wheel with a one-word verdict fails" "$work_dir/wheel-stock.md" "wheel: the line reads"
+expect_verdict pass "L13 a trivial declaration needs no wheel line" "$work_dir/trivial.md"
+expect_contains_in_skill() { if grep -qF -- "$2" "$skill"; then echo "ok   $1"; passes=$((passes + 1)); else echo "FAIL $1"; failures=$((failures + 1)); fi; }
+expect_contains_in_skill "L13 the skill's step 3 asks what already does the whole job, before any shape" "ask what already does the whole job"
 
 bash "$checker" >/dev/null 2>&1
 if [ $? -eq 2 ]; then echo "ok   no argument is a usage error"; passes=$((passes + 1)); else echo "FAIL no argument should exit 2"; failures=$((failures + 1)); fi

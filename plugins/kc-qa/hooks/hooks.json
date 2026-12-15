@@ -11,6 +11,17 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*([Bb]rowser|[Pp]laywright|[Cc]hrome).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard-qa-hosts.sh\"",
+            "shell": "bash",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

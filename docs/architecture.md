@@ -31,10 +31,11 @@ kc-claude-kit/
     │   ├── agents/reviewer.md              # the one place that says how a topic is graded: loads each handbook topic, returns one TOPIC: block per topic
 │   ├── agents/skeptic.md               # runs before the topics: questions every unit the diff adds and every file it grows, returns one SKEPTIC: block
     │   ├── hooks/hooks.json                # the guard on GitHub posts, and the walk guard that holds the verification record
-    │   ├── scripts/                        # gather-review, select-topics, trace-uses, verify-topic-blocks, verify-topic-receipts, check-topic-citations, check-topic-fixes, check-review-report, check-report-findings, check-walk-receipt, skeptic-units, touched-units, unit-surface-growth, review-threads, scope-facts, rename-only-lines, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
+    │   ├── scripts/                        # gather-review, select-topics, trace-uses, orphan-units, wheel-leads, verify-topic-blocks, verify-topic-receipts, check-topic-citations, check-topic-fixes, check-review-report, check-report-findings, check-walk-receipt, skeptic-units, touched-units, unit-surface-growth, review-threads, scope-facts, rename-only-lines, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, qa-flag, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
     │   ├── tests/
     │   └── evals/                          # one fixture per topic group, run with and without the plugin
     ├── kc-qa/                              # sees it work; depends on nothing
+    │   ├── hooks/                          # guard-headed-browser, guard-qa-hosts
     │   ├── skills/                         # ui, ux, e2e
     │   └── evals/
     ├── kc-process/                         # decides who acts when; depends on kc-engineer, kc-reviewer, kc-qa
@@ -101,9 +102,12 @@ kc-claude-kit/
 
 - Each checklist box (under `## Review checklist`, `## Checklist`, `## Investigation checklist` or `## Approach checklist`) is one line of at most 220 characters (`scripts/check-box-length.sh`, CI); longer wording lives in the skill's `references/detail.md` under `### §<id>`.
 
-- Typed-phrase approvals (`approve rework`, `skip ledger`, `approve merge`, `approve prose`): the guard passes only when the command carries its `KC_*=1` token and a message the user typed since the branch's first commit over the default branch holds the phrase (`user_approved` in kc-process's `lib/hook-input.sh`); on the default branch only the latest typed message counts. A phrase typed before the branch existed never counts. `guard-unchecked-claim.sh` counts the staged diff as read for a commit message, and text inside a commit's `-m` is not read as a command by the publish guards (`without_commit_message` in `lib/hook-input.sh`).
+- Typed-phrase approvals (`approve rework`, `approve merge`, `approve prose`): the guard passes only when the command carries its `KC_*=1` token and a message the user typed since the branch's first commit over the default branch holds the phrase (`user_approved` in kc-process's `lib/hook-input.sh`); on the default branch only the latest typed message counts. A phrase typed before the branch existed never counts. `guard-unchecked-claim.sh` counts the staged diff as read for a commit message, and text inside a commit's `-m` is not read as a command by the publish guards (`without_commit_message` in `lib/hook-input.sh`).
 
 ## Decisions
+
+- Guards read command text, never what a script a command starts writes, so each has a content backstop: the review lock records the repo's tree (`tree-hash.sh`) and `verify-topic-blocks.sh` voids a round that closes on other content; kc-engineer's `guard-shape.sh` runs as a Stop hook and reports a change on a branch with no approved plan once per content; `guard-commit-record.sh` refuses such a commit. `tree-changes.sh` lists the files and leaves out the commit step's own version bump. A guard's refusal ends "Don't work around this. Any other route is caught."
+- The QA walk flag: `qa-flag.sh` (kc-reviewer) is the only thing that moves it, on a clean self-correct record, a finished review report or the person's typed "allow QA walk", and off when the walk's receipt is written or on "stop QA walk". `guard-review-walk.sh` refuses a receipt while it is off and any other write to its folder (`~/.claude/kc-qa`). kc-qa's `guard-qa-hosts.sh` reads it and refuses a browser tool call on a host in `~/.claude/kc-qa-hosts.txt` (or `localhost`, `*.localhost`), or one with no URL after such a host, while it is off. `process-plan.sh walks` holds a second walk of the same content to the plan's count ("approve extra walk").
 
 ### One file per convention, used when writing and when reviewing
 

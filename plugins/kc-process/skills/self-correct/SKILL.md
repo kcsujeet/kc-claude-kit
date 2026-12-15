@@ -47,6 +47,12 @@ Reviews your own change with `kc-reviewer:code-review` (its skeptic, its topics,
 3. Settle what round 1 found in `final.txt`. `self-correct-record.sh write --rounds 1` accepts content changed after round 1 on that, with no `--rounds-limited` words, when the current branch is on its remote (`git ls-remote`).
 4. Merging the base into the branch is not an edit: only the branch's own changes since the round count.
 
+## Feedback during an open round
+
+- Feedback that arrives while a review round is open (`review-lock.sh status <round-dir>` prints the lock) is noted, not built: `guard-review-walk.sh` refuses repo edits in that worktree from any session, the REPL tool's `write(` and `edit(` included; another worktree is never held. A running review never restarts.
+- After the round ends, build all of it. It is checked once, in the next round the plan allows (`process-plan.sh rounds`). With no round left, check it yourself as for a later push: `trace-uses.sh`, a failing-first test per fix, each a `fixed` line in `final.txt`, no new review round.
+- When a round's close says its result is void (files changed that no guard saw written), tell the person how each file changed before going on.
+
 ## Record
 
 1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" write --rounds <1-2> --open <n> --size <small|full> --pass <pass>`. This is the round close: every check of the pass folder runs here once (fixes.txt included), and the push receipt only asks whether a clean record names the pushed content. It keys the record on the working tree's content and refuses when the content changed after the last round, except after the last round: every file changed since must be named by a `final.txt` `fixed` line.

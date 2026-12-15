@@ -35,7 +35,11 @@
 # a URL or api path; a command that names none takes the newest folder of the repo. It holds
 # review.diff, changed-files.txt and walk-receipt.tsv: select-topics.sh is run on the first two, and
 # each `walk-item:` it prints needs a line in the receipt. No review folder, or no walk-item
-# (WALK=not-required), means no check.
+# (WALK=not-required), means no check. The walk is the default where the change has something to try, and
+# skipping it is the person's call: when a message the person typed (kc-process's user_approved) holds
+# "skip walk" or "post without walk", the post passes and the guard records `skipped<TAB>person: <their
+# words>` in the receipt, which check-walk-receipt.sh accepts. A skipped line with no such typed words
+# (written by the agent) is refused.
 #
 # With the token present, a body that gives a review verdict (a `### Review:` heading or a
 # `Verdict: PASSED|FAILED` line) is also run through check-review-report.sh (the report leads with
@@ -70,6 +74,8 @@ set -u
 . "$(dirname "$0")/lib/file-sha256.sh"
 # shellcheck source=lib/review-dir.sh
 . "$(dirname "$0")/lib/review-dir.sh"
+# shellcheck source=lib/kit-path.sh
+. "$(dirname "$0")/lib/kit-path.sh"
 
 readonly APPROVAL_TOKEN='KC_REVIEW_POST_APPROVED=1'
 
@@ -464,8 +470,21 @@ EOF
 
 # Prints the deny JSON when the saved review has walk-items without a full receipt line; nothing
 # otherwise, and nothing when no review folder or no select-topics.sh can be found.
+# Prints the first message the person typed that holds a skip phrase (user_approved's messages: typed on this
+# branch, never the agent's text or a relayed message), cut to one short line; nothing when there is none.
+get_typed_skip_words() {
+  local transcript=$1 process_root
+  [ -n "$transcript" ] && [ -r "$transcript" ] || return 0
+  process_root=$(kit_plugin_root kc-process 2>/dev/null) || return 0
+  (
+    # shellcheck source=/dev/null
+    . "$process_root/scripts/lib/hook-input.sh" 2>/dev/null || exit 0
+    get_typed_texts "$transcript" . | grep -iF -e 'skip walk' -e 'post without walk' | head -n 1
+  ) | tr '\t\r' '  ' | cut -c1-200
+}
+
 get_unwalked_review_verdict() {
-  local scripts_dir review_dir selected uses_file problems reason problem_text
+  local scripts_dir review_dir selected uses_file problems reason problem_text skip_words receipt
   # The reason is shown as a hook message, so the problem list is cut to a short length.
   local max_problem_chars=600
   scripts_dir=$(dirname "$0")
@@ -476,12 +495,26 @@ get_unwalked_review_verdict() {
     rm -f "$selected"
     return 0
   fi
+  receipt=$review_dir/walk-receipt.tsv
+  # A review with nothing to walk has nothing to skip.
+  grep -q '^walk-item: ' "$selected" || { rm -f "$selected"; return 0; }
+  skip_words=$(get_typed_skip_words "${2:-}")
+  if [ -r "$receipt" ] && awk -F'\t' '$1 == "skipped" { found = 1 } END { exit !found }' "$receipt"; then
+    rm -f "$selected"
+    [ -z "$skip_words" ] || return 0
+    print_deny_reason "Blocked by the kc-reviewer plugin: the walk receipt in $review_dir has a skipped line, but the person has not typed skip walk or post without walk. Skipping the walk is the person's call, so only their typed words skip it. Remove the line and walk each item, or ask the person."
+    return 0
+  fi
   uses_file=$review_dir/uses.txt
   [ -r "$uses_file" ] || uses_file=""
-  problems=$(bash "$scripts_dir/check-walk-receipt.sh" "$selected" "$review_dir/walk-receipt.tsv" "$uses_file" 2>&1) && { rm -f "$selected"; return 0; }
+  problems=$(bash "$scripts_dir/check-walk-receipt.sh" "$selected" "$receipt" "$uses_file" 2>&1) && { rm -f "$selected"; return 0; }
   rm -f "$selected"
+  if [ -n "$skip_words" ]; then
+    printf 'skipped\tperson: %s\n' "$skip_words" >> "$receipt"
+    return 0
+  fi
   problem_text=$(printf '%s' "$problems" | tr '\n' ' ' | sed 's/["\\]//g' | cut -c1-"$max_problem_chars")
-  reason="Blocked by the kc-reviewer plugin: this review changed behaviour it has no walk receipt for, so it cannot be posted or approved yet. Walk each item on its QA surface (browser, API, terminal, unit) and write one line per item to $review_dir/walk-receipt.tsv (path, what was seen, evidence of that surface: browser a screenshot or recording, api a curl request and its saved response, terminal or unit a run transcript, exit 0: run.txt). $problem_text"
+  reason="Blocked by the kc-reviewer plugin: this review changed behaviour it has no walk receipt for, so it cannot be posted or approved yet. A walk is the default where the change has something to try, and skipping it is the person's call: if they want to skip it, they type skip walk or post without walk. Otherwise walk each item on its QA surface (browser, API, terminal, unit) and write one line per item to $review_dir/walk-receipt.tsv (path, what was seen, evidence of that surface: browser a screenshot or recording, api a curl request and its saved response, terminal or unit a run transcript, exit 0: run.txt). $problem_text"
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$reason"
 }
 
@@ -565,7 +598,7 @@ main() {
           printf '%s' "$verdict"
           exit 0
         fi
-        verdict=$(get_unwalked_review_verdict "$command")
+        verdict=$(get_unwalked_review_verdict "$command" "$(extract_field "$input" transcript_path)")
         if [ -n "$verdict" ]; then
           printf '%s' "$verdict"
           exit 0

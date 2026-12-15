@@ -30,11 +30,14 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 
 readonly CONFIG_PATHS='\.(json|ya?ml|toml|ini|env)$|(^|/)\.env[^/]*$'
 readonly LOCK_PATHS='(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Gemfile\.lock|composer\.lock|Cargo\.lock)$'
-readonly MIN_KEEP_REASON_WORDS=3
+readonly MIN_ANSWER_WORDS=3
+# Reasons that say nothing: an answer left with under three words once these are removed does not count.
+readonly STOCK_PHRASES='used by several callers|used by many callers|used in several places|used in many places|holds shared knowledge|shared knowledge|for future use|might be needed later|may be needed later|just in case|reusable|nothing found|no results|none found|not found|it is needed|is needed'
 
 usage() {
   echo "usage: $script_name list <diff-file|-> [repo-root]" >&2
   echo "       $script_name check <skeptic-block-file> <diff-file> [repo-root]" >&2
+  echo "       $script_name check-simplicity <topic-block-file> <diff-file> [repo-root]" >&2
   exit 2
 }
 
@@ -114,41 +117,105 @@ list_units() {
   list_declared_units "$diff_copy" "$work_dir/new-files.txt"
   bash "$script_dir/unit-surface-growth.sh" "$diff_copy" "$repo_root" | sed -E 's/^([^:]+:[0-9]+):.*$/grew \1/'
   bash "$script_dir/touched-units.sh" "$diff_copy" "$repo_root" | grep -vxF -f "$work_dir/new-files.txt" | sed 's/^/touched /' || true
+  bash "$script_dir/orphan-units.sh" "$diff_copy" "$repo_root" || true
 }
 
-check_block() {
-  local block_file=$1 units_file missing
-  [ -r "$block_file" ] || { echo "$script_name: no skeptic block $block_file" >&2; exit 2; }
+# check_units_block <skeptic|simplicity> <block-file> <diff-file> [repo-root]: exits 0 when the block answers every
+# listed unit with the answers its kind asks (skeptic: needed, exists, home, scale, shared owner; simplicity:
+# simplest, one caller, built-in), each of three or more words that are not a stock reason, and (skeptic) opens
+# with a plain-words JOB: and a WHEEL: of searches with a verdict each; otherwise prints each problem, exits 1.
+check_units_block() {
+  local mode=$1 block_file=$2 units_file problems
+  [ -r "$block_file" ] || { echo "$script_name: no block $block_file" >&2; exit 2; }
   units_file=$(mktemp)
   # shellcheck disable=SC2064 # the file is fixed now
   trap "rm -f '$units_file'" EXIT
-  (list_units "${@:2}") > "$units_file"
-  missing=$(awk -v min_words="$MIN_KEEP_REASON_WORDS" '
+  list_units "$3" "${4:-.}" > "$units_file"
+  problems=$(awk -v units_path="$units_file" -v mode="$mode" -v min_words="$MIN_ANSWER_WORDS" -v stock="$STOCK_PHRASES" '
     function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
-    function has_answer(rest,   reason) {
-      if (index(rest, ": keep:") == 1) { reason = trim(substr(rest, 8)); return split(reason, words, /[ \t]+/) >= min_words }
-      if (index(rest, ": finding:") == 1) return trim(substr(rest, 11)) != ""
-      return 0
+    function count_words(s) { s = trim(s); if (s == "") return 0; return split(s, scratch, /[ \t]+/) }
+    function strip_stock(s,   i) { s = tolower(s); for (i = 1; i <= stock_count; i++) gsub(stocks[i], "", s); return s }
+    # The answer to <label> in a reason written "label: answer; label: answer", or the marker when it has none.
+    function get_answer(reason, label,   rest) {
+      if (!match(reason, "(^|; )" label ": ")) return "\001"
+      rest = substr(reason, RSTART + RLENGTH)
+      if (match(rest, /; (needed|exists|home|scale|shared owner|simplest|one caller|built-in): /)) rest = substr(rest, 1, RSTART - 1)
+      return trim(rest)
     }
-    FNR == NR { if ($0 != "") units[++count] = $0; next }
+    function get_answer_problem(label, answer,   needs_search_count) {
+      if (answer == "\001") return "no " label ": answer"
+      if (count_words(strip_stock(answer)) < min_words) return label ": answer is under " min_words " real words or a stock reason (used by several callers, shared knowledge)"
+      needs_search_count = (label == "exists" || label == "built-in")
+      if (needs_search_count && answer !~ /[0-9]/) return label ": name what was searched and its hit count"
+      return ""
+    }
+    function get_required_labels(unit) {
+      if (mode == "simplicity") return "simplest|one caller|built-in"
+      if (unit ~ /^new file /) return "needed|exists|home|scale"
+      if (unit ~ /^new /) return "needed|exists"
+      if (unit ~ /^(grew|touched) /) return "shared owner"
+      return "needed"
+    }
+    function get_reason_problem(unit, reason,   labels, count, i, found) {
+      count = split(get_required_labels(unit), labels, "|")
+      for (i = 1; i <= count; i++) { found = get_answer_problem(labels[i], get_answer(reason, labels[i])); if (found != "") return found }
+      return ""
+    }
+    function get_job_problem(text,   plain) {
+      plain = trim(text)
+      if (count_words(plain) < 5) return "JOB: say what the whole diff does in plain words (five or more)"
+      if (plain ~ /\x60|[a-z][A-Z]|[A-Za-z]_[A-Za-z]|[A-Za-z]\(\)|[A-Za-z]+\.(rb|py|js|jsx|ts|tsx|go|java|kt|json|ya?ml|sh|erb)([^A-Za-z]|$)|[A-Za-z]\/[A-Za-z]/) return "JOB: plain words only, no code identifiers, file names or paths"
+      return ""
+    }
+    BEGIN { stock_count = split(stock, stocks, "|") }
+    FILENAME == units_path { if ($0 != "") units[++unit_count] = $0; next }
+    /^JOB:/ { has_job = 1; job_text = substr($0, 5); section = "JOB"; next }
+    /^[A-Z][A-Z ]*:[ \t]*$/ { section = $0; sub(/:.*$/, "", section); if (section == "WHEEL") has_wheel = 1; next }
+    section == "WHEEL" && /^[ \t]*- / { wheel[++wheel_count] = $0 }
+    section == "FINDINGS" { findings = findings "\n" $0 }
     /^[ \t]*- / {
       entry = $0; sub(/^[ \t]*- /, "", entry)
-      for (i = 1; i <= count; i++) {
-        if (index(entry, units[i]) == 1 && has_answer(substr(entry, length(units[i]) + 1))) answered[i] = 1
+      for (i = 1; i <= unit_count; i++) {
+        if (index(entry, units[i]) != 1) continue
+        rest = substr(entry, length(units[i]) + 1)
+        is_finding = (index(rest, ": finding:") == 1 && trim(substr(rest, 11)) != "")
+        if (mode == "skeptic" && is_finding) { answered[i] = 1; continue }
+        if (mode == "skeptic" && index(rest, ": keep: ") == 1) reason = substr(rest, 9)
+        else if (mode == "simplicity" && index(rest, ": ") == 1) reason = substr(rest, 3)
+        else continue
+        issue = get_reason_problem(units[i], reason)
+        if (issue == "") answered[i] = 1; else why[i] = issue
       }
     }
-    END { for (i = 1; i <= count; i++) if (!(i in answered)) print units[i] }' "$units_file" "$block_file")
-  if [ -n "$missing" ]; then
-    echo "$script_name: the SKEPTIC: block has no keep: <reason, $MIN_KEEP_REASON_WORDS or more words> or finding: line for:"
-    printf '%s\n' "$missing" | sed 's/^/  /'
+    END {
+      for (i = 1; i <= unit_count; i++) if (!(i in answered)) print "unit: " units[i] ": " ((i in why) ? why[i] : "no line (keep: or finding:)")
+      if (mode != "skeptic") exit
+      if (!has_job) print "JOB: missing (what the whole diff does, in plain words, from the code only)"
+      else if ((issue = get_job_problem(job_text)) != "") print issue
+      if (!has_wheel || wheel_count == 0) print "WHEEL: missing (does something in the repo or its libraries already do this job? list what was searched)"
+      for (i = 1; i <= wheel_count; i++) {
+        line = wheel[i]; sub(/^[ \t]*- /, "", line)
+        if (line !~ /^searched .+: .+/) { print "WHEEL: a line must read - searched <what>: <hits and verdict>: " line; continue }
+        answer = line; sub(/^searched [^:]+: /, "", answer)
+        if (answer !~ /[0-9]/ || count_words(strip_stock(answer)) < min_words) { print "WHEEL: " line ": say the hit count and a verdict per hit (three or more real words)"; continue }
+        if (match(answer, /reuse[ :]+[^ ,;]+/)) {
+          path = substr(answer, RSTART, RLENGTH); sub(/^reuse[ :]+/, "", path)
+          if (index(findings, path) == 0 || findings !~ /reuse/) print "WHEEL: " path " is a real hit, so FINDINGS needs a reuse finding naming it"
+        }
+      }
+    }' "$units_file" "$block_file")
+  if [ -n "$problems" ]; then
+    echo "$script_name: the $mode block is not answered:"
+    printf '%s\n' "$problems" | sed 's/^/  /'
     exit 1
   fi
-  echo "skeptic: $(grep -c . "$units_file" || true) unit(s), each with keep: or a finding"
+  echo "$mode: $(grep -c . "$units_file" || true) unit(s), each answered"
 }
 
 [ "$#" -ge 2 ] || usage
 case "$1" in
   list) [ "$#" -le 3 ] || usage; kc_require_diff_arg "$script_name list" "$2" " [repo-root]"; list_units "$2" "${3:-.}" ;;
-  check) [ "$#" -ge 3 ] && [ "$#" -le 4 ] || usage; kc_require_diff_arg "$script_name check <block>" "$3" " [repo-root]"; check_block "$2" "$3" "${4:-.}" ;;
+  check) [ "$#" -ge 3 ] && [ "$#" -le 4 ] || usage; kc_require_diff_arg "$script_name check <block>" "$3" " [repo-root]"; check_units_block skeptic "$2" "$3" "${4:-.}" ;;
+  check-simplicity) [ "$#" -ge 3 ] && [ "$#" -le 4 ] || usage; kc_require_diff_arg "$script_name check-simplicity <block>" "$3" " [repo-root]"; check_units_block simplicity "$2" "$3" "${4:-.}" ;;
   *) usage ;;
 esac
