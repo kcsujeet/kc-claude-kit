@@ -78,7 +78,7 @@ run_git_in "$repo" commit -q -m change
 git -C "$repo" diff HEAD~1 HEAD > "$work_dir/change.diff"
 
 out=$(cd "$repo" && bash "$orphan_units" "$work_dir/change.diff" .)
-expect_contains "the last import removed (only its test still imports it) lists the module" "orphan src/lib/cornerRadius.ts" "$out"
+expect_contains "§SK8 the last import removed (only its test still imports it) lists the module" "orphan src/lib/cornerRadius.ts" "$out"
 expect_contains "a Ruby require_relative removed lists the module" "orphan lib/rounding.rb" "$out"
 expect_contains "a Python from-import removed lists the module" "orphan shopcore/units.py" "$out"
 expect_eq "an import another caller keeps (and one a page still has) is not listed" "" "$(printf '%s\n' "$out" | grep -E 'shared|gap' || true)"

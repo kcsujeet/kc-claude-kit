@@ -74,7 +74,7 @@ expect_eq "value: a plan with no path line gives nothing" "" "$(get_value review
 
 write_plan 1
 { typed_entry "fix the docs"; typed_entry "keep going"; assistant_entry "$words"; } > "$transcript"
-expect_eq "value: words only Claude wrote do not approve it" "" "$(get_value walk || true)"
+expect_eq "§DT14 value: words only Claude wrote do not approve it" "" "$(get_value walk || true)"
 { typed_entry "fix the docs"; typed_entry "keep going"; relayed_entry "$words"; } > "$transcript"
 expect_eq "value: words a peer session relayed do not approve it" "" "$(get_value walk || true)"
 expect_contains "approved: a relayed approval is named" "not the whole of a message the person typed" "$(get_approved || true)"

@@ -76,7 +76,7 @@ done
 sed 's/exists: searched helpers and the UI library, 0 hits/exists: searched helpers and the UI library, none/' "$block" > "$work_dir/no-count.txt"
 expect_eq "L5 an exists: answer with no hit count fails" failed "$(check_block "$work_dir/no-count.txt" | tail -n 1)"
 sed 's/home: it is about message state, as its folder is/home: fine/' "$block" > "$work_dir/short-home.txt"
-expect_eq "L5 a home: answer under three words fails" failed "$(check_block "$work_dir/short-home.txt" | tail -n 1)"
+expect_eq "§SK4 L5 a home: answer under three words fails" failed "$(check_block "$work_dir/short-home.txt" | tail -n 1)"
 # A new unit that is not a file needs only needed and exists.
 sed 's/^\(- new constant [^:]*:[0-9]* MAX_PREVIEW\): keep: .*/\1: keep: needed: the preview cut-off breaks without it; exists: searched the theme, 1 hit, not the same/' "$block" > "$work_dir/constant.txt"
 expect_eq "L5 a new constant needs only needed and exists" passed "$(check_block "$work_dir/constant.txt" | tail -n 1)"
@@ -91,7 +91,7 @@ expect_eq "L12 a one-word shared owner answer fails" failed "$(check_block "$wor
 
 # L13: the job is plain words, and the wheel lists searches with a verdict.
 write_block "$work_dir/no-job.txt" ""
-expect_eq "L13 a block with no JOB: fails" failed "$(check_block "$work_dir/no-job.txt" | tail -n 1)"
+expect_eq "§SK9 L13 a block with no JOB: fails" failed "$(check_block "$work_dir/no-job.txt" | tail -n 1)"
 write_block "$work_dir/code-job.txt" "adds isAiReplyPending to messages.ts and calls it from MessageRow"
 job_output=$(check_block "$work_dir/code-job.txt")
 expect_eq "L13 a JOB: with code identifiers fails" failed "$(printf '%s\n' "$job_output" | tail -n 1)"
