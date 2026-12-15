@@ -38,6 +38,13 @@ expect_denied "a Chrome start through open is denied with the pane" Bash command
 expect_denied "a chromium start with no --headless is denied with the pane" Bash command "chromium http://localhost:3000" "$pane"
 expect_denied "a script written with headless: false is denied with the pane" Write content "const b = await chromium.launch({ headless: false })" "$pane"
 expect_denied "an edit that sets headless false is denied with the pane" Edit new_string "headless: false," "$pane"
+expect_allowed "a script that only checks for the flag is allowed" Write content "if (args.includes('--headed')) deny()" "$pane"
+expect_allowed "a shell script that greps for the flag is allowed" Write content "grep -Eq -- '--headed' <<< \"\$text\"" "$pane"
+expect_allowed "a command whose quoted message mentions the flag is allowed" Bash command "git commit -m \"guard: block --headed launches\"" "$pane"
+# shellcheck disable=SC2016  # REPL code with a literal dollar-backtick
+expect_denied "REPL code that runs a shell command with the flag is denied with the pane" REPL code 'await $`node walk.mjs --headed`' "$pane"
+# shellcheck disable=SC2016  # REPL code with a literal dollar-backtick
+expect_allowed "REPL code that only writes a file mentioning the flag is allowed" REPL code 'write("guard.sh", "grep -- --headed")' "$pane"
 expect_allowed "the same launch is allowed in a session without the pane" Bash command "node walk.mjs --headed" "$none"
 expect_allowed "headless: true is allowed with the pane" Bash command "node -e \"chromium.launch({ headless: true })\"" "$pane"
 expect_allowed "chromium --headless is allowed with the pane" Bash command "chromium --headless --screenshot http://localhost:3000" "$pane"
