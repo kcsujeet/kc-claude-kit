@@ -91,8 +91,8 @@ list_round_items() {
 }
 
 # Prints the findings and broken uses (the lines of <items file>) that no line of <outcomes file> names.
-# An outcome names each item whose text holds, or is held by, its own. One that quotes no item, or gives only a
-# path:line, names the item at that path:line when there is just one: with two there, one could hide the other.
+# An outcome names each item whose text holds, or is held by, its own, and the item at its path:line when there is
+# just one: with two there, one could hide the other.
 list_unnamed_items() {
   awk -F '\t' '
     function get_location(text,   found) {
@@ -109,15 +109,15 @@ list_unnamed_items() {
       return substr(b, length(b) - length(a)) == "/" a
     }
     FILENAME == ARGV[1] { items[++item_count] = tolower($0); item_texts[item_count] = $0; next }
-    $2 != "" {
+    {
       named_text = tolower($2); named_location = get_location(named_text)
-      is_quoted = 0; located_count = 0
+      located_count = 0
       for (i = 1; i <= item_count; i++) {
         is_text_match = index(items[i], named_text) > 0 || index(named_text, items[i]) > 0
-        if (is_text_match && named_text != named_location) { named[i] = 1; is_quoted = 1 }
+        if (is_text_match && named_text != named_location) named[i] = 1
         if (is_same_location(named_location, get_location(items[i]))) { located_count++; located_item = i }
       }
-      if (!is_quoted && located_count == 1) named[located_item] = 1
+      if (located_count == 1) named[located_item] = 1
     }
     END { for (i = 1; i <= item_count; i++) if (!(i in named)) print item_texts[i] }' "$1" "$2"
 }
