@@ -269,7 +269,7 @@ get_qa_state_write() {
 
 qa_state_write=$(get_qa_state_write)
 if [ -n "$qa_state_write" ]; then
-  print_deny_reason "Blocked by the kc-reviewer plugin: the QA walk flag is moved only by qa-flag.sh, which checks proof ($qa_state_write is its state). Run qa-flag.sh on or off with the proof it asks for, or ask the person. $NO_WORKAROUND"
+  print_deny_reason "Blocked by the kc-reviewer plugin: the QA walk flag is moved only by qa-flag.sh, which checks proof ($qa_state_write is its state). Run qa-flag.sh on or off with the proof it asks for. $NO_WORKAROUND"
   exit 0
 fi
 
@@ -280,7 +280,7 @@ case "$receipt_path" in /*) ;; *) receipt_path=$session_cwd/$receipt_path ;; esa
 # The walk flag: a walk receipt is written only while the flag is on (qa-flag.sh), for a pass round or a standalone review.
 flag_script=$scripts_dir/qa-flag.sh
 flag_status=$(bash "$flag_script" status --dir "$session_cwd" 2>/dev/null) || {
-  print_deny_reason "Blocked by the kc-reviewer plugin: QA walks run only inside a code review, after the review is settled, or when the person allows it. You are not in a review. Wait for the review, or ask the person. A review turns the walk on with qa-flag.sh on --own (a clean self-correct record) or --report <report> (a finished report); the person's own words turn it on with qa-flag.sh on --person. $NO_WORKAROUND"
+  print_deny_reason "Blocked by the kc-reviewer plugin: QA walks run only after a settled code review, and the walk switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow the walk. $NO_WORKAROUND"
   exit 0
 }
 
@@ -297,6 +297,6 @@ record_script=$process_root/scripts/self-correct-record.sh
 tree=$(cd "$session_cwd" 2>/dev/null && bash "$scripts_dir/tree-hash.sh" 2>/dev/null) || end_walk
 (cd "$session_cwd" && bash "$record_script" check "$tree" --clean) >/dev/null 2>&1 && end_walk
 
-block_reason="Blocked by the kc-reviewer plugin: QA walks once, after the review is settled (code-review §G8), and this content (tree $tree) has no clean kc-process:self-correct record, so a finding or a decision is still open. Finish the rounds, write the record (self-correct-record.sh write), then walk the finished change and write $RECEIPT_NAME. A walk finding is fixed and settled in final.txt; a product call goes to the person first. $NO_WORKAROUND"
+block_reason="Blocked by the kc-reviewer plugin: QA walks once, after the review is settled (code-review §G8), and this content (tree $tree) has no clean kc-process:self-correct record, so a finding or a decision is still open. Settle each one (fix it, drop it with its reason, or move it to a named ticket or pull request), write the record (self-correct-record.sh write names any left), then walk the finished change and write $RECEIPT_NAME. A walk finding is fixed and settled in final.txt; a product call goes to the person first. $NO_WORKAROUND"
 print_deny_reason "$block_reason"
 exit 0

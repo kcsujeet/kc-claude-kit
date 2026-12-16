@@ -6,6 +6,9 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 1.5.2: a self-correct record closes only when every finding of every round is fixed, dropped with a reason, moved to a named ticket or pull request, or decided by the person; it names each one left, and an open line says what was checked and the pick
+- `kc-reviewer` 1.2.1: `qa-flag.sh` and `guard-review-walk.sh` name the unsettled findings and say to settle them, never to ask the person to allow the walk
+- `kc-qa` 1.2.1: `guard-qa-hosts.sh` says the same
 - `kc-process` 1.5.0: new `guard-client-terms.sh` hook blocks a push from a public repo (hand-off checklist `public: true`) whose branch adds a private client term; the lesson-ledger and lesson-approval hooks leave the hook list; `process-plan.sh` says when a failed stamp write means a later edit of the approved plan goes uncaught; depends on kc-handbook ^1.2.1, kc-reviewer ^1.1.4, kc-qa ^1.2.0, kc-engineer ^1.2.0
 - `kc-reviewer` 1.1.4: new `qa-flag.sh` (the QA walk switch), `orphan-units.sh`, `tree-changes.sh` and `wheel-leads.sh`; `guard-review-walk.sh` and `guard-github-post.sh` cover REPL writes and let the person skip the walk on a review post; `trace-uses.sh` and `skeptic-units.sh` read the shared path and suffix lists in kc-handbook; depends on kc-handbook ^1.2.1
 - `kc-qa` 1.2.0: new `guard-qa-hosts.sh` hook blocks a browser tool call to a listed host while the QA walk switch is off

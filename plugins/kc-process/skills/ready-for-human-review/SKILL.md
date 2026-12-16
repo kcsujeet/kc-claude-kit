@@ -56,7 +56,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> [--verdic
 
 | Check | Result |
 |-------|--------|
-| Self-correct record | <clean | open findings> for this content |
+| Self-correct record | clean, for this content |
 | Hand-off checklist | <n> PASS · <n> N/A · <n> FAIL |
 | CI's commands | <which ran, passing or not> |
 | Receipt | <written | refused: why> |

@@ -13,14 +13,26 @@
 #       after the last round needs another round on the delta, except after the last round (round 2):
 #       with final.txt present, every file changed since the last round's TREE must be the
 #       third field of a final.txt `fixed` line (fixed<TAB>finding<TAB>file, one line per file); the
-#       record then says settled_from=<the last round's TREE>. No further review round runs. The record says clean=yes only when
-#       nothing is open and the last round found nothing (or final.txt settles what the last round found).
+#       record then says settled_from=<the last round's TREE>. No further review round runs.
+#       The review closes (clean=yes, exit 0) only when every finding is settled. An `open` line is not settled, nor
+#       is a finding or broken use no line names: the record is then written with clean=no and an
+#       `unsettled=<finding>` line each, they are printed, and it exits 1. What settles a finding: of an earlier
+#       round, its fixes.txt line; of the last round, a final.txt line once no round is left, or with one round
+#       a dismissed, moved or asked line of fixes.txt. A line settles the finding whose words it quotes; one that
+#       gives only the path:line, or other words, settles the finding there when it is the only one.
+#       On a close it prints what was dismissed or moved, to show the person with the diff.
 #       fixes.txt, one tab-separated line per finding, each line one of:
 #         fixed<TAB><finding><TAB><test file changed since round 1's content>
 #         mechanical<TAB><finding>                     a rename, deletion, move or comment
-#         dismissed<TAB><finding><TAB><reason>         settled, not fixed: the reason cites a rule or
-#                                                      convention (a box id, or an R<n> of .claude/review-conventions.md)
-#         open<TAB><finding><TAB>fails safe | needs a decision | pre-existing   (they number --open)
+#         dismissed<TAB><finding><TAB><reason>         dropped, not fixed: the reason cites a rule or
+#                                                      convention (a box id, or an R<n> of .claude/review-conventions.md),
+#                                                      or is `fails safe: <why>`, `pre-existing: <the check on the base>`
+#                                                      or `not so: <what was read that shows the finding is wrong>`
+#         moved<TAB><finding><TAB><where>              its own work: a ticket key, a pull request number or a link
+#         asked<TAB><finding><TAB><the person's words> the person decided it
+#         open<TAB><finding><TAB>checked: <what was read>; pick: <the recommended answer>
+#                                                      waits for the person: only what the code, the ticket and the
+#                                                      history cannot settle (they number --open)
 #         writer<TAB><round><TAB><id>                  the agent that wrote the fixes that round reviews
 #       Round 2 also needs uses.txt (trace-uses.sh on its diff) and uses-verdicts.txt, a line per listed use:
 #       `<use line><TAB>fine|breaks|changes<TAB><why, three or more words>`, never one reason stamped on all.
@@ -66,15 +78,22 @@ usage() {
 
 is_tree_hash() { grep -Eqx '[0-9a-f]{40}' <<< "$1"; }
 
-# Prints the number of findings a round's topic blocks list (bullets under FINDINGS:), file by file,
-# so a SCOPE: block's boxes in the next file are never read as findings of the block before it.
+# Prints the findings a round's topic blocks list (bullets under FINDINGS:), file by file,
+# so a SCOPE: block's boxes in the next file are never read as findings of the block before it. A reviewer's count
+# of the rewrites it checked is no finding.
 list_round_findings() {
-  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(TOPIC|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None)/ { print substr($0, 3) }' "$1"/verdicts/*
+  awk 'FNR == 1 { in_findings = 0 } /^FINDINGS:/ { in_findings = 1; next } /^(TOPIC|SCOPE):/ { in_findings = 0 } in_findings && /^- / && !/^- (none|None|[0-9]+ rewrites? checked)/ { print substr($0, 3) }' "$1"/verdicts/*
 }
-count_round_findings() { list_round_findings "$1" | wc -l | tr -d ' '; }
-# Prints how many of the last round's findings and broken uses (the lines of <items file>) a final.txt fixed line
-# names: its text holds, or is held by, the item's text, or both cite the same path:line.
-count_settled_items() {
+# Prints a round's findings, then the uses its fixes broke.
+list_round_items() {
+  list_round_findings "$1"
+  [ ! -f "$1/uses-verdicts.txt" ] || awk -F '\t' '$2 == "breaks" { gsub(/^[ \t]+/, "", $1); print $1 }' "$1/uses-verdicts.txt"
+}
+
+# Prints the findings and broken uses (the lines of <items file>) that no line of <outcomes file> names.
+# An outcome names each item whose text holds, or is held by, its own, and the item at its path:line when there is
+# just one: with two there, one could hide the other.
+list_unnamed_items() {
   awk -F '\t' '
     function get_location(text,   found) {
       if (!match(text, /[A-Za-z0-9_.\/-]+\.[A-Za-z0-9]+:[0-9]+/)) return ""
@@ -89,15 +108,33 @@ count_settled_items() {
       if (length(a) > length(b)) return substr(a, length(a) - length(b)) == "/" b
       return substr(b, length(b) - length(a)) == "/" a
     }
-    FNR == NR { items[++item_count] = tolower($0); next }
-    $1 == "fixed" && $2 != "" {
-      fixed = tolower($2); fixed_location = get_location(fixed)
+    FILENAME == ARGV[1] { items[++item_count] = tolower($0); item_texts[item_count] = $0; next }
+    {
+      named_text = tolower($2); named_location = get_location(named_text)
+      located_count = 0
       for (i = 1; i <= item_count; i++) {
-        is_text_match = index(items[i], fixed) > 0 || index(fixed, items[i]) > 0
-        if (is_text_match || is_same_location(fixed_location, get_location(items[i]))) settled[i] = 1
+        is_text_match = index(items[i], named_text) > 0 || index(named_text, items[i]) > 0
+        if (is_text_match && named_text != named_location) named[i] = 1
+        if (is_same_location(named_location, get_location(items[i]))) { located_count++; located_item = i }
       }
+      if (located_count == 1) named[located_item] = 1
     }
-    END { print length(settled) + 0 }' "$1" "$2" 2>/dev/null || echo 0
+    END { for (i = 1; i <= item_count; i++) if (!(i in named)) print item_texts[i] }' "$1" "$2"
+}
+
+# Prints the lines that say what became of the last round's findings: final.txt's when no round is left ($3), with
+# one round the fixes.txt lines that change no code, and any open line, which check_fixes_record already lists.
+list_last_round_outcomes() {
+  local pass_dir=$1 rounds=$2 rounds_exhausted=$3
+  if $rounds_exhausted && [ -f "$pass_dir/final.txt" ]; then
+    awk -F '\t' '$1 ~ /^(fixed|dismissed|moved|asked)$/' "$pass_dir/final.txt"
+  fi
+  if [ -f "$pass_dir/fixes.txt" ]; then
+    awk -F '\t' -v rounds="$rounds" '
+      { is_open = $1 == "open"; is_only_round = rounds == 1; is_settled_unfixed = $1 ~ /^(dismissed|moved|asked)$/ }
+      is_open { print; next }
+      is_only_round && is_settled_unfixed' "$pass_dir/fixes.txt"
+  fi
 }
 
 # Paths of test files: the same rule select-topics.sh and pass-size.sh read (KC_RISK_TEST_PATHS).
@@ -106,8 +143,41 @@ count_settled_items() {
 # A dismissal's reason cites a rule: a box id, or a rule of the repo's .claude/review-conventions.md.
 readonly RULE_CITATION='(§[A-Z]{1,3}[0-9]+|(^|[^A-Za-z0-9])R[0-9]+([^0-9]|$)|review-conventions\.md)'
 
-# Adds to problems a line for each malformed line of <pass>/fixes.txt, the record of what became of each
-# finding; $2 is --open, $3 the content recorded. A fixed line names a test file changed since round 1's
+# Work a finding can be moved to: a ticket key, a pull request or issue number, or a link.
+readonly MOVED_TO='([A-Z][A-Z0-9]+-[0-9]+|#[0-9]+|https?://[^ ]+)'
+# A dismissed finding that is wrong, that the change did not cause, or whose worst outcome is a refusal, says so and
+# why (3 words or more).
+readonly DISMISSAL_REASON='^(fails safe|pre-existing|not so): *[^ ]+( +[^ ]+){2,}'
+# What a question to the person rests on: what was read first, and the answer recommended.
+readonly OPEN_REASON='^checked: *[^ ].*; *pick: *[^ ]'
+
+# Adds to problems a line when the settlement on line <n> of <file name> does not say what it must.
+check_settlement() {
+  local place="$1 line $2" status=$3 detail=$4
+  case "$status" in
+    dismissed)
+      grep -Eq "$RULE_CITATION|$DISMISSAL_REASON" <<< "$detail" \
+        || problems+=("$place: a dismissal's reason cites the rule or convention it rests on (a box id, or an R<n> of .claude/review-conventions.md), or is 'fails safe: <why>', 'pre-existing: <the check on the base>' or 'not so: <what you read>'; got '$detail'") ;;
+    moved)
+      grep -Eq "$MOVED_TO" <<< "$detail" \
+        || problems+=("$place: a moved finding names the work that has it (a ticket key, a pull request number or a link); got '$detail'") ;;
+    asked)
+      grep -q '[^[:space:]]' <<< "$detail" || problems+=("$place: an asked finding quotes the person's words") ;;
+  esac
+}
+
+# Checks the final.txt lines that settle a finding without a fix, as check_fixes_record does for fixes.txt.
+check_final_record() {
+  local record=$1/final.txt line_number=0 status finding detail
+  [ -f "$record" ] || return 0
+  while IFS=$'\t' read -r status finding detail || [ -n "$status" ]; do
+    line_number=$((line_number + 1))
+    check_settlement final.txt "$line_number" "$status" "$detail"
+  done < "$record"
+}
+
+# Reads <pass>/fixes.txt, the record of what became of each finding. Adds each open finding to unsettled, and a
+# line to problems for each malformed line. $2 is --open, $3 the content recorded. A fixed line names a test file changed since round 1's
 # content (its meta.env TREE, else HEAD_SHA), when git has that content.
 check_fixes_record() {
   local pass_dir=$1 open=$2 tree=$3 record=$1/fixes.txt round_one_ref fix_files="" can_diff=false line_number=0 open_lines=0 status finding detail
@@ -132,16 +202,13 @@ check_fixes_record() {
           problems+=("fixes.txt line $line_number: the fixes since round 1 don't add or change $detail")
         fi ;;
       mechanical | writer) ;;
-      dismissed)
-        grep -Eq "$RULE_CITATION" <<< "$detail" \
-          || problems+=("fixes.txt line $line_number: a dismissal's reason cites the rule or convention it rests on (a box id, or an R<n> of .claude/review-conventions.md); got '$detail'") ;;
+      dismissed | moved | asked) check_settlement fixes.txt "$line_number" "$status" "$detail" ;;
       open)
         open_lines=$((open_lines + 1))
-        case "$detail" in
-          'fails safe' | 'needs a decision' | 'pre-existing') ;;
-          *) problems+=("fixes.txt line $line_number: an open finding's reason is exactly one of: fails safe | needs a decision | pre-existing; got '$detail'") ;;
-        esac ;;
-      *) problems+=("fixes.txt line $line_number: '$status' is not fixed, mechanical, dismissed, open or writer") ;;
+        unsettled+=("$finding ($detail)")
+        grep -Eq "$OPEN_REASON" <<< "$detail" \
+          || problems+=("fixes.txt line $line_number: an open finding waits for the person, so it says 'checked: <what you read>; pick: <your answer>'. One you can settle is fixed, dismissed or moved instead; got '$detail'") ;;
+      *) problems+=("fixes.txt line $line_number: '$status' is not fixed, mechanical, dismissed, moved, asked, open or writer") ;;
     esac
   done < "$record"
   [ "$open_lines" = "$open" ] || problems+=("fixes.txt has $open_lines open line(s), --open says $open")
@@ -258,8 +325,19 @@ list_risk_kinds() {
   printf '%s\n' "$report" | sed -n 's/^risk: //p' | grep -vx none | sed -E 's/ \(.*\)$//' | sort -u
 }
 
+# Prints what was dismissed or moved instead of fixed, so the person sees each reason with the diff.
+list_unfixed_findings() {
+  local record unfixed
+  unfixed=$(
+    for record in "$1/fixes.txt" "$1/final.txt"; do
+      [ ! -f "$record" ] || awk -F '\t' '$1 ~ /^(dismissed|moved)$/ { printf "  %s: %s (%s)\n", $1, $2, $3 }' "$record"
+    done | sort -u
+  )
+  [ -z "$unfixed" ] || printf 'Not fixed; show the person each with the diff:\n%s\n' "$unfixed"
+}
+
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" scope_approved="" widened="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count own_changed on_remote=no branch
+  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" scope_approved="" widened="" round dir problems=() unsettled=() item clean=no meta_tree settled_from="" listed changed_file rounds_exhausted own_changed on_remote=no branch
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -297,9 +375,10 @@ write_record() {
     fi
   done
   if { [ "$rounds" -gt 1 ] || [ "$open" -gt 0 ]; } && [ ! -f "$pass_dir/fixes.txt" ]; then
-    problems+=("no fixes.txt: a line per finding (fixed, mechanical, dismissed or open) is the record of what the rounds fixed")
+    problems+=("no fixes.txt: a line per finding (fixed, mechanical, dismissed, moved, asked or open) is the record of what the rounds fixed")
   fi
   check_fixes_record "$pass_dir" "$open" "$tree"
+  check_final_record "$pass_dir"
   for ((round = 2; round <= rounds; round++)); do
     check_fresh_judge "$pass_dir" "$round"
     check_uses_record "$pass_dir" "$round"
@@ -335,24 +414,16 @@ write_record() {
     exit 1
   fi
 
-  findings=$(count_round_findings "$pass_dir/round-$rounds")
-  broken=$(awk -F '\t' '$2 == "breaks" { n++ } END { print n + 0 }' "$pass_dir/round-$rounds/uses-verdicts.txt" 2>/dev/null || echo 0)
-  # With the rounds used up, final.txt must settle each finding left (one fixed line per finding or broken use).
-  # A finding fixed across files has one line per file, so count the distinct findings (field 2), not the lines.
-  # A fixed line settles a finding only when it names it (count_settled_items), so an unrelated line settles nothing.
-  open_items_file=$(mktemp)
-  { list_round_findings "$pass_dir/round-$rounds"; awk -F '\t' '$2 == "breaks" { gsub(/^[ \t]+/, "", $1); print $1 }' "$pass_dir/round-$rounds/uses-verdicts.txt" 2>/dev/null || true; } > "$open_items_file"
-  settled_count=$(count_settled_items "$open_items_file" "$pass_dir/final.txt")
-  rm -f "$open_items_file"
-  has_no_open_finding=false
-  [ "$open" -ne 0 ] || has_no_open_finding=true
-  has_no_findings=false
-  [ "$findings" -ne 0 ] || [ "$broken" -ne 0 ] || has_no_findings=true
-  has_all_findings_settled=false
-  ! $rounds_exhausted || [ "$settled_count" -lt $((findings + broken)) ] || has_all_findings_settled=true
-  if $has_no_open_finding && { $has_no_findings || $has_all_findings_settled; }; then
-    clean=yes
-  fi
+  # Every finding and broken use is named by a line that says what became of it, or it is unsettled.
+  while IFS= read -r item; do
+    [ -z "$item" ] || unsettled+=("$item")
+  done < <(
+    for ((round = 1; round < rounds; round++)); do
+      list_unnamed_items <(list_round_items "$pass_dir/round-$round") <(grep -v '^writer' "$pass_dir/fixes.txt")
+    done
+    list_unnamed_items <(list_round_items "$pass_dir/round-$rounds") <(list_last_round_outcomes "$pass_dir" "$rounds" "$rounds_exhausted")
+  )
+  [ "${#unsettled[@]}" -gt 0 ] || clean=yes
   mkdir -p "$records_dir"
   {
     printf 'tree=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\n' "$tree" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "$open" "$clean" "$pass_dir"
@@ -361,8 +432,15 @@ write_record() {
     [ "$on_remote" = no ] || printf 'on_remote=yes\n'
     [ -z "$rounds_limited" ] || printf 'rounds_limited=%s\n' "$rounds_limited"
     [ -z "$widened" ] || printf 'scope_approved=%s\n' "$scope_approved"
+    [ "$clean" = yes ] || printf 'unsettled=%s\n' "${unsettled[@]}"
   } > "$records_dir/$tree"
   echo "self-correct record written: $records_dir/$tree (clean=$clean)"
+  if [ "$clean" = no ]; then
+    echo "The review is not closed. Settle each of these: fix it, drop it with its reason (dismissed), or move it to a named ticket or pull request (moved). Ask the person only about one that the code, the ticket and the history cannot settle, with what you checked and your pick:" >&2
+    printf '  %s\n' "${unsettled[@]}" >&2
+    return 1
+  fi
+  list_unfixed_findings "$pass_dir"
 }
 
 # The files a release bump rewrites: a manifest whose version lines alone changed, and the changelog.

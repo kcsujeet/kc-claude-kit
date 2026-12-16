@@ -81,6 +81,6 @@ done <<< "$checked"
 [ -n "$listed_host" ] || exit 0
 [ ! -f "$qa_dir/allowed-$(get_flag_key).flag" ] || exit 0
 
-reason="Blocked by the kc-qa plugin: QA walks run only inside a code review, after the review is settled, or when the person allows it. You are not in a review. Wait for the review, or ask the person. This browser call is on $listed_host, a host in $hosts_file (localhost always is). Hosts not in that file (docs, pull requests, tickets) are not held. Don't work around this. Any other route is caught."
+reason="Blocked by the kc-qa plugin: QA walks run only after a settled code review, and the walk switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow the walk. This browser call is on $listed_host, a host in $hosts_file (localhost always is). Hosts not in that file (docs, pull requests, tickets) are not held. Don't work around this. Any other route is caught."
 jq -n --arg reason "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
 exit 0

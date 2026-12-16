@@ -69,13 +69,14 @@ person_file=$qa_dir/person-$key.txt
 
 # check_person <phrase>: succeeds when the person typed <phrase> more times than the flag script has used it.
 check_person() {
-  local phrase=$1 typed used=0 process_root
+  local phrase=$1 typed used=0 process_root next_step="The walk stays on until it ends (off --walked)."
+  [ "$phrase" != "$ALLOW_PHRASE" ] || next_step="Settle the review instead."
   process_root=$(kit_plugin_root kc-process 2>/dev/null) || refuse "qa-flag: the person's words are read with kc-process, which is not installed"
   # shellcheck source=/dev/null
   . "$process_root/scripts/lib/hook-input.sh"
   typed=$(count_typed_phrase "$transcript" "$phrase" "$dir")
   [ "$phrase" != "$ALLOW_PHRASE" ] || { [ ! -f "$person_file" ] || used=$(cat "$person_file"); }
-  [ "${typed:-0}" -gt "$used" ] || refuse "qa-flag: the person has not typed \"$phrase\" (in a message typed on this branch, not used already). Ask them."
+  [ "${typed:-0}" -gt "$used" ] || refuse "qa-flag: the person has not typed \"$phrase\" (in a message typed on this branch, not used already). Those words are theirs to offer: never ask for them. $next_step"
 }
 
 get_tree() { (cd "$dir" && bash "$scripts_dir/tree-hash.sh" 2>/dev/null); }
@@ -90,8 +91,12 @@ case "$action" in
     case "$mode" in
       own)
         process_root=$(kit_plugin_root kc-process 2>/dev/null) || refuse "qa-flag: the self-correct record is read with kc-process, which is not installed"
-        (cd "$dir" && bash "$process_root/scripts/self-correct-record.sh" check "$tree" --clean) >/dev/null 2>&1 \
-          || refuse "qa-flag: this content (tree $tree) has no clean kc-process:self-correct record. Finish the review rounds and write the record, or ask the person." ;;
+        record=$(cd "$dir" && bash "$process_root/scripts/self-correct-record.sh" check "$tree" 2>/dev/null) || record=""
+        if ! grep -qx 'clean=yes' <<< "$record"; then
+          unsettled=$(sed -n 's/^unsettled=/  /p' <<< "$record")
+          [ -z "$unsettled" ] || unsettled=$'\n'"Not settled yet:"$'\n'"$unsettled"
+          refuse "qa-flag: this content (tree $tree) has no clean kc-process:self-correct record. Finish the review rounds and settle every finding: fix it, drop it with its reason, or move it to a named ticket or pull request; then write the record. Ask the person about a finding that the code, the ticket and the history cannot settle, never to allow the walk.$unsettled"
+        fi ;;
       report)
         [ -r "$report" ] || refuse "qa-flag: the review report $report cannot be read"
         bash "$scripts_dir/check-review-report.sh" "$report" >/dev/null 2>&1 || refuse "qa-flag: $report is not a finished review report (check-review-report.sh fails on it)" ;;

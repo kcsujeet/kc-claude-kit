@@ -36,7 +36,7 @@ nav=mcp__Claude_Browser__navigate
 
 # --- opening a host, flag off ---------------------------------------------------------------------------------
 expect "localhost is held" deny "$(run_guard $nav "$(build_url_input http://localhost:3000/orders)")"
-expect "the denial is the agreed message" yes "$(grep -q 'QA walks run only inside a code review, after the review is settled, or when the person allows it. You are not in a review. Wait for the review, or ask the person.' "$work_dir/last-output" && echo yes || echo no)"
+expect "the denial is the agreed message" yes "$(grep -qF "QA walks run only after a settled code review, and the walk switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow the walk." "$work_dir/last-output" && echo yes || echo no)"
 expect "a *.localhost host is held" deny "$(run_guard $nav "$(build_url_input http://shop.localhost:3000)")"
 expect "the host in capitals, with a port and a user, is held" deny "$(run_guard $nav "$(build_url_input HTTP://me@LocalHost:8080/x)")"
 expect "a host on the hosts file is held" deny "$(run_guard $nav "$(build_url_input https://staging.example.test/cart)")"

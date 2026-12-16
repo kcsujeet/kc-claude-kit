@@ -9,7 +9,7 @@ The wording behind each step of `SKILL.md`. Read the section a step or box point
 ### Confirm the review
 
 - **The record is keyed on content.** `tree-hash.sh HEAD` is the tree of the commit being handed over; `self-correct-record.sh check <tree>` finds the record `kc-process:self-correct` wrote for that content, whether it was reviewed before or after the commit existed. A record for other content (the content changed since) does not match: run `kc-process:self-correct` on the delta.
-- **A record with open findings** goes to the person as decisions, with each finding's one-line fix; the receipt can still be written (`--open <n>`), but it is not clean and `guard-merge.sh` will not merge it.
+- **A record with unsettled findings** (`clean=no`) is a review that has not closed: go back to `kc-process:self-correct` and settle each one it names before handing off.
 
 ### Hand-off
 
@@ -32,7 +32,7 @@ The wording behind each step of `SKILL.md`. Read the section a step or box point
 
    Run it from the repo root. It checks two things: the pushed content is the reviewed content (`self-correct-record.sh` has a record for the commit's tree; the receipt is clean only when that record is clean) and nothing is open (the record's open count is 0 and every PR comment has a reply). It does not read the pass folder again: `self-correct-record.sh write`, the round close, ran every check of it once, so a pass that closed clean is never blocked at the push by a stricter second reading. It writes the receipt as `<sha>` and as `tree-<tree>`, so a later commit of the same content (an amend, a rebase) finds it. Never write a record yourself to get past it: run what is missing.
 
-7. **Changes after the receipt,** the ones the person picks from the open list or a reviewer's comments ask for: run `kc-process:self-correct` on them (uses checked, a test that fails when it is broken, lint and types), then write `ready-receipt.sh write <new-sha>`, within the two-round limit. `--after <receipt-sha>` only keeps the PR in review; it never makes a fix commit clean, so `guard-merge.sh` will not merge it. A merge of the default branch into a clean head that adds nothing of its own (only a manifest version or CHANGELOG order resolved) is clean with no new pass. Fix or answer every comment on the PR, bot reviewers included (they post when it goes ready); `ready-receipt.sh` refuses while one has no reply from the author.
+7. **Changes after the receipt,** the ones the person asks for or a reviewer's comments ask for: run `kc-process:self-correct` on them (uses checked, a test that fails when it is broken, lint and types), then write `ready-receipt.sh write <new-sha>`, within the two-round limit. `--after <receipt-sha>` only keeps the PR in review; it never makes a fix commit clean, so `guard-merge.sh` will not merge it. A merge of the default branch into a clean head that adds nothing of its own (only a manifest version or CHANGELOG order resolved) is clean with no new pass. Fix or answer every comment on the PR, bot reviewers included (they post when it goes ready); `ready-receipt.sh` refuses while one has no reply from the author.
 
 ### Checklist
 
@@ -70,7 +70,7 @@ The wording behind each step of `SKILL.md`. Read the section a step or box point
 
 | Check | Result |
 |-------|--------|
-| Self-correct record | <clean | open findings> for this content |
+| Self-correct record | clean, for this content |
 | Hand-off checklist | <n> PASS · <n> N/A · <n> FAIL |
 | CI's commands | <which ran, passing or not> |
 | Receipt | <written | refused: why> |
