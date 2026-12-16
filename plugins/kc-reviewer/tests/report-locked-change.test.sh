@@ -71,6 +71,14 @@ git -C "$repo" worktree add -q "$work_dir/other" -b other
 echo 'total=9' > "$work_dir/other/cart.sh"
 expect_eq "§G13 an edit in another worktree is not reported" "" "$(report_after Bash)"
 
+# Two rounds at once: opening one keeps the other, and forgets a round that closed.
+mkdir "$work_dir/closed" "$work_dir/later"
+bash "$lock" start "$work_dir/closed" "$work_dir/other" > /dev/null
+rm "$work_dir/closed/review.lock"
+bash "$lock" start "$work_dir/later" "$work_dir/other" > /dev/null
+expect_eq "§G13 a second round keeps the first and drops a closed one" "$(printf '%s\n' "$round/review.lock" "$work_dir/later/review.lock" | sort)" "$(cat "$KC_REVIEW_LOCK_ROOT"/*.lock-path | sort)"
+rm "$work_dir/later/review.lock"
+
 # A lock no guard could see is no lock.
 echo 'a file' > "$work_dir/not-a-folder"
 mkdir "$work_dir/second"
