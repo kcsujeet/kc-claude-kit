@@ -48,13 +48,13 @@ write_record() {
 get_flag_state() { bash "$flag_script" status --dir "$repo_dir" || true; }
 
 expect_eq "§G8 no record: a walk receipt in a pass round is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
-expect_contains "§G8 the denial says the walk comes after the review is settled" "after the review is settled" "$(cat "$work_dir/last-output")"
+expect_contains "§G8 the denial says the walk comes after the review is settled" "only after a settled code review" "$(cat "$work_dir/last-output")"
 expect_eq "§G8 no record: a Bash redirect into the round's receipt is refused" deny "$(run_bash_command "printf 'x' > $round_dir/walk-receipt.tsv")"
 write_record no
 expect_eq "§G8 an open record (a finding or decision open): the receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
 write_record yes
 expect_eq "walk flag: a clean record but the flag still off: the receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
-expect_contains "walk flag: the denial is the agreed message" "QA walks run only inside a code review, after the review is settled, or when the person allows it. You are not in a review. Wait for the review, or ask the person." "$(cat "$work_dir/last-output")"
+expect_contains "walk flag: the denial is the agreed message" "QA walks run only after a settled code review, and the walk switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow the walk." "$(cat "$work_dir/last-output")"
 expect_eq "walk flag: the Bash redirect is refused too while the flag is off" deny "$(run_bash_command "printf 'x' > $round_dir/walk-receipt.tsv")"
 bash "$flag_script" on --own --dir "$repo_dir" > /dev/null
 expect_eq "§G8 a clean record and the flag on: the receipt is accepted" allow "$(run_write "$round_dir/walk-receipt.tsv")"
@@ -65,6 +65,7 @@ expect_eq "§G8 a clean record: the Bash redirect is accepted" allow "$(run_bash
 bash "$flag_script" on --own --dir "$repo_dir" > /dev/null
 printf 'total = 2\n' > "$repo_dir/shop.rb"
 expect_eq "§G8 content changed after the clean record: the receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
+expect_contains "§SC3 the denial says to settle what is open" "Settle each one (fix it, drop it with its reason, or move it" "$(cat "$work_dir/last-output")"
 expect_eq "walk flag: the person's allow on an open record lets the receipt through" allow "$(
   bash "$flag_script" off --walked --dir "$repo_dir" > /dev/null
   { typed_entry "walk it"; typed_entry "allow QA walk"; } > "$work_dir/allow-transcript.jsonl"

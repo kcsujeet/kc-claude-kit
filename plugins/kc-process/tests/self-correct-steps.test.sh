@@ -24,7 +24,7 @@ grep -q 'A duplication finding is fixed by consolidating to one copy' "$self_cor
 grep -q 'A walk finding is fixed and settled in `final.txt`' "$self_correct" || fail "§SC5 QA walk findings are fixed after the record"
 grep -qE '^- \[ \] §SC4 .*every input state its type admits \(null, undefined, empty\).*consolidating to one copy' "$self_correct" || fail "§SC4 must carry dead-code and duplication checks"
 # shellcheck disable=SC2016  # backticks are literal Markdown
-grep -qE '^- \[ \] §SC3 .*`dismissed` citing a rule or convention' "$self_correct" || fail "§SC3 must name the dismissed line"
+grep -qE '^- \[ \] §SC3 .*dropped with its reason, moved to named work' "$self_correct" || fail "§SC3 must name each way to settle a finding"
 grep -qE '^- \[ \] §SC1 Rounds converge.*at most 2' "$self_correct" || fail "§SC1 must hold the rounds to at most 2"
 grep -qE '^- \[ \] §SC2 One writer' "$self_correct" || fail "§SC2 must name the one writer"
 grep -qE '^- \[ \] §SC5 The record names the content reviewed \(its tree hash\), not a commit' "$self_correct" || fail "§SC5 must key the record on the tree hash"
