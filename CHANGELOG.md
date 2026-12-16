@@ -6,6 +6,7 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 1.5.3: `guard-loop-stop.sh` ignores a review pass gathered on another branch (merged and left over, or still going elsewhere); it and `approvals-needed.sh` find a pass's receipt when the session runs outside the repo
 - `kc-process` 1.5.2: a self-correct record closes only when every finding of every round is fixed, dropped with a reason, moved to a named ticket or pull request, or decided by the person; it names each one left, and an open line says what was checked and the pick
 - `kc-reviewer` 1.2.1: `qa-flag.sh` and `guard-review-walk.sh` name the unsettled findings and say to settle them, never to ask the person to allow the walk
 - `kc-qa` 1.2.1: `guard-qa-hosts.sh` says the same

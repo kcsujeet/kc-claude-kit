@@ -6,8 +6,8 @@
 #
 # The guard is armed while a pass is open on the branch: a pass folder
 # (${KC_PASS_ROOT:-${TMPDIR:-/tmp}}/kc-pass-*/round-1/meta.env) whose round-1 head (HEAD_SHA) is HEAD or
-# an ancestor of it, with no kc-process:ready-for-human-review receipt on that head or any commit after it (the
-# receipt ends the pass). With no open pass it never blocks: a person's edits, a reviewer's
+# an ancestor of it, gathered on this branch (its TITLE), with no kc-process:ready-for-human-review receipt on that
+# head or any commit after it (the receipt ends the pass). With no open pass it never blocks: a person's edits, a reviewer's
 # requested changes after the hand-off, and lines other work merged are no agent loop.
 #
 # On a `git commit` inside an open pass it blames the old side of each line the commit changes (the
@@ -29,7 +29,7 @@
 # shellcheck disable=SC2329 # walk_segments calls check_segment by name, so shellcheck sees nothing below it used
 set -u
 
-scripts_dir=$(dirname "$0")
+scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/hook-input.sh
 . "$scripts_dir/lib/hook-input.sh"
 
@@ -84,15 +84,28 @@ list_blamed_old_lines() {
   print_blame_of_file
 }
 
-# True when commit $2 (in directory $1) has a kc-process:ready-for-human-review receipt.
-has_receipt() { bash "$scripts_dir/ready-receipt.sh" check "$2" >/dev/null 2>&1; }
+# True when commit $2 (in directory $1) has a kc-process:ready-for-human-review receipt. Run inside $1: a
+# receipt kept by content is found through the commit's tree, which only its own repo has.
+has_receipt() { (cd "$1" && bash "$scripts_dir/ready-receipt.sh" check "$2") >/dev/null 2>&1; }
+
+# True when the pass of meta.env $1 was gathered on a branch other than $2: merged and left over, or still
+# going elsewhere. Not known for a pull request's pass (its TITLE is the PR's title) or a detached head.
+is_other_branch_pass() {
+  local meta=$1 branch=$2 pass_branch
+  ! grep -q '^PR=' "$meta" || return 1
+  pass_branch=$(sed -nE "s/^TITLE='?([^']*)'?$/\1/p" "$meta")
+  case "$pass_branch" in '' | HEAD) return 1 ;; esac
+  [ -n "$branch" ] && [ "$pass_branch" != "$branch" ]
+}
 
 # Prints the round-1 head of the review pass open on the branch in $1, or nothing: the newest pass
-# folder whose round-1 head is HEAD or an ancestor of it and that no receipt has ended yet.
+# folder of this branch whose round-1 head is HEAD or an ancestor of it and that no receipt has ended yet.
 find_open_pass_start() {
-  local dir=$1 meta pass_start newest="" sha is_ended
+  local dir=$1 branch meta pass_start newest="" sha is_ended
+  branch=$(git -C "$dir" symbolic-ref -q --short HEAD)
   for meta in "${KC_PASS_ROOT:-${TMPDIR:-/tmp}}"/kc-pass-*/round-1/meta.env; do
     [ -f "$meta" ] || continue
+    ! is_other_branch_pass "$meta" "$branch" || continue
     pass_start=$(sed -n 's/^HEAD_SHA=//p' "$meta" | head -n 1)
     [ -n "$pass_start" ] || continue
     git -C "$dir" merge-base --is-ancestor "$pass_start" HEAD 2>/dev/null || continue

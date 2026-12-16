@@ -41,8 +41,13 @@ run_git commit -q -am rework
 expect_eq "a branch editing a handed-off script line, outside a review pass: no phrase" "" "$(needed)"
 printf 'sha=%s\nrounds=1\nopen=1\nclean=no\n' "$(git -C "$repo" rev-parse HEAD)" > "$KC_READY_DIR/$(git -C "$repo" rev-parse HEAD)"
 expect_eq "a receipt that left findings open: approve merge" "approve merge" "$(needed)"
+mv "$KC_READY_DIR/$(git -C "$repo" rev-parse HEAD)" "$KC_READY_DIR/tree-$(git -C "$repo" rev-parse 'HEAD^{tree}')"
+expect_eq "the same receipt kept by content: approve merge" "approve merge" "$(needed)"
+rm "$KC_READY_DIR"/tree-*
 printf 'sha=%s\nrounds=1\nopen=0\nclean=yes\n' "$(git -C "$repo" rev-parse HEAD)" > "$KC_READY_DIR/$(git -C "$repo" rev-parse HEAD)"
 expect_eq "a clean receipt needs no merge phrase" "" "$(needed)"
+mv "$KC_READY_DIR/$(git -C "$repo" rev-parse HEAD)" "$KC_READY_DIR/tree-$(git -C "$repo" rev-parse 'HEAD^{tree}')"
+expect_eq "nor does a clean receipt kept by content" "" "$(needed)"
 
 printf 'Always ship orders in one box.\nNever split a refund.\n' >> "$repo/CLAUDE.md"
 run_git add CLAUDE.md

@@ -17,7 +17,7 @@
 # Prints one phrase per line, each once; nothing when no step needs one. Exits 0; 2 on a usage error.
 set -u
 
-scripts_dir=$(dirname "$0")
+scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/hook-input.sh
 . "$scripts_dir/lib/hook-input.sh"
 dir=.
@@ -38,10 +38,11 @@ for commit_guard in guard-prose-rule.sh guard-loop-stop.sh; do
   [ -z "$(get_guard_denial "$commit_guard" "git commit -m check" "$dir")" ] || print_phrase "$commit_guard"
 done
 head=$(git -C "$dir" rev-parse HEAD)
+# has_receipt --pass|--clean: run inside the repo, where a receipt kept by content is found.
+has_receipt() { (cd "$dir" && bash "$scripts_dir/ready-receipt.sh" check "$head" "$1") >/dev/null 2>&1; }
 if [ -n "$(get_guard_denial guard-merge.sh "gh pr merge --squash" "$dir")" ]; then
   print_phrase guard-merge.sh
-elif bash "$scripts_dir/ready-receipt.sh" check "$head" --pass >/dev/null 2>&1 \
-  && ! bash "$scripts_dir/ready-receipt.sh" check "$head" --clean >/dev/null 2>&1; then
+elif has_receipt --pass && ! has_receipt --clean; then
   print_phrase guard-merge.sh
 fi
 exit 0

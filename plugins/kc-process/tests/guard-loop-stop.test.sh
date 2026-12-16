@@ -22,8 +22,13 @@ write_lines() { local file=$1 prefix=$2 i; for i in 1 2 3 4 5 6; do echo "$prefi
 # Replaces line $3 of file $2 in repo $1 with $4 (default "changed").
 edit_line() { sed "$3s/.*/${4:-changed}/" "$1/$2" > "$work_dir/edit.tmp" && mv "$work_dir/edit.tmp" "$1/$2"; }
 reset_repo() { git -C "$1" reset -q --hard HEAD; }
-# Opens a pass whose round 1 reviewed commit $2: the folder gather-review.sh writes, round-1/meta.env.
-open_pass() { mkdir -p "$KC_PASS_ROOT/kc-pass-$1/round-1"; printf 'HEAD_SHA=%s\nBASE=main\n' "$2" > "$KC_PASS_ROOT/kc-pass-$1/round-1/meta.env"; }
+# Opens a pass whose round 1 reviewed commit $2, gathered on branch $3 (none recorded when left out): the
+# folder gather-review.sh writes, round-1/meta.env.
+open_pass() {
+  local pass_folder="$KC_PASS_ROOT/kc-pass-$1/round-1"
+  mkdir -p "$pass_folder"
+  printf 'HEAD_SHA=%s\nBASE=main\nTITLE=%s\n' "$2" "${3:-}" > "$pass_folder/meta.env"
+}
 close_all_passes() { rm -rf "${KC_PASS_ROOT:?}"/kc-pass-*; }
 check_verdict() { expect_hook_verdict "$scripts/guard-loop-stop.sh" "$@"; }
 
@@ -92,6 +97,47 @@ run_git_in "$repo" add f.txt
 check_verdict allow "loop-stop-pass: after the pass's receipt, editing a round's fix is allowed" "git commit -m 'review feedback'" "$repo"
 reset_repo "$repo"
 rm -f "$KC_READY_DIR"/*
+
+# A receipt kept by content (an amend or a squash has another SHA) ends the pass from any folder the session runs in.
+printf 'rounds=2\n' > "$KC_READY_DIR/tree-$(git -C "$repo" rev-parse 'HEAD^{tree}')"
+edit_line "$repo" f.txt 2 "reviewer asked"
+run_git_in "$repo" add f.txt
+check_verdict allow "loop-stop-pass: the receipt is found when the session runs outside the repo" "cd $repo && git commit -m 'review feedback'" "$work_dir"
+reset_repo "$repo"
+rm -f "$KC_READY_DIR"/*
+
+# A pass belongs to the branch it was gathered on: merged with no receipt, it arms nothing on a later branch,
+# however many commits that branch makes, until that branch has a pass of its own.
+close_all_passes
+open_pass merged "$reviewed_sha" order-totals
+run_git_in "$repo" switch -q -c next-task
+edit_line "$repo" f.txt 2 "new task"
+run_git_in "$repo" add f.txt
+check_verdict allow "loop-stop-pass: a new branch rewrites lines of a merged pass" "git commit -m 'new task'" "$repo"
+run_git_in "$repo" commit -q -m "new task"
+edit_line "$repo" f.txt 2 "new task, second commit"
+run_git_in "$repo" add f.txt
+check_verdict allow "loop-stop-pass: and rewrites its own line with no pass of its own" "git commit -m 'second'" "$repo"
+open_pass own "$reviewed_sha" next-task
+check_verdict deny "loop-stop-pass: its own open pass holds the same commit" "git commit -m 'second'" "$repo"
+# A pass whose branch is not known still counts.
+close_all_passes
+open_pass pull-request "$reviewed_sha" order-totals
+printf 'PR=7\n' >> "$KC_PASS_ROOT/kc-pass-pull-request/round-1/meta.env"
+check_verdict deny "loop-stop-pass: a pull request's pass, whose title is no branch, counts" "git commit -m 'second'" "$repo"
+close_all_passes
+open_pass detached "$reviewed_sha" HEAD
+check_verdict deny "loop-stop-pass: a pass gathered on a detached head counts" "git commit -m 'second'" "$repo"
+close_all_passes
+open_pass merged "$reviewed_sha" order-totals
+run_git_in "$repo" switch -q --detach
+check_verdict deny "loop-stop-pass: on a detached head every pass counts" "git commit -m 'second'" "$repo"
+close_all_passes
+open_pass quoted "$reviewed_sha" "'fix#12'"
+run_git_in "$repo" switch -q -c 'fix#12'
+check_verdict deny "loop-stop-pass: a branch name meta.env quotes is still this branch" "git commit -m 'second'" "$repo"
+reset_repo "$repo"
+run_git_in "$repo" switch -q main
 
 # A pass of another branch, whose reviewed commit this branch doesn't hold, arms nothing here.
 close_all_passes
