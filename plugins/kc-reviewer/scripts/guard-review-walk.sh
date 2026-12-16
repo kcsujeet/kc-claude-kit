@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # PreToolUse hook (Write, Edit, MultiEdit, Bash, REPL), two holds on the review flow.
 #
-# Edit lock: while topic reviewers grade a round (review-lock.sh start wrote <round-dir>/review.lock
-# under ${KC_REVIEW_LOCK_ROOT:-${TMPDIR:-/tmp}}/kc-pass-*/round-*/ or kc-review-*/), an edit inside the repo the
-# lock names is denied: the Write, Edit and MultiEdit tools, and a Bash command that redirects or tees into it,
+# Edit lock: while topic reviewers grade a round (review-lock.sh start wrote <round-dir>/review.lock and registered it,
+# lib/review-locks.sh, wherever the round folder is), an edit inside the repo the lock names is denied: the Write, Edit and MultiEdit tools, and a Bash command that redirects or tees into it,
 # edits files in it (sed -i, rm, mv, cp, touch, mkdir, patch) or runs a git command that writes (checkout,
 # restore, reset, clean, apply, stash, merge, rebase, commit, add, rm, mv and the like), and a REPL script whose
 # write( or edit( names a path in it. The lock names one repo checkout, so another worktree is never held. Edits
 # outside the repo (the pass folder, notes) pass. The guard reads text, never what a script it starts writes:
-# verify-topic-blocks.sh backs it with a content check when the round closes (review-lock.sh start records it). verify-topic-blocks.sh lifts the lock when every block is in and its checks pass; a
+# report-locked-change.sh backs it after each call, and verify-topic-blocks.sh when the round closes, both by comparing
+# the content with what review-lock.sh start recorded. verify-topic-blocks.sh lifts the lock when every block is in and its checks pass; a
 # command containing the literal KC_REVIEW_LOCK_SKIP=1 passes, which the person's words allow for a hung round.
 #
 # Round hold: `review-lock.sh start <round-dir> <repo>` for a self-correct round `round-<k>` is refused when the
@@ -40,9 +40,10 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 . "$scripts_dir/lib/kit-path.sh"
 # shellcheck source=lib/hook-payload.sh
 . "$scripts_dir/lib/hook-payload.sh"
+# shellcheck source=lib/review-locks.sh
+. "$scripts_dir/lib/review-locks.sh"
 
 readonly RECEIPT_NAME=walk-receipt.tsv
-readonly LOCK_NAME=review.lock
 readonly NO_WORKAROUND="Don't work around this. Any other route is caught."
 readonly LOCK_SKIP_TOKEN='KC_REVIEW_LOCK_SKIP=1'
 # Git commands that change the checkout, its index or its history.
@@ -65,13 +66,12 @@ get_receipt_path() {
   return 0
 }
 
-# Prints the repo root of each review lock under the lock root.
+# Prints the repo root of each open review round.
 get_locked_repos() {
-  local lock_root=${KC_REVIEW_LOCK_ROOT:-${TMPDIR:-/tmp}} lock
-  for lock in "$lock_root"/kc-pass-*/round-*/"$LOCK_NAME" "$lock_root"/kc-review-*/"$LOCK_NAME"; do
-    [ -f "$lock" ] || continue
-    sed -n 's/^repo=//p' "$lock" | head -n 1
-  done
+  local lock_file
+  while IFS= read -r lock_file; do
+    [ -z "$lock_file" ] || get_lock_value "$lock_file" repo
+  done < <(list_locks)
 }
 
 # Prints the physical path of <path> (relative to the session's folder): its nearest existing folder resolved, the rest after it.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- A topic report lists passed boxes on one `PASSED:` line and boxes that don't apply on one `NOT APPLICABLE:` line; only problems are written out, and a sweep keeps its receipt
+- New `save-topic-blocks.sh` saves each reviewer's block from its transcript, so the session retypes none
+- A correctness §B10 box that sets a place aside as out of scope or for later is refused
+- A review round's lock is found wherever its folder is, and new `report-locked-change.sh` says after each call when the files under review changed, however they were edited; `review-lock.sh set-aside` saves those edits as a patch and puts the content back
+- New `list-screens.sh`: the screens a change reaches, how to open each and the data that shows it, prepared while the review runs; a recheck lists only what the fix changed
+- A call inside braces (`{formatPrice(item)}`) counts as a use in `check-walk-receipt.sh`
+- Words another session relayed no longer count as typed by the person
+
 ## 1.1.3
 
 - Reverts 1.1.2: `review-guides.sh` is gone; project-conventions again reads only the repo's `.claude/review-conventions.md`, as before 1.1.2

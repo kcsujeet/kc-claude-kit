@@ -15,7 +15,7 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 # shellcheck disable=SC2016  # backticks are literal Markdown
 grep -q 'verify-topic-blocks.sh" \[--later-round\] --own-block --stdin --topics' "$reviewer" || fail "§G13 the reviewer pipes its own blocks into verify-topic-blocks.sh --own-block --stdin before it returns"
 grep -q 'scratch folder' "$reviewer" && fail "L3 the reviewer writes no scratch folder while the lock holds"
-grep -q 'Save every returned block verbatim' "$plugin_dir/skills/code-review/SKILL.md" || fail "L3 the orchestrator saves every returned block verbatim"
+grep -q 'Save every returned block with .*save-topic-blocks.sh' "$plugin_dir/skills/code-review/SKILL.md" || fail "§G11 the session saves every returned block with the script, never by typing it out"
 [ "$(wc -c < "$reviewer")" -le 8000 ] || fail "the reviewer agent body is over 8000 bytes"
 # shellcheck disable=SC2016
 grep -q 'review-lock.sh" start <round-dir> <repo-root>' "$plugin_dir/skills/code-review/SKILL.md" || fail "§G13 the dispatch step locks the repo before the topic reviewers run"

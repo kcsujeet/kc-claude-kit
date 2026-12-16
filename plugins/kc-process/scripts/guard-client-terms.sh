@@ -11,6 +11,9 @@
 #                                                      prints one line per added line that names a term, exits
 #                                                      1 when there is one (ready-receipt.sh uses it for a
 #                                                      public repo's pull request)
+#        guard-client-terms.sh branch <repo dir> <commit or tree>
+#                                                      the push's own check on that content: prints the hits and
+#                                                      exits 1 when there is one (go-ahead.sh, before the commit)
 # KC_GUARD_NO_JQ=1 forces the sed fallback for reading the payload (used by the tests).
 
 # shellcheck disable=SC2329 # walk_segments calls check_segment by name
@@ -51,15 +54,10 @@ is_public_repo() {
     END { exit !(closed && found) }' "$checklist"
 }
 
-# Checks one shell segment of the command, run in directory $2.
-check_segment() {
-  local segment=$1 dir=$2 git_args_text git_words_list=() repo_dir base_ref merge_base diff_file hits terms_file
-  git_args_text=$(git_words "$segment")
-  [ -n "$git_args_text" ] || return 0
-  read -ra git_words_list <<< "$git_args_text"
-  parse_git_command "$dir" "${git_words_list[@]}"
-  [ "${GIT_ARGS[0]:-}" = push ] || return 0
-  repo_dir=$GIT_DIR
+# get_branch_hits <repo dir> <commit or tree>: the private terms named in what that content adds to the default branch,
+# one line per hit; nothing for a repo that is not public.
+get_branch_hits() {
+  local repo_dir=$1 base_ref merge_base diff_file terms_file
   is_public_repo "$repo_dir" || return 0
   terms_file=${KC_CLIENT_TERMS:-$HOME/.claude/kc-client-terms.txt}
   [ -r "$terms_file" ] || return 0
@@ -67,9 +65,20 @@ check_segment() {
   [ -n "$base_ref" ] || return 0
   merge_base=$(git -C "$repo_dir" merge-base "$base_ref" HEAD 2>/dev/null) || return 0
   diff_file=$(mktemp)
-  git -C "$repo_dir" diff --no-color --no-ext-diff "$merge_base" HEAD > "$diff_file"
-  hits=$(scan_diff "$diff_file" "$terms_file" | sed "s|^$diff_file: ||")
+  git -C "$repo_dir" diff --no-color --no-ext-diff "$merge_base" "$2" > "$diff_file"
+  scan_diff "$diff_file" "$terms_file" | sed "s|^$diff_file: ||"
   rm -f "$diff_file"
+}
+
+# Checks one shell segment of the command, run in directory $2.
+check_segment() {
+  local segment=$1 dir=$2 git_args_text git_words_list=() hits
+  git_args_text=$(git_words "$segment")
+  [ -n "$git_args_text" ] || return 0
+  read -ra git_words_list <<< "$git_args_text"
+  parse_git_command "$dir" "${git_words_list[@]}"
+  [ "${GIT_ARGS[0]:-}" = push ] || return 0
+  hits=$(get_branch_hits "$GIT_DIR" HEAD)
   [ -n "$hits" ] || return 0
   print_pretooluse_deny "Blocked by the kc-process plugin: this repo is public (its hand-off checklist has public: true), and what this branch adds names a private client term. Rewrite it neutrally, then push. Hits (line of the branch's diff): $(printf '%s' "$hits" | tr '\n' ';' | cut -c1-600)"
   return 1
@@ -91,6 +100,12 @@ if [ "${1:-}" = scan ]; then
   [ "${3:-}" != --terms ] || scan_terms=${4:-}
   scan_hits=$(scan_diff "$2" "$scan_terms")
   [ -z "$scan_hits" ] || { printf '%s\n' "$scan_hits"; exit 1; }
+  exit 0
+fi
+if [ "${1:-}" = branch ]; then
+  [ "$#" -eq 3 ] || { echo "usage: $(basename "$0") branch <repo dir> <commit or tree>" >&2; exit 2; }
+  branch_hits=$(get_branch_hits "$2" "$3")
+  [ -z "$branch_hits" ] || { printf '%s\n' "$branch_hits"; exit 1; }
   exit 0
 fi
 main

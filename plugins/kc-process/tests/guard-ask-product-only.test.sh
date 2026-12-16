@@ -43,6 +43,8 @@ expect_eq "jargon in the header is denied" denied "$(get_hook_verdict_for_questi
 expect_eq "a plain word like gateway is not jargon" allowed "$(get_hook_verdict_for_question "Product: should the payment gateway name show on the receipt?")"
 expect_eq "a topic name is denied" denied "$(get_hook_verdict_for_question "Product: the naming topic and the clarity topic disagree. Which wins?")"
 expect_eq "a leading-slash path is denied" denied "$(get_hook_verdict_for_question "Scope: should it live under ~/notes?")"
+expect_eq "an absolute path is denied" denied "$(get_hook_verdict_for_question "Scope: should it live under /srv/shop?")"
+expect_eq "a plain question about reloading, naming the command to type, passes" allowed "$(get_hook_verdict_for_question "Intent: the plugins were updated. Will you type /reload-plugins now, or should I go on with the old ones?")"
 expect_eq "a review-conventions mention is denied" denied "$(get_hook_verdict_for_question "Scope: record this in review-conventions?")"
 expect_eq "ordinary words topic, finding and checklist are allowed" allowed "$(get_hook_verdict_for_question "Product: which kind of topic should the checklist feature go behind, with a finding count?")"
 expect_eq "a kind on a later line does not count" denied "$(get_hook_verdict_for_question "$(printf 'Should we refactor the helper?\nProduct: ok')")"

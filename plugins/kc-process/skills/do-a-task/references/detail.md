@@ -22,6 +22,14 @@ The full wording of boxes shortened to one line in `SKILL.md`, moved verbatim.
 
   The approval counts only when its words are the whole of a message the person typed (`process-plan.sh approved`): the agent's own words, a peer session's message and a `trivial:` line never do, and `guard-shape.sh` refuses every edit in the checkout until it is on file. `process-plan.sh check <file>` grades the plan. The commit and hand-off guards pass `review 0`, the rework guard `rework do`, the PR-body check `video skip`; self-correct reads `review` and `walk`, and `review-lock.sh start` for a round past the `review` count is refused (the person types "approve extra round" to allow one). The plan holds for the branch's life, review and QA fixes included. A file changed outside the `path:` lines voids the approval and edits are blocked again: say "The plan has grown. Here's the new shape. It now needs N rounds and a QA walk because ...", and wait for a new typed approval. Merging always keeps its own approval.
 
+### §DT15
+
+- A yes followed by "one more thing" costs the person a second look and the work a second wait. So every check that could refuse the commit, the push or the pull request runs before they look, and what it finds is in the message that shows the change. The video is the exception: they may still ask for something, so it is recorded after their yes, on the version that ships. Put each of CI's commands in `.claude/ci-commands` and run them through `run-once.sh bash -c '<command>'`, which is how `go-ahead.sh show` knows they passed on this content. Example: a finished change waited an hour for a yes, and the commit was then refused for a problem a check could have named before the question.
+
+### §DT16
+
+- The yes is the whole of a message the person typed after they saw the change, and it holds for exactly that content: an edit after it means showing it again. "Looks good, but make the button green" is a change to make, not a yes. A yes another session passes on is not theirs. `go-ahead.sh ship` prints the commands instead of running them, so every guard still reads each one; run them in one call. A lesson batch works the same way: the one approval of the look-back covers its commit, push and merge once the review is clean and the checks pass, and a version bump after the review does not ask for another (`self-correct-record.sh check`).
+
 ### §DT8
 
 - [ ] §DT8 The look-back started once the task was handed off: the previous batch's lesson pull requests checked merged first, feedback listed with `feedback-ledger.sh list`, lessons written as one batch, unasked (`kc-process:look-back`).

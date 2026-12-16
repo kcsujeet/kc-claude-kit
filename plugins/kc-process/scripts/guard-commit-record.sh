@@ -62,7 +62,8 @@ get_would_be_tree() {
   else
     index_file=$(git -C "$dir" rev-parse --git-path index)
     case "$index_file" in /*) ;; *) index_file="$dir/$index_file" ;; esac
-    cp "$index_file" "$temp_index" 2>/dev/null || true
+    # -p: a newer copy would hide an edit made in the second the index was written (git compares the two times).
+    cp -p "$index_file" "$temp_index" 2>/dev/null || true
     for record in ${CHAIN_STAGING[@]+"${CHAIN_STAGING[@]}"}; do
       record_dir=${record%%$'\t'*}
       record_words=${record#*$'\t'}
@@ -78,16 +79,6 @@ get_would_be_tree() {
   rm -rf "$scratch"
   [ -n "$tree" ] || return 1
   printf '%s' "$tree"
-}
-
-# True when branch $2 of the repository in $1 is on its remote (git ls-remote); also true when that
-# cannot be read (no remote, no network), because the guard then cannot judge.
-is_branch_on_remote() {
-  local dir=$1 branch=$2 remote status=0
-  remote=$(git -C "$dir" config "branch.$branch.pushRemote" 2>/dev/null) \
-    || remote=$(git -C "$dir" config "branch.$branch.remote" 2>/dev/null) || remote=origin
-  GIT_TERMINAL_PROMPT=0 git -C "$dir" ls-remote --exit-code --heads "$remote" "refs/heads/$branch" >/dev/null 2>&1 || status=$?
-  [ "$status" != 2 ]
 }
 
 # True when $2 is the default branch of the repository in $1.
@@ -126,7 +117,7 @@ deny_no_record() {
 
 # Checks a commit; $1 is the directory, the rest the words after `commit`.
 check_commit() {
-  local dir=$1 branch tree head_tree planned_review
+  local dir=$1 branch tree head_tree planned_review remote_status=0
   shift
   is_commit_preview "$@" && return 0
   branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null) || return 0
@@ -146,7 +137,9 @@ check_commit() {
     return 1
   fi
   bash "$scripts_dir/self-correct-record.sh" check "$tree" --clean >/dev/null 2>&1 && return 0
-  is_branch_on_remote "$dir" "$branch" && return 0
+  # A remote that cannot be read is no reason to block: the guard then cannot judge.
+  is_branch_on_remote "$dir" "$branch" || remote_status=$?
+  [ "$remote_status" -eq "$NOT_ON_REMOTE" ] || return 0
   # The person's approved plan for this branch skips the review pass (process-plan.sh review 0).
   planned_review=$(get_plan_value review "$dir" "$session_transcript")
   [ "$planned_review" != 0 ] || return 0

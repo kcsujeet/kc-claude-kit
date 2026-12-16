@@ -7,6 +7,8 @@
 
 # shellcheck source=kit-path.sh
 . "$(dirname "${BASH_SOURCE[0]}")/kit-path.sh"
+# shellcheck source=git-changes.sh
+. "$(dirname "${BASH_SOURCE[0]}")/git-changes.sh"
 # shellcheck source=/dev/null
 . "$(kit_plugin_root kc-reviewer)/scripts/lib/hook-payload.sh"
 
@@ -84,15 +86,141 @@ without_commit_message() {
   fi
 }
 
+# drop_mentioned_text <segment>: the segment with its quoted text emptied when its command only prints or searches
+# text: "gh pr merge" inside it is a word, not a merge. A quoted command substitution runs, so text holding one is kept.
+# shellcheck disable=SC2016 # looks for the characters themselves
+drop_mentioned_text() {
+  if [[ $1 =~ $PRINT_OR_SEARCH_SEGMENT && $1 != *'$('* && $1 != *'`'* ]]; then
+    printf '%s' "$1" | sed -E -e 's/"([^"\\]|\\.)*"/""/g' -e "s/'[^']*'/''/g"
+  else
+    printf '%s' "$1"
+  fi
+}
+readonly PRINT_OR_SEARCH_SEGMENT='^[[:space:]]*(echo|printf|grep|egrep|fgrep|rg)[[:space:]]'
+
+# awk functions that read shell text a line at a time, the quotes carried from one line to the next.
+# get_unquoted_line(line): the line as code: a comment is dropped, and so is quoted text, down to "" when it holds a
+# space or an operator. A command substitution inside double quotes is code, and is kept. After the last line
+# is_unfinished() is true when a quote or a substitution never closed, so nothing read from the text can be relied on.
+# shellcheck disable=SC2016 # awk, not shell
+readonly UNQUOTE_AWK='
+  function get_unquoted_line(line,   code, position, character, pair, line_length) {
+    line_length = length(line)
+    for (position = 1; position <= line_length; position++) {
+      character = substr(line, position, 1); pair = substr(line, position, 2)
+      if (arithmetic_depth > 0) {
+        if (character == "(") arithmetic_depth++
+        if (character == ")") arithmetic_depth--
+        code = code (character == "<" ? " " : character)
+      } else if (quote == "") {
+        if (character == "\\") { code = code pair; position++ }
+        else if (pair == "((" || substr(line, position, 3) == "$((") { arithmetic_depth = 2; position += (pair == "((" ? 1 : 2); code = code "((" }
+        else if (pair == "$(") { open_substitution(); code = code pair; position++ }
+        else if (character == "(") { open_parens++; code = code character }
+        else if (character == ")") { code = code character; if (open_parens > 0) open_parens--; else if (level > 0) close_substitution() }
+        else if (character == "\"" || character == "\047") { quote = character; quoted_text = ""; has_escapes = (character == "\"" || substr(line, position - 1, 1) == "$") }
+        else if (character == "#" && (position == 1 || substr(line, position - 1, 1) ~ /[ \t;&|(]/)) break
+        else code = code character
+      } else if (character == "\\" && has_escapes) { quoted_text = quoted_text pair; position++ }
+      else if (quote == "\"" && pair == "$(" && substr(line, position, 3) != "$((") { open_substitution(); code = code pair; position++ }
+      else if (character == quote) { code = code get_quoted_code(); quote = "" }
+      else quoted_text = quoted_text character
+    }
+    if (quote != "") quoted_text = quoted_text "\n"
+    return code
+  }
+  function get_quoted_code() {
+    if (quote == "\"" && quoted_text ~ /`/) return quoted_text
+    return (quoted_text ~ /[ \t\n;&|<>()]/) ? "\"\"" : quoted_text
+  }
+  function open_substitution() { level++; outer_quote[level] = quote; outer_parens[level] = open_parens; quote = ""; open_parens = 0 }
+  function close_substitution() { quote = outer_quote[level]; open_parens = outer_parens[level]; quoted_text = ""; has_escapes = 1; level-- }
+  function is_unfinished() { return quote != "" || level > 0 || arithmetic_depth > 0 }'
+
+# Commands that read, move or print text, or talk to git and GitHub: text handed to one of them is never run.
+readonly NEVER_RUN_TEXT=' [ cat cd cp cut date diff done echo egrep esac false fgrep fi for gh git grep head jq ls mkdir mv printf pwd rg rm sed sleep sort tail tee test touch tr true uniq wc '
+
+# can_text_run <command without its heredoc bodies>: succeeds when text the command prints or writes may then run: it is piped or written
+# somewhere, and the command that takes it, or a later one, is none of NEVER_RUN_TEXT (a shell, an interpreter, a
+# script by its path). The list names what is safe, so a command nobody thought of counts as one that runs text.
+can_text_run() {
+  printf '%s\n' "$1" | awk -v safe="$NEVER_RUN_TEXT" "$UNQUOTE_AWK"'
+    { code_line = get_unquoted_line($0); code = code code_line (sub(/\\$/, "", code) ? " " : (quote == "" ? ";" : " ")) }
+    END {
+      if (is_unfinished()) exit 0
+      gsub(/[0-9]*>&[0-9-]+|(&|[0-9]*)>>?[ \t]*\/dev\/null/, " ", code)
+      gsub(/[$][(]/, "(", code)
+      segment_count = split(code, segments, /[;&|()`]/)
+      rest = code
+      for (i = 1; i <= segment_count; i++) {
+        segment = segments[i]
+        sub(/^[ \t]+/, "", segment)
+        while (sub(/^([A-Za-z_][A-Za-z0-9_]*=[^ \t]*|!|[{]|if|then|else|elif|while|until|do|time)([ \t]+|$)/, "", segment)) { }
+        if (!has_text && (segment ~ /^(echo|printf|grep|egrep|fgrep|rg)[ \t]/ || segment ~ /<</)) { has_text = 1; is_sent = (rest ~ /[|>]|<</) }
+        if (segment ~ /^rg[ \t].*--pre([ \t=]|$)/) exit 0
+        word = segment; sub(/[ \t].*$/, "", word); sub(/^(\/usr|\/usr\/local|\/opt\/homebrew)?\/bin\//, "", word)
+        if (has_text && is_sent && word != "" && word != "}" && index(safe, " " word " ") == 0) exit 0
+        rest = substr(rest, length(segments[i]) + 2) # past the one-character separator
+      }
+      exit 1
+    }'
+}
+
+# Prints <command> without its heredoc bodies; the line that opens each heredoc stays. A body goes only once its
+# terminator line has come, and a "<<" that opens nothing (inside quotes, after "#", in arithmetic) is not read as one
+# (get_unquoted_line). A heredoc fed to a shell is kept, since that body runs. A here-string (<<<) is not a heredoc. Of
+# two heredocs opened on one line only the first body goes, which can add a reminder, never cost one. As bash(1), "Here
+# Documents", has it: the delimiter is the word after quote removal, the body ends at a line holding only it, and "<<-"
+# strips leading tabs from the body and from that line.
+drop_heredoc_bodies() {
+  printf '%s\n' "$1" | awk "$UNQUOTE_AWK"'
+    function print_held(   i) { for (i = 1; i <= held_count; i++) print held[i]; held_count = 0 }
+    terminator != "" {
+      line = $0
+      # Without jq the tabs in the payload arrive still escaped, as a backslash and a t.
+      if (strips_tabs) sub(/^(\t|\\t)+/, "", line)
+      if (line == terminator) { held_count = 0; terminator = "" }
+      else held[++held_count] = $0
+      next
+    }
+    {
+      print
+      code = get_unquoted_line($0)
+      if (code ~ /(^|[^[:alnum:]_.-])(bash|sh|zsh|dash|ksh|source|eval|ssh)([[:space:]].*)?<</) next
+      if (match(code, /(^|[^<])<<-?[ \t]*\\*[^ \t;&|<>()"\047\\]+/)) {
+        terminator = substr(code, RSTART, RLENGTH)
+        strips_tabs = (terminator ~ /<<-/)
+        sub(/^.*<<-?[ \t]*/, "", terminator)
+        gsub(/\\/, "", terminator)
+      }
+    }
+    END { print_held() }'
+}
+
+# drop_written_text <command>: the command without its heredoc bodies (text it writes or sends is not what it runs), or
+# unchanged when a body holds a command substitution, which runs as the text is written.
+drop_written_text() {
+  local command_without_bodies
+  command_without_bodies=$(drop_heredoc_bodies "$1")
+  if [ "$(count_substitutions "$command_without_bodies")" = "$(count_substitutions "$1")" ]; then printf '%s' "$command_without_bodies"; else printf '%s' "$1"; fi
+}
+count_substitutions() { printf '%s' "$1" | grep -Eo '[$][(]|`' | wc -l | tr -d ' '; }
+
 # walk_segments <command> <dir> <callback>: calls <callback> <segment> <dir> for each shell segment of
-# the command, following any `cd` before it (the directory the segment runs in), with a commit
-# message's text emptied (without_commit_message). Stops and fails as
+# the command, following any "cd" before it (the directory the segment runs in), with a commit
+# message's text emptied (without_commit_message), and without text it only prints, searches for
+# (drop_mentioned_text) or writes (drop_written_text), unless that text may run (can_text_run). Stops and fails as
 # soon as the callback fails; succeeds when every segment passed.
 walk_segments() {
-  local command=$1 dir=$2 callback=$3 segment target
+  local command=$1 dir=$2 callback=$3 segment target has_idle_text=false command_without_bodies=$1
+  # Every Bash call comes through here in each guard, so a process starts only for a segment that needs one.
+  if [[ $command == *'<<'* || $command =~ (^|[^[:alnum:]_])(echo|printf|grep|egrep|fgrep|rg)[[:space:]] ]]; then
+    [[ $command != *'<<'* ]] || command_without_bodies=$(drop_written_text "$command")
+    if ! can_text_run "$command_without_bodies"; then has_idle_text=true; command=$command_without_bodies; fi
+  fi
   while IFS= read -r segment; do
-    target=$(printf '%s' "$segment" | sed -nE 's/^[[:space:]]*cd[[:space:]]+([^[:space:]]+)[[:space:]]*$/\1/p' | tr -d "\"'")
-    if [ -n "$target" ]; then
+    if [[ $segment =~ ^[[:space:]]*cd[[:space:]]+([^[:space:]]+)[[:space:]]*$ ]]; then
+      target=${BASH_REMATCH[1]//[\"\']/}
       case "$target" in
         "~"*) target="$HOME${target#"~"}" ;;
         /*) ;;
@@ -101,10 +229,19 @@ walk_segments() {
       dir=$target
       continue
     fi
-    "$callback" "$(without_commit_message "$segment")" "$dir" || return 1
+    ! $has_idle_text || segment=$(drop_mentioned_text "$segment")
+    [[ $segment != *commit* ]] || segment=$(without_commit_message "$segment")
+    "$callback" "$segment" "$dir" || return 1
   done <<EOF
 $(split_segments "$command")
 EOF
+}
+
+# get_guard_denial <guard script> <command> <dir> [<transcript>]: why the guard would refuse the command, or nothing.
+get_guard_denial() {
+  jq -nc --arg command "$2" --arg cwd "$3" --arg transcript "${4:-}" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, transcript_path: $transcript, tool_input: {command: $command}}' \
+    | bash "$(dirname "${BASH_SOURCE[0]}")/../$1" 2>/dev/null \
+    | jq -r '.hookSpecificOutput | select(.permissionDecision == "deny") | .permissionDecisionReason' 2>/dev/null
 }
 
 # print_pretooluse_deny <reason>: the PreToolUse deny JSON for a reason in plain text.
@@ -240,7 +377,8 @@ get_commit_diff() {
     temp_index="$scratch_dir/index"
     index_file=$(git -C "$dir" rev-parse --git-path index)
     case "$index_file" in /*) ;; *) index_file="$dir/$index_file" ;; esac
-    cp "$index_file" "$temp_index" 2>/dev/null || true
+    # -p: a newer copy would hide an edit made in the second the index was written (git compares the two times).
+    cp -p "$index_file" "$temp_index" 2>/dev/null || true
     for staging_record in "${CHAIN_STAGING[@]}"; do
       staging_record_dir=${staging_record%%$'\t'*}
       staging_record_words=${staging_record#*$'\t'}
@@ -310,22 +448,23 @@ count_typed_phrase() {
 }
 
 # get_typed_texts <transcript> [<dir>]: prints the messages user_approved reads, one text per line; nothing when
-# the transcript cannot be read.
+# the transcript cannot be read. In a worker session another session types into, every message looks typed by the
+# person and none is: whoever starts the worker sets CLAUDE_PERSON_TRANSCRIPT to the transcript of the session the
+# person uses, and their words are read from there, so a real approval reaches the worker and a relayed one does not.
 get_typed_texts() {
-  local transcript=$1 dir=${2:-.} since created=""
+  local transcript=${CLAUDE_PERSON_TRANSCRIPT:-$1} dir=${2:-.} since created=""
   [ -n "$transcript" ] && [ -r "$transcript" ] && command -v jq >/dev/null 2>&1 || return 0
   since=$(branch_start_time "$dir")
   [ -n "$since" ] || created=$(get_branch_created_time "$dir")
   jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" --argjson created "${created:-null}" 'include "typed-message";
-    def typed_at: (.timestamp // "") | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0;
     def latest_typed: (map(is_typed_message) | rindex(true)) as $last | if $last == null then empty else .[$last] | typed_texts end;
     if $since == null and $created == null then latest_typed
     elif $since == null then
       # A new branch with no commit yet: every message typed since it was created, and the latest one.
       (map(is_typed_message) | rindex(true)) as $last
-      | to_entries[] | select(.value | is_typed_message) | select(.key == $last or (.value | typed_at) >= $created) | .value | typed_texts
+      | to_entries[] | select(.value | is_typed_message) | select(.key == $last or (.value | get_entry_time) >= $created) | .value | typed_texts
     else
-      .[] | select(is_typed_message and typed_at >= $since) | typed_texts
+      .[] | select(is_typed_message and get_entry_time >= $since) | typed_texts
     end' "$transcript" 2>/dev/null
 }
 

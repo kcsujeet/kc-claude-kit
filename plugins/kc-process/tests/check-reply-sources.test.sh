@@ -226,4 +226,28 @@ expect_eq "'can't confirm' is the uncertainty note, not a capability claim" note
 expect_reason "the uncertainty note is the one made" "couldn't confirm or didn't know"
 if tr '\n' ' ' < "$misses_file" | grep -q "can't do something with no lookup"; then record "'can't confirm' is not also a capability note" fail "$(cat "$misses_file")"; else record "'can't confirm' is not also a capability note" ok; fi
 
+# A yes is asked for only once nothing would stop the commit.
+{ write_typed_message "add a sale badge"; write_tool_call Bash command "npm test"; write_tool_result; } > "$transcript"
+expect_eq "§DT15 asking for a yes to commit with no check run is noted" noted "$(run_hook "The badge is done. Shall I commit and push it?")"
+expect_reason "§DT15 it names the check" "go-ahead.sh show"
+{ write_typed_message "add a sale badge"; write_tool_call Bash command 'bash "/kit/scripts/go-ahead.sh" show --transcript t.jsonl'; write_tool_result; } > "$transcript"
+expect_eq "§DT15 after the check it goes out" out "$(run_hook "The badge is done. Shall I commit and push it?")"
+{ write_typed_message "add a sale badge"; } > "$transcript"
+expect_eq "§DT15 saying what was pushed is not asking" out "$(run_hook "I pushed the badge and opened the pull request.")"
+
+# After a block, another route comes before a command for the person.
+write_block() { jq -cn --arg text "$1" '{type: "user", message: {role: "user", content: [{type: "tool_result", tool_use_id: "t", is_error: true, content: $text}]}}'; }
+hand_over='I could not post it from here. Please run it in your terminal.'
+{ write_typed_message "post the note"; write_tool_call Bash command "post-note.sh"; write_block "PreToolUse:Bash hook error: Blocked: no token"; } > "$transcript"
+expect_eq "§CL7 a command handed over right after a block is noted" noted "$(run_hook "$hand_over")"
+expect_reason "§CL7 it says to try another route" "no other route tried"
+expect_eq "§CL7 asking for the person's typed approval is not a command" out "$(run_hook 'It needs your approval: type "approve merge".')"
+expect_eq "§CL7 saying it was blocked is not one either" out "$(run_hook "The post was blocked. I am checking why.")"
+{ write_typed_message "post the note"; write_tool_call Bash command "post-note.sh"; write_block "permission denied"; } > "$transcript"
+expect_eq "§CL7 a refused command counts as a block" noted "$(run_hook "$hand_over")"
+{ write_typed_message "post the note"; write_tool_call Bash command "post-note.sh"; write_block "permission denied"; write_tool_call Bash command "post-note.sh --draft"; write_tool_result; } > "$transcript"
+expect_eq "§CL7 after a second attempt it goes out" out "$(run_hook "$hand_over")"
+{ write_typed_message "post the note"; write_tool_call Bash command "post-note.sh"; write_tool_result; } > "$transcript"
+expect_eq "§CL7 with no block it goes out" out "$(run_hook "$hand_over")"
+
 finish

@@ -41,13 +41,20 @@
 #       brings files the base changed, and those (or a file whose branch-side change is the same) are not edits.
 #   self-correct-record.sh check <tree> [--clean]
 #       Prints the record and exits 0 when one exists for that tree (with --clean, a clean one);
-#       exits 1 otherwise.
+#       exits 1 otherwise. Content that differs from a recorded tree only by a release bump (the version line of a
+#       plugin.json, marketplace.json or package.json, and CHANGELOG.md) keeps that record: nothing reviewed changed.
+#   self-correct-record.sh reviewed-push <base>
+#       Prints the tree of the newest commit of the current branch, already pushed and not in <base>, whose content has a
+#       clean record: what gather-review.sh --since-tree takes on a later push, so nothing is reviewed twice. Prints
+#       nothing when the branch was never pushed or none of it was reviewed: the whole change is then reviewed.
 #   self-correct-record.sh help
 set -euo pipefail
 
 scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/kit-path.sh
 . "$scripts_dir/lib/kit-path.sh"
+# shellcheck source=lib/git-changes.sh
+. "$scripts_dir/lib/git-changes.sh"
 reviewer_scripts=$(kit_plugin_root kc-reviewer || echo /nonexistent)/scripts
 records_dir=${KC_SELF_CORRECT_DIR:-$HOME/.claude/self-correct}
 readonly MAX_ROUNDS=2
@@ -251,16 +258,8 @@ list_risk_kinds() {
   printf '%s\n' "$report" | sed -n 's/^risk: //p' | grep -vx none | sed -E 's/ \(.*\)$//' | sort -u
 }
 
-# True when the current branch is already on its remote: a later push, which has one round.
-is_branch_on_remote() {
-  local branch remote
-  branch=$(git symbolic-ref --short -q HEAD 2>/dev/null) || return 1
-  remote=$(git config "branch.$branch.remote" 2>/dev/null || echo origin)
-  git ls-remote --exit-code --heads "$remote" "$branch" >/dev/null 2>&1
-}
-
 write_record() {
-  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" scope_approved="" widened="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count own_changed on_remote=no
+  local rounds="" open="" pass_dir="" size="" tree="" rounds_limited="" scope_approved="" widened="" round dir problems=() findings broken clean=no meta_tree settled_from="" listed changed_file rounds_exhausted settled_count own_changed on_remote=no branch
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -286,7 +285,7 @@ write_record() {
   # The last review round is the limit (MAX_ROUNDS) or the round the person said to stop at: after it, final.txt settles the findings.
   rounds_exhausted=false
   if [ "$rounds" -eq "$MAX_ROUNDS" ] || [ -n "$rounds_limited" ]; then rounds_exhausted=true; fi
-  if [ "$rounds" -eq 1 ] && ! $rounds_exhausted && is_branch_on_remote; then rounds_exhausted=true; on_remote=yes; fi
+  if [ "$rounds" -eq 1 ] && ! $rounds_exhausted && branch=$(git symbolic-ref --short -q HEAD) && is_branch_on_remote . "$branch"; then rounds_exhausted=true; on_remote=yes; fi
 
   for ((round = 1; round <= rounds; round++)); do
     dir=$pass_dir/round-$round
@@ -366,8 +365,47 @@ write_record() {
   echo "self-correct record written: $records_dir/$tree (clean=$clean)"
 }
 
+# The files a release bump rewrites: a manifest whose version lines alone changed, and the changelog.
+readonly MANIFEST_FILES='(^|/)(plugin|marketplace|package)\.json$'
+readonly BUMP_SEARCH_LIMIT=200 # newest records looked at: a bump follows its review within the same task
+
+# is_release_bump <tree a> <tree b>: succeeds when the trees differ only by a release bump.
+is_release_bump() {
+  local changed_path changed_lines
+  while IFS= read -r changed_path; do
+    case "$(basename "$changed_path")" in CHANGELOG.md) continue ;; esac
+    grep -Eq "$MANIFEST_FILES" <<< "$changed_path" || return 1
+    # Read whole before it is tested: a grep -q that ends a long pipe early fails the pipe under pipefail.
+    changed_lines=$(git diff -U0 "$1" "$2" -- "$changed_path" | sed '1,/^@@/d' | grep -E '^[-+]') || return 1
+    ! grep -Evq "$VERSION_LINE" <<< "$changed_lines" || return 1
+  done < <(git diff-tree -r --name-only --no-renames "$1" "$2")
+}
+
+# find_record <tree>: prints the record file of that content, or of the content it is a release bump of.
+find_record() {
+  local record_name
+  if [ -f "$records_dir/$1" ]; then echo "$records_dir/$1"; return 0; fi
+  git cat-file -e "$1^{tree}" 2>/dev/null || return 1
+  while IFS= read -r record_name; do
+    if is_release_bump "$record_name" "$1"; then echo "$records_dir/$record_name"; return 0; fi
+  # Only the records of trees this repository holds, asked for in one call.
+  done < <({ ls -t "$records_dir" 2>/dev/null || true; } | awk -v limit="$BUMP_SEARCH_LIMIT" 'NR <= limit' | git cat-file --batch-check='%(objectname) %(objecttype)' | sed -n 's/ tree$//p')
+  return 1
+}
+
+# find_reviewed_push <base>: prints the tree of the newest pushed commit of this branch with a clean record.
+find_reviewed_push() {
+  local branch pushed_ref commit_tree
+  branch=$(git symbolic-ref --short -q HEAD) || return 0
+  pushed_ref=refs/remotes/$(get_push_remote . "$branch")/$branch
+  git rev-parse --verify --quiet "$pushed_ref^{commit}" >/dev/null || return 0
+  while IFS= read -r commit_tree; do
+    if check_record "$commit_tree" --clean >/dev/null; then echo "$commit_tree"; return 0; fi
+  done < <(git log --format=%T "$1..$pushed_ref")
+}
+
 check_record() {
-  local tree=$1 clean_only=false
+  local tree=$1 clean_only=false record_file
   shift
   case "${1:-}" in
     '') ;;
@@ -375,16 +413,17 @@ check_record() {
     *) usage ;;
   esac
   is_tree_hash "$tree" || usage
-  [ -f "$records_dir/$tree" ] || return 1
-  if $clean_only && ! grep -qx 'clean=yes' "$records_dir/$tree"; then
+  record_file=$(find_record "$tree") || return 1
+  if $clean_only && ! grep -qx 'clean=yes' "$record_file"; then
     return 1
   fi
-  cat "$records_dir/$tree"
+  cat "$record_file"
 }
 
 case "${1:-}" in
   help | --help | -h) { awk '/^#   self-correct-record.sh/ { show = 1 } show && /^#$/ { exit } show { sub(/^# ?/, ""); print }' "$0"; exit 0; } ;;
   write) shift; write_record "$@" ;;
   check) [ "$#" -ge 2 ] || usage; shift; check_record "$@" ;;
+  reviewed-push) [ "$#" -eq 2 ] || usage; git rev-parse --verify --quiet "$2^{commit}" >/dev/null || { echo "self-correct-record: base not found: $2" >&2; exit 2; }; find_reviewed_push "$2" ;;
   *) usage ;;
 esac

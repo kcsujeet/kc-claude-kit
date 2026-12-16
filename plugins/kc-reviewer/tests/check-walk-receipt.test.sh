@@ -446,6 +446,14 @@ status=0
 bash "$walk_receipt_checker" "$select_output" "$receipt" "$work_dir/no-such-uses.txt" > /dev/null 2>&1 || status=$?
 expect_eq "an unreadable uses file exits 2" 2 "$status"
 
+# A use inside braces (a page's {formatPrice(item)}, a template string) counts; a shell ${name} read does not.
+# shellcheck disable=SC2016 # the fixture holds the shell read
+printf 'name Order (definition, app/models/order.rb): 2 uses\n  app/pages/cart.tsx:4: return <p>{Order(item)}</p>\n  bin/report.sh:3: echo "${Order}"\n' > "$uses_file"
+printf 'app/models/order.rb\tsaved an order\tGET /orders/7 200\tstates: empty; full\nenv\tmake up\tGET /up 200\n' > "$receipt"
+braced_uses=$(bash "$walk_receipt_checker" "$select_output" "$receipt" "$uses_file" || true)
+expect_contains "a use inside braces is a consumer" "consumer app/pages/cart.tsx" "$braced_uses"
+expect_not_contains "a shell read is not" "bin/report.sh" "$braced_uses"
+
 # A skipped line the person's typed words earned (guard-github-post.sh writes it) stands for the walk.
 printf 'skipped\tperson: skip walk\n' > "$receipt"
 expect_eq "skip: a skipped line with the person's words passes" clean "$(run_walk_receipt_check)"

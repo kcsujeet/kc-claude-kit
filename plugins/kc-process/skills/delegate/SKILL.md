@@ -32,5 +32,5 @@ Delegated work costs about the number of calls times the context each call re-re
 
 ## Checklist
 
-- [ ] §D1 Each independent result is waited on by its own short poll, never several in one call and no timeout over 10 minutes on a quick check (`guard-batched-wait.sh`). (N/A: waits on nothing)
+- [ ] §D1 Each result has its own short poll: never several in one call, no wait over 10 minutes; each return is reported in a line, unasked (`guard-batched-wait.sh`). (N/A: waits on nothing)
 - [ ] §D2 Files the person will use (screenshots, reports, exports) are saved in the session's workspace, never a temporary folder. (N/A: no files for the person)

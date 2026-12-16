@@ -101,7 +101,6 @@ expect_eq "the kc-process record script the guard calls exists" yes "$([ -f "$re
 
 # --- §G13 the edit lock: no edit in the repo under review while topic reviewers run ----------------
 lock_script="$scripts_dir/review-lock.sh"
-export KC_REVIEW_LOCK_ROOT=$work_dir
 mkdir -p "$repo_dir/src" "$work_dir/notes"
 expect_eq "§G13 no lock: an edit in the repo passes" allow "$(run_write "$repo_dir/shop.rb")"
 expect_eq "§G13 no lock: a redirect into the repo passes" allow "$(run_bash_command "printf 'x' > shop.rb")"
@@ -158,8 +157,14 @@ expect_eq "§G13 the lock script's lift is refused without the token" 1 "$(bash 
 expect_eq "§G13 a lift with the token removes the lock" yes "$(KC_REVIEW_LOCK_SKIP=1 bash "$lock_script" lift "$round_dir" > /dev/null; [ -f "$round_dir/review.lock" ] && echo no || echo yes)"
 expect_eq "§G13 lifted: an edit in the repo passes again" allow "$(run_write "$repo_dir/shop.rb")"
 bash "$lock_script" start "$round_dir" "$repo_dir" > /dev/null
-expect_eq "§G13 a lock in a standalone review folder holds too" deny "$(mkdir -p "$work_dir/kc-review-abc"; mv "$round_dir/review.lock" "$work_dir/kc-review-abc/review.lock"; run_write "$repo_dir/shop.rb")"
-rm -f "$work_dir/kc-review-abc/review.lock"
+rm -f "$round_dir/review.lock"
+for other_folder in "$work_dir/kc-review-abc" "$work_dir/my notes/cart review"; do
+  mkdir -p "$other_folder"
+  bash "$lock_script" start "$other_folder" "$repo_dir" > /dev/null
+  expect_eq "§G13 a round in any other folder holds too: ${other_folder#"$work_dir"/}" deny "$(run_write "$repo_dir/shop.rb")"
+  rm -f "$other_folder/review.lock"
+  expect_eq "§G13 and lets go once it closed" allow "$(run_write "$repo_dir/shop.rb")"
+done
 
 # --- the round hold: review-lock.sh start for round k is refused past the approved plan's count ----------
 plan_repo=$work_dir/plan-repo

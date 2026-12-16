@@ -287,10 +287,7 @@ check_push() {
   done
   cur=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null) || cur=""
   remote=${positional[0]:-}
-  if [ -z "$remote" ]; then
-    remote=$(git -C "$dir" config "branch.$cur.pushRemote" 2>/dev/null) \
-      || remote=$(git -C "$dir" config "branch.$cur.remote" 2>/dev/null) || remote=origin
-  fi
+  [ -n "$remote" ] || remote=$(get_push_remote "$dir" "$cur")
   refs=("${positional[@]:1}")
   if [ "${#refs[@]}" -eq 0 ]; then
     [ -n "$cur" ] || return 0

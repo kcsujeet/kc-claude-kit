@@ -32,7 +32,10 @@ grep -qE '^- \[ \] §H11 A .kc-process:self-correct. record matches the content 
 grep -q 'ready-receipt.sh. refuses while one has no reply from the author' "$human_review" || fail "the receipt refuses while a PR comment is unanswered"
 grep -qE '^- \[ \] §H5 .*every PR comment, bot reviewers included, has a reply' "$human_review" || fail "§H5 must carry the every-comment-answered check"
 # shellcheck disable=SC2016  # backticks are literal Markdown
-grep -qE '^- \[ \] §SC9 A later push .*one round, no QA walk.*`fixed` line naming a failing-first test' "$self_correct" || fail "§SC9 must hold a later push to one round, its own uses check and a failing-first test"
+grep -qE '^- \[ \] §SC9 A later push .*one round on what is new .*a walk of only the screens it changed.*`fixed` line naming a failing-first test' "$self_correct" || fail "§SC9 must hold a later push to one round on what is new, a walk of the screens it changed, its own uses check and a failing-first test"
+# shellcheck disable=SC2016  # backticks are literal Markdown
+grep -q 'Run the full tests once, at the end, through .*run-once.sh' "$self_correct" || fail "a later push runs the full tests once, at the end"
+grep -q 'Read every waiting comment first, then fix, review and push them together' "$self_correct" || fail "a later push collects every comment before it fixes"
 # shellcheck disable=SC2016  # backticks are literal Markdown
 grep -q 'write --rounds 1` accepts content changed after round 1' "$self_correct" || fail "a later push step must say --rounds 1 settles in final.txt on its own"
 grep -q 'The first push of a branch gets up to two rounds and the QA walk' "$self_correct" || fail "the first push keeps two rounds and the QA walk"

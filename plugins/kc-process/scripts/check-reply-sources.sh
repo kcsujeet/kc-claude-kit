@@ -34,6 +34,12 @@
 #   - A reply that says it can't confirm or doesn't know something is noted as a reminder to check
 #     every source that could settle it first; the script can't tell whether that happened.
 #
+# A reply that asks for the go-ahead to commit, push or open the pull request is noted when its turn never ran
+# go-ahead.sh show: the problems that would stop the commit then turn up after the person said yes.
+#
+# A reply that asks the person to run something is noted when a call of its turn was blocked or failed on a permission
+# and nothing was tried after it: another route comes first, and a command is handed over only when none is left.
+#
 # It sees only that such a call happened, not whether it was a read or what it found.
 #
 # Input: the Stop payload on stdin. Output: none; each miss is appended to
@@ -63,6 +69,12 @@ readonly CAPABILITY_STOPWORDS=' the can cannot isn doesn does not support suppor
 
 # A sentence that says something couldn't be settled.
 readonly UNCERTAIN_CLAIM="(can.t|cannot|couldn.t|could not) (confirm|verify|tell whether|tell if|say whether)|I don.t know (whether|if)|not sure (whether|if)"
+
+# A sentence that asks for, or waits on, a yes to commit, push or open the pull request.
+readonly GO_AHEAD_REQUEST='(shall i|should i|want me to|may i|can i|ready for you|waiting for your|your (go-ahead|green signal|ok|approval)|say (go|yes|the word))[^.!?]{0,80}(commit|push|open (the|a) (pr|pull request))'
+
+# A sentence that asks the person to run something themselves. Asking for words to type is an approval, not a command.
+readonly RUN_REQUEST='(please|could you|can you|you.ll (need|have) to|you (need|have) to|you can|then|just) (run|paste|execute)([^[:alnum:]]|$)|(^|[[:space:]])run (this|it|the command)[^.!?]{0,40}(yourself|in your terminal|for me)|`! [a-z]'
 
 # What reading instructions looks like in a tool call's path or command.
 readonly INSTRUCTIONS_SOURCE='kc-claude-kit|plugins/kc-|(^|/)rules/|/skills/|(^|/)\.claude/|CLAUDE\.md|AGENTS\.md|SKILL\.md'
@@ -144,6 +156,26 @@ fi
 if printf '%s' "$reply" | tr '\n' ' ' | grep -Eiq "$INSTRUCTIONS_CLAIM" \
   && ! printf '%s\n' "$turn_tool_calls" | grep -Eq "$INSTRUCTIONS_SOURCE"; then
   misses+=("It said what instructions hold or require (the kit, a rule, a checklist, CLAUDE.md) without reading them first.")
+fi
+
+if printf '%s' "$reply" | tr '\n' ' ' | grep -Eiq "$GO_AHEAD_REQUEST" \
+  && ! printf '%s\n' "$turn_tool_calls" | grep -Eq 'go-ahead\.sh"?[[:space:]]+show'; then
+  misses+=("It asked for the go-ahead to commit or push without running go-ahead.sh show that turn, so a problem can turn up after the person says yes.")
+fi
+
+# stopped_at_block: succeeds when the turn's last blocked or refused call had no call after it.
+stopped_at_block() {
+  [ "$(jq -L "$reviewer_lib" -rs '
+  include "typed-message";
+  [turn_entries[] | .type as $type | .message.content | if type == "array" then .[] else empty end
+    | if $type == "assistant" and .type == "tool_use" then "call"
+      elif .type == "tool_result" and ((.content | if type == "array" then map(.text? // "") | join(" ") else tostring end)
+        | test("hook error|permission denied|^blocked|operation not permitted"; "i")) then "block"
+      else empty end]
+  | rindex("block") as $block | $block != null and (.[$block:] | index("call")) == null' "$transcript" 2>/dev/null)" = true ]
+}
+if printf '%s' "$reply" | tr '\n' ' ' | grep -Eiq "$RUN_REQUEST" && stopped_at_block; then
+  misses+=("It handed the person a command right after a block, with no other route tried. Try another allowed way first; hand a command over only when none is left, and say what you tried.")
 fi
 
 # The account CLIs the reply's fenced blocks run, and the ones this turn's shell commands ran.
