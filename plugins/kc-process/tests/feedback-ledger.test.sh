@@ -165,6 +165,14 @@ bash "$script" typed-reply "$transcript" "Another Claude session sent a message:
 expect_eq "typed-reply: a relayed message is not the person's reply" failed "$actual"
 bash "$script" typed-reply "$transcript" "Fix the total on the order page" > /dev/null 2>&1 && actual=passed || actual=failed
 expect_eq "typed-reply: the task itself is not a reply" failed "$actual"
+since_transcript="$work_dir/since.jsonl"
+{ typed_entry_at 2026-05-01T10:00:00.000Z "ship it"; typed_entry_at 2026-05-01T12:00:00.000Z "looks good"; } > "$since_transcript"
+noon=1777636800
+for since_case in "looks good|passed" "ship it|failed"; do
+  bash "$script" typed-reply "$since_transcript" "${since_case%|*}" --since "$noon" > /dev/null 2>&1 && actual=passed || actual=failed
+  expect_eq "typed-reply --since: ${since_case%|*}" "${since_case#*|}" "$actual"
+done
+expect_eq "typed-reply --since needs a time" 2 "$(bash "$script" typed-reply "$since_transcript" x --since noon > /dev/null 2>&1; echo $?)"
 expect_eq "typed-reply: an unreadable transcript is a usage error" 2 "$(bash "$script" typed-reply "$work_dir/none.jsonl" x > /dev/null 2>&1; echo $?)"
 
 # The look-back's approval (what guard-shape.sh asks before a look-back branch edits anything): the person's own

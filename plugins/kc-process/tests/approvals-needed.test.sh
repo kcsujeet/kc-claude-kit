@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/approvals-needed.sh: it lists every phrase the steps still ahead on a branch need
-# (approve prose, approve rework, approve merge), each once, by running those guards in check-only
+# (approve the new rule, approve rework, approve merge), each once, by running those guards in check-only
 # mode, and nothing for a small prose branch or outside a repository. Real repos in a temp folder,
 # receipts written by hand into KC_READY_DIR, the stub gh in lib/ answering every lookup with a failure.
 set -euo pipefail
@@ -46,7 +46,7 @@ expect_eq "a clean receipt needs no merge phrase" "" "$(needed)"
 
 printf 'Always ship orders in one box.\nNever split a refund.\n' >> "$repo/CLAUDE.md"
 run_git add CLAUDE.md
-expect_eq "a staged rule with no check: approve prose" "approve prose" "$(needed)"
+expect_eq "a staged rule with no check: approve the new rule" "approve the new rule" "$(needed)"
 run_git reset -q --hard HEAD
 
 # Inside an open review pass, a staged rewrite of an earlier round's fix needs "approve rework".

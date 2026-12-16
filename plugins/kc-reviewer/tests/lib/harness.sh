@@ -9,6 +9,8 @@ passes=0
 failures=0
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+# A round a test opens is never registered with the machine's own.
+export KC_REVIEW_LOCK_ROOT=$work_dir/review-locks
 
 record() {
   local label=$1 verdict=$2 detail=${3:-}

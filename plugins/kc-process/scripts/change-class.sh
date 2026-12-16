@@ -29,14 +29,13 @@ set -u
 scripts_dir=$(dirname "$0")
 # shellcheck source=lib/kit-path.sh
 . "$scripts_dir/lib/kit-path.sh"
+# shellcheck source=lib/git-changes.sh
+. "$scripts_dir/lib/git-changes.sh"
 reviewer_scripts=$(kit_plugin_root kc-reviewer || echo /nonexistent)/scripts
 # shellcheck source=/dev/null
 . "$reviewer_scripts/lib/risk-paths.sh"
 
 readonly PROSE_PATHS='\.(md|mdx|markdown|rst|adoc)$'
-# A changed line that only sets a version: a JSON or TOML key, or a constant, holding a quoted value
-# (the same line guard-loop-stop.sh leaves out of its blame).
-readonly VERSION_LINE='^[-+][[:space:]]*"?(version|VERSION)"?[[:space:]]*[:=][[:space:]]*"[^"]*",?[[:space:]]*$'
 max_prose_lines=${KC_PROSE_SMALL_LINES:-30}
 
 usage() {

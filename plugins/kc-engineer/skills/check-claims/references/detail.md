@@ -48,3 +48,4 @@
 - [ ] §CL4 A number given about your own work (agents run, tests passed, rows changed, time spent) is counted from the record; an estimate says it is one.
 - [ ] §CL5 A search or audit handed off reports what it kept as well as what it found, and the kept items are checked like findings, since "left on purpose" is a claim too.
 - [ ] §CL6 A recommendation names its evidence, and the evidence is checked again before the recommendation moves under pushback.
+- [ ] §CL7 No command was handed to the person right after a block. A block names one route, not the work: an API call instead of a screen, a draft instead of a send, a smaller command instead of a batch. Never reword a command to slip past the guard. Asking for the words that approve a step is not handing over a command. Held by kc-process `check-reply-sources.sh`. (N/A: nothing handed over)

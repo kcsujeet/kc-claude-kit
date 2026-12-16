@@ -102,11 +102,12 @@
 #       exits 0. kc-engineer's guard-shape.sh asks this before a look-back branch edits anything.
 #       The ledger is always kept and updated; no check or guard of it blocks a push or a hand-off.
 #
-#   feedback-ledger.sh typed-reply <transcript.jsonl> <words>
+#   feedback-ledger.sh typed-reply <transcript.jsonl> <words> [--since <epoch seconds>]
 #       Exits 0 when <words> are the whole of a message the person typed after the task (or an answer they
 #       chose to a question tool call) in the transcript, as `list` reads it; 1 otherwise. A message another
 #       session relayed, the agent's own text and a piece of a longer message never count. The plan guard
-#       (process-plan.sh) asks this of its approval line.
+#       (process-plan.sh) asks this of its approval line. With --since only a message typed at or after that
+#       time counts, the first one too, and no chosen answer (go-ahead.sh: a yes to what was shown then).
 #
 # Needs jq for `list`. Exits 0 when the ledger is complete, 1 with one line per problem, 2 on
 # usage errors.
@@ -137,13 +138,15 @@ read_transcript() {
 }
 
 # Turns a JSONL transcript into "<source>\t<text>" lines, in order. An answer is the result of a
-# question tool (AskUserQuestion) call, never a tool result that only reads like one.
+# question tool (AskUserQuestion) call, never a tool result that only reads like one. With <since> (epoch
+# seconds), only entries written from then on.
 list_transcript() {
-  read_transcript "$1" | jq -L "$reviewer_lib" -rs '
+  read_transcript "$1" | jq -L "$reviewer_lib" -rs --argjson since "${2:-0}" '
     include "typed-message";
     def oneline: gsub("[\t\r\n]+"; " ") | sub("^ +"; "") | sub(" +$"; "");
     '"$question_ids_jq"'
     | .[]
+    | select(get_entry_time >= $since)
     | if .type == "user" and (.isCompactSummary | not) then
       if (.isMeta == true) then
         (message_texts[] | select(test("^Another Claude session sent a message")) | "session\t" + oneline)
@@ -180,10 +183,13 @@ list_choices() {
 # True when <words> are a reply of the person in <transcript>: the whole of a message they typed after
 # the first (the first is the task), or the whole of an answer they chose to a question tool call.
 # Case and outer spaces are ignored. A piece of a message is never enough: any message holds a piece
-# that reads like a yes.
+# that reads like a yes. With <since> (epoch seconds) only messages typed from then on count, and no choice.
 is_person_reply() {
-  { list_transcript "$1" | grep '^typed'$'\t'; list_choices "$1" | sed 's/^/choice\t/'; } \
-    | approval_words=$2 awk -F'\t' '
+  local since=${3:-}
+  # A worker's person types in another session (get_typed_texts in lib/hook-input.sh says why).
+  set -- "${CLAUDE_PERSON_TRANSCRIPT:-$1}" "$2"
+  { list_transcript "$1" "${since:-0}" | grep '^typed'$'\t'; [ -n "$since" ] || list_choices "$1" | sed 's/^/choice\t/'; } \
+    | approval_words=$2 awk -F'\t' -v skipped_message_count="$([ -n "$since" ] && echo 0 || echo 1)" '
     BEGIN { words = tolower(ENVIRON["approval_words"]); gsub(/^[[:space:]]+|[[:space:]]+$/, "", words) }
     words == "" { exit }
     {
@@ -191,7 +197,7 @@ is_person_reply() {
       reply = tolower(substr($0, text_start))
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", reply)
     }
-    $1 == "typed" && typed_count++ > 0 && reply == words { found = 1 }
+    $1 == "typed" && typed_count++ >= skipped_message_count && reply == words { found = 1 }
     $1 == "choice" && reply == words { found = 1 }
     END { exit !found }'
 }
@@ -218,9 +224,9 @@ get_approval_problem() {
 
 # True when <words> are a reply of the person in <transcript>: exit 2 on usage, handled by the caller.
 run_typed_reply() {
-  [ "$#" -eq 2 ] || usage
+  [ "$#" -eq 2 ] || { [ "$#" -eq 4 ] && [ "$3" = --since ] && grep -Eqx '[0-9]+' <<< "$4"; } || usage
   [ -r "$1" ] || { echo "$script_name: cannot read $1" >&2; exit 2; }
-  is_person_reply "$1" "$2"
+  is_person_reply "$1" "$2" "${4:-}"
 }
 
 run_approval() {

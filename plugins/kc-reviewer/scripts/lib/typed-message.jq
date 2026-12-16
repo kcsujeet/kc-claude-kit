@@ -4,7 +4,7 @@
 # check-reply-sources.sh, so both agree on where the person's messages are.
 
 def is_not_typed:
-  test("^(<system-reminder>|<task-notification>|<local-command|<command-name>|<command-message>|<agent-message|Caveat: |Base directory for this skill: )");
+  test("^(<system-reminder>|<task-notification>|<local-command|<command-name>|<command-message>|<agent-message|<cross-session-message|Another Claude session sent a message|Caveat: |Base directory for this skill: )");
 
 # The entry's text blocks, as strings.
 def message_texts:
@@ -21,6 +21,10 @@ def is_typed_message:
   .type == "user" and (.isMeta | not) and (.isCompactSummary | not)
   and ([.message.content[]? | select(.type == "tool_result")] | length) == 0
   and ([typed_texts] | length) > 0;
+
+# When the entry was written, in seconds; 0 when it has no readable time.
+def get_entry_time:
+  (.timestamp // "") | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0;
 
 # The entries of the current turn: those after the person's last typed message, or all of them
 # when there is none. Called on the whole transcript, read as one array (`jq -s`).

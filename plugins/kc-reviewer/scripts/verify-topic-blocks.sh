@@ -44,6 +44,10 @@
 #   - two verdict files carrying the same `REVIEWER: <dispatch id>`: one reviewer dispatch per topic;
 #   - a box marked FAIL whose text opens with PASS or N/A, or marked PASS or N/A whose text opens
 #     with FAIL;
+#   - a correctness §B10 box (the whole class of a fixed bug) that sets a place aside as out of scope or for a
+#     follow-up: the same bug elsewhere is a finding, or is said to be safe and why;
+#   - a `PASSED:` or `NOT APPLICABLE:` line (the box ids that need no words) that holds anything but box ids, or an
+#     id whose verdict in `BOXES:` or on the other line differs; each id on them counts as graded;
 #   - a topic block missing a verdict for a box of its checklist (the kc-handbook skill of its name, or the
 #     repo's .claude/review-conventions.md for project-conventions), or a box with no evidence (fewer
 #     than three words saying what was checked and what was found);
@@ -238,13 +242,49 @@ read_blocks() {
       if (box_verdict == "PASS" && is_pattern_only_evidence(box_text)) say(name ": " box_id " passes on \"matches an existing pattern\" alone: a nearby precedent is not the evaluation; grade the code against the rule itself and say what was checked and found")
       if (box_verdict != "FAIL" && is_unrun_behaviour_claim(box_text)) say(name ": " box_id " states behaviour it did not run or measure (\"" trim(reasoning_phrase) "\"): run or measure it (in the running app for what a person sees, a test or a request otherwise) and cite the screenshot or recording path, the passed-test count, the request line or the value (measured 412px wide at 1920)")
       if (kind == "scope") printf "B\t%s\n", box_id
-      if (kind == "topic") printf "I\t%s\t%s\n", name, box_id
+      if (kind == "topic") { printf "I\t%s\t%s\n", name, box_id; note_verdict(box_id, box_verdict) }
       if (split(lead, evidence_words, /[[:space:]]+/) < MIN_EVIDENCE_WORDS) say(name ": " box_id " has no evidence: say what was checked and what was found")
       check_sweeps(box_id, box_text)
+      if (is_class_box(box_id) && is_scoped_out(box_text)) say(name ": " box_id " leaves a place with the same cause as out of scope (\"" scope_phrase "\"): the same bug elsewhere is never out of scope. Make it a finding, or say why that place does not have the bug")
+    }
+    # The box that asks for the whole class of a fixed bug (correctness §B10).
+    function is_class_box(id) { return name == "correctness" && id ~ /^(§)?B10([^0-9]|$)/ }
+    # True when text sets a place aside by scope or for later, not because it is safe; the words are left in scope_phrase.
+    # "outside the diff" also says where a place is, so it counts only when nothing says the place is safe.
+    function is_scoped_out(text,   lower) {
+      lower = tolower(text)
+      if (!match(lower, /(not in|out of|outside|beyond)[ -]+(the |this )?scope([^a-z]|$)|out-of-scope|follow-?up|(separate|another|later) (pr|pull request|ticket|change|task)/)) {
+        if (lower ~ /(^|[^a-z])(safe|unaffected|not affected|correct there)([^a-z]|$)/ && lower !~ /(not|isn.t) safe/) return 0
+        if (!match(lower, /(not in|out of|outside|beyond)[ -]+(the |this )?(change|ticket|diff|pr)([^a-z]|$)/)) return 0
+      }
+      scope_phrase = trim(substr(lower, RSTART, RLENGTH)); sub(/[^a-z]+$/, "", scope_phrase)
+      return 1
+    }
+    # Counts each id of a PASSED: or NOT APPLICABLE: line as a graded box. Anything that is not an id is a problem:
+    # a range or "the rest" would pass rules nobody named.
+    function read_short_list(text,   ids, total, i, id) {
+      total = split(text, ids, /[,[:space:]]+/)
+      for (i = 1; i <= total; i++) {
+        id = ids[i]
+        if (id == "" || id == "none") continue
+        if (id !~ /^(§)?[A-Za-z]+[0-9]+[a-z]?$/) { say(name ": \"" id "\" on the " (in_short_list == "PASS" ? "PASSED:" : "NOT APPLICABLE:") " line is not a box id: name each box"); continue }
+        if (is_class_box(id) && in_short_list == "PASS") say(name ": " id " is on the PASSED: line: grade it in BOXES:, naming the cause, the search run and a verdict per hit")
+        note_verdict(id, in_short_list)
+        printf "K\tbox\n"
+        printf "I\t%s\t%s\n", name, id
+        if (in_short_list == "PASS") passes++
+        else nas++
+      }
+    }
+    # A box has one verdict: an id on a short line and in BOXES:, or on both short lines, must agree.
+    function note_verdict(id, verdict,   key) {
+      key = id; sub(/^§/, "", key); if (match(key, /^[A-Za-z]+[0-9]+[a-z]?/)) key = substr(key, 1, RLENGTH)
+      if ((block_number, key) in verdict_of && verdict_of[block_number, key] != verdict) say(name ": " id " is both " verdict_of[block_number, key] " and " verdict ": give it one verdict")
+      verdict_of[block_number, key] = verdict
     }
     # Starts a topic or scope block: its kind, name and status, with the counters at zero.
     function reset_block(block_kind, block_name, block_status) {
-      kind = block_kind; name = block_name; status = block_status
+      kind = block_kind; name = block_name; status = block_status; block_number++; in_short_list = ""
       fails = 0; passes = 0; nas = 0; fail_ids = ""; in_findings = 0; in_finding = 0
     }
     function flush_block() {
@@ -272,9 +312,17 @@ read_blocks() {
       tests_code = tests_line; sub(/^.* exit /, "", tests_code)
       printf "T\t%s\t%s\n", tests_code, tests_line
     }
-    /^STATUS:/ { flush_box(); flush_finding(); in_findings = 0; status = trim(substr($0, 8)); next }
-    /^BOXES:/ { flush_box(); flush_finding(); in_findings = 0; in_boxes = 1; next }
-    /^FINDINGS:/ { flush_box(); in_boxes = 0; in_findings = 1; next }
+    /^STATUS:/ { flush_box(); flush_finding(); in_findings = 0; in_short_list = ""; status = trim(substr($0, 8)); next }
+    /^BOXES:/ { flush_box(); flush_finding(); in_findings = 0; in_boxes = 1; in_short_list = ""; next }
+    /^FINDINGS:/ { flush_box(); in_boxes = 0; in_findings = 1; in_short_list = ""; next }
+    # The short lines: PASSED: and NOT APPLICABLE: list box ids whose verdict needs no words of its own.
+    kind == "topic" && /^(PASSED|NOT APPLICABLE):/ {
+      flush_box(); flush_finding(); in_findings = 0; in_boxes = 0
+      in_short_list = ($0 ~ /^PASSED:/) ? "PASS" : "N/A"
+      list_text = $0; sub(/^[A-Z ]+:/, "", list_text); read_short_list(list_text)
+      next
+    }
+    in_short_list != "" && /^[[:space:]]+[^[:space:]]/ { read_short_list($0); next }
     in_findings && /^[[:space:]]*- / { flush_finding(); in_finding = 1; finding_text = $0; sub(/^[[:space:]]*- /, "", finding_text); next }
     in_findings && in_finding && /^[[:space:]]+[^[:space:]]/ { finding_text = finding_text " " trim($0); next }
     in_boxes && /^[[:space:]]*- \[(PASS|FAIL|N\/A)\]/ {

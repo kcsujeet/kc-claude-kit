@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- Correctness §B10: the same bug elsewhere is never out of scope
+
 ## 1.0.1
 
 - New sweeps: `react` (cache-updates, effect-only-component, forward-ref, index-key, raw-fetch), `simplicity` (existing-matches, repeated-lines), `structure` (crowded-folders, §S23)

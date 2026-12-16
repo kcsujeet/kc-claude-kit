@@ -163,6 +163,9 @@ run_git_in "$repo" push -q origin abc-1-feature
 verdict allow "allowed: the branch is on the remote (the push guard covers later work)" "git commit -m x" "$repo"
 run_git_in "$repo" push -q origin --delete abc-1-feature
 verdict deny "blocked: the same commit once the remote lacks the branch" "git commit -m x" "$repo"
+git -C "$repo" remote set-url origin "$work_dir/gone.git"
+verdict allow "allowed: the remote does not answer, so whether the branch is on it is unknown" "git commit -m x" "$repo"
+git -C "$repo" remote set-url origin "$work_dir/origin.git"
 run_git_in "$repo" checkout -q --detach
 verdict allow "allowed: a detached HEAD" "git commit -m x" "$repo"
 run_git_in "$repo" checkout -q main

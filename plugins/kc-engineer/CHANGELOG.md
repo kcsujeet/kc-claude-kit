@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- `check-claims` §CL7: after a block, try another allowed route before handing the person a command
+
 ## 1.0.3
 
 - `kaizen`: `touched-units.sh` and `unit-surface-growth.sh` run when the system temp folder is denied (a sandboxed shell), making their scratch folder beside the diff. Needs `kc-handbook` ^1.0.1

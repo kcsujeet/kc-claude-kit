@@ -25,8 +25,8 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 
 ## Step 2: select the topics, run the skeptic, dispatch the reviewer
 
-1. Select by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-topics.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `TOPICS=`, a reason per topic, and `WALK=` (the walk is Step 5). On a later round (the delta of the author's own fixes) add `--later-round`.
-2. Skeptic first: one `kc-reviewer:skeptic` Agent call given `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES` and the repo root, nothing of the author's. Save its block to `<round-dir>/skeptic.txt`; `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skeptic-units.sh" check <round-dir>/skeptic.txt "$DIFF_FILE" <repo-root>` must pass. Its findings go under **Skeptic:** (detail.md says what waits on them).
+1. Select by script, never by judgment (while the skeptic runs: only tests, `uses.txt`, briefs, walk prep §G8): `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-topics.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `TOPICS=`, a reason per topic, and `WALK=` (the walk is Step 5). On a later round (the delta of the author's own fixes) add `--later-round`.
+2. Skeptic first: one `kc-reviewer:skeptic` Agent call given `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES` and the repo root, nothing of the author's. Save its block (item 5); `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skeptic-units.sh" check <round-dir>/skeptic.txt "$DIFF_FILE" <repo-root>` must pass. Its findings go under **Skeptic:** (detail.md says what waits on them).
 3. Lock the repo (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-lock.sh" start <round-dir> <repo-root>`, §G13), then one `kc-reviewer:reviewer` Agent call per topic, all in one message.
 4. Give each the skeptic's inputs and its topic, and put the block format first in every brief (`## Output` of `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`); add `uses.txt` for correctness and `units.txt` for simplicity. This session grades no topic itself.
 
@@ -46,11 +46,11 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 | (every row) | "code" is any file but prose and data (`.md .txt .json .yml/.yaml` except `.github/workflows/`, `.csv`), lockfiles, images, locale files and test fixture folders; heredoc bodies in shell files are never code |
 | project-conventions | the repo has `.claude/review-conventions.md` |
 
-5. Save every returned block verbatim to `verdicts/<topic>.txt` (you write the files: a reviewer writes nothing while the lock holds). A failed block goes back to its own reviewer, regraded on the same saved diff, never a new round 1.
+5. Save every returned block with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/save-topic-blocks.sh" <round-dir> <agent id>...` (the skeptic's too); never type one out again. A failed block goes back to its own reviewer, regraded on the same saved diff, never a new round 1.
 6. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-review-report.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-receipts.sh" <round-dir>`. Fix every line they print. `build-review-report.sh` runs `verify-topic-blocks.sh` and saves its passing output to `verdicts/verification.txt`, the verification record, every round: no agent. A pass lifts the lock. What it prints after that is the report's findings part (Step 4).
 7. An agent type that does not exist: dispatch `general-purpose` told to follow its file in `${CLAUDE_PLUGIN_ROOT}/agents/`; report the fallback.
 
-- The reviewer returns, per topic, `TOPIC:`, `STATUS: PASS | PASS (N/A) | FAIL`, `BOXES:` (one `[PASS|FAIL|N/A] <box id>: <evidence>` for every box of the topic's checklist; `verify-topic-blocks.sh` fails a skipped box) and `FINDINGS:`. How a topic is graded lives only in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`.
+- A block lists passed boxes by id (`PASSED:`, `NOT APPLICABLE:`) and writes out failures and sweep receipts (`BOXES:`, `FINDINGS:`); a skipped box fails.
 
 ## Step 3: verify every finding
 
@@ -72,8 +72,8 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 
 ## Step 5: QA walk, after the review is settled
 
-1. When `WALK=required`, walk once, with nothing open, after turning the walk on with `qa-flag.sh` (§G8 detail); the person may skip it.
-2. Walk each `walk-item` on its surface, every state and audience, and save `walk-receipt.tsv`, one "after" shot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-topics output> <walk-receipt.tsv>` must pass before posting or hand-off.
+1. When `WALK=required`, walk once, with nothing open, after `qa-flag.sh` turns it on (§G8 detail); the person may skip it.
+2. Walk each `walk-item` (its screens: `list-screens.sh`), every state and audience; save `walk-receipt.tsv`, one "after" shot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-topics output> <walk-receipt.tsv>` must pass before posting or hand-off.
 3. A walk finding is a finding; on your own change it is fixed and settled in `final.txt`.
 
 ```
@@ -112,7 +112,7 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 - Question the approach before the lines (§G5), and apply DRY, YAGNI and KISS to every diff.
 - Check a convention against 2-3 files in the repo before citing it; drop what you cannot confirm, never what you confirmed.
 - A sweep is complete: every hit gets a `file:line` verdict, none piped through `head`.
-- A finding asks for the whole fix in one comment: every place with the same case.
+- A finding asks for the whole fix in one comment: every place with the same case. The same bug elsewhere is never out of scope (correctness §B10, held by `verify-topic-blocks.sh`).
 - A finding about a screen is seen in the running app; a bug is reproduced.
 - A contested call is settled once and written to `.claude/review-conventions.md`.
 - A locale diff needs the per-key audit table; a pre-existing problem is flagged once, only when the change touches it.
@@ -132,7 +132,7 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 - [ ] §G8 QA walked once, after the review is settled: every state, audience, entry and first use; one "after" shot per flow. Held by `guard-review-walk.sh`. (N/A: `WALK=not-required`)
 - [ ] §G9 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
 - [ ] §G11 The skeptic ran first and passed `skeptic-units.sh check`; then one reviewer dispatch per topic; this session graded none. (N/A: never)
-- [ ] §G13 The repo was locked while topic reviewers ran, nothing was edited, a failed block was regraded by its own reviewer. Held by `guard-review-walk.sh`. (N/A: never)
+- [ ] §G13 The repo stayed locked and unedited until the round closed, later than the reviewers' return; its reviewer regraded a failed block. Held by `report-locked-change.sh`. (N/A: never)
 - [ ] §G12 Every changed file was read whole at the head, not only searched: the `SCOPE:` line names each with its line count. Held by `verify-topic-blocks.sh`. (N/A: never)
 - [ ] §G10 Screenshots and a walkthrough video are in the PR description, attached as §H9 says. (N/A: the branch changes no file people see rendered)
 

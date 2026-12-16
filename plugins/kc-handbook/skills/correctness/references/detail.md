@@ -109,7 +109,9 @@ Bug rules for the diff under review. Covers eight independent failure modes: log
 
 - A bug report names one symptom; the cause usually has siblings. A flaky ordering was fixed in the job that picked a row, while a test written the same day picked its expected row with the same tied query and stayed flaky for weeks. The fix's own description named the cause, so the sweep was one grep away. Write the cause as a pattern (`stages.first` over a per-group position), grep for it in code and tests, and give each hit a verdict in the PR. When diagnosing a later failure, read the earlier fix's description first (§B4): it may already explain the cause.
 
-- **Checklist wording (moved from SKILL.md):** A fix covers its whole class: when the diff fixes a bug, the evidence names its cause as a searchable pattern, the grep that was run for it across code and tests, and a verdict per hit (fixed here, safe and why, or listed for follow-up). A fix with no such sweep FAILS. (N/A: the diff fixes no bug)
+- **The same bug elsewhere is never out of scope.** A place found by the search is fixed here or is shown not to have the bug. Name the cause by what broke, not by the one kind of place it was seen in: a price field read before tax on the product page is also wrong in the receipt email, the export and the refund job, though none of them is a page. A reviewer who found the other places and wrote "a different component, not in scope" left them for the next reader to report.
+
+- **Checklist wording (moved from SKILL.md):** A fix covers its whole class: when the diff fixes a bug, the evidence names its cause as a searchable pattern, the grep that was run for it across code and tests, and a verdict per hit (fixed here, or safe and why; never set aside as out of scope). A fix with no such sweep FAILS. (N/A: the diff fixes no bug)
 
 ### §B11. A client mirror of a server calculation reads the server's inputs
 

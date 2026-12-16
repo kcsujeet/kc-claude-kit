@@ -35,8 +35,6 @@ scripts_dir=$(dirname "$0")
 
 readonly APPROVAL_TOKEN='KC_REWORK_APPROVED=1'
 readonly APPROVAL_PHRASE='approve rework'
-# A changed line that only sets a version: a JSON or TOML key, or a constant, holding a quoted value.
-readonly VERSION_LINE='^[-+][[:space:]]*"?(version|VERSION)"?[[:space:]]*[:=][[:space:]]*"[^"]*",?[[:space:]]*$'
 
 # Copies a `git diff -U0`'s file headers and hunk headers from stdin to stdout, leaving out each hunk
 # whose changed lines all set a version. Hunk bodies are not copied: the blame reads only the headers.

@@ -7,7 +7,7 @@
 #
 # Runs, in check-only mode (KC_CHECK_ONLY=1: a guard's block then lists nothing itself), the guards
 # that take typed words, each on the command of a step still ahead, in <repo>:
-#   - guard-prose-rule.sh on `git commit` (what is staged): "approve prose"
+#   - guard-prose-rule.sh on `git commit` (what is staged): "approve the new rule"
 #   - guard-loop-stop.sh on `git commit` (what is staged, inside an open review pass): "approve rework"
 #   - guard-merge.sh on `gh pr merge` (the branch's pull request): "approve merge"; before the pull
 #     request exists, the same phrase when HEAD has a review receipt that is not clean.
@@ -18,6 +18,8 @@
 set -u
 
 scripts_dir=$(dirname "$0")
+# shellcheck source=lib/hook-input.sh
+. "$scripts_dir/lib/hook-input.sh"
 dir=.
 case "${1:-}" in
   --dir) [ "$#" -eq 2 ] || { echo "usage: approvals-needed.sh [--dir <repo>]" >&2; exit 2; }; dir=$2 ;;
@@ -25,24 +27,21 @@ case "${1:-}" in
   *) echo "usage: approvals-needed.sh [--dir <repo>]" >&2; exit 2 ;;
 esac
 
-# Succeeds when guard $1 blocks the command $2 run in $dir.
-guard_blocks() {
-  local guard=$1 command=$2 payload
-  payload=$(jq -nc --arg cwd "$dir" --arg command "$command" \
-    '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}')
-  printf '%s' "$payload" | KC_CHECK_ONLY=1 bash "$scripts_dir/$guard" 2>/dev/null | grep -q '"permissionDecision":"deny"'
-}
+export KC_CHECK_ONLY=1
+# print_phrase <guard>: the words that guard waits for, read from its own APPROVAL_PHRASE.
+print_phrase() { sed -n "s/^readonly APPROVAL_PHRASE='\(.*\)'$/\1/p" "$scripts_dir/$1"; }
 
 command -v jq >/dev/null 2>&1 || exit 0
 git -C "$dir" rev-parse -q --verify HEAD >/dev/null 2>&1 || exit 0
 
-if guard_blocks guard-prose-rule.sh "git commit -m check"; then echo "approve prose"; fi
-if guard_blocks guard-loop-stop.sh "git commit -m check"; then echo "approve rework"; fi
+for commit_guard in guard-prose-rule.sh guard-loop-stop.sh; do
+  [ -z "$(get_guard_denial "$commit_guard" "git commit -m check" "$dir")" ] || print_phrase "$commit_guard"
+done
 head=$(git -C "$dir" rev-parse HEAD)
-if guard_blocks guard-merge.sh "gh pr merge --squash"; then
-  echo "approve merge"
+if [ -n "$(get_guard_denial guard-merge.sh "gh pr merge --squash" "$dir")" ]; then
+  print_phrase guard-merge.sh
 elif bash "$scripts_dir/ready-receipt.sh" check "$head" --pass >/dev/null 2>&1 \
   && ! bash "$scripts_dir/ready-receipt.sh" check "$head" --clean >/dev/null 2>&1; then
-  echo "approve merge"
+  print_phrase guard-merge.sh
 fi
 exit 0
