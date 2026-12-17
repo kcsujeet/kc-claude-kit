@@ -92,6 +92,14 @@ expect_reason() {
 
 source_file="$repo/app/orders/fulfilment.ts"
 
+expect_not_reason() {
+  if printf '%s' "$last_output" | jq -r '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null | grep -qF -- "$2"; then
+    echo "FAIL $1: found '$2' in: $last_output"; failures=$((failures + 1))
+  else
+    echo "ok   $1"; passes=$((passes + 1))
+  fi
+}
+
 # No shape file: every file inside the checkout is held, tests and docs included.
 write_transcript "$approval_words"
 expect_hook_verdict deny "no shape file: Edit of a source file is denied" "$(build_tool_payload Edit "$source_file")"
@@ -209,7 +217,18 @@ expect_hook_verdict deny "a redirect into a source file is denied" "$(build_bash
 expect_hook_verdict deny "a redirect into a Markdown file is denied" "$(build_bash_payload 'echo x > docs/guide.md')"
 expect_hook_verdict deny "an append is denied" "$(build_bash_payload 'echo x >> app/orders/fulfilment.ts')"
 expect_hook_verdict deny "tee is denied" "$(build_bash_payload 'echo x | tee -a app/orders/fulfilment.ts')"
+expect_hook_verdict allow "sed -i with an empty suffix on a file outside the checkout passes" "$(build_bash_payload "sed -i '' 's/a b/c/' $work_dir/notes.md")"
+expect_hook_verdict allow "a redirect to a variable the command sets outside the checkout passes" "$(build_bash_payload "F=$work_dir/notes.md; echo x > \"\$F\"")"
+expect_hook_verdict deny "sed -i with an empty suffix on a project file is denied" "$(build_bash_payload "sed -i '' 's/a b/c/' app/orders/fulfilment.ts")"
+expect_hook_verdict deny "a redirect to a variable holding a project file is denied" "$(build_bash_payload "F=app/orders/fulfilment.ts; echo x > \"\$F\"")"
+# shellcheck disable=SC2016 # the unexpanded variable is the input under test
+expect_hook_verdict deny "a redirect to a variable nobody set is denied" "$(build_bash_payload 'echo x > "$F"')"
+expect_reason "it says to write the full path" "write the full path"
 expect_hook_verdict deny "sed -i is denied" "$(build_bash_payload "sed -i 's/a/b/' app/orders/fulfilment.ts")"
+expect_not_reason "a plain denied path gets no variable hint" "write the full path"
+# shellcheck disable=SC2016 # the dollar in the file name is the input under test
+expect_hook_verdict deny "an Edit of a file name holding a dollar is denied" "$(build_tool_payload Edit "$repo/app/\$id.tsx")"
+expect_not_reason "an Edit gets no variable hint" "write the full path"
 expect_hook_verdict deny "cp onto a file is denied" "$(build_bash_payload 'cp /tmp/draft app/orders/fulfilment.ts')"
 expect_hook_verdict deny "mv onto a file is denied" "$(build_bash_payload 'mv /tmp/draft.js app/orders/fulfilment.js')"
 expect_hook_verdict deny "a chained write is denied" "$(build_bash_payload 'git status && echo x > app/orders/fulfilment.ts')"

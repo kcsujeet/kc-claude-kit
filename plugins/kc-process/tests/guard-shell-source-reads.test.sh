@@ -120,8 +120,9 @@ expect_allow "cat a markdown file" 'cat README.md'
 expect_allow "wc of a source file" 'wc -l src/orders/OrderForm.tsx'
 expect_allow "heredoc that writes a file" "cat > src/orders/new.ts <<'EOF'"
 expect_allow "heredoc that writes a file, redirect attached" "cat >src/orders/new.ts <<'EOF'"
+expect_deny "a read in a heredoc fed to a shell" $'bash <<EOF\ncat src/a.ts\nEOF' 'src/a.ts'
 expect_allow "heredoc body that mentions a read" $'cat > src/a.ts <<\'EOF\'\nhead src/b.ts\nEOF'
-expect_allow "heredoc commit message that mentions a read" $'git commit -F - <<EOF\ncat src/a.ts is mentioned\nEOF'
+expect_deny "heredoc commit message that mentions a read is read (fails safe)" $'git commit -F - <<EOF\ncat src/a.ts is mentioned\nEOF' 'src/a.ts'
 expect_allow "commit message that mentions a read" 'git commit -m "x; cat src/a.ts"'
 expect_allow "quoted pipe that mentions a read" 'echo "a | head src/a.ts"'
 expect_allow "grep piped to head" 'grep -rn foo src | head -5'

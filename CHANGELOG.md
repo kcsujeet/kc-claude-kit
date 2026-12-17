@@ -6,6 +6,9 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 1.5.4: `self-correct-record.sh` refuses a dismissal that rests on the plan or the scope ("the approved plan keeps it", "outside this ticket", §SH, §G2): the finding is fixed, moved to named work, or asked; `guard-shell-source-reads.sh` reads quoted text and heredocs with kc-handbook's `quoted-text.sh`, so code in a heredoc fed to a shell counts; depends on kc-handbook ^1.2.3
+- `kc-engineer` 1.2.2: `guard-shape.sh` no longer holds a write outside the checkout for a flag, a script or a variable the command sets; one it cannot fill in says to write the full path; depends on kc-handbook ^1.2.3
+- `kc-handbook` 1.2.3: `shell-write-targets.sh` lists only the files of `sed -i` and `perl -i`, fills in variables the command sets and `$HOME`, skips `>&2`, and reads quotes and heredocs with the new `lib/quoted-text.sh` (moved from kc-process), so a write between two quoted words is no longer missed and text is no longer read as a write
 - `kc-process` 1.5.3: `guard-loop-stop.sh` ignores a review pass gathered on another branch (merged and left over, or still going elsewhere); it and `approvals-needed.sh` find a pass's receipt when the session runs outside the repo
 - `kc-process` 1.5.2: a self-correct record closes only when every finding of every round is fixed, dropped with a reason, moved to a named ticket or pull request, or decided by the person; it names each one left, and an open line says what was checked and the pick
 - `kc-reviewer` 1.2.1: `qa-flag.sh` and `guard-review-walk.sh` name the unsettled findings and say to settle them, never to ask the person to allow the walk

@@ -163,6 +163,9 @@ handle_shape_hook() {
     case "$path" in /*) ;; \~/*) path=$HOME/${path#\~/} ;; *) path=$dir/$path ;; esac
     get_held_checkout "$path" || continue
     check_approval "$edit_repo" "$edit_branch" "$path" "$transcript" && continue
+    case "$tool_name:$path" in
+      Bash:*\$*) approval_problems="the command does not say what the variable in $path holds, so it is read as a file in the project. If it is somewhere else, write the full path."$'\n'"$approval_problems" ;;
+    esac
     print_held_deny "$path"
     exit 0
   done <<< "$targets"

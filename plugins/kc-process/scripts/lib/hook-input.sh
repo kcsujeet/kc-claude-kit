@@ -11,6 +11,8 @@
 . "$(dirname "${BASH_SOURCE[0]}")/git-changes.sh"
 # shellcheck source=/dev/null
 . "$(kit_plugin_root kc-reviewer)/scripts/lib/hook-payload.sh"
+# shellcheck source=/dev/null
+. "$(kit_plugin_root kc-handbook)/scripts/lib/quoted-text.sh"
 
 # A PR's merge endpoint; a GET on it only asks whether the PR is merged.
 readonly PR_MERGE_ENDPOINT='pulls/[0-9]+/merge([^/[:alnum:]]|$)'
@@ -98,45 +100,6 @@ drop_mentioned_text() {
 }
 readonly PRINT_OR_SEARCH_SEGMENT='^[[:space:]]*(echo|printf|grep|egrep|fgrep|rg)[[:space:]]'
 
-# awk functions that read shell text a line at a time, the quotes carried from one line to the next.
-# get_unquoted_line(line): the line as code: a comment is dropped, and so is quoted text, down to "" when it holds a
-# space or an operator. A command substitution inside double quotes is code, and is kept. After the last line
-# is_unfinished() is true when a quote or a substitution never closed, so nothing read from the text can be relied on.
-# shellcheck disable=SC2016 # awk, not shell
-readonly UNQUOTE_AWK='
-  function get_unquoted_line(line,   code, position, character, pair, line_length) {
-    line_length = length(line)
-    for (position = 1; position <= line_length; position++) {
-      character = substr(line, position, 1); pair = substr(line, position, 2)
-      if (arithmetic_depth > 0) {
-        if (character == "(") arithmetic_depth++
-        if (character == ")") arithmetic_depth--
-        code = code (character == "<" ? " " : character)
-      } else if (quote == "") {
-        if (character == "\\") { code = code pair; position++ }
-        else if (pair == "((" || substr(line, position, 3) == "$((") { arithmetic_depth = 2; position += (pair == "((" ? 1 : 2); code = code "((" }
-        else if (pair == "$(") { open_substitution(); code = code pair; position++ }
-        else if (character == "(") { open_parens++; code = code character }
-        else if (character == ")") { code = code character; if (open_parens > 0) open_parens--; else if (level > 0) close_substitution() }
-        else if (character == "\"" || character == "\047") { quote = character; quoted_text = ""; has_escapes = (character == "\"" || substr(line, position - 1, 1) == "$") }
-        else if (character == "#" && (position == 1 || substr(line, position - 1, 1) ~ /[ \t;&|(]/)) break
-        else code = code character
-      } else if (character == "\\" && has_escapes) { quoted_text = quoted_text pair; position++ }
-      else if (quote == "\"" && pair == "$(" && substr(line, position, 3) != "$((") { open_substitution(); code = code pair; position++ }
-      else if (character == quote) { code = code get_quoted_code(); quote = "" }
-      else quoted_text = quoted_text character
-    }
-    if (quote != "") quoted_text = quoted_text "\n"
-    return code
-  }
-  function get_quoted_code() {
-    if (quote == "\"" && quoted_text ~ /`/) return quoted_text
-    return (quoted_text ~ /[ \t\n;&|<>()]/) ? "\"\"" : quoted_text
-  }
-  function open_substitution() { level++; outer_quote[level] = quote; outer_parens[level] = open_parens; quote = ""; open_parens = 0 }
-  function close_substitution() { quote = outer_quote[level]; open_parens = outer_parens[level]; quoted_text = ""; has_escapes = 1; level-- }
-  function is_unfinished() { return quote != "" || level > 0 || arithmetic_depth > 0 }'
-
 # Commands that read, move or print text, or talk to git and GitHub: text handed to one of them is never run.
 readonly NEVER_RUN_TEXT=' [ cat cd cp cut date diff done echo egrep esac false fgrep fi for gh git grep head jq ls mkdir mv printf pwd rg rm sed sleep sort tail tee test touch tr true uniq wc '
 
@@ -164,37 +127,6 @@ can_text_run() {
       }
       exit 1
     }'
-}
-
-# Prints <command> without its heredoc bodies; the line that opens each heredoc stays. A body goes only once its
-# terminator line has come, and a "<<" that opens nothing (inside quotes, after "#", in arithmetic) is not read as one
-# (get_unquoted_line). A heredoc fed to a shell is kept, since that body runs. A here-string (<<<) is not a heredoc. Of
-# two heredocs opened on one line only the first body goes, which can add a reminder, never cost one. As bash(1), "Here
-# Documents", has it: the delimiter is the word after quote removal, the body ends at a line holding only it, and "<<-"
-# strips leading tabs from the body and from that line.
-drop_heredoc_bodies() {
-  printf '%s\n' "$1" | awk "$UNQUOTE_AWK"'
-    function print_held(   i) { for (i = 1; i <= held_count; i++) print held[i]; held_count = 0 }
-    terminator != "" {
-      line = $0
-      # Without jq the tabs in the payload arrive still escaped, as a backslash and a t.
-      if (strips_tabs) sub(/^(\t|\\t)+/, "", line)
-      if (line == terminator) { held_count = 0; terminator = "" }
-      else held[++held_count] = $0
-      next
-    }
-    {
-      print
-      code = get_unquoted_line($0)
-      if (code ~ /(^|[^[:alnum:]_.-])(bash|sh|zsh|dash|ksh|source|eval|ssh)([[:space:]].*)?<</) next
-      if (match(code, /(^|[^<])<<-?[ \t]*\\*[^ \t;&|<>()"\047\\]+/)) {
-        terminator = substr(code, RSTART, RLENGTH)
-        strips_tabs = (terminator ~ /<<-/)
-        sub(/^.*<<-?[ \t]*/, "", terminator)
-        gsub(/\\/, "", terminator)
-      }
-    }
-    END { print_held() }'
 }
 
 # drop_written_text <command>: the command without its heredoc bodies (text it writes or sends is not what it runs), or

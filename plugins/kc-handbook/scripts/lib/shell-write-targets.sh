@@ -5,14 +5,73 @@
 # not in the command's text or not one path: what a script the command starts writes, patch, git apply
 # and other git writes, ed, touch, ln, and commands that set a file's size. Sourced, never executed.
 
+# shellcheck source=quoted-text.sh
+. "${BASH_SOURCE[0]%/*}/quoted-text.sh"
+
 # Options of sed and perl that may come before an in-place flag (-i, -pi, -ni).
 readonly SHELL_BEFORE_IN_PLACE_FLAG='[nEeprlsaWu0]*'
-# A quoted span holding a space, redirect, separator or pipe: text, not a path.
-readonly SHELL_QUOTED_TEXT_PATTERN='s/"[^"]*[[:space:]<>;|&][^"]*"/__quoted__/g; s/'"'"'[^'"'"']*[[:space:]<>;|&][^'"'"']*'"'"'/__quoted__/g'
+# A sed or perl option whose value is the script (-e, -ne, -f): the value is the next word, or attached.
+readonly SHELL_SCRIPT_FLAG='^-[nEprlsawu0-9]*[ef](.*)$'
+
+# get_known_variable <name> <command>: prints the value the command gives a variable, when its text leaves no doubt: the
+# one place the command names it bare is an assignment of plain text, and every statement before it is a plain
+# assignment, a `cd` or an `export`, joined by ; && or a line break. Anything else before it (a test, an if, ||, a
+# pipe, another command) may skip it, so the variable stays as written; so does any variable when the command runs
+# eval, source or `.`, which can set it. HOME, when the command never sets it, is the environment's. Fails for any
+# other (a loop variable, a second assignment, a value built by a command).
+get_known_variable() {
+  local name=$1 shell_command=$2 flat_command rest mention_pattern assignment_pattern mentions=0 value
+  local runs_code='(^|[^A-Za-z0-9_.$-])(eval|source)([^A-Za-z0-9_]|$)|(^|[;&|({[:space:]])\.[[:space:]]'
+  if [[ "$shell_command" =~ $runs_code ]]; then return 1; fi
+  mention_pattern="(^|[^A-Za-z0-9_\$\{-])$name([^A-Za-z0-9_]|\$)"
+  rest=$shell_command
+  while [ "$mentions" -lt 2 ] && [[ "$rest" =~ $mention_pattern ]]; do
+    mentions=$((mentions + 1))
+    rest=${rest#*"${BASH_REMATCH[0]}"}
+  done
+  if [ "$mentions" -eq 0 ] && [ "$name" = HOME ]; then printf '%s\n' "$HOME"; return 0; fi
+  [ "$mentions" -eq 1 ] || return 1
+  flat_command=${shell_command//$'\n'/;}
+  # Groups 1 to 4 are the statements before it, 5 the export, 6 the value.
+  assignment_pattern="^[[:space:]]*(((export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=[^[:space:];&|()\`]*|cd[[:space:]]+[^[:space:];&|]+)[[:space:]]*(;|&&)[[:space:]]*)*"
+  assignment_pattern+="(export[[:space:]]+)?$name=([^[:space:];&|()\`]*)[[:space:]]*((;|&&).*)?\$"
+  [[ "$flat_command" =~ $assignment_pattern ]] || return 1
+  value=${BASH_REMATCH[6]//[\'\"]/}
+  case "$value" in '' | *__quoted__* | *[\$\`\*\?]*) return 1 ;; esac
+  printf '%s\n' "$value"
+}
+
+# fill_shell_variables <path> <command>: prints the path with each variable the command's text gives filled in, others
+# left as written.
+fill_shell_variables() {
+  local remaining=$1 shell_command=$2 filled='' reference name replacement
+  while [[ "$remaining" =~ ^([^\$]*)(\$([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\})(.*)$ ]]; do
+    filled+=${BASH_REMATCH[1]}
+    remaining=${BASH_REMATCH[5]}
+    reference=${BASH_REMATCH[2]}
+    name=${BASH_REMATCH[3]}${BASH_REMATCH[4]}
+    replacement=$(get_known_variable "$name" "$shell_command") || replacement=$reference
+    filled+=$replacement
+  done
+  printf '%s\n' "$filled$remaining"
+}
 
 # is_redirect_operator <token>: succeeds when the token is a redirect that takes its target from the next token.
 is_redirect_operator() {
   case $1 in '>' | '>>' | [0-9]'>' | [0-9]'>>' | '&>') ;; *) return 1 ;; esac
+}
+
+# is_attached_redirect <token>: succeeds when the token is a redirect with its target glued to it (>out, 2>>log, &>all).
+is_attached_redirect() {
+  case $1 in '>'* | [0-9]'>'* | '&>'*) ;; *) return 1 ;; esac
+}
+
+# get_attached_redirect_target <token>: prints the file glued to a redirect (>out, 2>log, &>all, >&out, and out of >&2>out).
+get_attached_redirect_target() {
+  local target=${1//[\'\"]/}
+  if [[ "$target" =~ ^[0-9]*(\&\>\>?|\>\>?\&?)(.*)$ ]]; then target=${BASH_REMATCH[2]}; fi
+  if [[ "$target" =~ ^[0-9]+\>+(.+)$ ]]; then target=${BASH_REMATCH[1]}; fi
+  printf '%s\n' "$target"
 }
 
 # get_copy_destination <argument>...: prints the destination of a cp, mv, install or rsync: the last argument
@@ -23,19 +82,60 @@ get_copy_destination() {
     [ "$argument" = ';' ] && break
     if [ "$previous_is_redirect" = true ]; then previous_is_redirect=false; continue; fi
     if is_redirect_operator "$argument"; then previous_is_redirect=true; continue; fi
-    case "$argument" in
-      '>'* | [0-9]'>'* | '&>'*) ;;
-      *) destination=$argument ;;
-    esac
+    if is_attached_redirect "$argument"; then continue; fi
+    destination=$argument
   done
   printf '%s\n' "${destination//[\'\"]/}"
 }
 
-# get_shell_write_targets <command>: prints the paths the command writes, one per line, as written in it.
+# get_in_place_files <argument>...: prints the files a sed or perl edits in place, up to the next ';': nothing without
+# an in-place flag, else every word that is not an option, a backup suffix, a redirect or the script.
+get_in_place_files() {
+  local raw_argument argument files='' in_place=false has_script=false skips_next=false suffix_may_follow=false
+  for raw_argument in "$@"; do
+    argument=${raw_argument//[\'\"]/}
+    [ "$argument" = ';' ] && break
+    if [[ "$argument" =~ ^-${SHELL_BEFORE_IN_PLACE_FLAG}i ]] || [[ "$argument" == --in-place* ]]; then in_place=true; fi
+    if [ "$skips_next" = true ]; then skips_next=false; continue; fi
+    if is_redirect_operator "$raw_argument"; then skips_next=true; continue; fi
+    if is_attached_redirect "$raw_argument" || [ "$raw_argument" = __empty__ ]; then continue; fi
+    # BSD sed takes the backup suffix as the word after a bare -i (`-i .bak`).
+    if [ "$suffix_may_follow" = true ]; then
+      suffix_may_follow=false
+      if [[ "$argument" =~ ^\.[^/]*$ ]]; then continue; fi
+    fi
+    case "$argument" in
+      --expression | --file) has_script=true; skips_next=true ;;
+      --expression=* | --file=*) has_script=true ;;
+      -*)
+        if [[ "$argument" =~ ^-${SHELL_BEFORE_IN_PLACE_FLAG}i$ ]]; then suffix_may_follow=true; fi
+        if [[ "$argument" =~ $SHELL_SCRIPT_FLAG ]]; then
+          has_script=true
+          [ -n "${BASH_REMATCH[1]}" ] || skips_next=true
+        fi ;;
+      *) if [ "$has_script" = true ]; then files+=$argument$'\n'; else has_script=true; fi ;;
+    esac
+  done
+  [ "$in_place" = false ] || printf '%s' "$files"
+}
+
+# get_shell_write_targets <command>: prints the paths the command writes, one per line and each once, with the variables
+# its text gives filled in; a path still holding a `$` is one the text does not give.
 get_shell_write_targets() {
-  local shell_command=$1 raw_token token redirect_target pending_redirect=false command_name='' in_place=false index
+  local path shell_command seen_paths=$'\n'
+  shell_command=$(mark_quoted_text "$1")
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    case "$seen_paths" in *$'\n'"$path"$'\n'*) continue ;; esac
+    seen_paths+=$path$'\n'
+    fill_shell_variables "$path" "$shell_command"
+  done < <(list_shell_write_words "$shell_command")
+}
+
+# list_shell_write_words <command>: the same paths, as written in the command (quoted-text.sh has marked its text).
+list_shell_write_words() {
+  local shell_command=$1 raw_token token pending_redirect=false command_name='' index
   local command_tokens=()
-  shell_command=$(printf '%s' "$shell_command" | sed -E "$SHELL_QUOTED_TEXT_PATTERN")
   shell_command=${shell_command//$'\n'/ ; }
   shell_command=${shell_command//&&/ ; }
   shell_command=${shell_command//|/ ; }
@@ -44,7 +144,7 @@ get_shell_write_targets() {
   for ((index = 0; index < ${#command_tokens[@]}; index++)); do
     raw_token=${command_tokens[$index]}
     token=${raw_token//[\'\"]/}
-    if [ "$token" = ';' ]; then command_name=''; in_place=false; pending_redirect=false; continue; fi
+    if [ "$token" = ';' ]; then command_name=''; pending_redirect=false; continue; fi
     if [ -z "$command_name" ]; then
       case "$token" in
         [A-Za-z_]*=* | sudo | env | time | command | exec | nohup | do | then | else | '{' | '(') continue ;;
@@ -54,18 +154,15 @@ get_shell_write_targets() {
     fi
     if [ "$pending_redirect" = true ]; then printf '%s\n' "$token"; pending_redirect=false; continue; fi
     if is_redirect_operator "$raw_token"; then pending_redirect=true; continue; fi
-    case "$raw_token" in
-      '>'?*) redirect_target=${token#>}; printf '%s\n' "${redirect_target#>}"; continue ;;
-    esac
+    # Copies or closes a stream (>&2, 2>&1, >&10, >&-, >&2-): names no file.
+    if [[ "$raw_token" =~ ^[0-9]*\>\&[0-9]*-?$ ]]; then continue; fi
+    if is_attached_redirect "$raw_token"; then get_attached_redirect_target "$raw_token"; continue; fi
     case "$command_name" in
       tee) case "$token" in -*) ;; *) printf '%s\n' "$token" ;; esac ;;
       sed | perl)
-        if [[ "$token" =~ ^-${SHELL_BEFORE_IN_PLACE_FLAG}i ]] || [[ "$token" == --in-place* ]]; then in_place=true; fi
-        if [ "$in_place" = true ]; then printf '%s\n' "$token"; fi ;;
+        get_in_place_files "${command_tokens[@]:$index}" ;;
       cp | mv | install | rsync)
-        # Later arguments of this command must not match again: the destination is the last one.
-        get_copy_destination "${command_tokens[@]:$index}"
-        command_name=handled ;;
+        get_copy_destination "${command_tokens[@]:$index}" ;;
     esac
   done
 }
