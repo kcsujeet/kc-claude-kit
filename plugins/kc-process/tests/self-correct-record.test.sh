@@ -221,6 +221,18 @@ expect_eq "§SC3 a dismissal citing a box id is settled and recorded" yes "$clos
 printf 'dismissed\tb.txt:1 a finding\tthe repo settled it as R2 in .claude/review-conventions.md\n' > "$pass/fixes.txt"
 output=$(write_record --rounds 1 --open 0 --pass "$pass") && closed=yes || closed=no
 expect_eq "§SC3 a dismissal citing a repo convention is recorded" yes "$closed"
+# The plan or the scope says what was agreed, never whether the finding is wrong.
+for reason in '§SH1: the approved plan keeps the old total' '§G2: outside this ticket' 'simplicity §P6: outside the approved paths' 'not so: outside the approved paths of the plan' 'Out of scope for this pull request, see R2' 'fails safe: it is not part of the task' 'not so: §SH1 the plan keeps the old total' 'fails safe: §SH1 the plan keeps the old total' 'pre-existing: §SH1 the plan keeps the old total' '§SH1: keeps the old total' '§G2: the old total stays' 'simplicity §P6: beyond the agreed scope' 'the approved plan keeps it, R2' '§P6: out of scope' 'not so: out of scope' 'simplicity §P6: not in scope' 'clarity §C5: beyond scope' '§P6: outside scope'; do
+  write_settlement "$pass/fixes.txt" "dismissed|$reason"
+  output=$(write_record --rounds 1 --open 0 --pass "$pass") && closed=yes || closed=no
+  expect_eq "§SC3 a dismissal resting on the plan or scope is refused: $reason" no "$closed"
+  expect_contains "it says what to do instead" "Fix it, move it to a named ticket or pull request, or ask the person" "$output"
+done
+for settlement in 'dismissed|pre-existing: the base prints the same line, and it is outside this ticket' 'dismissed|not so: the order in scope here is the saved one' 'dismissed|simplicity §P6 allows it, and §SH4 compared both' 'dismissed|§P6: the file is outside the path this guard reads' 'dismissed|clarity §C5: the name is not in scope in that function' 'dismissed|not so: §P6 the check is not in the printed output' 'dismissed|§P6: the check is not in the printed output' 'asked|the approved plan keeps it'; do
+  write_settlement "$pass/fixes.txt" "$settlement"
+  output=$(write_record --rounds 1 --open 0 --pass "$pass") && closed=yes || closed=no
+  expect_eq "§SC3 a reason that answers the finding still settles it: $settlement" yes "$closed"
+done
 for reason in 'later' 'fails safe' 'needs a decision' 'pre-existing' 'checked: ; pick: keep it' 'checked: the ticket' 'checked: the ticket; pick:'; do
   printf 'open\tb.txt:1 a finding\t%s\n' "$reason" > "$pass/fixes.txt"
   output=$(write_record --rounds 1 --open 1 --pass "$pass") || true

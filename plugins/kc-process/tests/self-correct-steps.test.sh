@@ -23,6 +23,8 @@ grep -q 'A duplication finding is fixed by consolidating to one copy' "$self_cor
 # shellcheck disable=SC2016  # backticks are literal Markdown
 grep -q 'A walk finding is fixed and settled in `final.txt`' "$self_correct" || fail "§SC5 QA walk findings are fixed after the record"
 grep -qE '^- \[ \] §SC4 .*every input state its type admits \(null, undefined, empty\).*consolidating to one copy' "$self_correct" || fail "§SC4 must carry dead-code and duplication checks"
+# shellcheck disable=SC2016 # the backticks are in the text under test
+grep -q 'or `not so: <what you read>`, never the plan)' "$self_correct" || fail "step 10 must say the plan is no reason to drop a finding"
 # shellcheck disable=SC2016  # backticks are literal Markdown
 grep -qE '^- \[ \] §SC3 .*dropped with its reason, moved to named work' "$self_correct" || fail "§SC3 must name each way to settle a finding"
 grep -qE '^- \[ \] §SC1 Rounds converge.*at most 2' "$self_correct" || fail "§SC1 must hold the rounds to at most 2"

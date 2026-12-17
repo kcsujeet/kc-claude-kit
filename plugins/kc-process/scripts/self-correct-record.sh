@@ -27,7 +27,9 @@
 #         dismissed<TAB><finding><TAB><reason>         dropped, not fixed: the reason cites a rule or
 #                                                      convention (a box id, or an R<n> of .claude/review-conventions.md),
 #                                                      or is `fails safe: <why>`, `pre-existing: <the check on the base>`
-#                                                      or `not so: <what was read that shows the finding is wrong>`
+#                                                      or `not so: <what was read that shows the finding is wrong>`;
+#                                                      never the plan or the scope (§SH<n>, §G2, "outside the approved
+#                                                      paths"): they say what was agreed, not whether the code is right
 #         moved<TAB><finding><TAB><where>              its own work: a ticket key, a pull request number or a link
 #         asked<TAB><finding><TAB><the person's words> the person decided it
 #         open<TAB><finding><TAB>checked: <what was read>; pick: <the recommended answer>
@@ -148,14 +150,39 @@ readonly MOVED_TO='([A-Z][A-Z0-9]+-[0-9]+|#[0-9]+|https?://[^ ]+)'
 # A dismissed finding that is wrong, that the change did not cause, or whose worst outcome is a refusal, says so and
 # why (3 words or more).
 readonly DISMISSAL_REASON='^(fails safe|pre-existing|not so): *[^ ]+( +[^ ]+){2,}'
+# The plan and the scope say what was agreed to build, so neither shows that a finding is wrong.
+readonly PLAN_CITATION='§(SH[0-9]+|G2)([^0-9]|$)'
+# A path or a scope in the code is no plan reason: the phrase must name the plan, the ticket or the agreed work, or be
+# "out of scope" on its own (ending the reason, or followed by "for" or "of").
+readonly PLAN_REASON='(((outside|beyond|out of|not (in|within|part of)) (of )?(the|this|that|its|our) ((approved|agreed|planned) )?(plan|scope|shape|ticket|task|issue|pull request|pr)|(outside|beyond|out of|not (in|within|part of)) (of )?((the|this|that|its|our) )?(approved|agreed|planned) (paths?|plan|scope|shape)|(the |our )?(approved|agreed) (plan|shape|scope|paths?))([^a-z]|$)|(outside|beyond|out of|not (in|within)) scope( for | of |[,.;:]|$))'
 # What a question to the person rests on: what was read first, and the answer recommended.
 readonly OPEN_REASON='^checked: *[^ ].*; *pick: *[^ ]'
+
+# Succeeds when a dismissal's reason rests on the plan or the scope: a plan rule is the only rule it cites, or it says
+# so (a fails safe, pre-existing or not so reason, which says what was read, only when that is how it starts).
+rests_on_plan() {
+  local reason reason_without_plan_rules
+  reason=$(tr '[:upper:]' '[:lower:]' <<< "$1")
+  if grep -Eq "$PLAN_CITATION" <<< "$1"; then
+    reason_without_plan_rules=$(sed -E "s/$PLAN_CITATION/ /g" <<< "$1")
+    grep -Eq "$RULE_CITATION" <<< "$reason_without_plan_rules" || return 0
+  fi
+  if grep -Eq "$DISMISSAL_REASON" <<< "$reason"; then
+    grep -Eq "^[a-z -]+: *((it|this|that) is |it's )?$PLAN_REASON" <<< "$reason"
+    return
+  fi
+  grep -Eq "$PLAN_REASON" <<< "$reason"
+}
 
 # Adds to problems a line when the settlement on line <n> of <file name> does not say what it must.
 check_settlement() {
   local place="$1 line $2" status=$3 detail=$4
   case "$status" in
     dismissed)
+      if rests_on_plan "$detail"; then
+        problems+=("$place: the plan or the scope is no reason to drop a finding: it says what was agreed, not whether the code is right. Fix it, move it to a named ticket or pull request, or ask the person and quote their words; got '$detail'")
+        return 0
+      fi
       grep -Eq "$RULE_CITATION|$DISMISSAL_REASON" <<< "$detail" \
         || problems+=("$place: a dismissal's reason cites the rule or convention it rests on (a box id, or an R<n> of .claude/review-conventions.md), or is 'fails safe: <why>', 'pre-existing: <the check on the base>' or 'not so: <what you read>'; got '$detail'") ;;
     moved)

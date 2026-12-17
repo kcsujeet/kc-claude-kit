@@ -4,11 +4,18 @@
 # without its conventions. Refuses cat, head, tail, less, more, bat, nl and sed (not sed -i) on a
 # source file, and `git show <rev>:<path>` on one. A pinned commit (a hex id or a shell variable)
 # stays allowed, since reviews read files at a head SHA. Quoted text and heredoc bodies are not
-# commands. Known gaps: `bash -c "..."`, `$(...)`, `awk`. No escape-hatch token: an agent could add
-# it itself. Output: the deny JSON or nothing; always exits 0. Hook schema:
+# commands, except a body that may run, which is read whole: any heredoc not given to cat, tee or a plain reader
+# (bash <<EOF, cat <<EOF | bash, git commit -F - <<EOF), and a body holding a command substitution under an
+# unquoted delimiter. Known gaps: `bash -c "..."`, `$(...)`, `awk`. No escape-hatch token: an agent could add it
+# itself. Output: the deny JSON or nothing; always exits 0. Hook schema:
 # https://code.claude.com/docs/en/hooks. KC_GUARD_NO_JQ=1 forces the sed fallback (for the tests).
 
 set -u
+
+# shellcheck source=../scripts/lib/kit-path.sh
+. "${BASH_SOURCE[0]%/*}/../scripts/lib/kit-path.sh"
+# shellcheck source=/dev/null
+. "$(kit_plugin_root kc-handbook)/scripts/lib/quoted-text.sh" 2>/dev/null || exit 0
 
 readonly SOURCE_EXTENSIONS='(ts|tsx|js|jsx|mjs|cjs|rb|py|swift|go|java|kt|php|cs|rs)'
 readonly READ_COMMANDS=' cat head tail less more bat nl sed '
@@ -31,56 +38,6 @@ get_bash_command() {
     | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' \
     | sed -e 's/\\n/\
 /g' -e 's/\\"/"/g'
-}
-
-# Drops heredoc bodies (the line holding `<<WORD` stays, the lines up to WORD go), then replaces a
-# quoted span that holds whitespace or ; | & with __quoted__, so text that only mentions a command
-# is not split into segments.
-drop_quoted_text() {
-  printf '%s\n' "$1" | awk '
-    { lines[++line_count] = $0 }
-    END {
-      sq = "\047"
-      line_index = 1
-      while (line_index <= line_count) {
-        line = lines[line_index++]
-        kept[++kept_count] = line
-        start = match(line, /<<-?[ \t]*["\047]?[A-Za-z_][A-Za-z0-9_]*/)
-        if (start > 0 && !(start > 1 && substr(line, start - 1, 1) == "<")) {
-          word = substr(line, RSTART, RLENGTH)
-          is_dash = (substr(word, 3, 1) == "-")
-          sub(/^<<-?[ \t]*["\047]?/, "", word)
-          while (line_index <= line_count) {
-            body = lines[line_index++]
-            if (is_dash) sub(/^\t+/, "", body)
-            if (body == word) break
-          }
-        }
-      }
-      text = kept[1]
-      for (k = 2; k <= kept_count; k++) text = text "\n" kept[k]
-      out = ""
-      len = length(text)
-      i = 1
-      while (i <= len) {
-        c = substr(text, i, 1)
-        if (c != "\"" && c != sq) { out = out c; i++; continue }
-        j = i + 1
-        closed = 0
-        while (j <= len) {
-          d = substr(text, j, 1)
-          if (c == "\"" && d == "\\") { j += 2; continue }
-          if (d == c) { closed = 1; break }
-          j++
-        }
-        if (!closed) { out = out substr(text, i); break }
-        span = substr(text, i + 1, j - i - 1)
-        if (span ~ /[ \t\n;|&]/) out = out "__quoted__"
-        else out = out substr(text, i, j - i + 1)
-        i = j + 1
-      }
-      print out
-    }'
 }
 
 # One shell segment per line. Splits on newlines, ;, && and |.
@@ -189,7 +146,7 @@ get_first_shell_read_file() {
       return 0
     fi
   done <<EOF
-$(split_segments "$(drop_quoted_text "$1")")
+$(split_segments "$(mark_quoted_text "$1")")
 EOF
   return 1
 }
