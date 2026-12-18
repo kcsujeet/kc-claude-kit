@@ -28,19 +28,19 @@
 # clarity, structure, simplicity, testing and correctness always run (round 1); the
 # verification record is phase 2 and always runs, so it is not listed.
 #
-# Then `WALK=required` or `WALK=not-required` and a `walk: <why>` line. Required when the diff
+# Then `QA=required` or `QA=not-required` and a `qa: <why>` line. Required when the diff
 # changes any non-test source file (KC_RISK_TEST_PATHS and KC_RISK_SOURCE_PATHS from
 # lib/risk-paths.sh; docs, lockfiles, locale and config-only diffs are not-required): the review
-# then walks every behaviour the diff changes on its QA surface (browser, API, terminal, unit) before its
+# then tests every behaviour the diff changes on its QA surface (browser, API, terminal, unit) before its
 # verdict. The stronger form is a changed file path a signed-out visitor reaches (the same path
-# test pass-size.sh makes: built-in patterns plus the repo's .claude/public-paths.txt): the walk
+# test pass-size.sh makes: built-in patterns plus the repo's .claude/public-paths.txt): the test
 # is then as every audience that can reach it, signed out included. When required, one
-# `walk-item: <path> surface: <browser|api|terminal|unit>` line per changed non-test source file follows (lib/qa-surface.sh; a repo overrides it in .claude/qa-surfaces.txt), so a receipt can be counted
-# against them. A walk-item whose added lines vary along a dimension a walk must cover
+# `qa-item: <path> surface: <browser|api|terminal|unit>` line per changed non-test source file follows (lib/qa-surface.sh; a repo overrides it in .claude/qa-surfaces.txt), so a receipt can be counted
+# against them. A qa-item whose added lines vary along a dimension QA must cover
 # (viewport: layout styling; locale; print or PDF; data size: a list or table; exits: a form,
 # dialog, drawer or confirmation, or a save it sends; entry: a value read from a selection, route or
 # context; in-flight: a write or request; first-use: a list or a read of the latest, previous or first) also gets a
-# `walk-dimension: <path>: <dimension>` line: check-walk-receipt.sh then wants the states field to
+# `qa-dimension: <path>: <dimension>` line: check-walk-receipt.sh then wants the states field to
 # cover that dimension.
 #
 # Exits 0 on success, 2 on a usage error or a missing input file.
@@ -136,13 +136,13 @@ first_code_path=$(printf '%s\n' "$added_code_lines" | cut -f1 | grep -vE "$KC_RI
 
 # Prints `<path><TAB><dimension>` for each dimension the added lines of a UI file vary along:
 # viewport (size, position, spacing or font style), locale, print, data-size (lists, tables) and
-# exits (a form, dialog, drawer or confirmation, or a save it sends: every way out is walked), entry (a
+# exits (a form, dialog, drawer or confirmation, or a save it sends: every way out is tested), entry (a
 # value read from a selection, route or context: every context the screen opens from), in-flight (a write
 # or request: the view closing before it ends, a second click) and first-use (a list or a read of the
 # latest, previous or first: the first time, with no history).
-list_walk_dimensions() {
+list_qa_dimensions() {
   awk '
-    function add_walk_dimension(dimension) { seen[path "\t" dimension] = 1 }
+    function add_qa_dimension(dimension) { seen[path "\t" dimension] = 1 }
     /^\+\+\+ / {
       path = substr($0, 5); sub(/^b\//, "", path)
       is_ui_file = (path ~ /\.(jsx|tsx|js|ts|mjs|vue|svelte|html|erb|haml|css|scss|less)$/)
@@ -155,20 +155,20 @@ list_walk_dimensions() {
       has_class_list = (line ~ /(className|class)[ =]/)
       has_utility_class = (line ~ /(^|[ "\x27`])(w|h|min-w|max-w|min-h|max-h|p[trblxy]?|m[trblxy]?|inset|top|left|right|bottom|gap|text-(xs|sm|base|lg|[0-9]?xl)|translate-[xy])-[^ "\x27`]+|(^|[ "\x27`])(absolute|relative|fixed|sticky)([ "\x27`]|$)/)
       has_utility_class_list = (has_class_list && has_utility_class)
-      if (has_size_style_key || has_utility_class_list) add_walk_dimension("viewport")
-      if (line ~ /(useTranslations?|i18n|I18n|Intl\.|toLocale[A-Za-z]*\(|(^|[^A-Za-z0-9_])t\(["\x27`]|translate\(|formatDate|formatCurrency|formatNumber|FormattedMessage)/) add_walk_dimension("locale")
-      if (tolower(line) ~ /@media[[:space:]]+print|window\.print|@page|page-break|break-(before|after|inside)|print-color-adjust|pdf/) add_walk_dimension("print")
+      if (has_size_style_key || has_utility_class_list) add_qa_dimension("viewport")
+      if (line ~ /(useTranslations?|i18n|I18n|Intl\.|toLocale[A-Za-z]*\(|(^|[^A-Za-z0-9_])t\(["\x27`]|translate\(|formatDate|formatCurrency|formatNumber|FormattedMessage)/) add_qa_dimension("locale")
+      if (tolower(line) ~ /@media[[:space:]]+print|window\.print|@page|page-break|break-(before|after|inside)|print-color-adjust|pdf/) add_qa_dimension("print")
       has_list_markup = (is_list_ui_file && line ~ /(\.map\(|v-for|<table|<ul|<ol|[Pp]aginat|\.each[[:space:](]|\.slice\()/)
       has_export = (line ~ /[Ee]xport[A-Z(]/ || tolower(line) ~ /(csv|xlsx)/)
-      if (has_list_markup || has_export) add_walk_dimension("data-size")
+      if (has_list_markup || has_export) add_qa_dimension("data-size")
       has_form_or_dialog = (is_list_ui_file && line ~ /(onSubmit|handleSubmit|<form[[:space:]>]|[Dd]ialog|[Mm]odal|[Dd]rawer|[Cc]onfirm(ation)?[A-Z(]|onCancel|onClose)/)
       has_save_call_name = (line ~ /(mutateAsync|mutate|save[A-Za-z]*|submit[A-Za-z]*)\(/)
       has_save_outcome_handler = (line ~ /(await|onSuccess|onError|then\()/)
       has_save_call = (has_save_call_name && has_save_outcome_handler)
-      if (has_form_or_dialog || has_save_call) add_walk_dimension("exits")
-      if (line ~ /(useParams|useSearchParams|usePathname|useContext|useSelector|useStore)\(|router\.query|(^|[^A-Za-z0-9_])(selected|current|active)[A-Z][A-Za-z0-9_]*/) add_walk_dimension("entry")
-      if (has_save_call_name || line ~ /(fetch|axios[A-Za-z.]*|upload[A-Za-z]*|send[A-Z][A-Za-z]*)\(/) add_walk_dimension("in-flight")
-      if (has_list_markup || line ~ /(^|[^A-Za-z0-9_])(latest|previous|prev|last|first|recent|history|existing)[A-Z][A-Za-z0-9_]*|\.at\(-1\)|length - 1|\[0\]|\.slice\(-1/) add_walk_dimension("first-use")
+      if (has_form_or_dialog || has_save_call) add_qa_dimension("exits")
+      if (line ~ /(useParams|useSearchParams|usePathname|useContext|useSelector|useStore)\(|router\.query|(^|[^A-Za-z0-9_])(selected|current|active)[A-Z][A-Za-z0-9_]*/) add_qa_dimension("entry")
+      if (has_save_call_name || line ~ /(fetch|axios[A-Za-z.]*|upload[A-Za-z]*|send[A-Z][A-Za-z]*)\(/) add_qa_dimension("in-flight")
+      if (has_list_markup || line ~ /(^|[^A-Za-z0-9_])(latest|previous|prev|last|first|recent|history|existing)[A-Z][A-Za-z0-9_]*|\.at\(-1\)|length - 1|\[0\]|\.slice\(-1/) add_qa_dimension("first-use")
     }
     END { for (key in seen) print key }
   ' "$1"
@@ -382,37 +382,37 @@ case "$delta_kind" in
   tests) echo "round: later, tests only (testing runs; the other always-run topics are N/A)" ;;
 esac
 
-walk_hit=$(kc_public_path_hit "$changed_files" "$repo_root")
-[ -n "$walk_hit" ] || walk_hit=$(kc_public_inheritor_hit "$changed_files" "$repo_root")
-walk_items=$(grep -vE "$KC_RISK_TEST_PATHS" "$changed_files" | grep -E "$KC_RISK_SOURCE_PATHS" || true)
-if [ -n "$walk_hit" ]; then
-  echo "WALK=required"
-  echo "walk: public or guest path, walk it as every audience that can reach it, signed out included ($walk_hit)"
-elif [ -n "$walk_items" ]; then
-  echo "WALK=required"
-  echo "walk: the diff changes source behaviour, walk each changed file's behaviour on the QA surface its walk-item line names"
+public_hit=$(kc_public_path_hit "$changed_files" "$repo_root")
+[ -n "$public_hit" ] || public_hit=$(kc_public_inheritor_hit "$changed_files" "$repo_root")
+qa_items=$(grep -vE "$KC_RISK_TEST_PATHS" "$changed_files" | grep -E "$KC_RISK_SOURCE_PATHS" || true)
+if [ -n "$public_hit" ]; then
+  echo "QA=required"
+  echo "qa: public or guest path, test it as every audience that can reach it, signed out included ($public_hit)"
+elif [ -n "$qa_items" ]; then
+  echo "QA=required"
+  echo "qa: the diff changes source behaviour, test each changed file's behaviour on the QA surface its qa-item line names"
 else
-  echo "WALK=not-required"
-  echo "walk: no non-test source file in the diff"
+  echo "QA=not-required"
+  echo "qa: no non-test source file in the diff"
 fi
-if [ -n "$walk_items" ]; then
-  while IFS= read -r walk_path; do
-    [ -n "$walk_path" ] || continue
-    echo "walk-item: $walk_path surface: $(kc_get_qa_surface "$walk_path" "$repo_root")"
-  done <<< "$walk_items"
+if [ -n "$qa_items" ]; then
+  while IFS= read -r qa_path; do
+    [ -n "$qa_path" ] || continue
+    echo "qa-item: $qa_path surface: $(kc_get_qa_surface "$qa_path" "$repo_root")"
+  done <<< "$qa_items"
   # The repo's own surfaces and their evidence kinds, so the receipt check needs no repo root; a
   # line it cannot use, and a change to the file, are named so neither passes unseen.
-  kc_list_declared_surfaces "$repo_root" | while IFS= read -r declared_surface; do echo "walk-surface: $declared_surface"; done
-  kc_list_walk_commands "$repo_root" | while IFS= read -r walk_command; do echo "walk-command: $walk_command"; done
-  kc_get_qa_config_problems "$repo_root" | while IFS= read -r config_problem; do echo "walk-config: $config_problem"; done
+  kc_list_declared_surfaces "$repo_root" | while IFS= read -r declared_surface; do echo "qa-surface: $declared_surface"; done
+  kc_list_qa_commands "$repo_root" | while IFS= read -r qa_command; do echo "qa-command: $qa_command"; done
+  kc_get_qa_config_problems "$repo_root" | while IFS= read -r config_problem; do echo "qa-config: $config_problem"; done
   if grep -qxF .claude/qa-surfaces.txt "$changed_files"; then
-    echo "walk-config-changed: .claude/qa-surfaces.txt: this change edits how changes are walked; name each changed line in the report"
+    echo "qa-config-changed: .claude/qa-surfaces.txt: this change edits how changes are tested; name each changed line in the report"
   fi
-  walk_dimensions=$(list_walk_dimensions "$diff_file")
-  while IFS= read -r walk_path; do
-    [ -n "$walk_path" ] || continue
-    printf '%s\n' "$walk_dimensions" | awk -F '\t' -v path="$walk_path" '$1 == path { print $2 }' | sort |
-      while IFS= read -r dimension; do echo "walk-dimension: $walk_path: $dimension"; done
-  done <<< "$walk_items"
+  qa_dimensions=$(list_qa_dimensions "$diff_file")
+  while IFS= read -r qa_path; do
+    [ -n "$qa_path" ] || continue
+    printf '%s\n' "$qa_dimensions" | awk -F '\t' -v path="$qa_path" '$1 == path { print $2 }' | sort |
+      while IFS= read -r dimension; do echo "qa-dimension: $qa_path: $dimension"; done
+  done <<< "$qa_items"
 fi
 true

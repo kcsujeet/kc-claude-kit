@@ -145,176 +145,176 @@ rm -rf "$cache_dir/kc-handbook"
 expect_contains "cache layout: no kc-handbook is a usage error naming it" "kc-handbook" \
   "$(bash "$cache_dir/kc-reviewer/3.0.0/scripts/select-topics.sh" "$work_dir/cached/review.diff" "$work_dir/cached/changed-files.txt" "$work_dir/cached/repo" 2>&1 || true)"
 
-# --- WALK: every changed non-test source file is walked; a public path is the stronger form ---
-walk_line_for() { select_topics_output "$1" | grep '^WALK='; }
-make_case "$work_dir/walk-route" 'x = 1' src/app/public/orders/page.tsx
-expect_eq "a page under a public route: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/walk-route")"
-expect_contains "WALK=required carries its reason" "walk: public or guest path, walk it as every audience that can reach it, signed out included (src/app/public/orders/page.tsx)" \
-  "$(select_topics_output "$work_dir/walk-route")"
+# --- QA: every changed non-test source file is tested; a public path is the stronger form ---
+get_qa_line() { select_topics_output "$1" | grep '^QA='; }
+make_case "$work_dir/qa-route" 'x = 1' src/app/public/orders/page.tsx
+expect_eq "a page under a public route: QA=required" "QA=required" "$(get_qa_line "$work_dir/qa-route")"
+expect_contains "QA=required carries its reason" "qa: public or guest path, test it as every audience that can reach it, signed out included (src/app/public/orders/page.tsx)" \
+  "$(select_topics_output "$work_dir/qa-route")"
 
 # Only the path decides: no text on a changed line does.
-make_case "$work_dir/walk-skip" '  skip_before_action :authenticate_user!' app/controllers/pay_controller.rb
-expect_eq "an added skip of the authenticate filter in an ordinary controller: WALK=required, without the signed-out reason" "WALK=required" "$(walk_line_for "$work_dir/walk-skip")"
+make_case "$work_dir/test-skip" '  skip_before_action :authenticate_user!' app/controllers/pay_controller.rb
+expect_eq "an added skip of the authenticate filter in an ordinary controller: QA=required, without the signed-out reason" "QA=required" "$(get_qa_line "$work_dir/test-skip")"
 
-make_case "$work_dir/walk-flag" '  const canEdit = !isPublic && !locked' src/orders/edit.ts
-expect_eq "an added public flag in an ordinary source file: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/walk-flag")"
+make_case "$work_dir/qa-flag" '  const canEdit = !isPublic && !locked' src/orders/edit.ts
+expect_eq "an added public flag in an ordinary source file: QA=required" "QA=required" "$(get_qa_line "$work_dir/qa-flag")"
 
-expect_eq "a model change: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/model-only")"
-expect_eq "a controller with no public path: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/controller")"
+expect_eq "a model change: QA=required" "QA=required" "$(get_qa_line "$work_dir/model-only")"
+expect_eq "a controller with no public path: QA=required" "QA=required" "$(get_qa_line "$work_dir/controller")"
 
-make_case "$work_dir/walk-spec" 'x = 1' src/app/public/orders/page.test.tsx
-expect_eq "a test under a public route: WALK=not-required" "WALK=not-required" "$(walk_line_for "$work_dir/walk-spec")"
+make_case "$work_dir/test-spec" 'x = 1' src/app/public/orders/page.test.tsx
+expect_eq "a test under a public route: QA=not-required" "QA=not-required" "$(get_qa_line "$work_dir/test-spec")"
 
-make_case "$work_dir/walk-asset" 'x' public/images/logo.svg
-expect_eq "a static asset under public/: WALK=not-required" "WALK=not-required" "$(walk_line_for "$work_dir/walk-asset")"
+make_case "$work_dir/qa-asset" 'x' public/images/logo.svg
+expect_eq "a static asset under public/: QA=not-required" "QA=not-required" "$(get_qa_line "$work_dir/qa-asset")"
 
-make_case "$work_dir/walk-docs" 'An anonymous visitor hits skip_before_action :authenticate and sees isPublic pages.' docs/auth.md
-expect_eq "a markdown file naming public flags: WALK=not-required" "WALK=not-required" "$(walk_line_for "$work_dir/walk-docs")"
+make_case "$work_dir/qa-docs" 'An anonymous visitor hits skip_before_action :authenticate and sees isPublic pages.' docs/auth.md
+expect_eq "a markdown file naming public flags: QA=not-required" "QA=not-required" "$(get_qa_line "$work_dir/qa-docs")"
 
-make_case "$work_dir/walk-script" '# anonymous: skip_before_action :authenticate, isPublic, guest_token' scripts/check-flags.sh
-expect_eq "a shell script is source: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/walk-script")"
+make_case "$work_dir/qa-script" '# anonymous: skip_before_action :authenticate, isPublic, guest_token' scripts/check-flags.sh
+expect_eq "a shell script is source: QA=required" "QA=required" "$(get_qa_line "$work_dir/qa-script")"
 
-make_case "$work_dir/walk-controller" '  def show; end' app/controllers/public/orders_controller.rb
-expect_eq "a controller under public/: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/walk-controller")"
-make_case "$work_dir/walk-routes" 'get "/orders"' config/routes.rb
-expect_eq "a route file: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/walk-routes")"
+make_case "$work_dir/test-controller" '  def show; end' app/controllers/public/orders_controller.rb
+expect_eq "a controller under public/: QA=required" "QA=required" "$(get_qa_line "$work_dir/test-controller")"
+make_case "$work_dir/qa-routes" 'get "/orders"' config/routes.rb
+expect_eq "a route file: QA=required" "QA=required" "$(get_qa_line "$work_dir/qa-routes")"
 
-make_case "$work_dir/walk-vue" '  const isPublic = route.meta.open' src/pages/OrderPage.vue
-expect_eq "a .vue page with a public flag but no public path: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/walk-vue")"
+make_case "$work_dir/qa-vue" '  const isPublic = route.meta.open' src/pages/OrderPage.vue
+expect_eq "a .vue page with a public flag but no public path: QA=required" "QA=required" "$(get_qa_line "$work_dir/qa-vue")"
 
 for visitor_path in src/anonymous/view.ts src/portal/home.tsx src/orders.routes.ts src/routes/orders.ts src/guest/index.vue; do
-  walk_branch_case="$work_dir/walk-branch-$(printf '%s' "$visitor_path" | tr '/.' '--')"
-  make_case "$walk_branch_case" 'x = 1' "$visitor_path"
-  expect_eq "$visitor_path: WALK=required" "WALK=required" "$(walk_line_for "$walk_branch_case")"
+  qa_branch_case="$work_dir/qa-branch-$(printf '%s' "$visitor_path" | tr '/.' '--')"
+  make_case "$qa_branch_case" 'x = 1' "$visitor_path"
+  expect_eq "$visitor_path: QA=required" "QA=required" "$(get_qa_line "$qa_branch_case")"
 done
 
-make_case "$work_dir/walk-declared" 'x = 1' src/share/view.ts
-expect_eq "a path no list names is still source: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/walk-declared")"
-expect_contains "a path no list names has no signed-out reason" "walk: the diff changes source behaviour" "$(select_topics_output "$work_dir/walk-declared")"
-expect_eq "a path no list names has no signed-out line" "0" "$(select_topics_output "$work_dir/walk-declared" | grep -c 'signed out included' || true)"
-mkdir -p "$work_dir/walk-declared/repo/.claude"
-printf '# shared links are open\n\n(^|/)other/\n(^|/)share/' > "$work_dir/walk-declared/repo/.claude/public-paths.txt"
-expect_eq "a path in .claude/public-paths.txt, after a comment and a blank line, on a last line with no newline: WALK=required" "WALK=required" "$(walk_line_for "$work_dir/walk-declared")"
+make_case "$work_dir/qa-declared" 'x = 1' src/share/view.ts
+expect_eq "a path no list names is still source: QA=required" "QA=required" "$(get_qa_line "$work_dir/qa-declared")"
+expect_contains "a path no list names has no signed-out reason" "qa: the diff changes source behaviour" "$(select_topics_output "$work_dir/qa-declared")"
+expect_eq "a path no list names has no signed-out line" "0" "$(select_topics_output "$work_dir/qa-declared" | grep -c 'signed out included' || true)"
+mkdir -p "$work_dir/qa-declared/repo/.claude"
+printf '# shared links are open\n\n(^|/)other/\n(^|/)share/' > "$work_dir/qa-declared/repo/.claude/public-paths.txt"
+expect_eq "a path in .claude/public-paths.txt, after a comment and a blank line, on a last line with no newline: QA=required" "QA=required" "$(get_qa_line "$work_dir/qa-declared")"
 
 # A changed class that a class on a public path inherits from reaches signed-out visitors too.
-make_case "$work_dir/walk-inherited" 'class Api::V2::OrderSerializer < BaseSerializer' app/serializers/api/v2/order_serializer.rb
-mkdir -p "$work_dir/walk-inherited/repo/app/serializers/api/v2/public"
-printf 'class Api::V2::Public::OrderSerializer < Api::V2::OrderSerializer\nend\n' > "$work_dir/walk-inherited/repo/app/serializers/api/v2/public/order_serializer.rb"
-expect_contains "a class a public class inherits from: the signed-out reason, naming the inheritor" "signed out included (app/serializers/api/v2/order_serializer.rb is inherited by app/serializers/api/v2/public/order_serializer.rb)" "$(select_topics_output "$work_dir/walk-inherited")"
+make_case "$work_dir/test-inherited" 'class Api::V2::OrderSerializer < BaseSerializer' app/serializers/api/v2/order_serializer.rb
+mkdir -p "$work_dir/test-inherited/repo/app/serializers/api/v2/public"
+printf 'class Api::V2::Public::OrderSerializer < Api::V2::OrderSerializer\nend\n' > "$work_dir/test-inherited/repo/app/serializers/api/v2/public/order_serializer.rb"
+expect_contains "a class a public class inherits from: the signed-out reason, naming the inheritor" "signed out included (app/serializers/api/v2/order_serializer.rb is inherited by app/serializers/api/v2/public/order_serializer.rb)" "$(select_topics_output "$work_dir/test-inherited")"
 # shellcheck source=../../kc-handbook/tests/lib/denied-system-temp.sh
 . "$tests_dir/../../kc-handbook/tests/lib/denied-system-temp.sh"
 denied_temp_bin=$(kc_make_denied_temp_bin "$work_dir")
-expect_contains "the system temp folder denied: the inheritor is still found" "is inherited by app/serializers/api/v2/public/order_serializer.rb" "$(PATH="$denied_temp_bin:$PATH" select_topics_output "$work_dir/walk-inherited")"
+expect_contains "the system temp folder denied: the inheritor is still found" "is inherited by app/serializers/api/v2/public/order_serializer.rb" "$(PATH="$denied_temp_bin:$PATH" select_topics_output "$work_dir/test-inherited")"
 
-make_case "$work_dir/walk-inherited-private" 'export class OrderCard extends Card {}' src/orders/OrderCard.ts
-printf 'export class AdminOrderCard extends OrderCard {}\n' > "$work_dir/walk-inherited-private/repo/src/orders/AdminOrderCard.ts"
-expect_eq "a class only a private class inherits from: no signed-out line" "0" "$(select_topics_output "$work_dir/walk-inherited-private" | grep -c 'signed out included' || true)"
+make_case "$work_dir/qa-inherited-private" 'export class OrderCard extends Card {}' src/orders/OrderCard.ts
+printf 'export class AdminOrderCard extends OrderCard {}\n' > "$work_dir/qa-inherited-private/repo/src/orders/AdminOrderCard.ts"
+expect_eq "a class only a private class inherits from: no signed-out line" "0" "$(select_topics_output "$work_dir/qa-inherited-private" | grep -c 'signed out included' || true)"
 
-make_case "$work_dir/walk-inherited-prefix" 'class OrderSerializer < BaseSerializer' app/serializers/order_serializer.rb
-mkdir -p "$work_dir/walk-inherited-prefix/repo/app/public"
-printf 'class Public::OrderSerializerV2 < OrderSerializerV2\nend\n' > "$work_dir/walk-inherited-prefix/repo/app/public/order_serializer_v2.rb"
-expect_eq "a public class inheriting a longer name with the same start: no signed-out line" "0" "$(select_topics_output "$work_dir/walk-inherited-prefix" | grep -c 'signed out included' || true)"
-expect_contains "the declared path is the reason" "(src/share/view.ts)" "$(select_topics_output "$work_dir/walk-declared")"
+make_case "$work_dir/test-inherited-prefix" 'class OrderSerializer < BaseSerializer' app/serializers/order_serializer.rb
+mkdir -p "$work_dir/test-inherited-prefix/repo/app/public"
+printf 'class Public::OrderSerializerV2 < OrderSerializerV2\nend\n' > "$work_dir/test-inherited-prefix/repo/app/public/order_serializer_v2.rb"
+expect_eq "a public class inheriting a longer name with the same start: no signed-out line" "0" "$(select_topics_output "$work_dir/test-inherited-prefix" | grep -c 'signed out included' || true)"
+expect_contains "the declared path is the reason" "(src/share/view.ts)" "$(select_topics_output "$work_dir/qa-declared")"
 
-# Private source change: required, one walk-item per changed non-test source file.
-make_case "$work_dir/walk-private" '  def total = 0' app/models/order.rb app/services/pricing.rb spec/models/order_spec.rb
-walk_private=$(select_topics_output "$work_dir/walk-private")
-expect_eq "a private source change: WALK=required" "WALK=required" "$(printf '%s\n' "$walk_private" | grep '^WALK=')"
-expect_eq "a private source change: one walk-item per non-test source file, none for the spec" \
-  "walk-item: app/models/order.rb surface: unit
-walk-item: app/services/pricing.rb surface: unit" "$(printf '%s\n' "$walk_private" | grep '^walk-item:')"
-expect_eq "a private source change does not claim a signed-out audience" "0" "$(printf '%s\n' "$walk_private" | grep -c 'signed out' || true)"
+# Private source change: required, one qa-item per changed non-test source file.
+make_case "$work_dir/qa-private" '  def total = 0' app/models/order.rb app/services/pricing.rb spec/models/order_spec.rb
+qa_private=$(select_topics_output "$work_dir/qa-private")
+expect_eq "a private source change: QA=required" "QA=required" "$(printf '%s\n' "$qa_private" | grep '^QA=')"
+expect_eq "a private source change: one qa-item per non-test source file, none for the spec" \
+  "qa-item: app/models/order.rb surface: unit
+qa-item: app/services/pricing.rb surface: unit" "$(printf '%s\n' "$qa_private" | grep '^qa-item:')"
+expect_eq "a private source change does not claim a signed-out audience" "0" "$(printf '%s\n' "$qa_private" | grep -c 'signed out' || true)"
 
-# QA surface per walk-item (kc_get_qa_surface in lib/qa-surface.sh): browser, api, terminal, unit; a repo overrides it in .claude/qa-surfaces.txt.
-make_case "$work_dir/walk-surface" 'x = 1' src/ui/Cart.tsx app/views/orders/show.html.erb app/controllers/orders_controller.rb src/api/orders.ts app/public/orders/page.tsx app/public/orders_controller.rb scripts/sync.sh jobs/cleanup.rb lib/pricing.rb lib/cli/run.rb src/share/view.ts pages/api/orders.ts app/api/orders/route.ts app/controllers/pages/x_controller.rb src/pages/Cart.ts src/public/summary.rb
-mkdir -p "$work_dir/walk-surface/repo/.claude"
-printf '# surfaces\nlib/cli/* terminal\nsrc/ui/Cart.tsx unit\nlib/pricing.rb nonsense\n' > "$work_dir/walk-surface/repo/.claude/qa-surfaces.txt"
-printf '^src/share/\n' > "$work_dir/walk-surface/repo/.claude/public-paths.txt"
-surface_lines=$(select_topics_output "$work_dir/walk-surface" | grep '^walk-item:')
-expect_contains "surface: a view template is browser" "walk-item: app/views/orders/show.html.erb surface: browser" "$surface_lines"
-expect_contains "surface: a controller is api" "walk-item: app/controllers/orders_controller.rb surface: api" "$surface_lines"
-expect_contains "surface: an api folder file is api" "walk-item: src/api/orders.ts surface: api" "$surface_lines"
-expect_contains "surface: a page under a public folder is browser (browser matches first)" "walk-item: app/public/orders/page.tsx surface: browser" "$surface_lines"
-expect_contains "surface: a public controller is api" "walk-item: app/public/orders_controller.rb surface: api" "$surface_lines"
-expect_contains "surface: a shell script is terminal" "walk-item: scripts/sync.sh surface: terminal" "$surface_lines"
-expect_contains "surface: a job file is terminal" "walk-item: jobs/cleanup.rb surface: terminal" "$surface_lines"
-expect_contains "surface: any other source is unit (an override naming no surface is skipped)" "walk-item: lib/pricing.rb surface: unit" "$surface_lines"
-expect_contains "surface: the override file wins over the built-in patterns" "walk-item: src/ui/Cart.tsx surface: unit" "$surface_lines"
-expect_contains "surface: an override glob can make a library file terminal" "walk-item: lib/cli/run.rb surface: terminal" "$surface_lines"
-expect_contains "surface: a pages/api file is api, not browser" "walk-item: pages/api/orders.ts surface: api" "$surface_lines"
-expect_contains "surface: a route handler under app/api is api" "walk-item: app/api/orders/route.ts surface: api" "$surface_lines"
-expect_contains "surface: a controller under a pages folder is api" "walk-item: app/controllers/pages/x_controller.rb surface: api" "$surface_lines"
-expect_contains "surface: a non-UI file under a pages folder is browser" "walk-item: src/pages/Cart.ts surface: browser" "$surface_lines"
-expect_contains "surface: a file only the built-in public list matches is api" "walk-item: src/public/summary.rb surface: api" "$surface_lines"
-expect_contains "surface: a path in the repo's public-paths.txt is api" "walk-item: src/share/view.ts surface: api" "$surface_lines"
-make_case "$work_dir/walk-surface-default" 'x = 1' src/ui/Cart.tsx
-expect_contains "surface: with no override file the built-in patterns apply" "walk-item: src/ui/Cart.tsx surface: browser" "$(select_topics_output "$work_dir/walk-surface-default")"
+# QA surface per qa-item (kc_get_qa_surface in lib/qa-surface.sh): browser, api, terminal, unit; a repo overrides it in .claude/qa-surfaces.txt.
+make_case "$work_dir/qa-surface" 'x = 1' src/ui/Cart.tsx app/views/orders/show.html.erb app/controllers/orders_controller.rb src/api/orders.ts app/public/orders/page.tsx app/public/orders_controller.rb scripts/sync.sh jobs/cleanup.rb lib/pricing.rb lib/cli/run.rb src/share/view.ts pages/api/orders.ts app/api/orders/route.ts app/controllers/pages/x_controller.rb src/pages/Cart.ts src/public/summary.rb
+mkdir -p "$work_dir/qa-surface/repo/.claude"
+printf '# surfaces\nlib/cli/* terminal\nsrc/ui/Cart.tsx unit\nlib/pricing.rb nonsense\n' > "$work_dir/qa-surface/repo/.claude/qa-surfaces.txt"
+printf '^src/share/\n' > "$work_dir/qa-surface/repo/.claude/public-paths.txt"
+surface_lines=$(select_topics_output "$work_dir/qa-surface" | grep '^qa-item:')
+expect_contains "surface: a view template is browser" "qa-item: app/views/orders/show.html.erb surface: browser" "$surface_lines"
+expect_contains "surface: a controller is api" "qa-item: app/controllers/orders_controller.rb surface: api" "$surface_lines"
+expect_contains "surface: an api folder file is api" "qa-item: src/api/orders.ts surface: api" "$surface_lines"
+expect_contains "surface: a page under a public folder is browser (browser matches first)" "qa-item: app/public/orders/page.tsx surface: browser" "$surface_lines"
+expect_contains "surface: a public controller is api" "qa-item: app/public/orders_controller.rb surface: api" "$surface_lines"
+expect_contains "surface: a shell script is terminal" "qa-item: scripts/sync.sh surface: terminal" "$surface_lines"
+expect_contains "surface: a job file is terminal" "qa-item: jobs/cleanup.rb surface: terminal" "$surface_lines"
+expect_contains "surface: any other source is unit (an override naming no surface is skipped)" "qa-item: lib/pricing.rb surface: unit" "$surface_lines"
+expect_contains "surface: the override file wins over the built-in patterns" "qa-item: src/ui/Cart.tsx surface: unit" "$surface_lines"
+expect_contains "surface: an override glob can make a library file terminal" "qa-item: lib/cli/run.rb surface: terminal" "$surface_lines"
+expect_contains "surface: a pages/api file is api, not browser" "qa-item: pages/api/orders.ts surface: api" "$surface_lines"
+expect_contains "surface: a route handler under app/api is api" "qa-item: app/api/orders/route.ts surface: api" "$surface_lines"
+expect_contains "surface: a controller under a pages folder is api" "qa-item: app/controllers/pages/x_controller.rb surface: api" "$surface_lines"
+expect_contains "surface: a non-UI file under a pages folder is browser" "qa-item: src/pages/Cart.ts surface: browser" "$surface_lines"
+expect_contains "surface: a file only the built-in public list matches is api" "qa-item: src/public/summary.rb surface: api" "$surface_lines"
+expect_contains "surface: a path in the repo's public-paths.txt is api" "qa-item: src/share/view.ts surface: api" "$surface_lines"
+make_case "$work_dir/qa-surface-default" 'x = 1' src/ui/Cart.tsx
+expect_contains "surface: with no override file the built-in patterns apply" "qa-item: src/ui/Cart.tsx surface: browser" "$(select_topics_output "$work_dir/qa-surface-default")"
 
-# Public case keeps its stronger reason and lists its walk-item too.
-expect_contains "a public source change lists its walk-item" "walk-item: src/app/public/orders/page.tsx" "$(select_topics_output "$work_dir/walk-route")"
+# Public case keeps its stronger reason and lists its qa-item too.
+expect_contains "a public source change lists its qa-item" "qa-item: src/app/public/orders/page.tsx" "$(select_topics_output "$work_dir/qa-route")"
 
-# Docs-only, lockfile-only, config-only and test-only diffs have nothing to walk.
-make_case "$work_dir/walk-lock" 'x' package-lock.json
-expect_eq "a lockfile-only diff: WALK=not-required" "WALK=not-required" "$(walk_line_for "$work_dir/walk-lock")"
-make_case "$work_dir/walk-config" 'x: 1' config/settings.yml
-expect_eq "a config-only diff: WALK=not-required" "WALK=not-required" "$(walk_line_for "$work_dir/walk-config")"
-expect_eq "a docs-only diff: no walk-item lines" "0" "$(select_topics_output "$work_dir/walk-docs" | grep -c '^walk-item:' || true)"
-expect_eq "a test-only diff: no walk-item lines" "0" "$(select_topics_output "$work_dir/walk-spec" | grep -c '^walk-item:' || true)"
+# Docs-only, lockfile-only, config-only and test-only diffs have nothing to test.
+make_case "$work_dir/qa-lock" 'x' package-lock.json
+expect_eq "a lockfile-only diff: QA=not-required" "QA=not-required" "$(get_qa_line "$work_dir/qa-lock")"
+make_case "$work_dir/qa-config" 'x: 1' config/settings.yml
+expect_eq "a config-only diff: QA=not-required" "QA=not-required" "$(get_qa_line "$work_dir/qa-config")"
+expect_eq "a docs-only diff: no qa-item lines" "0" "$(select_topics_output "$work_dir/qa-docs" | grep -c '^qa-item:' || true)"
+expect_eq "a test-only diff: no qa-item lines" "0" "$(select_topics_output "$work_dir/test-spec" | grep -c '^qa-item:' || true)"
 
-# Dimensions a walk must cover: each one the added lines of a UI file vary along is a walk-dimension line.
-get_walk_dimensions() { select_topics_output "$1" | sed -n 's/^walk-dimension: [^:]*: //p' | paste -sd, -; }
-make_case "$work_dir/walk-dim-sx" "<Box sx={{ containerType: 'size', pt: '20cqw' }} />" src/cart/Total.tsx
-expect_eq "dimension: a style-object key is viewport" "viewport" "$(get_walk_dimensions "$work_dir/walk-dim-sx")"
-make_case "$work_dir/walk-dim-class" '<div className="absolute w-1/2 p-4" />' src/cart/Total.tsx
-expect_eq "dimension: utility classes are viewport" "viewport" "$(get_walk_dimensions "$work_dir/walk-dim-class")"
-make_case "$work_dir/walk-dim-locale" 'const label = t("cart.total")' src/cart/Total.tsx
-expect_eq "dimension: a translation call is locale" "locale" "$(get_walk_dimensions "$work_dir/walk-dim-locale")"
-make_case "$work_dir/walk-dim-print" 'const onClick = () => window.print()' src/cart/Total.tsx
-walk_dim_print=$(get_walk_dimensions "$work_dir/walk-dim-print")
-expect_contains "dimension: a print stylesheet is print" "print" "$walk_dim_print"
-make_case "$work_dir/walk-dim-dialog" 'const onSubmit = methods.handleSubmit(saveAddress)' src/cart/AddressForm.tsx
-expect_eq "dimension: a form submit is exits" "exits" "$(get_walk_dimensions "$work_dir/walk-dim-dialog")"
-make_case "$work_dir/walk-dim-save" 'onSuccess: async () => { await saveNote() }' src/cart/useNote.ts
-expect_eq "dimension: an awaited save in a hook is exits, and a write in flight" "exits,in-flight" "$(get_walk_dimensions "$work_dir/walk-dim-save")"
-make_case "$work_dir/walk-dim-save-no-outcome" 'const done = saveNote(note)' src/cart/useNote.ts
-expect_eq "dimension: a save call nobody awaits is no exits, but still a write in flight" "in-flight" "$(get_walk_dimensions "$work_dir/walk-dim-save-no-outcome")"
-make_case "$work_dir/walk-dim-await-load" 'const note = await loadNote()' src/cart/useNote.ts
-expect_eq "dimension: an awaited load is no exits" "" "$(get_walk_dimensions "$work_dir/walk-dim-await-load")"
-make_case "$work_dir/walk-dim-plain" 'const total = sum(prices)' src/cart/Total.tsx
-expect_eq "dimension: plain code is no exits" "" "$(get_walk_dimensions "$work_dir/walk-dim-plain")"
-make_case "$work_dir/walk-dim-list" '{items.map((item) => <li key={item.id}>{item.name}</li>)}' src/cart/Total.tsx
-expect_eq "dimension: a mapped list is data-size, and a first use with no items" "data-size,first-use" "$(get_walk_dimensions "$work_dir/walk-dim-list")"
-make_case "$work_dir/walk-dim-export" 'const rows = toCsv(orders)' src/cart/Total.tsx
-expect_eq "dimension: an export is data-size" "data-size" "$(get_walk_dimensions "$work_dir/walk-dim-export")"
-make_case "$work_dir/walk-dim-export-call" 'exportRows(orders)' src/cart/Total.tsx
-expect_eq "dimension: exportRows( is data-size" "data-size" "$(get_walk_dimensions "$work_dir/walk-dim-export-call")"
-make_case "$work_dir/walk-dim-exports" 'module.exports = total; export const sum = 1' src/cart/Total.tsx
-expect_eq "dimension: exports and export const are not data-size" "" "$(get_walk_dimensions "$work_dir/walk-dim-exports")"
-make_case "$work_dir/walk-dim-entry" 'const workspaceId = useWorkspaceStore().selectedWorkspaceId' src/cart/Duplicate.tsx
-expect_eq "dimension: a read of the selected workspace is entry" "entry" "$(get_walk_dimensions "$work_dir/walk-dim-entry")"
-make_case "$work_dir/walk-dim-entry-route" 'const { accountId } = useParams()' src/cart/Duplicate.tsx
-expect_eq "dimension: a route parameter read is entry" "entry" "$(get_walk_dimensions "$work_dir/walk-dim-entry-route")"
-make_case "$work_dir/walk-dim-inflight" 'const done = uploadAttachment(file)' src/cart/Attach.ts
-expect_eq "dimension: an upload call is in-flight" "in-flight" "$(get_walk_dimensions "$work_dir/walk-dim-inflight")"
-make_case "$work_dir/walk-dim-inflight-fetch" 'const response = fetch(url)' src/cart/Attach.ts
-expect_eq "dimension: a fetch is in-flight" "in-flight" "$(get_walk_dimensions "$work_dir/walk-dim-inflight-fetch")"
-make_case "$work_dir/walk-dim-first" 'const quoted = thread[thread.length - 1].body' src/cart/Reply.ts
-expect_eq "dimension: a read of the last message is first-use" "first-use" "$(get_walk_dimensions "$work_dir/walk-dim-first")"
-make_case "$work_dir/walk-dim-first-latest" 'const base = latestSnapshot.total' src/cart/Reply.ts
-expect_eq "dimension: a read of the latest snapshot is first-use" "first-use" "$(get_walk_dimensions "$work_dir/walk-dim-first-latest")"
-make_case "$work_dir/walk-dim-none" 'const total = items.length' src/cart/Total.tsx
-expect_eq "dimension: plain logic varies along none" "" "$(get_walk_dimensions "$work_dir/walk-dim-none")"
-expect_eq "dimension: plain logic still has its walk-item" "walk-item: src/cart/Total.tsx surface: browser" "$(select_topics_output "$work_dir/walk-dim-none" | grep '^walk-item:')"
-make_case "$work_dir/walk-dim-script" 'padding: 4px; items.map(x)' tools/layout.sh
-expect_eq "dimension: a script is not a UI file" "" "$(get_walk_dimensions "$work_dir/walk-dim-script")"
+# Dimensions a test must cover: each one the added lines of a UI file vary along is a qa-dimension line.
+get_qa_dimensions() { select_topics_output "$1" | sed -n 's/^qa-dimension: [^:]*: //p' | paste -sd, -; }
+make_case "$work_dir/qa-dim-sx" "<Box sx={{ containerType: 'size', pt: '20cqw' }} />" src/cart/Total.tsx
+expect_eq "dimension: a style-object key is viewport" "viewport" "$(get_qa_dimensions "$work_dir/qa-dim-sx")"
+make_case "$work_dir/qa-dim-class" '<div className="absolute w-1/2 p-4" />' src/cart/Total.tsx
+expect_eq "dimension: utility classes are viewport" "viewport" "$(get_qa_dimensions "$work_dir/qa-dim-class")"
+make_case "$work_dir/qa-dim-locale" 'const label = t("cart.total")' src/cart/Total.tsx
+expect_eq "dimension: a translation call is locale" "locale" "$(get_qa_dimensions "$work_dir/qa-dim-locale")"
+make_case "$work_dir/qa-dim-print" 'const onClick = () => window.print()' src/cart/Total.tsx
+qa_dim_print=$(get_qa_dimensions "$work_dir/qa-dim-print")
+expect_contains "dimension: a print stylesheet is print" "print" "$qa_dim_print"
+make_case "$work_dir/qa-dim-dialog" 'const onSubmit = methods.handleSubmit(saveAddress)' src/cart/AddressForm.tsx
+expect_eq "dimension: a form submit is exits" "exits" "$(get_qa_dimensions "$work_dir/qa-dim-dialog")"
+make_case "$work_dir/qa-dim-save" 'onSuccess: async () => { await saveNote() }' src/cart/useNote.ts
+expect_eq "dimension: an awaited save in a hook is exits, and a write in flight" "exits,in-flight" "$(get_qa_dimensions "$work_dir/qa-dim-save")"
+make_case "$work_dir/qa-dim-save-no-outcome" 'const done = saveNote(note)' src/cart/useNote.ts
+expect_eq "dimension: a save call nobody awaits is no exits, but still a write in flight" "in-flight" "$(get_qa_dimensions "$work_dir/qa-dim-save-no-outcome")"
+make_case "$work_dir/qa-dim-await-load" 'const note = await loadNote()' src/cart/useNote.ts
+expect_eq "dimension: an awaited load is no exits" "" "$(get_qa_dimensions "$work_dir/qa-dim-await-load")"
+make_case "$work_dir/qa-dim-plain" 'const total = sum(prices)' src/cart/Total.tsx
+expect_eq "dimension: plain code is no exits" "" "$(get_qa_dimensions "$work_dir/qa-dim-plain")"
+make_case "$work_dir/qa-dim-list" '{items.map((item) => <li key={item.id}>{item.name}</li>)}' src/cart/Total.tsx
+expect_eq "dimension: a mapped list is data-size, and a first use with no items" "data-size,first-use" "$(get_qa_dimensions "$work_dir/qa-dim-list")"
+make_case "$work_dir/qa-dim-export" 'const rows = toCsv(orders)' src/cart/Total.tsx
+expect_eq "dimension: an export is data-size" "data-size" "$(get_qa_dimensions "$work_dir/qa-dim-export")"
+make_case "$work_dir/qa-dim-export-call" 'exportRows(orders)' src/cart/Total.tsx
+expect_eq "dimension: exportRows( is data-size" "data-size" "$(get_qa_dimensions "$work_dir/qa-dim-export-call")"
+make_case "$work_dir/qa-dim-exports" 'module.exports = total; export const sum = 1' src/cart/Total.tsx
+expect_eq "dimension: exports and export const are not data-size" "" "$(get_qa_dimensions "$work_dir/qa-dim-exports")"
+make_case "$work_dir/qa-dim-entry" 'const workspaceId = useWorkspaceStore().selectedWorkspaceId' src/cart/Duplicate.tsx
+expect_eq "dimension: a read of the selected workspace is entry" "entry" "$(get_qa_dimensions "$work_dir/qa-dim-entry")"
+make_case "$work_dir/qa-dim-entry-route" 'const { accountId } = useParams()' src/cart/Duplicate.tsx
+expect_eq "dimension: a route parameter read is entry" "entry" "$(get_qa_dimensions "$work_dir/qa-dim-entry-route")"
+make_case "$work_dir/qa-dim-inflight" 'const done = uploadAttachment(file)' src/cart/Attach.ts
+expect_eq "dimension: an upload call is in-flight" "in-flight" "$(get_qa_dimensions "$work_dir/qa-dim-inflight")"
+make_case "$work_dir/qa-dim-inflight-fetch" 'const response = fetch(url)' src/cart/Attach.ts
+expect_eq "dimension: a fetch is in-flight" "in-flight" "$(get_qa_dimensions "$work_dir/qa-dim-inflight-fetch")"
+make_case "$work_dir/qa-dim-first" 'const quoted = thread[thread.length - 1].body' src/cart/Reply.ts
+expect_eq "dimension: a read of the last message is first-use" "first-use" "$(get_qa_dimensions "$work_dir/qa-dim-first")"
+make_case "$work_dir/qa-dim-first-latest" 'const base = latestSnapshot.total' src/cart/Reply.ts
+expect_eq "dimension: a read of the latest snapshot is first-use" "first-use" "$(get_qa_dimensions "$work_dir/qa-dim-first-latest")"
+make_case "$work_dir/qa-dim-none" 'const total = items.length' src/cart/Total.tsx
+expect_eq "dimension: plain logic varies along none" "" "$(get_qa_dimensions "$work_dir/qa-dim-none")"
+expect_eq "dimension: plain logic still has its qa-item" "qa-item: src/cart/Total.tsx surface: browser" "$(select_topics_output "$work_dir/qa-dim-none" | grep '^qa-item:')"
+make_case "$work_dir/qa-dim-script" 'padding: 4px; items.map(x)' tools/layout.sh
+expect_eq "dimension: a script is not a UI file" "" "$(get_qa_dimensions "$work_dir/qa-dim-script")"
 
 # select-topics and pass-size.sh decide "public path" with the same function: the signed-out
 # reason appears exactly when pass-size.sh reports a public-path risk.
 pass_size="$(dirname "$tests_dir")/scripts/pass-size.sh"
-for walk_case in walk-branch-src-anonymous-view-ts walk-branch-src-portal-home-tsx walk-branch-src-orders-routes-ts walk-branch-src-routes-orders-ts walk-branch-src-guest-index-vue walk-route walk-skip walk-flag model-only walk-spec walk-asset walk-docs walk-script walk-controller walk-routes walk-vue walk-declared; do
-  risk_verdict=$(bash "$pass_size" "$work_dir/$walk_case/review.diff" "$work_dir/$walk_case/changed-files.txt" "$work_dir/$walk_case/repo" | grep -c '^risk: public or guest path' || true)
-  signed_out_reason=$(select_topics_output "$work_dir/$walk_case" | grep -c 'signed out included' || true)
-  expect_eq "$walk_case: signed-out reason agrees with pass-size.sh's public-path risk" "$signed_out_reason" "$risk_verdict"
+for qa_case in test-branch-src-anonymous-view-ts test-branch-src-portal-home-tsx test-branch-src-orders-routes-ts test-branch-src-routes-orders-ts test-branch-src-guest-index-vue qa-route test-skip QA-flag model-only test-spec test-asset test-docs test-script test-controller test-routes test-vue qa-declared; do
+  risk_verdict=$(bash "$pass_size" "$work_dir/$qa_case/review.diff" "$work_dir/$qa_case/changed-files.txt" "$work_dir/$qa_case/repo" | grep -c '^risk: public or guest path' || true)
+  signed_out_reason=$(select_topics_output "$work_dir/$qa_case" | grep -c 'signed out included' || true)
+  expect_eq "$qa_case: signed-out reason agrees with pass-size.sh's public-path risk" "$signed_out_reason" "$risk_verdict"
 done
 
 # A diff that only removes lines has no added line to read; select-topics still prints its topics.
@@ -484,3 +484,4 @@ check_status "usage: a missing diff exits 2" 2 "$work_dir/none.diff" "$work_dir/
 check_status "usage: a missing file list exits 2" 2 "$work_dir/ruby/review.diff" "$work_dir/none.txt"
 
 finish
+

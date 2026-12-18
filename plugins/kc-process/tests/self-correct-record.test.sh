@@ -77,7 +77,7 @@ output=$(write_record --rounds 1 --open 0 --pass "$pass") && closed=yes || close
 expect_eq "§SC3 a last round with a finding no line settles does not close" no "$closed"
 expect_contains "its record is not clean" "clean=no" "$output"
 expect_contains "it names the finding and says to settle it" "The review is not closed. Settle each of these" "$output"
-expect_contains "the record keeps the unsettled finding, for the walk's refusal" "unsettled=b.txt:1 a finding" "$(cat "$KC_SELF_CORRECT_DIR/$tree")"
+expect_contains "the record keeps the unsettled finding, for the QA refusal" "unsettled=b.txt:1 a finding" "$(cat "$KC_SELF_CORRECT_DIR/$tree")"
 expect_eq "check --clean refuses an unclean record" no "$(record_status check "$tree" --clean)"
 output=$(write_record --rounds 1 --open 1 --pass "$pass") && closed=yes || closed=no
 expect_eq "an open finding without fixes.txt is refused" no "$closed"

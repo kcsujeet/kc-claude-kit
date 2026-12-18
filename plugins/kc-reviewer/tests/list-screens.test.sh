@@ -14,8 +14,8 @@ git init -q "$repo"
 git -C "$repo" remote add origin https://example.test/acme/shop.git
 printf '# file glob\tscreen\topen\tdata\nsrc/cart/*\tCart\t/cart\ta cart with three items\nsrc/orders/*\tOrder history\t/orders\ttwo pages of orders\n' > "$repo/.claude/qa-screens.tsv"
 
-# write_items <file>...: select-topics.sh's walk lines for these files, on the browser.
-write_items() { echo "WALK=required"; for changed_file in "$@"; do echo "walk-item: $changed_file surface: browser"; done; }
+# write_items <file>...: select-topics.sh's test lines for these files, on the browser.
+write_items() { echo "QA=required"; for changed_file in "$@"; do echo "qa-item: $changed_file surface: browser"; done; }
 list_screens() { bash "$scripts/list-screens.sh" "$@" --repo "$repo"; }
 
 write_items src/cart/Total.tsx src/cart/Line.tsx src/orders/Row.tsx > "$work_dir/whole.txt"
@@ -34,7 +34,7 @@ expect_contains "a shared component lists the page that shows it" "screen: Cart 
 expect_contains "with no list line or use it is named" "unlisted: src/ui/Badge.tsx" "$(list_screens "$work_dir/shared.txt")"
 
 cp "$repo/.claude/qa-screens.tsv" "$work_dir/committed.tsv"
-# What a walk learns is there the next time, for every checkout of the repo, and the repo's files are untouched.
+# What a QA run learns is there the next time, for every checkout of the repo, and the repo's files are untouched.
 list_screens --add 'src/ui/Badge*' 'Product page' '/products/7' 'a product on sale' > /dev/null
 list_screens --add 'src/ui/Badge*' 'Product page' '/products/7' 'a product on sale' > /dev/null
 expect_eq "an added screen is written once" 1 "$(grep -c Badge "$KC_QA_SCREENS_DIR/shop.tsv")"
@@ -46,8 +46,10 @@ printf 'src/ui/Icon*\tAdmin page\t/admin\tany\n' > "$KC_QA_SCREENS_DIR/shop-admi
 expect_not_contains "another repo's list is not, though its name starts the same" "Admin page" "$(list_screens "$work_dir/icon.txt")"
 expect_contains "a second list for the repo is read too" "screen: Help page" "$(list_screens "$work_dir/icon.txt")"
 
-printf 'WALK=required\nwalk-item: api/orders.rb surface: api\n' > "$work_dir/api.txt"
+printf 'QA=required\nqa-item: api/orders.rb surface: api\n' > "$work_dir/api.txt"
 expect_eq "an API-only change lists no screen" "" "$(list_screens "$work_dir/api.txt")"
+printf 'WALK=required\nwalk-item: src/ui/Cart.tsx surface: browser\n' > "$work_dir/legacy.txt"
+expect_eq "an older walk-item line lists the same screens as qa-item" "$(write_items src/ui/Cart.tsx > "$work_dir/new-key.txt"; list_screens "$work_dir/new-key.txt")" "$(list_screens "$work_dir/legacy.txt")"
 get_status() { local status=0; "$@" > /dev/null 2>&1 || status=$?; echo "$status"; }
 expect_eq "an add with a field missing is refused" 2 "$(get_status list_screens --add 'src/*' Cart)"
 cp "$KC_QA_SCREENS_DIR/shop.tsv" "$work_dir/before-add.tsv"
@@ -61,3 +63,4 @@ chmod 700 "$KC_QA_SCREENS_DIR/shop+gone.tsv.d"
 expect_eq "an unreadable file is refused" 2 "$(get_status list_screens "$work_dir/none.txt")"
 
 finish
+

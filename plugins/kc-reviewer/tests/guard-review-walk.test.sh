@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/guard-review-walk.sh (PreToolUse on Write, Edit, MultiEdit, Bash and REPL), code-review §G8:
-# QA walks once, after the review is settled. A walk receipt written into a self-correct round folder is
+# QA runs once, after the review is settled. A QA receipt written into a self-correct round folder is
 # refused while the content has no clean self-correct record, and accepted once it has one; a standalone
 # review's receipt (no pass folder) and every other write pass.
 set -euo pipefail
@@ -14,7 +14,7 @@ record_script="$(dirname "$(dirname "$tests_dir")")/kc-process/scripts/self-corr
 flag_script="$scripts_dir/qa-flag.sh"
 require_jq
 
-# The walk flag's folder: a test never touches the real one.
+# The QA flag's folder: a test never touches the real one.
 export KC_QA_DIR=$work_dir/qa
 
 export KC_SELF_CORRECT_DIR=$work_dir/records
@@ -47,56 +47,56 @@ write_record() {
 }
 get_flag_state() { bash "$flag_script" status --dir "$repo_dir" || true; }
 
-expect_eq "§G8 no record: a walk receipt in a pass round is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
-expect_contains "§G8 the denial says the walk comes after the review is settled" "only after a settled code review" "$(cat "$work_dir/last-output")"
+expect_eq "§G8 no record: a QA receipt in a pass round is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
+expect_contains "§G8 the denial says QA comes after the review is settled" "only after a settled code review" "$(cat "$work_dir/last-output")"
 expect_eq "§G8 no record: a Bash redirect into the round's receipt is refused" deny "$(run_bash_command "printf 'x' > $round_dir/walk-receipt.tsv")"
 write_record no
 expect_eq "§G8 an open record (a finding or decision open): the receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
 write_record yes
-expect_eq "walk flag: a clean record but the flag still off: the receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
-expect_contains "walk flag: the denial is the agreed message" "QA walks run only after a settled code review, and the walk switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow the walk." "$(cat "$work_dir/last-output")"
-expect_eq "walk flag: the Bash redirect is refused too while the flag is off" deny "$(run_bash_command "printf 'x' > $round_dir/walk-receipt.tsv")"
+expect_eq "QA flag: a clean record but the flag still off: the receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
+expect_contains "QA flag: the denial is the agreed message" "QA runs only after a settled code review, and the QA switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow QA." "$(cat "$work_dir/last-output")"
+expect_eq "QA flag: the Bash redirect is refused too while the flag is off" deny "$(run_bash_command "printf 'x' > $round_dir/walk-receipt.tsv")"
 bash "$flag_script" on --own --dir "$repo_dir" > /dev/null
 expect_eq "§G8 a clean record and the flag on: the receipt is accepted" allow "$(run_write "$round_dir/walk-receipt.tsv")"
-expect_eq "walk flag: the receipt ended the walk, the flag is off" off "$(get_flag_state)"
-expect_eq "walk flag: a second receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
+expect_eq "QA flag: the receipt ended the test, the flag is off" off "$(get_flag_state)"
+expect_eq "QA flag: a second receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
 bash "$flag_script" on --own --dir "$repo_dir" > /dev/null
 expect_eq "§G8 a clean record: the Bash redirect is accepted" allow "$(run_bash_command "printf 'x' > $round_dir/walk-receipt.tsv")"
 bash "$flag_script" on --own --dir "$repo_dir" > /dev/null
 printf 'total = 2\n' > "$repo_dir/shop.rb"
 expect_eq "§G8 content changed after the clean record: the receipt is refused" deny "$(run_write "$round_dir/walk-receipt.tsv")"
 expect_contains "§SC3 the denial says to settle what is open" "Settle each one (fix it, drop it with its reason, or move it" "$(cat "$work_dir/last-output")"
-expect_eq "walk flag: the person's allow on an open record lets the receipt through" allow "$(
-  bash "$flag_script" off --walked --dir "$repo_dir" > /dev/null
-  { typed_entry "walk it"; typed_entry "allow QA walk"; } > "$work_dir/allow-transcript.jsonl"
+expect_eq "QA flag: the person's allow on an open record lets the receipt through" allow "$(
+  bash "$flag_script" off --done --dir "$repo_dir" > /dev/null
+  { typed_entry "test it"; typed_entry "allow QA"; } > "$work_dir/allow-transcript.jsonl"
   bash "$flag_script" on --person --transcript "$work_dir/allow-transcript.jsonl" --dir "$repo_dir" > /dev/null
   run_write "$round_dir/walk-receipt.tsv")"
 rm -f "$KC_SELF_CORRECT_DIR/$tree"
 printf 'total = 1\n' > "$repo_dir/shop.rb"
 
 # A standalone review (a teammate's PR): the flag comes on from its finished report.
-expect_eq "walk flag: a standalone review's receipt is refused while the flag is off" deny "$(run_write "$work_dir/kc-review-abc/walk-receipt.tsv")"
+expect_eq "QA flag: a standalone review's receipt is refused while the flag is off" deny "$(run_write "$work_dir/kc-review-abc/walk-receipt.tsv")"
 write_good_report "$work_dir/report.md"
 bash "$flag_script" on --report "$work_dir/report.md" --dir "$repo_dir" > /dev/null
-expect_eq "§G8 a standalone review folder (no pass round) walks after its report: not held" allow "$(run_write "$work_dir/kc-review-abc/walk-receipt.tsv")"
+expect_eq "§G8 a standalone review folder (no pass round) tests after its report: not held" allow "$(run_write "$work_dir/kc-review-abc/walk-receipt.tsv")"
 
 # Only qa-flag.sh moves the flag: a write or a deletion of its state by any other route is refused.
 bash "$flag_script" on --report "$work_dir/report.md" --dir "$repo_dir" > /dev/null
 flag_path=$(ls "$KC_QA_DIR"/allowed-*)
-expect_eq "walk flag: the Write tool on the flag file is refused" deny "$(run_write "$flag_path")"
-expect_contains "walk flag: the denial names qa-flag.sh" "moved only by qa-flag.sh" "$(cat "$work_dir/last-output")"
-expect_eq "walk flag: rm of the flag file is refused" deny "$(run_bash_command "rm -f $flag_path")"
+expect_eq "QA flag: the Write tool on the flag file is refused" deny "$(run_write "$flag_path")"
+expect_contains "QA flag: the denial names qa-flag.sh" "moved only by qa-flag.sh" "$(cat "$work_dir/last-output")"
+expect_eq "QA flag: rm of the flag file is refused" deny "$(run_bash_command "rm -f $flag_path")"
 # shellcheck disable=SC2016 # the variable is part of the command under test
-expect_eq "walk flag: rm through the folder's variable is refused" deny "$(run_bash_command 'rm -f $KC_QA_DIR/allowed-x')"
-expect_eq "walk flag: a redirect into the folder is refused" deny "$(run_bash_command "printf 'by=own' > $KC_QA_DIR/allowed-x")"
-expect_eq "walk flag: touch of a new flag file is refused" deny "$(run_bash_command "touch $KC_QA_DIR/allowed-new")"
-expect_eq "walk flag: a REPL write of the flag file is refused" deny "$(run_payload "$(jq -cn --arg code "await write('$flag_path', 'by=own')" --arg cwd "$repo_dir" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "REPL", tool_input: {code: $code}}')")"
-expect_eq "walk flag: moving it with qa-flag.sh is not held" allow "$(run_bash_command "bash $flag_script off --walked")"
-expect_eq "walk flag: reading the flag file is not held" allow "$(run_bash_command "cat $flag_path")"
+expect_eq "QA flag: rm through the folder's variable is refused" deny "$(run_bash_command 'rm -f $KC_QA_DIR/allowed-x')"
+expect_eq "QA flag: a redirect into the folder is refused" deny "$(run_bash_command "printf 'by=own' > $KC_QA_DIR/allowed-x")"
+expect_eq "QA flag: touch of a new flag file is refused" deny "$(run_bash_command "touch $KC_QA_DIR/allowed-new")"
+expect_eq "QA flag: a REPL write of the flag file is refused" deny "$(run_payload "$(jq -cn --arg code "await write('$flag_path', 'by=own')" --arg cwd "$repo_dir" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "REPL", tool_input: {code: $code}}')")"
+expect_eq "QA flag: moving it with qa-flag.sh is not held" allow "$(run_bash_command "bash $flag_script off --tested")"
+expect_eq "QA flag: reading the flag file is not held" allow "$(run_bash_command "cat $flag_path")"
 expect_eq "another file in the round is not held" allow "$(run_write "$round_dir/notes.txt")"
 expect_eq "a command that only reads the receipt is not held" allow "$(run_bash_command "cat $round_dir/walk-receipt.tsv")"
-expect_eq "a reviewer dispatch is no longer held by the walk" allow "$(run_payload "$(jq -cn '{hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: {subagent_type: "kc-reviewer:reviewer", prompt: "grade naming"}}')")"
-expect_eq "verify-topic-blocks.sh is no longer held by the walk" allow "$(run_bash_command "bash scripts/verify-topic-blocks.sh $round_dir .")"
+expect_eq "a reviewer dispatch is no longer held by QA" allow "$(run_payload "$(jq -cn '{hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: {subagent_type: "kc-reviewer:reviewer", prompt: "grade naming"}}')")"
+expect_eq "verify-topic-blocks.sh is no longer held by QA" allow "$(run_bash_command "bash scripts/verify-topic-blocks.sh $round_dir .")"
 expect_eq "a Stop payload prints nothing" "" "$(jq -cn '{hook_event_name: "Stop"}' | bash "$guard")"
 expect_eq "the kc-process record script the guard calls exists" yes "$([ -f "$record_script" ] && echo yes || echo no)"
 
@@ -175,7 +175,7 @@ run_git_in "$plan_repo" switch -q -c feature
 plan_words="yes, one round"
 plan_file=$plan_repo/.git/kc-shape/feature.md
 mkdir -p "$(dirname "$plan_file")"
-printf -- '- [x] §SH17 approval: "%s"\n\n## Plan\n\n- path: src/\n- step review: 1 | reason: small\n- step walk: skip | reason: x\n- step video: skip | reason: x\n- step rework: skip | reason: x\n' "$plan_words" > "$plan_file"
+printf -- '- [x] §SH17 approval: "%s"\n\n## Plan\n\n- path: src/\n- step review: 1 | reason: small\n- step qa: skip | reason: x\n- step video: skip | reason: x\n- step rework: skip | reason: x\n' "$plan_words" > "$plan_file"
 plan_transcript=$work_dir/plan-transcript.jsonl
 { typed_entry "do the task"; typed_entry "$plan_words"; } > "$plan_transcript"
 run_round_start() {

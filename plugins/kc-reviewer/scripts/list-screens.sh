@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Lists the screens a change reaches, with how to open each one and the data that shows it, so the walk (Step 5 of
+# Lists the screens a change reaches, with how to open each one and the data that shows it, so the test (Step 5 of
 # kc-reviewer:code-review) starts from a list instead of a search, and a recheck after a fix opens only what the fix
 # changed. A screen nobody wrote down is named, to be added once found.
 #
 # Usage: list-screens.sh <select-topics-output> [<uses.txt>] [--repo <repo-root>]
 #        list-screens.sh --add <file glob> <screen> <how to open it> <data that shows it> [--repo <repo-root>]
 #
-#   <select-topics-output>  its `walk-item: <path> surface: browser|mobile|email` lines are read. Pass the output for the
+#   <select-topics-output>  its `qa-item: <path> surface: browser|mobile|email` lines are read. Pass the output for the
 #                           fix's own diff on a recheck: a screen the fix does not reach is then not listed.
 #   <uses.txt>              trace-uses.sh's output for the same diff: the screens of the files that use a changed one
 #                           are listed too (a shared button is seen on the pages that show it).
@@ -96,7 +96,7 @@ while IFS= read -r changed_file; do
   file_screens=$(grep -v '^$' <<< "$file_screens" | sort -u || true)
   if [ -z "$file_screens" ]; then unlisted_files+="unlisted: $changed_file"$'\n'; continue; fi
   while IFS= read -r file_screen; do found_screens+="$file_screen"$'\t'"$changed_file"$'\n'; done <<< "$file_screens"
-done < <(sed -nE 's/^walk-item: (.*) surface: (browser|mobile|email)$/\1/p' "$select_output")
+done < <(sed -nE 's/^(qa|walk)-item: (.*) surface: (browser|mobile|email)$/\2/p' "$select_output")
 
 printf '%s' "$found_screens" | awk -F'\t' '
   { key = $1 FS $2 FS $3; if (!(key in files)) order[++count] = key; files[key] = files[key] (files[key] ? ", " : "") $4 }

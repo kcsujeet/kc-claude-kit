@@ -20,7 +20,7 @@
 
 - [ ] List the surfaces the change reaches and get real data and a dev-only sign-in in front of them: `ui.md` Steps 1 and 2.
 
-##### Step 2 — walk it as someone new to the product
+##### Step 2 — test it as someone new to the product
 
 - For each changed screen, name the goal it serves (choose a plan, add a storefront, fix a failed order) and reach it from each entry point the way a person who has never seen the product would. Note every place you had to stop and work something out, even where everything works as built:
 
@@ -31,9 +31,9 @@
 
 - [ ] Look once the page has finished loading, since content that arrives late (a signed-in header, a banner) can push what matters out of view. A flow people know from other products keeps the order they know (`kc-handbook:simplicity` §P17).
 
-##### Step 3 — walk the flows around the change
+##### Step 3 — test the flows around the change
 
-- Each screen can be usable on its own while the path through it breaks. QA by a person finds these first, because a person moves between screens and keeps going. Walk them on every surface the change reaches:
+- Each screen can be usable on its own while the path through it breaks. QA by a person finds these first, because a person moves between screens and keeps going. Test them on every surface the change reaches:
 
 - **Switch context mid-page.** Change the current tenant, workspace or account while on each changed page. Every panel follows, with no reload; a record that belongs to the previous context shows a clear not-found, not a blank or half-loaded page.
 - **Go where the write shows up.** After each create, edit, archive or delete, visit every other screen that shows something derived from it (a list, a count, a badge, a picker on another page) without reloading, and check it changed, and that it didn't appear where its filters exclude it.
@@ -56,7 +56,7 @@
 
 - [ ] Do not report a change usable until every box is ticked:
 
-- [ ] Each changed screen was walked toward its goal from each entry point as someone new to the product, after the page finished loading, and every place that made the person stop and work something out (an action landing away from what it names, no clear next step, a control nobody would find, a dead end, an error with no way forward) is reported as a finding.
+- [ ] Each changed screen was tested toward its goal from each entry point as someone new to the product, after the page finished loading, and every place that made the person stop and work something out (an action landing away from what it names, no clear next step, a control nobody would find, a dead end, an error with no way forward) is reported as a finding.
 - [ ] Every pointer to another screen ("managed in X", a read-only value with a link) was followed: the destination has the field, it saves, the first screen shows the new value without a reload, and the destination matches the design's version. Every read-only value has a screen that edits it, or the report names it as a bug.
 - [ ] Each changed page was re-checked after switching the current tenant or workspace on it, with no reload.
 - [ ] After each write, every other screen showing data derived from it (lists, counts, badges, pickers) was visited without a reload, including filtered ones it must not appear in.

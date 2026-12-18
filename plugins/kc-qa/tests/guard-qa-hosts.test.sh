@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests hooks/guard-qa-hosts.sh: while the QA walk flag is off, a browser tool call that opens a listed host (localhost,
+# Tests hooks/guard-qa-hosts.sh: while the QA flag is off, a browser tool call that opens a listed host (localhost,
 # *.localhost, the lines of the hosts file), or that has no URL and acts on the page a listed host last opened, is
 # denied; unlisted hosts pass; the flag on lets everything through.
 set -euo pipefail
@@ -43,7 +43,7 @@ STUB
 chmod +x "$work_dir/bin/lsof" "$work_dir/bin/ps"
 export PATH=$work_dir/bin:$PATH
 export KC_QA_DIR=$work_dir/qa KC_QA_STATE_DIR=$work_dir/state KC_QA_HOSTS_FILE=$work_dir/hosts.txt
-printf '# hosts a walk must not touch outside a review\nstaging.example.test\n*.preview.example.test  # previews\n\n' > "$KC_QA_HOSTS_FILE"
+printf '# hosts a test must not touch outside a review\nstaging.example.test\n*.preview.example.test  # previews\n\n' > "$KC_QA_HOSTS_FILE"
 repo=$work_dir/repo
 git init -q -b main "$repo"
 key=$(cd -P "$repo" && printf '%s' "$(pwd -P)" | git hash-object --stdin)
@@ -66,7 +66,7 @@ nav=mcp__Claude_Browser__navigate
 
 # --- opening a host, flag off ---------------------------------------------------------------------------------
 expect "localhost is held" deny "$(run_guard $nav "$(build_url_input http://localhost:3000/orders)")"
-expect "the denial is the agreed message" yes "$(grep -qF "QA walks run only after a settled code review, and the walk switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow the walk." "$work_dir/last-output" && echo yes || echo no)"
+expect "the denial is the agreed message" yes "$(grep -qF "QA runs only after a settled code review, and the QA switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow QA." "$work_dir/last-output" && echo yes || echo no)"
 expect "a *.localhost host is held" deny "$(run_guard $nav "$(build_url_input http://shop.localhost:3000)")"
 expect "the host in capitals, with a port and a user, is held" deny "$(run_guard $nav "$(build_url_input HTTP://me@LocalHost:8080/x)")"
 expect "a host on the hosts file is held" deny "$(run_guard $nav "$(build_url_input https://staging.example.test/cart)")"
@@ -107,7 +107,7 @@ expect "flag removed: localhost is held again" deny "$(run_guard $nav "$(build_u
 printf '%s\n' '**Does it work / what can it break**' '- Measured: before 420 ms -> after 38 ms (1,000 orders).' '- Uses: 4 traced, 3 run, 1 read.' '' '**Topic status:**' > "$work_dir/report.md"
 bash "$flag_script" on --report "$work_dir/report.md" --dir "$repo" > /dev/null
 expect "qa-flag.sh on: localhost passes (the same key)" allow "$(run_guard $nav "$(build_url_input http://localhost:3000)")"
-bash "$flag_script" off --walked --dir "$repo" > /dev/null
+bash "$flag_script" off --done --dir "$repo" > /dev/null
 expect "qa-flag.sh off: localhost is held" deny "$(run_guard $nav "$(build_url_input http://localhost:3000)")"
 other=$work_dir/other
 git init -q -b main "$other"

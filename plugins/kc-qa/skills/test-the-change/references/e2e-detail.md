@@ -17,7 +17,7 @@
 - **Keep the failure.** A step that fails is the finding. Do not route around it and report the flow as working.
 - **Report the steps you took and what you saw at each one.** Enough that someone can repeat it without asking you how.
 - **Say what you could not exercise.** No credentials, no sandbox, no way to trigger the webhook: name it rather than leaving a silent hole.
-- **Spot checks are not QA.** Running the one path you just built is a smoke test. Walk every state the flow can be in, every time. When there is a design, its states are the test plan: build the state matrix the `ui.md` checklist describes and walk each state end to end.
+- **Spot checks are not QA.** Running the one path you just built is a smoke test. Test every state the flow can be in, every time. When there is a design, its states are the test plan: build the state matrix the `ui.md` checklist describes and test each state end to end.
 - **Run it in what users get, not in your test setup.** A test harness, fixture page or storybook loads small, clean data under near-default settings. The shipped app (its demo, its staging build, the configuration a consumer actually runs) combines every option, dense data, scroll containers and real defaults. A bug that needs that combination passes every harness test, and so does correct behaviour that a person meeting those defaults reads as broken. A feature is verified only once it has run there.
 - **"It loads with no errors" is not "it works".** A smoke check that never clicks, drags, types or saves proves only that the page renders. Exercise the interaction the change is about.
 - **A probe counts only after it has been shown it can both fail and pass.** Run it first where the behaviour is known to work. A target scrolled out of its container, covered by a sticky header, or a drag that ends outside the drop area all read as "nothing happened", and none of them is a bug. Confirm the target is under the pointer (`document.elementFromPoint`) before trusting the result.
@@ -28,7 +28,7 @@
 
 ##### Step 1 — map the path
 
-- [ ] Write down the layers the change touches, in order, from the interaction to the durable effect: interaction, client state, request, handler, service, store, and whatever fires afterwards (job, email, webhook, cache invalidation). This list is what you are about to walk, and it tells you where to look when a step fails.
+- [ ] Write down the layers the change touches, in order, from the interaction to the durable effect: interaction, client state, request, handler, service, store, and whatever fires afterwards (job, email, webhook, cache invalidation). This list is what you are about to test, and it tells you where to look when a step fails.
 
 ##### Step 2 — get a system running
 
@@ -38,15 +38,15 @@
 
 ##### Step 2b — list the states
 
-- Every setting or condition that changes the flow is a state to walk: each switch in both positions, each option that changes what is offered, each role, no data / one / many. Take them from the design when there is one, otherwise from the code. Walk the happy path and the unhappy paths in each state the change can reach.
+- Every setting or condition that changes the flow is a state to test: each switch in both positions, each option that changes what is offered, each role, no data / one / many. Take them from the design when there is one, otherwise from the code. Test the happy path and the unhappy paths in each state the change can reach.
 
-##### Step 3 — walk the happy path
+##### Step 3 — test the happy path
 
 - Do it as a user: click through, submit, wait. Then verify the durable effect directly at the far end. Read the row, check the queue, open the generated file, look at the email.
 
 - A flow that "returned 200" is not verified. What changed?
 
-##### Step 4 — walk the unhappy paths deliberately
+##### Step 4 — test the unhappy paths deliberately
 
 - These are where cross-layer changes actually break:
 
@@ -72,7 +72,7 @@
 - [ ] Do not report a flow verified until every box is ticked:
 
 - [ ] The path from interaction to durable effect is written down, layer by layer.
-- [ ] Every state that changes the flow is listed (from the design when there is one), and the flow was walked in each state the change can reach.
+- [ ] Every state that changes the flow is listed (from the design when there is one), and the flow was tested in each state the change can reach.
 - [ ] The durable effect was confirmed at the far end in each state, not inferred from the UI.
 - [ ] Every write a link, callback or return URL triggers was replayed with another record's id and once more with the same id, and the far end checked after each (N/A: the flow has no such write).
 - [ ] The unhappy paths chosen and skipped are named.

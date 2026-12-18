@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tests scripts/check-no-gate-word.sh: the banned word fails in every form (plain, plural, past
+# Tests scripts/check-retired-words.sh: the banned word fails in every form (plain, plural, past
 # tense, capitalised, upper case, inside a hyphen, underscore or slash name, and in a file name), a
 # word that merely contains its letters passes, CHANGELOG.md files and the restructure plan are
 # skipped, binary files are not read, and a folder that is not a git work tree is a usage error.
 set -euo pipefail
 
-script="$(cd "$(dirname "$0")/.." && pwd)/check-no-gate-word.sh"
+script="$(cd "$(dirname "$0")/.." && pwd)/check-retired-words.sh"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 passed=0 failed=0
@@ -60,7 +60,7 @@ run_check
 expect_eq "CHANGELOG.md files and the restructure plan are skipped" 0 "$status"
 
 reset
-printf 'run scripts/check-no-%s-word.sh\n' "$banned" > "$repo/README.md"
+printf 'run scripts/check-retired-words.sh\n' > "$repo/README.md"
 run_check
 expect_eq "the check's own name may be written" 0 "$status"
 
@@ -78,6 +78,44 @@ expect_eq "an untracked file is not read" 0 "$status"
 
 status=0; bash "$script" "$work_dir/none" > /dev/null 2>&1 || status=$?
 expect_eq "a folder that is not a git work tree is a usage error" 2 "$status"
+
+# --- the old name of the QA job (walk): read under plugins/, with an allow table ---------------------------------------------
+for text in "a walk of the screen" "he walked it" "walking the app" "two Walks" "kc-walk plugin"; do
+  reset
+  mkdir -p "$repo/plugins/shop"
+  printf 'one\n%s\n' "$text" > "$repo/plugins/shop/notes.md"
+  run_check
+  expect_eq "walk fails under plugins/: $text" 1 "$status"
+done
+expect_eq "walk: it names the file and line" "plugins/shop/notes.md:2: kc-walk plugin" "$(printf '%s\n' "$output" | head -n 1)"
+
+reset
+mkdir -p "$repo/plugins/shop"
+printf 'a walkthrough, a walker, a walk_tmp folder and a sidewalk\n' > "$repo/plugins/shop/notes.md"
+run_check
+expect_eq "walk: words that only contain its letters pass" 0 "$status"
+
+reset
+mkdir -p "$repo/plugins/shop"
+printf 'run check-walk-receipt.sh and guard-review-walk.sh, then read walk-receipt.tsv\n' > "$repo/plugins/shop/notes.md"
+printf 'fine\n' > "$repo/plugins/shop/check-walk-receipt.sh"
+run_check
+expect_eq "walk: the three kept script and receipt names pass, in text and in file names" 0 "$status"
+
+reset
+printf 'a walk\n' > "$repo/README.md"
+mkdir -p "$repo/plugins/shop"
+printf 'a walk\n' > "$repo/plugins/shop/CHANGELOG.md"
+run_check
+expect_eq "walk: files outside plugins/ and CHANGELOG.md files are not read" 0 "$status"
+
+reset
+mkdir -p "$repo/plugins/kc-handbook" "$repo/plugins/shop"
+printf 'Walk the boxes one by one.\n' > "$repo/plugins/kc-handbook/notes.md"
+printf 'Walk the boxes one by one.\n' > "$repo/plugins/shop/notes.md"
+run_check
+expect_eq "walk: a file the allow table names passes, another file with the same line fails" 1 "$status"
+expect_eq "walk: and only the other file is named" "plugins/shop/notes.md:1: Walk the boxes one by one." "$(printf '%s\n' "$output" | head -n 1)"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

@@ -483,7 +483,7 @@ set_topic verification "TOPIC: verification\nSTATUS: PASS\nBOXES:\n- [FAIL] §V3
 expect_problem "an agent's verification block with a contradiction" "§V3 is marked FAIL but its text says PASS"
 
 # --- a later round -----------------------------------------------------------
-# The delta renames one line, so only naming is listed; the receipt lines are needed, no Walk: line (AG).
+# The delta renames one line, so only naming is listed; the receipt lines are needed, no QA: line (AG).
 printf 'f\ng\nh2\n' > "$repo/shop/total.sh"
 run_git add -A && run_git commit -q -m rename
 later_head=$(run_git rev-parse HEAD)
@@ -505,7 +505,7 @@ rm "$round/verdicts/checklist.txt"
 expect_problem "a later round with no receipt lines" "no \"<n> fixes re-checked\" line" --later-round
 expect_contains "it also asks for rewrites" "no \"<n> rewrites checked\" line" "$last_output"
 expect_contains "and rename-only lines" "no \"<n> rename-only lines kept\" line" "$last_output"
-expect_not_contains "AG: no Walk: line is asked of a later round" "Walk:" "$last_output"
+expect_not_contains "AG: no QA: line is asked of a later round" "QA:" "$last_output"
 build_later
 printf '2 fixes re-checked\n0 rewrites checked\n3 rename-only lines kept\n' > "$round/verdicts/checklist.txt"
 expect_problem "a rename-only count that is not the script's" "\"3 rename-only lines kept\" but rename-only-lines.sh lists 1" --later-round
@@ -766,3 +766,4 @@ run_verify --topics simplicity "$round" "$repo"
 expect_contains "simplicity: a stock one-caller answer fails" "a stock reason" "$last_output"
 
 finish
+

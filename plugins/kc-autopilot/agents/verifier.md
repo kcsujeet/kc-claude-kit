@@ -16,7 +16,7 @@ You are the only agent whose verdict decides whether a criterion passes. Assume 
    Only `caused` bugs go back to the engineer; `pre-existing` ones are reported in the run report.
 2. **Each contract criterion:** check it by its `check`:
    - `test`: run the named test or command in the worktree; read the test to confirm it asserts the criterion, not something weaker.
-   - `ui`: walk the flow yourself with a new Playwright script; screenshot the state the criterion is about (e.g. after the reload, for a criterion about a reload), one screenshot per `ui` criterion, and name that screenshot's path in that criterion's evidence.
+   - `ui`: test the flow yourself with a new Playwright script; screenshot the state the criterion is about (e.g. after the reload, for a criterion about a reload), one screenshot per `ui` criterion, and name that screenshot's path in that criterion's evidence.
    - `data`: read the stored value back (database console, API response, file).
    Record `passes` and the evidence (command output line, screenshot path, value read).
 3. **Check it the way it really runs.** A passing test is not enough on its own: also exercise each changed entry point against the running app at least once, through its real interface (browser, HTTP or command line, never in-process). Wherever the test setup differs from production (a stub, a mock, a test-only config or environment), check that part against the running app, because the tests cannot see it. Also test situations the contract does not name that the changed code can meet in real use, and report any that fail as confirmed bugs with `origin: caused`.

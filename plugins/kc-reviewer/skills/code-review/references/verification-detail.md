@@ -3,7 +3,7 @@
 The verification record's full text: the boxes the scripts count (`verify-topic-blocks.sh`, `verify-topic-receipts.sh`) and the ones the orchestrator judges itself, since there is no verification agent. Each `### ` heading is a box id or section of it.
 
 
-- This is the receipts topic: it does not re-derive findings, it checks that every OTHER topic actually produced the evidence its own checklist demands. Its evidence source is the sibling topics' verdict blocks (their `TOPIC:`/`STATUS:`/`BOXES:`/`FINDINGS:` output), the orchestrator's `SCOPE:` block, and on a re-review the orchestrator's classification of each carried-over finding, not a fresh read of the diff. It walks the Always items on every diff, plus every trigger group below whose trigger the diff hits, ticking each box PASS / FAIL / N/A with cited evidence. The topic is FAIL if any applicable box is FAIL.
+- This is the receipts topic: it does not re-derive findings, it checks that every OTHER topic actually produced the evidence its own checklist demands. Its evidence source is the sibling topics' verdict blocks (their `TOPIC:`/`STATUS:`/`BOXES:`/`FINDINGS:` output), the orchestrator's `SCOPE:` block, and on a re-review the orchestrator's classification of each carried-over finding, not a fresh read of the diff. It tests the Always items on every diff, plus every trigger group below whose trigger the diff hits, ticking each box PASS / FAIL / N/A with cited evidence. The topic is FAIL if any applicable box is FAIL.
 
 - A trigger group here does not restate another topic's rule; it confirms that topic's mandatory receipt shows up in the review output. "No boolean issues found" is not evidence; "grepped &&/||: 3 hits, 3 verdicts below" is. If a topic's headline receipt is missing from the output, this topic fails even when the underlying topic reported PASS: a PASS with no receipt is indistinguishable from a topic that never looked.
 
@@ -27,7 +27,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 ### Checklist (full wording)
 
 - [ ] §V1 Always items walked with evidence: every non-trivial changed file read at the actual head SHA, every finding cites `file:line` plus the short head SHA, nothing was posted to GitHub. (N/A: never; applies to every review)
-- [ ] §V2 Per-trigger receipt lines present for every trigger group the diff hits (list which groups applied, and cite each group's receipt). Each group has its own N/A condition, walked independently:
+- [ ] §V2 Per-trigger receipt lines present for every trigger group the diff hits (list which groups applied, and cite each group's receipt). Each group has its own N/A condition, tested independently:
   - locale files touched → i18n per-key audit table present (N/A: no locale files in diff)
   - boolean logic added/edited → `grepped &&/||: N hits` with per-hit verdicts (N/A: no boolean chain added/edited)
   - ternaries, casts, `any`, non-null assertions, or conditional spreads added/edited → `grepped ternaries: N hits` (each hit labelled single-line or MULTI-LINE) / `grepped as-casts: N hits` / `grepped any: N hits` / `grepped non-null assertions: N hits` / `grepped conditional spreads: N hits` (N/A: none of the five added/edited)
@@ -46,10 +46,10 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 - [ ] §V5 On a re-review, a prior finding is marked fixed only when the construct is gone; a construct that was renamed, moved to another file, or re-wrapped is still open and is re-raised citing the prior comment. (N/A: first round, or no prior finding)
 - [ ] §V6 A finding the author defended as intentional is not marked resolved on the claim alone; when it concerns observable behavior or layout, the review cites a run, a visual check, or a concrete numeric walkthrough showing the intended result actually works. (N/A: no finding was defended)
 - [ ] §V7 The orchestrator's `SCOPE:` block is present and walks §G1-§G5 and §G12 from the kc-reviewer:code-review skill's Step 1 one box at a time, each with evidence (the command run or the issue quoted) or its N/A reason; a missing block or a box with no evidence FAILS. (N/A: never; every review has a scope)
-- [ ] §V8 Fixes and rewrites were re-checked: on a re-review, code verified as fixed this round was walked against every topic's checklist like any new line (`<n> fixes re-checked`), and every rewrite a topic proposed in a finding passes every topic's checklist itself, not only the rule that surfaced it (`<n> rewrites checked`). A proposed fix that changes behaviour carries its before/after per state, including when each input arrives (correctness §B15), and its run (`ran:` the test for the break and the suite it passed on a scratch copy), unless it asks for an outcome and a test with no code; one with no such table or run, or whose table moves a state the fix is not for, FAILS. (N/A: first round with no proposed rewrite)
+- [ ] §V8 Fixes and rewrites were re-checked: on a re-review, code verified as fixed this round was tested against every topic's checklist like any new line (`<n> fixes re-checked`), and every rewrite a topic proposed in a finding passes every topic's checklist itself, not only the rule that surfaced it (`<n> rewrites checked`). A proposed fix that changes behaviour carries its before/after per state, including when each input arrives (correctness §B15), and its run (`ran:` the test for the break and the suite it passed on a scratch copy), unless it asks for an outcome and a test with no code; one with no such table or run, or whose table moves a state the fix is not for, FAILS. (N/A: first round with no proposed rewrite)
 - [ ] §V9 On a re-review, each finding says where it came from: new code in this round's commits, a line an earlier round saw and let pass, or a change our own earlier comment asked for. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/rename-only-lines.sh" "$DIFF_FILE"` yourself: a line it lists keeps the verdict the earlier round gave it, unless the rename itself is the problem (`<n> rename-only lines kept`); a finding on one, or a finding with no origin, FAILS. (N/A: first round)
-- [ ] §V10 A review whose `select-topics.sh` output gives the public-path walk reason (`walk: public or guest path`) has a `Walk:` receipt in its Checklist: each audience that can reach the change (signed out included) with what it saw in the running app, and the two replays (another record's id, the same id again) of each write a link, callback or return URL triggers; no receipt FAILS whatever the topics returned. (N/A: no public-path reason)
-- [ ] §V11 Each `walk-item:` line has a `Walk:` receipt of what was seen on its `walk-item` QA surface, also for a change made for another reviewer's or a bot's comment; a re-review walks the delta's items, not only its own findings; an item with no receipt FAILS. (N/A: no `walk-item` lines)
+- [ ] §V10 A review whose `select-topics.sh` output gives the public-path QA reason (`qa: public or guest path`) has a `QA:` receipt in its Checklist: each audience that can reach the change (signed out included) with what it saw in the running app, and the two replays (another record's id, the same id again) of each write a link, callback or return URL triggers; no receipt FAILS whatever the topics returned. (N/A: no public-path reason)
+- [ ] §V11 Each `qa-item:` line has a `QA:` receipt of what was seen on its `qa-item` QA surface, also for a change made for another reviewer's or a bot's comment; a re-review tests the delta's items, not only its own findings; an item with no receipt FAILS. (N/A: no `qa-item` lines)
 - [ ] §V12 Every citation `path:line@sha` passes `check-topic-citations.sh [--tree <TREE>] <head-sha> <repo-root> <topic-output-file>...`, a working-tree round checked in its TREE (receipt: exit 0, or verify-topic-blocks.sh's §V12 line). (N/A: no citations)
 - [ ] §V13 Script: every box of each topic's checklist has a verdict whose evidence says what was checked and what was found (`verify-topic-blocks.sh`). (N/A: never)
 - [ ] §V14 Script: a claim is written as a tag, `pre-existing: path:line` (also `unchanged:`, `matches main:`, and `moved:` in a box), and only tagged locations are checked: that exact line is at the base and not added by the diff (`verify-topic-blocks.sh`). (N/A: no such claim)
@@ -108,13 +108,13 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 
 ### Dead wrappers (always evaluated, not trigger-conditional)
 
-- Owning topic: **structure**. This one has no "diff touches X" trigger: every diff can contain a dead wrapper anywhere, so it is walked every round. Required receipt: for every wrapper-shaped piece of code kept in the diff, a one-line statement of what it adds: transformation, type narrowing, a default value, a side effect, or re-export documentation. "Matches an existing pattern in the codebase" is explicitly not an acceptable receipt; a copy-pasted dead wrapper is still dead.
+- Owning topic: **structure**. This one has no "diff touches X" trigger: every diff can contain a dead wrapper anywhere, so it is tested every round. Required receipt: for every wrapper-shaped piece of code kept in the diff, a one-line statement of what it adds: transformation, type narrowing, a default value, a side effect, or re-export documentation. "Matches an existing pattern in the codebase" is explicitly not an acceptable receipt; a copy-pasted dead wrapper is still dead.
 
 - N/A: no wrapper-shaped code (single-item wrap-then-spread, passthrough function, single-use alias, identity transform, promise-around-promise, producer/consumer re-derivation) anywhere in the diff.
 
 ### Switch or if/else-if chain added
 
-- Owning topic: **structure**, lookup-object boxes (§S5). Required receipts: `grepped switch/else-if/IIFE: N hits` and `grepped nested ifs: N hits`, each with per-hit verdicts, then each chain walked individually against the structure topic's branch-selection box: does it just select a value (map it), does per-branch computation get an exemption it shouldn't (it doesn't; use a thunk map), is there a trailing default (the map's fallback), is nesting flattened, does a surviving chain do genuinely divergent work with the finding saying so. A group verdict ("no switch/chain issues") without walking each chain fails this box.
+- Owning topic: **structure**, lookup-object boxes (§S5). Required receipts: `grepped switch/else-if/IIFE: N hits` and `grepped nested ifs: N hits`, each with per-hit verdicts, then each chain tested individually against the structure topic's branch-selection box: does it just select a value (map it), does per-branch computation get an exemption it shouldn't (it doesn't; use a thunk map), is there a trailing default (the map's fallback), is nesting flattened, does a surviving chain do genuinely divergent work with the finding saying so. A group verdict ("no switch/chain issues") without testing each chain fails this box.
 
 - N/A: the diff adds no `switch` and no `if`/`else-if` chain.
 
@@ -132,7 +132,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 
 ### Exported APIs added
 
-- Owning topic: **structure**, doc-comment box. Required receipt: for every new exported function, hook, component, or props/type interface, a stated verdict: has a doc comment that adds real information, missing one it needs, or the name is self-explanatory enough that a doc comment would only restate it. A blanket "exports documented ✓" without walking each export fails this box.
+- Owning topic: **structure**, doc-comment box. Required receipt: for every new exported function, hook, component, or props/type interface, a stated verdict: has a doc comment that adds real information, missing one it needs, or the name is self-explanatory enough that a doc comment would only restate it. A blanket "exports documented ✓" without testing each export fails this box.
 
 - N/A: the diff adds no new exported function, hook, component, or props/type interface.
 
@@ -160,7 +160,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 - **Per-hit grep verdicts** (`&&`/`||`, ternaries, `as`-casts): `"grepped 3 &&/|| chains, all fine"` is not three verdicts; it hides the one non-obvious operand that needed its own name.
 - **Truncated sweeps**: a hit list piped through `head`, cut to the "first N", or abandoned at the first find. A sweep's hit count must equal its verdict count; the unread hits are where the misses are.
 - **Per-consumer hook citations**: `"all new hooks have consumers"` is not a citation; it hides the one hook whose sole consumer sits two folders away and should have been co-located instead.
-- **Per-chain / per-export / per-call-site walks** (switch/if-else-if, exported APIs, enum call sites): a single pass/fail line covering "all chains" or "all exports" collapses distinct constructs that can fail independently.
+- **Per-chain / per-export / per-call-site tests** (switch/if-else-if, exported APIs, enum call sites): a single pass/fail line covering "all chains" or "all exports" collapses distinct constructs that can fail independently.
 
 - An aggregated receipt in place of an enumerated one is not a partial pass; it is treated the same as a missing receipt: FAIL the box, and name which group's receipt was aggregated instead of enumerated.
 
@@ -180,11 +180,11 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 
 #### §V7. The scope checks were walked
 
-- The orchestrator walks §G1-§G5 and §G12 in the kc-reviewer:code-review skill's Step 1 itself, because they concern the target as a whole rather than one topic. This box confirms the `SCOPE:` block exists and has per-box evidence: the author's other open PRs from `scope-facts.sh` for stacking, the title set against the diff's areas, the linked issue quoted (or "no linked issue") and each design it links named with the states walked in it, the diff size and how it was read, and for §G5 the goal, the alternative weighed and the comparison. A §G3 box that never opened a design the issue links, while the report has findings about what a person sees, fails. An approach box that names no alternative fails: "approach looks fine" is the line-by-line review this box exists to stop. A scope check reported as "scope fine" with no per-box line fails, the same as an aggregated receipt under §V3.
+- The orchestrator tests §G1-§G5 and §G12 in the kc-reviewer:code-review skill's Step 1 itself, because they concern the target as a whole rather than one topic. This box confirms the `SCOPE:` block exists and has per-box evidence: the author's other open PRs from `scope-facts.sh` for stacking, the title set against the diff's areas, the linked issue quoted (or "no linked issue") and each design it links named with the states tested in it, the diff size and how it was read, and for §G5 the goal, the alternative weighed and the comparison. A §G3 box that never opened a design the issue links, while the report has findings about what a person sees, fails. An approach box that names no alternative fails: "approach looks fine" is the line-by-line review this box exists to stop. A scope check reported as "scope fine" with no per-box line fails, the same as an aggregated receipt under §V3.
 
 #### §V8. Fixes and rewrites are re-checked
 
-- Code you verify as a fix is new code. On a re-review, a replacement that resolves the original finding while adding a multi-line ternary, a dead wrapper or a misplaced export is a finding of its own, and quoting it approvingly without walking it is a documented miss. Likewise, a rewrite a topic proposes must pass every topic's checklist, not only the box that surfaced the problem. A proposed fix that changes behaviour is checked for bugs as well as style: it lists every state reaching the line with its result before and after (correctness §B15). A table is still the reviewer's guess at the states, so a behaviour change is also run: applied to a scratch copy with a test for the break it fixes, then the suite. Receipt: `<n> fixes re-checked` and `<n> rewrites checked`, each with the topics walked and, for behaviour changes, the states listed and the `ran:` result.
+- Code you verify as a fix is new code. On a re-review, a replacement that resolves the original finding while adding a multi-line ternary, a dead wrapper or a misplaced export is a finding of its own, and quoting it approvingly without testing it is a documented miss. Likewise, a rewrite a topic proposes must pass every topic's checklist, not only the box that surfaced the problem. A proposed fix that changes behaviour is checked for bugs as well as style: it lists every state reaching the line with its result before and after (correctness §B15). A table is still the reviewer's guess at the states, so a behaviour change is also run: applied to a scratch copy with a test for the break it fixes, then the suite. Receipt: `<n> fixes re-checked` and `<n> rewrites checked`, each with the topics tested and, for behaviour changes, the states listed and the `ran:` result.
 
 - ---
 
@@ -192,9 +192,9 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 
 - A rename puts every line it touches back in the delta, and an old line in the delta reads as new code. A re-review once flagged a variable name round one had passed, only because the rename round one asked for brought that line back. Each finding names its origin, so the author and the user can see which part of a round is new, which is a miss of ours, and which our own suggestions caused: new code, missed earlier, or from our suggestion. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/rename-only-lines.sh" "$DIFF_FILE"` on the delta: each line it lists changed only by a rename, keeps its earlier verdict, and is judged only for the rename. Receipt: `<n> rename-only lines kept`, and an origin on every finding.
 
-#### §V10. A public path is walked, not only read
+#### §V10. A public path is tested, not only read
 
-- Applies when `select-topics.sh` gives the public-path reason; other walk-items are §V11's. Topics read code; what another record's id or a second opening of a link does shows only when the change runs. The Checklist's `Walk:` line names each audience walked with what it saw (signed out included) and, for each write a link, callback or return URL triggers, both replays with their results. "Reviewed the handler", or audiences with no observed result, fails like an aggregated receipt (§V3).
+- Applies when `select-topics.sh` gives the public-path reason; other qa-items are §V11's. Topics read code; what another record's id or a second opening of a link does shows only when the change runs. The Checklist's `QA:` line names each audience tested with what it saw (signed out included) and, for each write a link, callback or return URL triggers, both replays with their results. "Reviewed the handler", or audiences with no observed result, fails like an aggregated receipt (§V3).
 
 ### How to use this in the output
 
@@ -205,7 +205,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 ```
 **Checklist:**
 - Always: read widget-form.tsx, widget-list.tsx, widget-actions.ts at abc1234; findings cite file:line + abc1234; nothing posted to GitHub.
-- Scope: §G1 author has no other open PR; §G2 title "Add widget filters" matches the diff; §G3 issue #12 read, constraint "no API change" holds, its linked mockup walked with filters empty and applied; §G4 diff 14KB, read whole; §G5 goal "filter widgets by status", weighed filtering in the existing list query instead of a second client-side pass, the diff already does that.
+- Scope: §G1 author has no other open PR; §G2 title "Add widget filters" matches the diff; §G3 issue #12 read, constraint "no API change" holds, its linked mockup tested with filters empty and applied; §G4 diff 14KB, read whole; §G5 goal "filter widgets by status", weighed filtering in the existing list query instead of a second client-side pass, the diff already does that.
 - Locale: per-key audit below.
   - shared.json:L14: `total` = "Total" | namespace: ok (shared), plural: n/a (label), dupe: none, naming: matches value
   - widgets.json:L9: `widgetCount` = "{count} widgets" | namespace: FLAG generic noun → shared.json, plural: FLAG no plural, dupe: none, naming: matches value
@@ -220,7 +220,7 @@ The verification record's full text: the boxes the scripts count (`verify-topic-
 - Fixed-value discriminator: n/a, diff adds no new discriminator type.
 - Self-review: lint (`npm run lint`) pass, typecheck (`npm run typecheck`) pass; fan-out run because the user asked for a review; widget list checked rendered at 375 and 1024 px, no wrapping or overflow; no commit/push/PR performed, none requested.
 - Request surface: grepped request surface: 2 hits: payments_controller.rb:5 §SEC2 FAIL (payment and order looked up apart), :8 §SEC7 FAIL (open redirect).
-- Walk: public-path reason; walked signed out and as another account; the return link with another order's id was refused, opened twice it recorded once.
+- QA: public-path reason; tested signed out and as another account; the return link with another order's id was refused, opened twice it recorded once.
 - Fixes and rewrites: 2 fixes re-checked (all topics); 1 rewrite checked (all topics).
 ```
 

@@ -18,7 +18,7 @@ Delegated work costs about the number of calls times the context each call re-re
    | Orchestrating (main) session | strongest (e.g. Opus or Fable) | high | briefs, routes, checks; no hands-on work |
    | Child session that decides, one per task (a ticket, a review, a re-review), in its own worktree | strongest | medium | assesses, judges findings, drafts, decides |
    | Mechanical session with exact steps (e.g. cleaning up worktrees) | strongest | medium | runs the steps |
-   | Hands-on agent under a child session (code, tests, walks) | strongest (`inherit` in the agent file) | | executes its brief |
+   | Hands-on agent under a child session (code, tests, QA) | strongest (`inherit` in the agent file) | | executes its brief |
    | Reviewer agent (grades one checklist) | strongest (`inherit` in the agent file) | medium | grades box by box |
    | Unnamed agent | `CLAUDE_CODE_SUBAGENT_MODEL`, set to the strongest | | may decide, so never lands on a weaker model |
 

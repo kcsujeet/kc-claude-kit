@@ -27,7 +27,7 @@
 ## Plan
 
 - step review: 1 | reason: one reused unit, one round is enough
-- step walk: skip | reason: no screen changes
+- step qa: skip | reason: no screen changes
 - step video: skip | reason: no screen changes
 - step rework: skip | reason: small change
 - path: src/

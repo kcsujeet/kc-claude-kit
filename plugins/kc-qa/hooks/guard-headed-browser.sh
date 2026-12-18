@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Bash, REPL, Write, Edit, MultiEdit): denies launching a visible browser for a walk when the
-# session already has the agent's built-in browser tools (kc-qa:test-the-change, ui checklist §UI25). A walk runs in the built-in pane,
+# PreToolUse hook (Bash, REPL, Write, Edit, MultiEdit): denies launching a visible browser for QA when the
+# session already has the agent's built-in browser tools (kc-qa:test-the-change, ui checklist §UI25). QA runs in the built-in pane,
 # fronted, so the person watching sees it; a second visible browser needs its own sign-in and is not the
 # one they are watching. Headless is for measurements and video frames only.
 #
@@ -65,6 +65,6 @@ transcript_path=$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/
 [ -n "$transcript_path" ] && [ -r "$transcript_path" ] || exit 0
 grep -qF "$BUILT_IN_TOOLS" "$transcript_path" || exit 0
 
-reason="Blocked by the kc-qa plugin: this opens a visible browser, but this session has the built-in browser pane. Walk there (fronted, so the person sees it): navigate, click and take screenshots with the built-in browser tools. Each screenshot is saved as an image file under the session's tool-results folder (beside the transcript at $transcript_path), so list that folder for the captures instead of opening a second browser. Headless is only for measurements and video frames: use headless there. Record the browser on the walk receipt (browser<TAB>built-in pane). Only the person's own words let a visible browser through: start the command with KC_HEADED_BROWSER_OK=1."
+reason="Blocked by the kc-qa plugin: this opens a visible browser, but this session has the built-in browser pane. Test there (fronted, so the person sees it): navigate, click and take screenshots with the built-in browser tools. Each screenshot is saved as an image file under the session's tool-results folder (beside the transcript at $transcript_path), so list that folder for the captures instead of opening a second browser. Headless is only for measurements and video frames: use headless there. Record the browser on the QA receipt (browser<TAB>built-in pane). Only the person's own words let a visible browser through: start the command with KC_HEADED_BROWSER_OK=1."
 jq -n --arg reason "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
 exit 0

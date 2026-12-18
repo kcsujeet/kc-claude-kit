@@ -31,10 +31,10 @@ expect_eq "path: the plan is the branch's shape file, under the git dir" \
   "$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-shape)/lesson-plan.md" "$plan_file"
 mkdir -p "$(dirname "$plan_file")"
 transcript="$work_dir/transcript.jsonl"
-words="yes, one round and no walk"
+words="yes, one round and no QA"
 
 write_plan() {
-  printf '# Shape\n\n- [x] §SH17 approval: "%s"\n\n## Plan\n\n- path: docs/\n- step review: %s | reason: wording only\n- step walk: skip | reason: no screen\n- step video: skip | reason: no screen\n- step rework: do | reason: small\n' "$words" "${1:-1}" > "$plan_file"
+  printf '# Shape\n\n- [x] §SH17 approval: "%s"\n\n## Plan\n\n- path: docs/\n- step review: %s | reason: wording only\n- step qa: skip | reason: no screen\n- step video: skip | reason: no screen\n- step rework: do | reason: small\n' "$words" "${1:-1}" > "$plan_file"
 }
 get_value() { bash "$scripts/process-plan.sh" value "$1" --dir "$repo" --transcript "$transcript"; }
 get_approved() { bash "$scripts/process-plan.sh" approved --dir "$repo" --transcript "$transcript" "$@"; }
@@ -49,15 +49,15 @@ bash "$scripts/process-plan.sh" check "$plan_file" > /dev/null
 record "a complete plan passes check" ok
 
 expect_eq "value: review rounds read from the approved plan" 1 "$(get_value review)"
-expect_eq "value: a skipped step reads skip" skip "$(get_value walk)"
+expect_eq "value: a skipped step reads skip" skip "$(get_value qa)"
 
-printf -- '- [x] §SH17 approval: "%s"\n- path: docs/\n- step review: 3 | reason: x\n- step walk: skip | reason:\n- step ledger: do | reason: removed step\n' "$words" > "$plan_file"
+printf -- '- [x] §SH17 approval: "%s"\n- path: docs/\n- step review: 3 | reason: x\n- step qa: skip | reason:\n- step ledger: do | reason: removed step\n' "$words" > "$plan_file"
 problems=$(bash "$scripts/process-plan.sh" check "$plan_file" || true)
 expect_contains "check: a value outside the step's set" "step review: value '3'" "$problems"
-expect_contains "check: a step with no reason" "step walk: no reason" "$problems"
+expect_contains "check: a step with no reason" "step qa: no reason" "$problems"
 expect_contains "check: a missing step" "step video: 0 lines" "$problems"
 expect_contains "check: the ledger step is gone" "step ledger: not a plan step" "$problems"
-expect_eq "value: an incomplete plan gives nothing" "" "$(get_value walk || true)"
+expect_eq "value: an incomplete plan gives nothing" "" "$(get_value qa || true)"
 
 write_plan 1
 grep -v 'SH17' "$plan_file" > "$plan_file.tmp" && mv "$plan_file.tmp" "$plan_file"
@@ -74,14 +74,14 @@ expect_eq "value: a plan with no path line gives nothing" "" "$(get_value review
 
 write_plan 1
 { typed_entry "fix the docs"; typed_entry "keep going"; assistant_entry "$words"; } > "$transcript"
-expect_eq "§DT14 value: words only Claude wrote do not approve it" "" "$(get_value walk || true)"
+expect_eq "§DT14 value: words only Claude wrote do not approve it" "" "$(get_value qa || true)"
 { typed_entry "fix the docs"; typed_entry "keep going"; relayed_entry "$words"; } > "$transcript"
-expect_eq "value: words a peer session relayed do not approve it" "" "$(get_value walk || true)"
+expect_eq "value: words a peer session relayed do not approve it" "" "$(get_value qa || true)"
 expect_contains "approved: a relayed approval is named" "not the whole of a message the person typed" "$(get_approved || true)"
 { typed_entry "fix the docs"; typed_entry_at 2000-01-01T00:00:00.000Z "$words"; typed_entry "ok"; } > "$transcript"
-expect_eq "value: words typed before the branch existed do not approve it" "" "$(get_value walk || true)"
+expect_eq "value: words typed before the branch existed do not approve it" "" "$(get_value qa || true)"
 write_transcript "$words, and then push it"
-expect_eq "value: words that are only a piece of a longer message do not approve it" "" "$(get_value walk || true)"
+expect_eq "value: words that are only a piece of a longer message do not approve it" "" "$(get_value qa || true)"
 write_transcript "$words"
 
 expect_eq "approved: an approved plan with the work inside its paths passes" 0 "$(get_approved > /dev/null; echo $?)"
@@ -89,11 +89,11 @@ expect_eq "approved: a target inside the paths passes" 0 "$(get_approved --targe
 approved_output=$(get_approved --target "$repo/src/app.rb" || true)
 expect_contains "approved: a target outside the paths is growth" "the plan has grown: src/app.rb" "$approved_output"
 printf 'change\n' > "$repo/src/app.rb"
-expect_eq "value: a file outside the paths voids the plan (the work grew)" "" "$(get_value walk || true)"
+expect_eq "value: a file outside the paths voids the plan (the work grew)" "" "$(get_value qa || true)"
 expect_contains "approved: the changed file outside the paths is named" "src/app.rb is outside the approved paths" "$(get_approved || true)"
 rm "$repo/src/app.rb"
 printf 'more\n' >> "$repo/docs/a.md"
-expect_eq "value: a change inside the paths keeps it" skip "$(get_value walk || true)"
+expect_eq "value: a change inside the paths keeps it" skip "$(get_value qa || true)"
 
 expect_contains "approved: no transcript means no approval" "cannot be read" "$(bash "$scripts/process-plan.sh" approved --dir "$repo" || true)"
 rm "$plan_file"
@@ -149,27 +149,43 @@ printf 'change\n' > "$repo/src/app.rb"
 expect_contains "rounds: a plan the work outgrew refuses a round" "has grown" "$(get_round 1 || true)"
 rm "$repo/src/app.rb"
 write_plan 1
-# walks: the plan's walk step is "do" (1 walk) or "skip" (none); a second walk of the same content is refused.
-sed -i.bak 's/step walk: skip/step walk: do/' "$plan_file"
-rm -f "$plan_file.bak" "${plan_file%.md}.stamp"
+# qa: the plan's qa step is "do" (1 QA run) or "skip" (none); a second run on the same content is refused.
+set_qa_step() { sed -E "s/^- step (qa|walk): [a-z]*/- step $1: $2/" "$plan_file" > "$plan_file.new" && mv "$plan_file.new" "$plan_file"; rm -f "${plan_file%.md}.stamp"; }
+set_qa_step qa "do"
 write_transcript "$words"
-get_walk() { bash "$scripts/process-plan.sh" walks "$1" --dir "$repo" --transcript "$transcript"; }
-expect_eq "walks: walk 1 on a plan that does the walk passes" 0 "$(get_walk 1 > /dev/null; echo $?)"
-walk_output=$(get_walk 2 || true)
-expect_contains "walks: walk 2 is refused, naming the count" "the plan you approved sets 1 QA walk, and this would start walk 2" "$walk_output"
-expect_contains "walks: the block names the exact phrase" 'typing "approve extra walk"' "$walk_output"
+get_qa() { bash "$scripts/process-plan.sh" qa "$1" --dir "$repo" --transcript "$transcript"; }
+expect_eq "qa: run 1 on a plan that does QA passes" 0 "$(get_qa 1 > /dev/null; echo $?)"
+qa_output=$(get_qa 2 || true)
+expect_contains "qa: run 2 is refused, naming the count" "the plan you approved sets 1 QA run, and this would start QA run 2" "$qa_output"
+expect_contains "qa: the block names the exact phrase" 'typing "approve extra QA"' "$qa_output"
+write_transcript "$words" "approve extra QA"
+expect_eq "qa: a typed approve extra QA lets run 2 through" 0 "$(get_qa 2 > /dev/null; echo $?)"
+expect_eq "qa: one phrase covers one extra run, not two" 1 "$(get_qa 3 > /dev/null; echo $?)"
+write_transcript "$words" "Approve extra QA."
+expect_eq "qa: the phrase in other case with a trailing dot lets run 2 through" 0 "$(get_qa 2 > /dev/null; echo $?)"
+write_transcript "$words" "don't approve extra QA yet"
+expect_eq "qa: a message that only holds the phrase (a denial) does not let run 2 through" 1 "$(get_qa 2 > /dev/null; echo $?)"
+write_transcript "$words" "should I approve extra QA?"
+expect_eq "qa: a question that holds the phrase does not let run 2 through" 1 "$(get_qa 2 > /dev/null; echo $?)"
 write_transcript "$words" "approve extra walk"
-expect_eq "walks: a typed approve extra walk lets walk 2 through" 0 "$(get_walk 2 > /dev/null; echo $?)"
-expect_eq "walks: one phrase covers one extra walk, not two" 1 "$(get_walk 3 > /dev/null; echo $?)"
+expect_eq "qa: the older phrase approve extra walk still lets run 2 through" 0 "$(get_qa 2 > /dev/null; echo $?)"
+expect_eq "qa: the older subcommand walks still counts" 0 "$(bash "$scripts/process-plan.sh" walks 2 --dir "$repo" --transcript "$transcript" > /dev/null; echo $?)"
 write_transcript "$words" "approve extra round"
-expect_eq "walks: an approve extra round does not allow a walk" 1 "$(get_walk 2 > /dev/null; echo $?)"
+expect_eq "qa: an approve extra round does not allow a QA run" 1 "$(get_qa 2 > /dev/null; echo $?)"
+set_qa_step qa skip
 write_transcript "$words"
-sed -i.bak 's/step walk: do/step walk: skip/' "$plan_file"
-rm -f "$plan_file.bak" "${plan_file%.md}.stamp"
+expect_contains "qa: a plan that skips QA refuses run 1" "sets 0 QA runs, and this would start QA run 1" "$(get_qa 1 || true)"
+# A shape file written before the rename names the step walk: it still checks, reads and counts as qa.
+set_qa_step walk "do"
 write_transcript "$words"
-expect_contains "walks: a plan that skips the walk refuses walk 1" "sets 0 QA walks, and this would start walk 1" "$(get_walk 1 || true)"
+bash "$scripts/process-plan.sh" check "$plan_file" > /dev/null
+record "an older plan with step walk passes check" ok
+expect_eq "value: the step reads as qa from an older plan" "do" "$(get_value qa)"
+expect_eq "value: the older name walk is still accepted" "do" "$(get_value walk)"
+expect_eq "qa: an older plan's walk step counts as one run" 0 "$(get_qa 1 > /dev/null; echo $?)"
+expect_eq "qa: an older plan's walk step refuses run 2" 1 "$(get_qa 2 > /dev/null; echo $?)"
 rm "$plan_file"
 expect_eq "rounds: a branch with no plan file is not held here" 0 "$(get_round 5 > /dev/null; echo $?)"
-expect_eq "walks: a branch with no plan file is not held here" 0 "$(get_walk 5 > /dev/null; echo $?)"
+expect_eq "qa: a branch with no plan file is not held here" 0 "$(get_qa 5 > /dev/null; echo $?)"
 
 finish

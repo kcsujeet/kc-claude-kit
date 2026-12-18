@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Checks a review's walk receipt against the `walk-item:` lines select-topics.sh printed, so a
+# Checks a review's QA receipt against the `qa-item:` lines (or the older `walk-item:`) select-topics.sh printed, so a
 # review that changed behaviour nobody ran cannot be posted or approved on the strength of "I
 # looked at the code" (verification-topic §V11).
 #
 # Usage: check-walk-receipt.sh <select-topics-output> <walk-receipt.tsv> [<uses.txt>]
 #
 #   <uses.txt>             trace-uses.sh's output for the same diff (kc-reviewer:code-review saves it beside
-#                          review.diff). With it, a walk-item whose changed names have uses in other
+#                          review.diff). With it, a qa-item whose changed names have uses in other
 #                          non-test files also needs a fifth field naming each of those consumers
 #                          (see "Consumers" below). Without it that check is skipped.
 #
-#   <select-topics-output>  select-topics.sh's output saved to a file; only its `walk-item: <path>`
-#                          lines are read. None means nothing to walk: the check passes.
+#   <select-topics-output>  select-topics.sh's output saved to a file; only its `qa-item: <path>`
+#                          lines are read. None means nothing to test: the check passes.
 #   <walk-receipt.tsv>     one line per item, tab-separated: <path> <what was seen> <evidence>
 #                          (kc-reviewer:code-review saves it as walk-receipt.tsv beside review.diff).
-#                          select-topics.sh names each item's QA surface: `walk-item: <path> surface:
+#                          select-topics.sh names each item's QA surface: `qa-item: <path> surface:
 #                          browser|api|terminal|unit`, and only that surface's evidence is accepted
 #                          (a line with no surface, from an older select-topics.sh, takes any kind):
 #                            browser   a screenshot or recording (png, jpg, jpeg, gif, webp, mp4, mov,
@@ -28,25 +28,25 @@
 #                                      output
 #                            unit      a run transcript, or a request line or capture when the
 #                                      function surfaces there
-#                          A fourth field names the states walked, `states: <a>; <b>; ...`: at least
+#                          A fourth field names the states tested, `states: <a>; <b>; ...`: at least
 #                          two of the shapes the changed output can take (the data and the options:
 #                          `empty list; one long row; many short rows; landscape`), or
-#                          `only state: <why>` (three or more words) when it has one. One walk of one
-#                          state is not QA: list every shape the output can take and walk each.
+#                          `only state: <why>` (three or more words) when it has one. One test of one
+#                          state is not QA: list every shape the output can take and test each.
 #
-# A walk-item that select-topics.sh marks `walk-dimension: <path>: <dimension>` needs its states field
-# to cover that dimension (the walk of the states the author picked can miss the one the change
+# A qa-item that select-topics.sh marks `qa-dimension: <path>: <dimension>` needs its states field
+# to cover that dimension (the test of the states the author picked can miss the one the change
 # varies along): viewport (widths in px: 1920 or more, 1024 to 1919, 600 or less), locale (two
 # codes such as de-DE, or one and rtl), print (the word print or pdf), data-size (an empty state
 # and a large one), exits (each way out of a form or dialog: a submit or confirm, a cancel or
-# close, and a failed save, walked for each set of fields that leads to a different exit), entry
+# close, and a failed save, tested for each set of fields that leads to a different exit), entry
 # (a value read from a selection, route or context: at least two entry contexts the screen opens from,
 # `opened from a list; opened from a deep link`), in-flight (a write or request: the view closing
 # before it ends, or a second click) and first-use (a list or a read of the latest, previous or first:
 # the first time, with no history yet).
 #
 # Consumers: a changed unit is checked from every consumer's side, not only for the values it
-# stores. A walk-item with consumers in <uses.txt> (the files, other than tests and the item itself,
+# stores. A qa-item with consumers in <uses.txt> (the files, other than tests and the item itself,
 # that use a name the item changes) needs a fifth field, `consumers: <a>; <b>` entries joined by
 # ` | `, one per consumer file, each `<consumer path>: omitted <the input left out or partial>;
 # before <what it received>; after <what it receives>` (an input left out reads as a default, a
@@ -54,19 +54,19 @@
 # `<consumer path>: only state: <why>` (three or more words) when it can reach the unit one way
 # only. An input left out or partial is its own state, never covered by "the full form saved fine".
 #
-# The environment the walk ran in is one line too, `env<TAB><command><TAB><evidence>`: the one command
+# The environment QA ran in is one line too, `env<TAB><command><TAB><evidence>`: the one command
 # that brought the app up (never a chain of steps done by hand: no `&&`, `;`, `||` or `then`), and
 # evidence of the kinds the items' surfaces take, joined (a browser-only diff: a capture; api: a curl
 # response or request line; terminal: a transcript; a line with no surface takes any). Required
-# whenever there is a walk-item; for a command-line change it is the one command that ran it,
+# whenever there is a qa-item; for a command-line change it is the one command that ran it,
 # and its evidence can be its transcript (exit 0: run.txt). The check sees that the command is named, is one command and has
 # evidence; that it was run as written and is a tested one is for the reviewer.
 #
 # A browser item also needs the browser line (`browser<TAB>built-in pane`, or `headless <tool>`), and a
 # receipt with a `visual-fix<TAB><what>` line needs `shots: <file>; <file>` on each browser item, one per state.
 #
-# Prints one line per problem (`walk-item <path>: <problem>`, or `env: <problem>`): no receipt line,
-# nothing seen, evidence that is neither, or fewer than two states walked with no reason. Exits 0
+# Prints one line per problem (`qa-item <path>: <problem>`, or `env: <problem>`): no receipt line,
+# nothing seen, evidence that is neither, or fewer than two states tested with no reason. Exits 0
 # when every item has a full line, 1 when any does not, 2 on a usage error or an unreadable <select-topics-output>. A missing or unreadable receipt is not an
 # error: every item then has no receipt line, which exits 1.
 set -euo pipefail
@@ -89,10 +89,10 @@ uses_file=${3:-}
 if [ -n "$uses_file" ] && [ ! -r "$uses_file" ]; then echo "$script_name: cannot read $uses_file" >&2; exit 2; fi
 receipt_dir=$(dirname "$receipt")
 
-items=$(sed -n 's/^walk-item: //p' "$select_output")
+items=$(sed -nE 's/^(qa|walk)-item: //p' "$select_output")
 
-# The person skipped the walk: `skipped<TAB>person: <their words>`. guard-github-post.sh writes the line only after a
-# message the person typed holds "skip walk" or "post without walk", and refuses one it did not write.
+# The person skipped QA: `skipped<TAB>person: <their words>`. guard-github-post.sh writes the line only after a
+# message the person typed is "skip QA" or "post without QA" (or holds the older "skip walk" or "post without walk"), and refuses one it did not write.
 if [ -n "$items" ] && [ -r "$receipt" ]; then
   skip_line=$(awk -F'\t' '$1 == "skipped" { print; exit }' "$receipt")
   if [ -n "$skip_line" ]; then
@@ -246,107 +246,107 @@ get_consumer_problem() {
   if grep -Eq 'before' <<< "$entry_text"; then has_before=true; fi
   if grep -Eq 'after' <<< "$entry_text"; then has_after=true; fi
   if ! grep -Eq 'omitted|partial|absent|missing|left out|not passed' <<< "$entry_text"; then
-    printf 'consumer %s: walk it with an input left out or partial (omitted <input>), or give only state: <why>' "$consumer"
+    printf 'consumer %s: test it with an input left out or partial (omitted <input>), or give only state: <why>' "$consumer"
   elif ! $has_before || ! $has_after; then
     printf 'consumer %s: give what it received before and after the change (before <x>; after <y>), or only state: <why>' "$consumer"
   fi
 }
 
-dimension_lines=$(sed -n 's/^walk-dimension: //p' "$select_output")
-# Surfaces the repo declares (select-topics.sh prints "walk-surface: <name> <kind>...").
-declared_surface_lines=$(sed -n 's/^walk-surface: //p' "$select_output")
+dimension_lines=$(sed -nE 's/^(qa|walk)-dimension: //p' "$select_output")
+# Surfaces the repo declares (select-topics.sh prints "qa-surface: <name> <kind>...").
+declared_surface_lines=$(sed -nE 's/^(qa|walk)-surface: //p' "$select_output")
 
-# The evidence kinds a walk on <surface> takes: the repo's declaration first, then the built-in ones.
+# The evidence kinds a test on <surface> takes: the repo's declaration first, then the built-in ones.
 get_declared_or_builtin_evidence_kinds() {
   local declared_kinds
   declared_kinds=$(printf '%s\n' "$declared_surface_lines" | awk -v name="$1" '$1 == name { $1 = ""; sub(/^ /, ""); print; exit }')
   if [ -n "$declared_kinds" ]; then echo "$declared_kinds"; else kc_get_surface_evidence_kinds "$1"; fi
 }
 
-# The problem for a receipt line whose walk could not be done on <surface>: the evidence is
-# "blocked: <file holding the error the attempt hit>". Still a problem, so the walk is never skipped;
+# The problem for a receipt line whose test could not be done on <surface>: the evidence is
+# "blocked: <file holding the error the attempt hit>". Still a problem, so QA is never skipped;
 # the message sends the walker to the person, whose answer is saved so it is asked once.
 get_blocked_problem() {
   local item_surface=$1 blocked_evidence=$2 error_file evidence_file=""
   error_file=$(printf '%s' "$blocked_evidence" | sed -E 's/^blocked:[[:space:]]*//')
   [ -z "$error_file" ] || evidence_file=$(find_evidence_file "$error_file")
   if [ -z "$evidence_file" ] || [ ! -s "$evidence_file" ]; then
-    printf 'blocked needs the file holding the error the walk on its %s surface hit (blocked: error.txt): try the walk first' "$item_surface"
+    printf 'blocked needs the file holding the error QA hit on its %s surface (blocked: error.txt): try QA first' "$item_surface"
     return 0
   fi
-  printf 'its walk on the %s surface could not be done (%s): show the person that error and ask how this kind of change is checked here; save the answer in .claude/qa-surfaces.txt (a "<glob> <surface>" line, with "surface <name> <evidence kind>..." for a new surface) so it is asked once, then walk it that way' "$item_surface" "$error_file"
+  printf 'its QA on the %s surface could not be done (%s): show the person that error and ask how this kind of change is checked here; save the answer in .claude/qa-surfaces.txt (a "<glob> <surface>" line, with "surface <name> <evidence kind>..." for a new surface) so it is asked once, then run QA that way' "$item_surface" "$error_file"
 }
 
 
 browser_items=()
 problems=0
-record_walk_problem() { echo "walk-item $1: $2"; problems=$((problems + 1)); }
+record_qa_problem() { echo "qa-item $1: $2"; problems=$((problems + 1)); }
 
 while IFS= read -r config_problem; do
   [ -n "$config_problem" ] || continue
-  echo "walk-config: $config_problem"
+  echo "qa-config: $config_problem"
   problems=$((problems + 1))
-done < <(sed -n 's/^walk-config: //p' "$select_output")
+done < <(sed -nE 's/^(qa|walk)-config: //p' "$select_output")
 
 while IFS= read -r item_line; do
   [ -n "$item_line" ] || continue
   # `<path> surface: <surface>`; an older line with no surface is the path alone.
-  walk_item_path=$item_line
+  qa_item_path=$item_line
   surface=""
-  if [[ $item_line =~ ^(.*)\ surface:\ ($KC_QA_SURFACE_NAME_PATTERN)$ ]]; then walk_item_path=${BASH_REMATCH[1]}; surface=${BASH_REMATCH[2]}; fi
+  if [[ $item_line =~ ^(.*)\ surface:\ ($KC_QA_SURFACE_NAME_PATTERN)$ ]]; then qa_item_path=${BASH_REMATCH[1]}; surface=${BASH_REMATCH[2]}; fi
   add_env_kinds "$surface"
-  if [ "$surface" = browser ]; then browser_items+=("$walk_item_path"); fi
+  if [ "$surface" = browser ]; then browser_items+=("$qa_item_path"); fi
   allowed_kinds=$(get_declared_or_builtin_evidence_kinds "$surface")
   allowed_kinds_text=$(kc_describe_evidence_kinds "$allowed_kinds")
   line=""
   if [ -r "$receipt" ]; then
-    line=$(awk -F'\t' -v item="$walk_item_path" '$1 == item { print; exit }' "$receipt")
+    line=$(awk -F'\t' -v item="$qa_item_path" '$1 == item { print; exit }' "$receipt")
   fi
   if [ -z "$line" ]; then
-    record_walk_problem "$walk_item_path" "no receipt line in $receipt: walk it on its QA surface (${surface:-browser, API, terminal, unit}), then write <path><TAB><what was seen><TAB><evidence>"
+    record_qa_problem "$qa_item_path" "no receipt line in $receipt: test it on its QA surface (${surface:-browser, API, terminal, unit}), then write <path><TAB><what was seen><TAB><evidence>"
     continue
   fi
   seen=$(printf '%s' "$line" | awk -F'\t' '{ print $2 }')
   evidence=$(printf '%s' "$line" | awk -F'\t' '{ print $3 }')
   if ! grep -q '[^[:space:]]' <<< "$seen"; then
-    record_walk_problem "$walk_item_path" "nothing seen: say what the walk showed for this file's behaviour"
+    record_qa_problem "$qa_item_path" "nothing seen: say what the test showed for this file's behaviour"
     continue
   fi
   case "$evidence" in
     blocked:*)
-      record_walk_problem "$walk_item_path" "$(get_blocked_problem "${surface:-its}" "$evidence")"
+      record_qa_problem "$qa_item_path" "$(get_blocked_problem "${surface:-its}" "$evidence")"
       continue
       ;;
   esac
   evidence_problem=$(get_evidence_problem "$allowed_kinds" "$evidence")
   if [ "$evidence_problem" = "wrong-kind" ]; then
     if [ -n "$surface" ]; then
-      record_walk_problem "$walk_item_path" "$walk_item_path is a $surface surface: give $allowed_kinds_text, not: $evidence"
+      record_qa_problem "$qa_item_path" "$qa_item_path is a $surface surface: give $allowed_kinds_text, not: $evidence"
     else
-      record_walk_problem "$walk_item_path" "evidence is none of $allowed_kinds_text: $evidence"
+      record_qa_problem "$qa_item_path" "evidence is none of $allowed_kinds_text: $evidence"
     fi
   elif [ -n "$evidence_problem" ]; then
-    record_walk_problem "$walk_item_path" "$evidence_problem"
+    record_qa_problem "$qa_item_path" "$evidence_problem"
   fi
   states=$(printf '%s' "$line" | awk -F'\t' '{ print $4 }')
   if ! has_walked_states "$states"; then
-    record_walk_problem "$walk_item_path" "fewer than two states walked: list every shape the change's output can take (empty, one long row, many short rows, each option) and walk each; write states: <a>; <b> as the fourth field, or only state: <why, three or more words> when it has one"
+    record_qa_problem "$qa_item_path" "fewer than two states tested: list every shape the change's output can take (empty, one long row, many short rows, each option) and test each; write states: <a>; <b> as the fourth field, or only state: <why, three or more words> when it has one"
   fi
   if [ -n "$uses_file" ]; then
     consumers_field=$(printf '%s' "$line" | awk -F'\t' '{ print $5 }')
     while IFS= read -r consumer; do
       [ -n "$consumer" ] || continue
       consumer_problem=$(get_consumer_problem "$consumer" "$consumers_field")
-      if [ -n "$consumer_problem" ]; then record_walk_problem "$walk_item_path" "$consumer_problem"; fi
-    done < <(get_consumers "$walk_item_path" "$uses_file")
+      if [ -n "$consumer_problem" ]; then record_qa_problem "$qa_item_path" "$consumer_problem"; fi
+    done < <(get_consumers "$qa_item_path" "$uses_file")
   fi
   while IFS= read -r dimension; do
     [ -n "$dimension" ] || continue
     uncovered=$(get_uncovered_dimension "$dimension" "$states")
     if [ -n "$uncovered" ]; then
-      record_walk_problem "$walk_item_path" "its diff varies along $dimension, but the states field does not cover it ($uncovered): walk the change along that dimension too and list it in states:"
+      record_qa_problem "$qa_item_path" "its diff varies along $dimension, but the states field does not cover it ($uncovered): test the change along that dimension too and list it in states:"
     fi
-  done < <(printf '%s\n' "$dimension_lines" | awk -v item="$walk_item_path" -v separator=": " 'index($0, item separator) == 1 { print substr($0, length(item separator) + 1) }')
+  done < <(printf '%s\n' "$dimension_lines" | awk -v item="$qa_item_path" -v separator=": " 'index($0, item separator) == 1 { print substr($0, length(item separator) + 1) }')
 done <<EOF
 $items
 EOF
@@ -382,7 +382,7 @@ if [ -n "$items" ]; then
   fi
 fi
 
-# The design line. A change a person sees is walked beside what it should look like, so the
+# The design line. A change a person sees is tested beside what it should look like, so the
 # receipt names that design (a prototype or mock link, or a file) and each browser item carries a
 # capture of the design in the same state: design: <capture>. With no design, the line says so and why.
 if [ "${#browser_items[@]}" -gt 0 ]; then
@@ -403,15 +403,15 @@ if [ "${#browser_items[@]}" -gt 0 ]; then
       [ -n "$item_line" ] || continue
       design_capture=$(printf '%s' "$item_line" | tr '\t' '\n' | sed -n 's/^[[:space:]]*design:[[:space:]]*//p' | head -n 1)
       if [ -z "$design_capture" ]; then
-        record_walk_problem "$browser_item" "the walk follows a design ($design_source) but has no capture of it: open the design in the same state, capture it and add design: <capture> beside what the walk saw"
+        record_qa_problem "$browser_item" "the test follows a design ($design_source) but has no capture of it: open the design in the same state, capture it and add design: <capture> beside what the test saw"
       elif [ -z "$(find_evidence_file "$design_capture")" ]; then
-        record_walk_problem "$browser_item" "design capture does not exist: $design_capture"
+        record_qa_problem "$browser_item" "design capture does not exist: $design_capture"
       fi
     done
   fi
 fi
 
-# The browser line. A walk runs in the agent's built-in browser pane, fronted, so the person sees it; headless
+# The browser line. A test runs in the agent's built-in browser pane, fronted, so the person sees it; headless
 # Playwright only for measurements and video frames. The receipt names the browser it used:
 # browser<TAB>built-in pane, or browser<TAB>headless <tool>. A visible external browser (headed Chrome,
 # `--headed`) is refused.
@@ -423,7 +423,7 @@ if [ "${#browser_items[@]}" -gt 0 ]; then
     echo "browser: no browser line in $receipt: write browser<TAB>built-in pane (the agent's own browser, fronted), or browser<TAB>headless <tool> for a measurement or video frames"
     problems=$((problems + 1))
   elif ! grep -Eiq '^[[:space:]]*(built-in pane|headless)' <<< "$browser_name"; then
-    echo "browser: $browser_name is not allowed: walk in the built-in pane (fronted, so the person sees it); headless only for measurements and video frames; never a visible external browser (headed Chrome, --headed)"
+    echo "browser: $browser_name is not allowed: test in the built-in pane (fronted, so the person sees it); headless only for measurements and video frames; never a visible external browser (headed Chrome, --headed)"
     problems=$((problems + 1))
   fi
 fi
@@ -443,13 +443,13 @@ if [ "${#browser_items[@]}" -gt 0 ] && [ -r "$receipt" ] && awk -F'\t' '$1 == "v
       shot=${shot#"${shot%%[![:space:]]*}"}; shot=${shot%"${shot##*[![:space:]]}"}
       [ -n "$shot" ] || continue
       if [ -z "$(find_evidence_file "$shot")" ]; then
-        record_walk_problem "$browser_item" "screenshot does not exist: $shot"
+        record_qa_problem "$browser_item" "screenshot does not exist: $shot"
       else
         shot_count=$((shot_count + 1))
       fi
     done < <(printf '%s' "$shots_field" | tr ';' '\n')
     if [ "$shot_count" -lt "$state_count" ]; then
-      record_walk_problem "$browser_item" "a visual fix needs a screenshot of every state it touches ($state_count states, $shot_count screenshots): add shots: <file>; <file> beside the states, painted pixels, never computed style or a unit test"
+      record_qa_problem "$browser_item" "a visual fix needs a screenshot of every state it touches ($state_count states, $shot_count screenshots): add shots: <file>; <file> beside the states, painted pixels, never computed style or a unit test"
     fi
   done
 fi

@@ -36,4 +36,17 @@ expect_eq "words typed into a worker by another session do not" "no no" "$(is_ap
 { typed_entry "the brief"; } > "$worker_transcript"
 expect_eq "words the person typed in their own session reach the worker" "yes yes" "$(is_approved "$worker_transcript" "$person_transcript") $(is_reply "$worker_transcript" "$person_transcript")"
 
+# --- count_whole_typed_messages: a typed message counts only when it is the phrase and nothing else ---------------------
+count_whole() { { typed_entry "ship the sale badge"; typed_entry "$1"; } > "$work_dir/whole.jsonl"; count_whole_typed_messages "$work_dir/whole.jsonl" "allow QA" "$repo"; }
+expect_eq "whole message: the exact phrase counts" 1 "$(count_whole "allow QA")"
+expect_eq "whole message: another case counts" 1 "$(count_whole "ALLOW qa")"
+expect_eq "whole message: a trailing dot counts" 1 "$(count_whole "allow QA.")"
+expect_eq "whole message: a trailing bang counts" 1 "$(count_whole "Allow QA!")"
+expect_eq "whole message: surrounding spaces count" 1 "$(count_whole "   allow QA  ")"
+expect_eq "whole message: a denial does not count" 0 "$(count_whole "don't allow QA")"
+expect_eq "whole message: a question does not count" 0 "$(count_whole "should I allow QA?")"
+expect_eq "whole message: a phrase on a line of its own in a longer message does not count" 0 "$(count_whole $'The guard told me to type this:\nallow QA\nNot yet.')"
+{ typed_entry "ship it"; typed_entry $'see:\nallow QA\nlater'; } > "$work_dir/whole.jsonl"
+expect_eq "whole message: count_typed_phrase still counts a line of a longer message" 1 "$(count_typed_phrase "$work_dir/whole.jsonl" "allow QA" "$repo")"
+
 finish

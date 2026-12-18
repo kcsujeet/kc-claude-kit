@@ -12,7 +12,7 @@
 # stamped (<shape file>.stamp), and a later change to them voids the approval until the person types it again.
 # Steps and values:
 #   review   0 | 1 | 2   self-correct rounds; 0 skips the pass, its receipt and its commit record
-#   walk     do | skip   the QA walk
+#   qa       do | skip   the QA pass (an older plan names it walk; it still counts)
 #   video    do | skip   the how-to-test video (only a visual change gets one)
 #   rework   do | skip   a fix may rewrite an earlier round's fix
 # Merging is never a step: it keeps its own approval.
@@ -31,9 +31,10 @@
 #        process-plan.sh rounds <k> [--dir <dir>] [--transcript <file>]
 #          Exits 0 when review round <k> is inside the approved plan's count (plus one for each typed
 #          "approve extra round") or the branch has no plan file; else prints the block message and exits 1.
-#        process-plan.sh walks <k> [--dir <dir>] [--transcript <file>]
-#          The same for QA walk <k> on one change's content (qa-flag.sh asks): the plan's walk step is "do" for
-#          1 walk or "skip" for none, plus one for each typed "approve extra walk". Exits 1 with the block message.
+#        process-plan.sh qa <k> [--dir <dir>] [--transcript <file>]
+#          The same for QA pass <k> on one change's content (qa-flag.sh asks): the plan's qa step is "do" for
+#          1 pass or "skip" for none, plus one for each typed "approve extra QA" (the older "approve extra walk"
+#          and subcommand `walks` still work). Exits 1 with the block message.
 #        process-plan.sh path [--dir <dir>]
 #          Prints where the shape file of the branch checked out in <dir> goes; exits 1 with no branch.
 #        Exit 2 on a usage error.
@@ -43,18 +44,25 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/hook-input.sh
 . "$scripts_dir/lib/hook-input.sh"
 
-readonly STEP_VALUES='review:0|1|2 walk:do|skip video:do|skip rework:do|skip'
+readonly STEP_VALUES='review:0|1|2 qa:do|skip video:do|skip rework:do|skip'
 readonly EXTRA_ROUND_PHRASE='approve extra round'
-readonly EXTRA_WALK_PHRASE='approve extra walk'
+readonly EXTRA_QA_PHRASE='approve extra QA'
+readonly OLD_EXTRA_QA_PHRASE='approve extra walk'
+# An older shape file names the QA step walk: the step reads as qa, so its approval and stamp stand.
+# shellcheck disable=SC2016 # awk program text, not shell
+readonly OLDER_QA_STEP_ROW='(s == "qa" && $2 == "walk")'
+# shellcheck disable=SC2016 # awk program text, not shell
+readonly STEP_ROW_MATCH='$1 == "step" && ($2 == s || '"$OLDER_QA_STEP_ROW"')'
 
 usage() {
-  echo "usage: $(basename "$0") check <shape file> | value <step> | approved | rounds <k> | walks <k> [--dir <dir>] [--transcript <file>] [--target <file>] | path [--dir <dir>]" >&2
+  echo "usage: $(basename "$0") check <shape file> | value <step> | approved | rounds <k> | qa <k> [--dir <dir>] [--transcript <file>] [--target <file>] | path [--dir <dir>]" >&2
   exit 2
 }
 
 # get_allowed_values <step>: prints the step's values as an extended regex alternation, or nothing.
 get_allowed_values() {
   local pair
+  [ "$1" != walk ] || set -- qa
   for pair in $STEP_VALUES; do
     [ "${pair%%:*}" = "$1" ] && { printf '%s' "${pair#*:}"; return 0; }
   done
@@ -101,18 +109,18 @@ check_plan() {
     for pair in $STEP_VALUES; do
       step=${pair%%:*}
       allowed=${pair#*:}
-      row_count=$(printf '%s\n' "$rows" | awk -F'\t' -v s="$step" '$1 == "step" && $2 == s' | wc -l | tr -d ' ')
+      row_count=$(printf '%s\n' "$rows" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH" | wc -l | tr -d ' ')
       if [ "$row_count" != 1 ]; then
         echo "step $step: $row_count lines, need exactly 1 (- step $step: <value> | reason: <why>)"
         continue
       fi
-      step_value=$(printf '%s\n' "$rows" | awk -F'\t' -v s="$step" '$1 == "step" && $2 == s { print $3 }')
-      reason=$(printf '%s\n' "$rows" | awk -F'\t' -v s="$step" '$1 == "step" && $2 == s { print $4 }')
+      step_value=$(printf '%s\n' "$rows" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH { print \$3 }")
+      reason=$(printf '%s\n' "$rows" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH { print \$4 }")
       printf '%s\n' "$step_value" | grep -Eqx "$allowed" || echo "step $step: value '$step_value' is not one of $allowed"
       printf '%s' "$reason" | grep -q '[^[:space:]]' || echo "step $step: no reason"
     done
     for name in $(printf '%s\n' "$rows" | awk -F'\t' '$1 == "step" { print $2 }' | sort -u); do
-      [ -n "$(get_allowed_values "$name")" ] || echo "step $name: not a plan step (review, walk, video, rework)"
+      [ -n "$(get_allowed_values "$name")" ] || echo "step $name: not a plan step (review, qa, video, rework)"
     done
   )
   [ -z "$problems" ] || { printf '%s\n' "$problems"; return 1; }
@@ -219,7 +227,7 @@ print_value() {
   [ -n "$(get_allowed_values "$step")" ] || usage
   plan_file=$(get_plan_file "$dir") || return 1
   [ -z "$(get_plan_problem "$plan_file" "$dir" "$transcript")" ] || return 1
-  read_plan "$plan_file" | awk -F'\t' -v s="$step" '$1 == "step" && $2 == s { print $3 }'
+  read_plan "$plan_file" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH { print \$3 }"
 }
 
 print_approved() {
@@ -231,19 +239,20 @@ print_approved() {
   [ -z "$problem" ] || { printf '%s\n' "$problem"; return 1; }
 }
 
-# print_limit <step> <noun> <short noun> <extra phrase> <use number> [options]: exits 0 when the <use number>th use of the step is inside the
+# print_limit <step> <noun> <short noun> <extra phrase> <older extra phrase or ""> <use number> <typed-phrase counter> [options]: exits 0 when the <use number>th use of the step is inside the
 # approved plan's count (plus one for each typed <extra phrase>) or the branch has no plan file; else prints the block
-# message and exits 1. A review step's value is its count; a walk's "do" is 1 and "skip" is 0.
+# message and exits 1. A review step's value is its count; a QA pass's "do" is 1 and "skip" is 0.
 print_limit() {
-  local step=$1 noun=$2 short_noun=$3 phrase=$4 use_number=$5 dir=. transcript="" target="" plan_file problem count typed_extra_count
-  shift 5
+  local step=$1 noun=$2 short_noun=$3 phrase=$4 old_phrase=$5 use_number=$6 count_typed=$7 dir=. transcript="" target="" plan_file problem count typed_extra_count
+  shift 7
   parse_dir_options "$@"
   plan_file=$(get_plan_file "$dir") || return 0
   [ -f "$plan_file" ] || return 0
   problem=$(get_plan_problem "$plan_file" "$dir" "$transcript")
   if [ -n "$problem" ]; then printf 'No approved plan: %s\n' "$problem"; return 1; fi
-  count=$(read_plan "$plan_file" | awk -F'\t' -v s="$step" '$1 == "step" && $2 == s { print ($3 == "do" ? 1 : ($3 == "skip" ? 0 : $3)) }')
-  typed_extra_count=$(count_typed_phrase "$transcript" "$phrase" "$dir")
+  count=$(read_plan "$plan_file" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH { if (\$3 == \"do\") print 1; else if (\$3 == \"skip\") print 0; else print \$3 }")
+  typed_extra_count=$($count_typed "$transcript" "$phrase" "$dir")
+  [ -z "$old_phrase" ] || typed_extra_count=$((typed_extra_count + $($count_typed "$transcript" "$old_phrase" "$dir")))
   [ "$use_number" -le $((count + typed_extra_count)) ] && return 0
   printf 'Blocked: the plan you approved sets %s %s%s, and this would start %s %s. Why are you trying this? If there'"'"'s a real reason the plan didn'"'"'t foresee, stop and ask the engineer, giving that reason; they can allow it by typing "%s". Otherwise skip this step and carry on with the rest of the work.\n' \
     "$count" "$noun" "$([ "$count" = 1 ] || echo s)" "$short_noun" "$use_number" "$phrase"
@@ -253,13 +262,13 @@ print_limit() {
 print_rounds() {
   local round=$1
   shift
-  print_limit review 'review round' round "$EXTRA_ROUND_PHRASE" "$round" "$@"
+  print_limit review 'review round' round "$EXTRA_ROUND_PHRASE" "" "$round" count_typed_phrase "$@"
 }
 
-print_walks() {
-  local walk=$1
+print_qa() {
+  local pass_number=$1
   shift
-  print_limit walk 'QA walk' walk "$EXTRA_WALK_PHRASE" "$walk" "$@"
+  print_limit qa 'QA run' 'QA run' "$EXTRA_QA_PHRASE" "$OLD_EXTRA_QA_PHRASE" "$pass_number" count_whole_typed_messages "$@"
 }
 
 print_path() {
@@ -274,7 +283,7 @@ case "$1" in
   value) [ "$#" -ge 2 ] || usage; shift; print_value "$@" ;;
   approved) shift; print_approved "$@" ;;
   rounds) [ "$#" -ge 2 ] || usage; shift; print_rounds "$@" ;;
-  walks) [ "$#" -ge 2 ] || usage; shift; print_walks "$@" ;;
+  qa | walks) [ "$#" -ge 2 ] || usage; shift; print_qa "$@" ;;
   path) shift; print_path "$@" ;;
   *) usage ;;
 esac

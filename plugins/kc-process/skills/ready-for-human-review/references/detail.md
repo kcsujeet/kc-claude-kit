@@ -80,7 +80,7 @@ The wording behind each step of `SKILL.md`. Read the section a step or box point
 
 - Sort each comment the reviewer makes:
 
-- **Covered:** a rule already said it. The pass missed it, so fix the check that should have caught it: a sweep that didn't list the construct, a fix whose test passed with the fix broken, a vague box, a rule with no box, a checklist item that wasn't walked. Don't add a second rule.
+- **Covered:** a rule already said it. The pass missed it, so fix the check that should have caught it: a sweep that didn't list the construct, a fix whose test passed with the fix broken, a vague box, a rule with no box, a checklist item that wasn't tested. Don't add a second rule.
 - **New:** no rule said it. It becomes a lesson in the rules, with a box on their checklist.
 - **Disagreement:** runs or reviews decided it both ways. It is settled once (by the user only when it is a product, scope or irreversible call), and it becomes a rule in the repo's `.claude/review-conventions.md` (kc-reviewer:code-review's rule for contested calls).
 

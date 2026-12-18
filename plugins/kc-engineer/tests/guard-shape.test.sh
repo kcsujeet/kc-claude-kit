@@ -50,7 +50,7 @@ write_plan() {
     [ -z "$words" ] || printf -- '- [x] §SH17 approval: "%s" (shop owner, in chat)\n' "$words"
     printf '\n## Plan\n\n'
     for prefix in "$@"; do printf -- '- path: %s\n' "$prefix"; done
-    printf -- '- step review: 1 | reason: one place knows the rule\n- step walk: do | reason: staff see the mode\n- step video: skip | reason: no new screen\n- step rework: skip | reason: small change\n'
+    printf -- '- step review: 1 | reason: one place knows the rule\n- step qa: do | reason: staff see the mode\n- step video: skip | reason: no new screen\n- step rework: skip | reason: small change\n'
   } > "$shape_file"
 }
 
@@ -151,9 +151,9 @@ expect_hook_verdict allow "a trivial shape with a typed approval and a plan pass
 
 # A plan needs every step with a reason, and a path.
 write_plan "$approval_words"
-grep -v 'step walk' "$shape_file" > "$shape_file.new" && mv "$shape_file.new" "$shape_file"
+grep -v 'step qa' "$shape_file" > "$shape_file.new" && mv "$shape_file.new" "$shape_file"
 expect_hook_verdict deny "a shape with a step missing is denied" "$(build_tool_payload Edit "$source_file")"
-expect_reason "the reason names the missing step" "step walk: 0 lines"
+expect_reason "the reason names the missing step" "step qa: 0 lines"
 write_plan "$approval_words"
 grep -v '^- step' "$shape_file" > "$shape_file.new" && mv "$shape_file.new" "$shape_file"
 expect_hook_verdict deny "a shape with no steps at all is denied" "$(build_tool_payload Edit "$source_file")"

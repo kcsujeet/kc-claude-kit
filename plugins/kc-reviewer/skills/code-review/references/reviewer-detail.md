@@ -20,7 +20,7 @@ The longer wording of `agents/reviewer.md`: read the section its topic or input 
 5. **Defer to the handbook topics on overlap.** A rule that duplicates a handbook topic is reported under that topic, not here.
 6. **The repo wins on contradiction.** When a repo rule requires what a handbook box forbids, or forbids what it requires, the repo rule wins for that repo: do not fail the diff for following it. Add box §X3 listing each contradiction as `overridden: <topic> §<box> by <repo rule id or heading>, <file:line of the rule>`.
 
-- [ ] §X1 The target repo's `.claude/review-conventions.md` was read in full and every rule in it was walked against the diff, one box per rule, with per-box evidence. (N/A: no `.claude/review-conventions.md` in the target repo; state that the file was looked for)
+- [ ] §X1 The target repo's `.claude/review-conventions.md` was read in full and every rule in it was tested against the diff, one box per rule, with per-box evidence. (N/A: no `.claude/review-conventions.md` in the target repo; state that the file was looked for)
 - [ ] §X2 Each convention cited in a finding was verified against the repo (2-3 existing examples grepped and cited); stale rules were reported as possibly-stale rather than enforced or dropped. (N/A: no findings from this topic)
 - [ ] §X3 Every repo rule that contradicts a handbook convention is listed as an override, naming the topic and box and citing the repo rule. (N/A: no repo rule contradicts a handbook convention, or no conventions file)
 

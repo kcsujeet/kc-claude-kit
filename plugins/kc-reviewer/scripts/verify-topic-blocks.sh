@@ -22,8 +22,8 @@
 #   --later-round The round reviews only the fixes since the round before: no `SCOPE:` block is
 #                 needed, and the lines `<n> fixes re-checked`, `<n> rewrites checked` and
 #                 `<n> rename-only lines kept` (the last equal to what rename-only-lines.sh lists
-#                 for review.diff) must be in verdicts/ (`checklist.txt`). No `Walk:` line is asked
-#                 for: the walk runs once, after the review settles (code-review §G8).
+#                 for review.diff) must be in verdicts/ (`checklist.txt`). No `QA:` line is asked
+#                 for: QA runs once, after the review settles (code-review §G8).
 #
 # What it checks, each problem one line `<file>: <problem>`:
 #   - a topic select-topics.sh lists for the round has no `TOPIC:` block;
@@ -57,7 +57,7 @@
 #     the base ref and not added by the diff; a block that says pre-existing with no tag fails;
 #   - no `SCOPE:` block marking §G1 to §G5 once each, with a §G12 line naming every changed file (round 1);
 #   - a round-1 `SCOPE:` block whose §G12 line does not name every changed file (read whole);
-#   - when the diff changes a non-test source file (select-topics.sh prints WALK=required) and the testing
+#   - when the diff changes a non-test source file (select-topics.sh prints QA=required) and the testing
 #     topic is graded, its block has a line `tests: <command> exit 0`, in a box or on its own: a
 #     missing line, or a non-zero exit, fails with "fix the test load first" (a test command that
 #     errors on load is not a pass, and findings from a review whose tests never ran rest on nothing);
@@ -467,7 +467,7 @@ fi
 
 tests_ran_line=""
 # The tests line (see the header): required while the testing topic is graded over a diff that changes source.
-if grep -qx 'WALK=required' <<< "$topic_report" && grep -q ',testing,' <<< ",$topics,"; then
+if grep -qx 'QA=required' <<< "$topic_report" && grep -q ',testing,' <<< ",$topics,"; then
   if [ -f "$work/awk.txt" ]; then
     while IFS=$'\t' read -r _ tests_code tests_text; do
       if [ "$tests_code" = 0 ]; then tests_ran_line=$tests_text
