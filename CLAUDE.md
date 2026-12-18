@@ -27,7 +27,7 @@ This repo is public. Anyone can install and read these plugins.
 - A script two plugins use lives in the lower plugin; the higher one finds it through its dependency (`scripts/lib/kit-path.sh`).
 - References between skills have no cycle: a workflow names its steps, a role names its topics, and a step never names the workflow that runs it. Siblings never name each other; their shared parent says which runs when. A cycle is a sign of a bad design; the same check fails one.
 - A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-process:look-back` §LB9, "Placing a lesson by purpose").
-- The word the kit retired for a review topic's checkpoint is in no tracked file (`scripts/check-no-gate-word.sh`, CI): say topic, reviewer, check, guard or record.
+- The word the kit retired for a review topic's checkpoint is in no tracked file (`scripts/check-retired-words.sh`, CI): say topic, reviewer, check, guard or record. The old name of the QA job is checked under plugins/ too (allowed uses: scripts/retired-walk-allowed.tsv).
 
 ## Plugins stand alone
 

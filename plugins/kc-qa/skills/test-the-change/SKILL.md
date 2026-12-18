@@ -51,4 +51,4 @@ Green tests say nothing about a change as the person who meets it does. Once the
 - [ ] §QA3 A job ran as production starts it on real-shaped data with one bad item, ran twice and was interrupted once; the effect and the failure's log were read. (N/A: no job changed)
 - [ ] §QA4 An email was triggered through its flow and the arrived message opened: recipient, links, no placeholder, sent once. (N/A: no email changed)
 - [ ] §QA5 An export was opened in the tool people use; its counts and totals were compared with the source, with an empty and a large result tried. (N/A: no export changed)
-- [ ] §QA6 Each surface the change reaches has its checklist walked and named in the report, with what was not checked.
+- [ ] §QA6 Each surface the change reaches has its checklist tested and named in the report, with what was not checked.

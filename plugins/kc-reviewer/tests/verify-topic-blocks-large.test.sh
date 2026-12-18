@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/verify-topic-blocks.sh on a later round whose verdicts are large or hold a byte the
-# session's locale can't read: the receipt lines and Walk: lines present are found, and no
+# session's locale can't read: the receipt lines and QA: lines present are found, and no
 # multibyte error stops the read. (A large receipt read through printf | grep -q under pipefail
 # reported present lines as missing.)
 set -euo pipefail

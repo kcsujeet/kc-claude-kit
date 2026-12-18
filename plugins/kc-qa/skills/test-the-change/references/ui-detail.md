@@ -20,8 +20,8 @@
 - **Keep the failure.** If a state renders wrong, that is the finding. Do not adjust the data until it looks fine and then call it passing.
 - **Realistic data or nothing.** `Lorem ipsum`, `Test User`, and a three-row list prove only that the happy path with short strings works. Production has 400 rows, names with diacritics, and a description that runs four lines.
 - **State what you could not check.** No device, no seed data, no access to that route: say so explicitly rather than quietly narrowing the sweep.
-- **Spot checks are not QA.** Opening the screen you just changed and seeing that it renders is a smoke test. QA walks every state the screen can be in, the way a QA engineer works through a test plan, and does that every time, not only when asked.
-- **When there is a design or another reference, it is the test plan, and the comparison is measured.** Walk a design state by state and compare the app to it. A screen that exists to show that something matches a reference (output drawn on a template or guide, a total that equals the sum of its lines, labels that fit their sheet) is checked in numbers for every item it shows: each item's offset from the reference, each total against its parts. An overlay drawn from the same numbers as the output only agrees with itself. The measurement then stays as a test that fails when an item moves off the reference. For example, a storefront page shows product photos fitted to a marketplace's frame: seeing every photo load and the frame draw says nothing about whether each photo sits on the frame, and only a per-photo measure shows that.
+- **Spot checks are not QA.** Opening the screen you just changed and seeing that it renders is a smoke test. QA tests every state the screen can be in, the way a QA engineer works through a test plan, and does that every time, not only when asked.
+- **When there is a design or another reference, it is the test plan, and the comparison is measured.** Test a design state by state and compare the app to it. A screen that exists to show that something matches a reference (output drawn on a template or guide, a total that equals the sum of its lines, labels that fit their sheet) is checked in numbers for every item it shows: each item's offset from the reference, each total against its parts. An overlay drawn from the same numbers as the output only agrees with itself. The measurement then stays as a test that fails when an item moves off the reference. For example, a storefront page shows product photos fitted to a marketplace's frame: seeing every photo load and the frame draw says nothing about whether each photo sits on the frame, and only a per-photo measure shows that.
 - **Trace a layout bug before parking it.** A reported layout defect (a gap, a bar, content past its background, a blank page in a generated document) is read in code first: the element's styles, then every ancestor up to the root layout (display, fixed sizes, overflow, backgrounds). "Needs a look in the browser" is not a status; reproduce it there with the same content size the report shows, in the renderer that produced it. That is the engine and version the report came from (the customer's browser, a mail client, a device's webview, the headless browser a document service prints with), read from the evidence (a PDF's Creator and Producer fields, a request's user agent, the service's docs), not assumed to be the one on your machine. A defect that doesn't show in your version isn't fixed by that: see the fix work in the reported version and the current one, so an upgrade on their side doesn't bring it back, and prefer a fix that removes what triggers the defect over one tuned to a version's quirk.
 - **Look at the shipped screen, not a stand-in.** A story, fixture page or test harness is not the app, and neither is reading the code or the author's screenshots: the code says what should render, and screenshots show only the states someone captured. Check the change where users see it, running its own code (every branch it needs, a server change included, on throwaway data when it migrates), with its real configuration, and never ask whether to run it: QA of someone else's change runs it the same as your own. Treat a probe as evidence only after it has been shown it can fail.
 
@@ -33,7 +33,7 @@
 
 ##### Step 1b — when there is a design, build the state matrix from it
 
-- Before opening the app, walk the design (mockup, prototype, spec) and write down every state it shows. A state is any setting or condition that changes what the screen renders. Illustrations, not a complete list:
+- Before opening the app, test the design (mockup, prototype, spec) and write down every state it shows. A state is any setting or condition that changes what the screen renders. Illustrations, not a complete list:
 
 - every on/off switch on the screen, in both positions (a disabled record often hides whole sections, not just a badge)
 - every option of a choice that changes the layout (visibility, type, mode, plan)
@@ -44,7 +44,7 @@
 
 - Then put the app in each state and diff it against the design: which sections, fields, columns and actions appear, in which states, and what they do. Each difference in structure or behaviour is a finding, unless the ticket or the product owner decided otherwise; name that decision when you skip one.
 
-- [ ] Compare each element, not only which sections and columns show: for every element the design shows, check its presence, its order among its siblings, its colour, its variant (filled or outlined, primary or secondary, soft or solid), its weight, its copy and its state (disabled, selected, empty, loading). Examples: a status badge outlined in the design and filled in the app; two columns in a different order; a button the design shows disabled in a state where the app leaves it live; an API field's casing or type against its contract. A difference that only follows the app's own pattern for that kind of element is allowed (see below), and the walk says that it was weighed.
+- [ ] Compare each element, not only which sections and columns show: for every element the design shows, check its presence, its order among its siblings, its colour, its variant (filled or outlined, primary or secondary, soft or solid), its weight, its copy and its state (disabled, selected, empty, loading). Examples: a status badge outlined in the design and filled in the app; two columns in a different order; a button the design shows disabled in a state where the app leaves it live; an API field's casing or type against its contract. A difference that only follows the app's own pattern for that kind of element is allowed (see below), and the test says that it was weighed.
 
 - Then compare every new or changed component with its siblings on the same screen: a new card next to existing cards uses the same title size, subtitle style, field label style and spacing. Measure it (computed font size, weight and colour) rather than eyeballing it.
 
@@ -52,7 +52,7 @@
 
 ##### Step 2 — get real data in front of it
 
-- Bring the app (a review or QA environment) up with one command that was tested: a script or target in the repo (`bin/dev`, `make up`, a compose file) run as written, never started by hand step by step. If none exists, write it first and run it from a clean state; the next person, and the reviewer, then get the same environment. The report and the walk receipt name that command.
+- Bring the app (a review or QA environment) up with one command that was tested: a script or target in the repo (`bin/dev`, `make up`, a compose file) run as written, never started by hand step by step. If none exists, write it first and run it from a clean state; the next person, and the reviewer, then get the same environment. The report and the QA receipt name that command.
 
 - [ ] Use the project's seed or fixture path if it has one. Otherwise construct data that is deliberately awkward: a long name, an empty collection, a large collection, a zero amount, a negative amount, a missing optional field, a non-Latin string.
 
@@ -68,7 +68,7 @@
 
 - When the app keeps its session in a cookie scoped to a parent domain (`.example.test`), a local port can't hold it, and signing in for QA in the browser the developer uses would replace their own session on every subdomain. Sign in from a separate headless browser instead: map a throwaway subdomain of that domain to the local server (Chrome's `--host-resolver-rules="MAP qa-abc-1.example.test 127.0.0.1"`), open the app on it, and trade the dev-only credential for the session cookie there. For example, a server-rendered admin page whose shell reads the session cookie, a storefront that shares a login cookie with its account pages, or a legacy page embedded in a newer app.
 
-##### Step 3 — walk the states
+##### Step 3 — test the states
 
 - For each surface, look at every state it can be in, not only the populated one:
 
@@ -85,11 +85,11 @@
 
 - Then fill a list or page taller than the viewport and check the background, footer and scrolling hold.
 
-- A behaviour a person sets off is walked through every way they set it off, not only the one the report or the fix names: a click, a scroll by hand (slow and fast), the keyboard, a link that opens the page at a spot, a reload; while the page is still loading and once it has settled; on every page that shares the component. For example, a scroll-linked highlight fixed for clicks while scrolling by hand still skipped sections, a keyboard shortcut fixed for the button but not for its menu entry, and a deep link that lands on the right section before images above it load and then drifts.
+- A behaviour a person sets off is tested through every way they set it off, not only the one the report or the fix names: a click, a scroll by hand (slow and fast), the keyboard, a link that opens the page at a spot, a reload; while the page is still loading and once it has settled; on every page that shares the component. For example, a scroll-linked highlight fixed for clicks while scrolling by hand still skipped sections, a keyboard shortcut fixed for the button but not for its menu entry, and a deep link that lands on the right section before images above it load and then drifts.
 
 ##### Step 4 — vary the environment
 
-- **Narrow, laptop and wide viewport.** The narrow one is where things break; check it first. A change to size, position, spacing, font size or transform is walked at a phone width (390 or less), a laptop (1280) and a wide desktop (1920 or more): a unit or offset that is relative to the screen moves when the screen is bigger than the design. Walk every dimension the change varies along, not only the states you picked: viewport, data size (empty and large), locale (two, one right-to-left), print or PDF, and for a form, dialog, drawer or confirmation every way out (submit or confirm, cancel or close then submit again, a failed save), for each set of fields that leads to a different one. A screen that reads a selection, route or context is walked from each context it opens from (a list, a deep link, a notification, a search result), since each can leave another selection; a write or request is walked with the view closing before it finishes and with a second click; a list or a read of the latest, previous or first is walked at first use, with no history. `check-walk-receipt.sh` needs these on `states:` (`opened from a list; opened from a deep link`, `closed before the save ended`, `first message`) when the diff reads a selection or context, sends a write or reads the latest or first. List them on the walk receipt's `states:` field (widths with px); `check-walk-receipt.sh` fails a change whose states leave one uncovered.
+- **Narrow, laptop and wide viewport.** The narrow one is where things break; check it first. A change to size, position, spacing, font size or transform is tested at a phone width (390 or less), a laptop (1280) and a wide desktop (1920 or more): a unit or offset that is relative to the screen moves when the screen is bigger than the design. Test every dimension the change varies along, not only the states you picked: viewport, data size (empty and large), locale (two, one right-to-left), print or PDF, and for a form, dialog, drawer or confirmation every way out (submit or confirm, cancel or close then submit again, a failed save), for each set of fields that leads to a different one. A screen that reads a selection, route or context is tested from each context it opens from (a list, a deep link, a notification, a search result), since each can leave another selection; a write or request is tested with the view closing before it finishes and with a second click; a list or a read of the latest, previous or first is tested at first use, with no history. `check-walk-receipt.sh` needs these on `states:` (`opened from a list; opened from a deep link`, `closed before the save ended`, `first message`) when the diff reads a selection or context, sends a write or reads the latest or first. List them on the QA receipt's `states:` field (widths with px); `check-walk-receipt.sh` fails a change whose states leave one uncovered.
 - **Dark and light**, if the project supports both. A colour defined only inside one theme block is invisible in the other.
 - **Largest font scale** the platform offers. Text that fits at default clips at 200%.
 
@@ -133,7 +133,7 @@
 
 #### Tools
 
-- [ ] Walk in the built-in browser pane when the session has one (fronted, so the person sees the walk), else use whatever the project already has: a browser tool if one is connected, the project's own screenshot or visual-regression setup, a simulator, or a dev server plus a manual look. Do not install a new visual testing framework to satisfy this skill; the point is to look at the screen, not to build an apparatus for looking at screens.
+- [ ] Test in the built-in browser pane when the session has one (fronted, so the person sees the test), else use whatever the project already has: a browser tool if one is connected, the project's own screenshot or visual-regression setup, a simulator, or a dev server plus a manual look. Do not install a new visual testing framework to satisfy this skill; the point is to look at the screen, not to build an apparatus for looking at screens.
 
 - If nothing is available and you genuinely cannot see the UI, say that plainly and let the user decide. A confident "looks good" from something that never rendered the page is the exact failure this skill exists to prevent.
 
@@ -142,7 +142,7 @@
 - [ ] Do not report a UI change verified until every box is ticked:
 
 - [ ] Every surface the diff reaches is listed, including other consumers of shared components.
-- [ ] The app was brought up with one tested command run as written, not by hand step by step; the command is named in the report and in the walk receipt's `env` line (`env<TAB><command><TAB><evidence the app answered>`, which `check-walk-receipt.sh` requires), or a script was written for it first.
+- [ ] The app was brought up with one tested command run as written, not by hand step by step; the command is named in the report and in the QA receipt's `env` line (`env<TAB><command><TAB><evidence the app answered>`, which `check-walk-receipt.sh` requires), or a script was written for it first.
 - [ ] The app was signed in through the project's dev-only credential, not someone's password; where it has none, the guarded path was proposed, and the user signed in only until it exists.
 - [ ] A session cookie scoped to a parent domain was set in a separate headless browser on a mapped throwaway subdomain, never in the browser the developer uses.
 - [ ] When the work spans several branches or pull requests, the list covers every screen any of them changes, not only the one being worked on now.
@@ -153,11 +153,11 @@
 - [ ] Every behaviour the change touches was set off every way a person can (click, hand scroll, keyboard, deep link, reload), while loading and once settled, on every page that shares the component.
 - [ ] Each finding is about structure or behaviour; cosmetic differences where the app has an existing pattern (titles, labels, casing, icons) follow the app.
 - [ ] Loading, empty and error states were each seen.
-- [ ] A surface that finds or rewrites content people write was walked with every shape of that content (plain, line breaks, several blocks, formatting against words, links, images, tables, empty, none) through every action that moves it, not only the shape the change was about.
+- [ ] A surface that finds or rewrites content people write was tested with every shape of that content (plain, line breaks, several blocks, formatting against words, links, images, tables, empty, none) through every action that moves it, not only the shape the change was about.
 - [ ] Each create form was submitted for every option that changes it, and the new record's landing state (on or off, sections shown) was compared with the design.
 - [ ] A list or page was filled past the viewport, and the background, footer and scrolling held.
 - [ ] Every reported layout defect was traced through its ancestors in code and reproduced at the content size the report shows, in the renderer and version that produced it (named, with where that came from), before it was fixed or left open, and the fix was seen in that version and the current one.
-- [ ] Narrow viewport, the other theme and the largest font scale were done, or the report says why not; every dimension the change varies along (viewport widths including 1920 or more, data size, locale, print) was walked and named on the walk receipt's `states:` field.
+- [ ] Narrow viewport, the other theme and the largest font scale were done, or the report says why not; every dimension the change varies along (viewport widths including 1920 or more, data size, locale, print) was tested and named on the QA receipt's `states:` field.
 - [ ] Every UI fix was seen fixed in a browser before it was reported done or anyone was told it is fixed, internal admin pages included (signed in through a dev-only credential, as in Step 2), not only covered by specs.
 - [ ] The report lists each state checked, each finding with the state that produces it, and what was not checked.
 - [ ] After a QA pass on shipped work, no code changed until the user agreed which findings are bugs, which are questions, and which go in a hotfix versus a ticket.
@@ -171,17 +171,17 @@
 ### §UI7
 
 - Put the app, running the change's own code, in every state of the matrix and compare it with the design section by section and element by element. Code and the author's screenshots count for none.
-- The walk receipt's `design` line names the design (a prototype or mock link, or a file), and each browser item carries a capture of the design in the same state as a `design: <capture>` field. With no design, the line says `none: <why>`.
-- `check-walk-receipt.sh` refuses a browser walk without it, so the comparison can't be skipped quietly.
+- The QA receipt's `design` line names the design (a prototype or mock link, or a file), and each browser item carries a capture of the design in the same state as a `design: <capture>` field. With no design, the line says `none: <why>`.
+- `check-walk-receipt.sh` refuses a browser QA pass without it, so the comparison can't be skipped quietly.
 - Example: a two-column drawer shipped with the alert above both columns and no column divider, while the linked prototype put the alert in the side column. The comparison was a prose box, and nothing asked for the prototype.
 
 ### §UI25
 
-- The order: the agent's built-in browser pane first, fronted; then the project's own screenshot setup, a simulator or a dev server. Headless Playwright is for measurements and video frames (§UI23), never for a walk the person should see, and never `headless: false` or `--headed`: a separate visible browser needs its own sign-in and is not the one the person is watching.
-- The built-in pane's screenshots are saved as image files under the session's tool-results folder; cite those paths as the walk's captures. "It only returns images in chat" is a claim to test with one call, not assume.
-- A walk is not delegated to a background agent: it cannot drive the pane.
+- The order: the agent's built-in browser pane first, fronted; then the project's own screenshot setup, a simulator or a dev server. Headless Playwright is for measurements and video frames (§UI23), never for a test the person should see, and never `headless: false` or `--headed`: a separate visible browser needs its own sign-in and is not the one the person is watching.
+- The built-in pane's screenshots are saved as image files under the session's tool-results folder; cite those paths as the test's captures. "It only returns images in chat" is a claim to test with one call, not assume.
+- A test is not delegated to a background agent: it cannot drive the pane.
 - The receipt's `browser` line (`browser<TAB>built-in pane`, or `headless <tool>`) records it; `check-walk-receipt.sh` refuses a visible external browser. A hook (`guard-headed-browser.sh`) blocks a command that launches a browser with headless off when the session has the built-in browser tools.
-- Examples: a scroll test written with `headless: false` that opened a second window; a walk that signed in again in a separate Playwright browser because the pane's screenshots were thought to have no files.
+- Examples: a scroll test written with `headless: false` that opened a second window; a test that signed in again in a separate Playwright browser because the pane's screenshots were thought to have no files.
 
 ### §UI26
 

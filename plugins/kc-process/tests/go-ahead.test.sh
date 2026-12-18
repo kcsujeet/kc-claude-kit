@@ -37,7 +37,7 @@ transcript="$work_dir/session.jsonl"
 { typed_entry_at "$(get_current_time)" "add a sale badge"; typed_entry_at "$(get_current_time)" "yes, build it"; } > "$transcript"
 plan=$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-shape/sale-badge.md)
 mkdir -p "$(dirname "$plan")"
-printf '%s\n' '- [x] §SH17 approval: "yes, build it"' '- path: cart.sh' '- step review: 1 | reason: one script' '- step walk: skip | reason: no screen' '- step video: skip | reason: no screen' '- step rework: skip | reason: none' > "$plan"
+printf '%s\n' '- [x] §SH17 approval: "yes, build it"' '- path: cart.sh' '- step review: 1 | reason: one script' '- step qa: skip | reason: no screen' '- step video: skip | reason: no screen' '- step rework: skip | reason: none' > "$plan"
 
 last_status=0
 run_show() { last_status=0; last_output=$(bash "$scripts/go-ahead.sh" show --dir "$repo" --transcript "$transcript" 2>&1) || last_status=$?; }

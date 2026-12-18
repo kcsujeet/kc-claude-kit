@@ -88,7 +88,7 @@ expect_eq "a role naming another role fails" 1 "$status"
 case "$output" in *"plugins/kc-engineer/skills/assess/SKILL.md:1: kc-engineer names kc-qa:test-the-change; links point one way"*) found=yes ;; *) found=no ;; esac
 expect_eq "it names the file, line, plugin and token" yes "$found"
 
-reset_layers; make_agent kc-reviewer "Walk it with kc-qa:test-the-change." reviewer; run_layers
+reset_layers; make_agent kc-reviewer "Test it with kc-qa:test-the-change." reviewer; run_layers
 expect_eq "a role's agent naming another role's skill fails" 1 "$status"
 
 reset_layers; make_skill kc-handbook naming "Used by kc-engineer:assess."; run_layers

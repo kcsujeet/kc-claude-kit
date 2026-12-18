@@ -18,7 +18,7 @@
 6. **Keep what people have long relied on** (a required field, a default, a layout) unless the task asks to change it. A change they would notice is a product call: put it to the person with what you found, never fold it in as a tidy-up.
 7. **When the cause is a design that lets this kind of bug happen** (state set after the first render, a cache filled on first use, a value read before anything writes it), present the fix for this case and the change to the design side by side, and say which to ship now. The narrow fix alone leaves the next case to the same design.
 8. **List every reader of the broken value or input** (a grep for the field or call): what each does with the bad case and whether the fix covers it, so review confirms the list instead of finding the rest.
-9. **For each reader a person reaches, state the state they are in** when the bad case gets there (which options are picked, what is shown and hidden), read from the conditions that show or hide each part or walked in the app. Check the fix against what they see in that state: a fix that blocks an action or reports an error works only if that error shows in that state.
+9. **For each reader a person reaches, state the state they are in** when the bad case gets there (which options are picked, what is shown and hidden), read from the conditions that show or hide each part or tested in the app. Check the fix against what they see in that state: a fix that blocks an action or reports an error works only if that error shows in that state.
 10. **When the fix changes how something looks or reads** and people already hold it up against a reference (an official form or template, a standard symbol, the layout a trade uses), open that reference first and show the person a picture of the change on a real case beside it before building it out. A look judged wrong at first sight costs a sketch to learn from, or a finished change.
 11. **Stop for approval** when the fix makes a call that is the person's (§AS2 to §AS7) or they asked to see it first. Otherwise state the cause and the fix in a few lines. A change that stores something new, adds a unit or moves behaviour or data gets its shape written and approved first; then build.
 
@@ -26,7 +26,7 @@
 
 - Step 1 (assess):
 
-- A fix built, tested and walked in the app for a task assigned to a teammate who already had a pull request open for it.
+- A fix built, tested and tested in the app for a task assigned to a teammate who already had a pull request open for it.
 - A fix that guarded the one total that broke on a missing price, while a second reader of the same price was left for review to find.
 - A null check added to the page that crashed but not to the export that reads the same field.
 - A "save and continue" link that crashed on a cleared delivery date, fixed by validating the form first, when the link only shows for gift bundles and bundles hide the date field: the link did nothing and showed nothing.
@@ -44,7 +44,7 @@
 
 - Order of work, in general (an expensive check whose result later work throws away runs once, on the finished work):
 
-- A small two-file fix reviewed by every topic and walked in the app while uncommitted, then reviewed and walked again at hand-off, so review and QA took two-thirds of the time.
+- A small two-file fix reviewed by every topic and tested in the app while uncommitted, then reviewed and tested again at hand-off, so review and QA took two-thirds of the time.
 - Screenshots for a pull request taken before the copy was final.
 - A performance profile taken halfway through the refactor it was meant to judge.
 

@@ -198,11 +198,11 @@ sc_guard_stacked() {
   bash "$KIT/plugins/kc-engineer/skills/shape-the-change/scripts/check-shape.sh" "$repo/.git/kc-shape/feature/change.md" --root "$repo" --findings "$repo/.git/kc-shape/feature/change.findings" 2>&1
 }
 
-# --- walk after the review is settled: guard-review-walk.sh on a pass round -------------------------------------
-# run_walk_guard <mode> <case>: a walk receipt written into a self-correct round folder; in fail mode the content has
+# --- test after the review is settled: guard-review-walk.sh on a pass round -------------------------------------
+# run_qa_guard <mode> <case>: a QA receipt written into a self-correct round folder; in fail mode the content has
 # no clean record (none, or one with a finding open), in pass mode a clean one. Prints the denial and exits 1 on deny.
-run_walk_guard() {
-  local mode=$1 walk_case=$2 work repo round tree payload output
+run_qa_guard() {
+  local mode=$1 qa_case=$2 work repo round tree payload output
   work=$(make_work_dir); repo="$work/repo"; round="$work/kc-pass-x/round-1"
   export KC_SELF_CORRECT_DIR="$work/records"
   mkdir -p "$round" "$KC_SELF_CORRECT_DIR"
@@ -210,18 +210,18 @@ run_walk_guard() {
   printf 'one\n' > "$repo/a.txt" && run_git -C "$repo" add -A && run_git -C "$repo" commit -q -m base
   tree=$(cd "$repo" && bash "$KIT/plugins/kc-reviewer/scripts/tree-hash.sh")
   if [ "$mode" = pass ]; then printf 'tree=%s\nclean=yes\n' "$tree" > "$KC_SELF_CORRECT_DIR/$tree"
-  elif [ "$walk_case" = open_record ]; then printf 'tree=%s\nopen=1\nclean=no\n' "$tree" > "$KC_SELF_CORRECT_DIR/$tree"; fi
-  case "$walk_case" in
+  elif [ "$qa_case" = open_record ]; then printf 'tree=%s\nopen=1\nclean=no\n' "$tree" > "$KC_SELF_CORRECT_DIR/$tree"; fi
+  case "$qa_case" in
     redirect) payload=$(jq -cn --arg c "printf 'x' > $round/walk-receipt.tsv" --arg cwd "$repo" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_name:"Bash",tool_input:{command:$c}}') ;;
     *) payload=$(jq -cn --arg f "$round/walk-receipt.tsv" --arg cwd "$repo" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_name:"Write",tool_input:{file_path:$f,content:"x"}}') ;;
   esac
-  # The walk is on only when the review turned it on (qa-flag.sh); the passing twin does that after its clean record.
+  # The test is on only when the review turned it on (qa-flag.sh); the passing twin does that after its clean record.
   export KC_QA_DIR="$work/qa"
   if [ "$mode" = pass ]; then (cd "$repo" && bash "$KIT/plugins/kc-reviewer/scripts/qa-flag.sh" on --own > /dev/null); fi
   output=$(printf '%s' "$payload" | bash "$KIT/plugins/kc-reviewer/scripts/guard-review-walk.sh")
   printf '%s\n' "$output"
   ! printf '%s' "$output" | grep -q '"permissionDecision":"deny"'
 }
-sc_walk_no_record() { run_walk_guard "$1" no_record; }
-sc_walk_open_record() { run_walk_guard "$1" open_record; }
-sc_walk_redirect() { run_walk_guard "$1" redirect; }
+sc_qa_no_record() { run_qa_guard "$1" no_record; }
+sc_qa_open_record() { run_qa_guard "$1" open_record; }
+sc_qa_redirect() { run_qa_guard "$1" redirect; }

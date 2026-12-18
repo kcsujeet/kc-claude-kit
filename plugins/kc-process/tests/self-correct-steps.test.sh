@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that kc-process:self-correct keeps the fix-writing habits that no script can run for it, each in its
 # step and on its checklist box (dead code is run against every input state before it is removed,
-# a duplication finding is fixed by one shared copy, QA walk findings are fixed after the record), and
+# a duplication finding is fixed by one shared copy, QA findings are fixed after the record), and
 # that kc-process:ready-for-human-review keeps the every-comment-answered check, which ready-receipt.sh enforces.
 set -euo pipefail
 
@@ -21,7 +21,7 @@ grep -q 'Code a topic calls dead is proven dead before it goes' "$self_correct" 
 grep -q 'every input state its type admits (null, undefined, empty, zero)' "$self_correct" || fail "dead-code removal must run every input state"
 grep -q 'A duplication finding is fixed by consolidating to one copy' "$self_correct" || fail "duplication bullet missing"
 # shellcheck disable=SC2016  # backticks are literal Markdown
-grep -q 'A walk finding is fixed and settled in `final.txt`' "$self_correct" || fail "§SC5 QA walk findings are fixed after the record"
+grep -q 'A QA finding is fixed and settled in `final.txt`' "$self_correct" || fail "§SC5 QA findings are fixed after the record"
 grep -qE '^- \[ \] §SC4 .*every input state its type admits \(null, undefined, empty\).*consolidating to one copy' "$self_correct" || fail "§SC4 must carry dead-code and duplication checks"
 # shellcheck disable=SC2016 # the backticks are in the text under test
 grep -q 'or `not so: <what you read>`, never the plan)' "$self_correct" || fail "step 10 must say the plan is no reason to drop a finding"
@@ -34,13 +34,13 @@ grep -qE '^- \[ \] §H11 A .kc-process:self-correct. record matches the content 
 grep -q 'ready-receipt.sh. refuses while one has no reply from the author' "$human_review" || fail "the receipt refuses while a PR comment is unanswered"
 grep -qE '^- \[ \] §H5 .*every PR comment, bot reviewers included, has a reply' "$human_review" || fail "§H5 must carry the every-comment-answered check"
 # shellcheck disable=SC2016  # backticks are literal Markdown
-grep -qE '^- \[ \] §SC9 A later push .*one round on what is new .*a walk of only the screens it changed.*`fixed` line naming a failing-first test' "$self_correct" || fail "§SC9 must hold a later push to one round on what is new, a walk of the screens it changed, its own uses check and a failing-first test"
+grep -qE '^- \[ \] §SC9 A later push .*one round on what is new .*a test of only the screens it changed.*`fixed` line naming a failing-first test' "$self_correct" || fail "§SC9 must hold a later push to one round on what is new, a test of the screens it changed, its own uses check and a failing-first test"
 # shellcheck disable=SC2016  # backticks are literal Markdown
 grep -q 'Run the full tests once, at the end, through .*run-once.sh' "$self_correct" || fail "a later push runs the full tests once, at the end"
 grep -q 'Read every waiting comment first, then fix, review and push them together' "$self_correct" || fail "a later push collects every comment before it fixes"
 # shellcheck disable=SC2016  # backticks are literal Markdown
 grep -q 'write --rounds 1` accepts content changed after round 1' "$self_correct" || fail "a later push step must say --rounds 1 settles in final.txt on its own"
-grep -q 'The first push of a branch gets up to two rounds and the QA walk' "$self_correct" || fail "the first push keeps two rounds and the QA walk"
+grep -q 'The first push of a branch gets up to two rounds and the QA pass' "$self_correct" || fail "the first push keeps two rounds and the QA pass"
 # shellcheck disable=SC2016  # backticks are literal Markdown
 grep -q '^## Feedback during an open round' "$self_correct" || fail "tweak 2 the skill says what to do with feedback that arrives during an open round"
 grep -q 'is noted, not built' "$self_correct" || fail "tweak 2 feedback during an open round is noted, not built"

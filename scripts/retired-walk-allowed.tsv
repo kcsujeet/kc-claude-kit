@@ -1,0 +1,30 @@
+# file pattern (ERE, matched from the repo root)<TAB>line pattern (ERE, case-insensitive): a walk that is not the QA job, or an older name a reader accepts. Read by scripts/check-retired-words.sh
+plugins/(kc-handbook/|kc-instructions/)	.
+plugins/(kc-autopilot/agents/lens-reviewer.md)	walking every topic
+plugins/(kc-autopilot/scripts/guard.sh)	resolve walks|without a walk
+plugins/(kc-engineer/skills/investigate/)	Walk the boxes
+plugins/(kc-engineer/skills/staff-rails-engineer/)	walk its checklist
+plugins/(kc-engineer/tests/check-shape.test.sh)	are walked by the person reviewing
+plugins/(kc-process/scripts/process-plan.sh)	older|OLD_EXTRA|"walk"|!= walk|qa \| walks|still work
+plugins/(kc-process/scripts/ready-receipt.sh|kc-process/tests/ready-receipt.test.sh)	hand-off checklist|checklist=walked|records the walk|re-recorded walk
+plugins/(kc-process/skills/delegate/)	walks everything|walk these habits
+plugins/(kc-process/tests/process-plan.test.sh)	older|\(qa\|walk\)|extra walk|set_qa_step walk|get_value walk|step walk
+plugins/(kc-qa/hooks/guard-headed-browser.sh)	visible browser for a walk|A walk runs in the built-in|Walk there
+plugins/(kc-qa/tests/guard-headed-browser.test.sh)	node walk.mjs
+plugins/(kc-reviewer/scripts/build-comment-payloads.sh)	"walked"|Hunk bodies are walked
+plugins/(kc-reviewer/scripts/check-draft-format.sh|kc-reviewer/tests/check-draft-format.test.sh|kc-reviewer/tests/fixtures/)	walked
+plugins/(kc-reviewer/scripts/check-walk-receipt.sh)	older|\(qa\|walk\)
+plugins/(kc-reviewer/scripts/guard-github-post.sh)	skip walk
+plugins/(kc-reviewer/scripts/lib/qa-surface.sh)	older|= walk|qa \| walk
+plugins/(kc-reviewer/scripts/list-screens.sh)	\(qa\|walk\)
+plugins/(kc-reviewer/scripts/qa-flag.sh)	older|allow QA walk|stop QA walk|walks-|process-plan.sh" walks
+plugins/(kc-reviewer/scripts/verify-topic-receipts.sh)	walked
+plugins/(kc-reviewer/skills/code-review/)	Walk each|walks those boxes|walk §I3|walked exactly|Walk the file|walk it box|items walked|boxes walked|box walked|walks §G1|Walk these|was walked against|walked individually|checks were walked
+plugins/(kc-reviewer/skills/post-review/)	boxes walked|Walk each box|walked|Walked as asked
+plugins/(kc-reviewer/tests/check-walk-receipt.test.sh)	older
+plugins/(kc-reviewer/tests/guard-github-post.test.sh)	WITHOUT WALK|older|skip walk
+plugins/(kc-reviewer/tests/list-screens.test.sh)	WALK=required|older walk-item
+plugins/(kc-reviewer/tests/qa-flag.test.sh)	older|allow QA walk|stop QA walk|process-plan.sh walks|asked with walks|walks-
+plugins/(kc-reviewer/tests/qa-surface.test.sh)	older|walk printer|walk-surface|WALK=
+plugins/(kc-reviewer/tests/security-qa.test.sh)	was walked
+

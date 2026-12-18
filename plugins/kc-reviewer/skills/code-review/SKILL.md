@@ -25,7 +25,7 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 
 ## Step 2: select the topics, run the skeptic, dispatch the reviewer
 
-1. Select by script, never by judgment (while the skeptic runs: only tests, `uses.txt`, briefs, walk prep §G8): `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-topics.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `TOPICS=`, a reason per topic, and `WALK=` (the walk is Step 5). On a later round (the delta of the author's own fixes) add `--later-round`.
+1. Select by script, never by judgment (while the skeptic runs: only tests, `uses.txt`, briefs, test prep §G8): `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-topics.sh" "$DIFF_FILE" "$CHANGED_FILES"`. It prints `TOPICS=`, a reason per topic, and `QA=` (the test is Step 5). On a later round (the delta of the author's own fixes) add `--later-round`.
 2. Skeptic first: one `kc-reviewer:skeptic` Agent call given `HEAD_SHA`, `DIFF_FILE`, `CHANGED_FILES` and the repo root, nothing of the author's. Save its block (item 5); `bash "${CLAUDE_PLUGIN_ROOT}/scripts/skeptic-units.sh" check <round-dir>/skeptic.txt "$DIFF_FILE" <repo-root>` must pass. Its findings go under **Skeptic:** (detail.md says what waits on them).
 3. Lock the repo (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-lock.sh" start <round-dir> <repo-root>`, §G13), then one `kc-reviewer:reviewer` Agent call per topic, all in one message.
 4. Give each the skeptic's inputs and its topic, and put the block format first in every brief (`## Output` of `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`); add `uses.txt` for correctness and `units.txt` for simplicity. This session grades no topic itself.
@@ -70,11 +70,11 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 5. Run `check-review-report.sh` and `check-report-findings.sh` on the whole report; `guard-github-post.sh` runs them again on a post.
 6. Post nothing to GitHub: the review ends in chat.
 
-## Step 5: QA walk, after the review is settled
+## Step 5: QA, after the review is settled
 
-1. When `WALK=required`, walk once, with nothing open, after `qa-flag.sh` turns it on (§G8 detail); the person may skip it.
-2. Walk each `walk-item` (its screens: `list-screens.sh`), every state and audience; save `walk-receipt.tsv`, one "after" shot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-topics output> <walk-receipt.tsv>` must pass before posting or hand-off.
-3. A walk finding is a finding; on your own change it is fixed and settled in `final.txt`.
+1. When `QA=required`, test once, with nothing open, after `qa-flag.sh` turns it on (§G8 detail); the person may skip it.
+2. Test each `qa-item` (its screens: `list-screens.sh`), every state and audience; save `walk-receipt.tsv`, one "after" shot per flow (§G8). `bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-walk-receipt.sh" <select-topics output> <walk-receipt.tsv>` must pass before posting or hand-off.
+3. A QA finding is a finding; on your own change it is fixed and settled in `final.txt`.
 
 ```
 ### Review: <PR title>
@@ -94,10 +94,10 @@ Orchestrate the `kc-reviewer:skeptic` and `kc-reviewer:reviewer` agents over a d
 **<Topic>:** (only topics with findings)
 - 🔴 `<file>:L<n>` (§<box ids>): <issue>. <fix>. (non-blocking) (fails safe)
 
-**Checklist:** Always; Scope; one line per trigger group (a receipt or `n/a, diff does not touch X`); Walk; Integrity
+**Checklist:** Always; Scope; one line per trigger group (a receipt or `n/a, diff does not touch X`); Test; Integrity
 - Always: <files read at sha, findings cite file:line + sha, nothing posted>.
 - Scope: <§G1-§G5 and §G12 results>.
-- Walk: <`WALK=not-required`, or one line per walk-item (states, audiences, screenshot per flow); with the public-path reason, also signed out and each replayed write>.
+- QA: <`QA=not-required`, or one line per qa-item (states, audiences, screenshot per flow); with the public-path reason, also signed out and each replayed write>.
 - Integrity: <n> fixes re-checked; <n> rewrites checked; <n> findings, <n> verified, <n> dropped, <n> fail safe.
 
 Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
@@ -124,12 +124,12 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason>.
 
 - [ ] §G1 Not stacked: `scope-facts.sh` listed the author's other open PRs; a 30+ file diff or another branch's commits stops the review and suggests a rebase. (N/A: local diff, no other PR)
 - [ ] §G2 The diff does only what its title and description say; out-of-scope work is one finding asking to split the PR. (N/A: never)
-- [ ] §G3 Every linked issue was read and every linked design walked through each state the diff changes; each stated constraint is checked. (N/A: no linked issue)
+- [ ] §G3 Every linked issue was read and every linked design tested through each state the diff changes; each stated constraint is checked. (N/A: no linked issue)
 - [ ] §G4 A diff of 35KB or more was read from the saved file in offset/limit chunks, every chunk. (N/A: read whole)
 - [ ] §G5 Approach questioned first: goal in one line, one other way compared, the 16 design dimensions graded on the diff (detail.md §G5); a materially simpler way leads. (N/A: never)
 - [ ] §G6 Under the title, `**Does it work / what can it break**` has before and after numbers (or `not measured: <why>`) and the `Uses:` line. Held by `check-review-report.sh`. (N/A: never)
 - [ ] §G7 Every `path:line` finding in `verdicts/*.txt` is in the report or on a `Dropped:` line. Held by `check-report-findings.sh`. (N/A: never)
-- [ ] §G8 QA walked once, after the review is settled: every state, audience, entry and first use; one "after" shot per flow. Held by `guard-review-walk.sh`. (N/A: `WALK=not-required`)
+- [ ] §G8 QA tested once, after the review is settled: every state, audience, entry and first use; one "after" shot per flow. Held by `guard-review-walk.sh`. (N/A: `QA=not-required`)
 - [ ] §G9 The PR description is short and readable: what changed and why, how to test, evidence; no process notes, no word counts, no restating the diff. (N/A: never)
 - [ ] §G11 The skeptic ran first and passed `skeptic-units.sh check`; then one reviewer dispatch per topic; this session graded none. (N/A: never)
 - [ ] §G13 The repo stayed locked and unedited until the round closed, later than the reviewers' return; its reviewer regraded a failed block. Held by `report-locked-change.sh`. (N/A: never)

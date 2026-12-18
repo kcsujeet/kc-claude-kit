@@ -32,7 +32,7 @@ expect_allowed() {
 pane=$work_dir/with-pane.jsonl
 none=$work_dir/no-pane.jsonl
 expect_denied "headless: false in a node command is denied with the pane" Bash command "node -e \"chromium.launch({ headless: false })\"" "$pane"
-expect_denied "--headed is denied with the pane" Bash command "node walk.mjs --headed http://localhost:3000" "$pane"
+expect_denied "--headed is denied with the pane" Bash command "node test.mjs --headed http://localhost:3000" "$pane"
 expect_denied "headless=False in python is denied with the pane" Bash command "python3 -c 'p.chromium.launch(headless=False)'" "$pane"
 expect_denied "a Chrome start through open is denied with the pane" Bash command "open -a \"Google Chrome\" http://localhost:3000" "$pane"
 expect_denied "a chromium start with no --headless is denied with the pane" Bash command "chromium http://localhost:3000" "$pane"
@@ -42,17 +42,17 @@ expect_allowed "a script that only checks for the flag is allowed" Write content
 expect_allowed "a shell script that greps for the flag is allowed" Write content "grep -Eq -- '--headed' <<< \"\$text\"" "$pane"
 expect_allowed "a command whose quoted message mentions the flag is allowed" Bash command "git commit -m \"guard: block --headed launches\"" "$pane"
 # shellcheck disable=SC2016  # REPL code with a literal dollar-backtick
-expect_denied "REPL code that runs a shell command with the flag is denied with the pane" REPL code 'await $`node walk.mjs --headed`' "$pane"
+expect_denied "REPL code that runs a shell command with the flag is denied with the pane" REPL code 'await $`node test.mjs --headed`' "$pane"
 # shellcheck disable=SC2016  # REPL code with a literal dollar-backtick
 expect_allowed "REPL code that only writes a file mentioning the flag is allowed" REPL code 'write("guard.sh", "grep -- --headed")' "$pane"
-expect_allowed "the same launch is allowed in a session without the pane" Bash command "node walk.mjs --headed" "$none"
+expect_allowed "the same launch is allowed in a session without the pane" Bash command "node test.mjs --headed" "$none"
 expect_allowed "headless: true is allowed with the pane" Bash command "node -e \"chromium.launch({ headless: true })\"" "$pane"
 expect_allowed "chromium --headless is allowed with the pane" Bash command "chromium --headless --screenshot http://localhost:3000" "$pane"
-expect_allowed "the person's own word lets a visible browser through" Bash command "KC_HEADED_BROWSER_OK=1 node walk.mjs --headed" "$pane"
-output=$(jq -n --arg transcript "$pane" '{hook_event_name: "PreToolUse", tool_name: "Write", transcript_path: $transcript, tool_input: {file_path: "plugins/x/tests/walk.test.sh", content: "headless: false"}}' | bash "$guard")
+expect_allowed "the person's own word lets a visible browser through" Bash command "KC_HEADED_BROWSER_OK=1 node test.mjs --headed" "$pane"
+output=$(jq -n --arg transcript "$pane" '{hook_event_name: "PreToolUse", tool_name: "Write", transcript_path: $transcript, tool_input: {file_path: "plugins/x/tests/test.test.sh", content: "headless: false"}}' | bash "$guard")
 if [ -z "$output" ]; then ok "a test file that mentions headless: false is allowed"; else fail "a test file that mentions headless: false is allowed"; fi
 expect_allowed "an unrelated command is allowed" Bash command "npm test" "$pane"
 expect_allowed "a missing transcript allows" Bash command "node walk.mjs --headed" "$work_dir/missing.jsonl"
-expect_allowed "another tool is allowed" Read file_path "walk.mjs --headed" "$pane"
+expect_allowed "another tool is allowed" Read file_path "test.mjs --headed" "$pane"
 
 [ "$failures" -eq 0 ] && echo "ok   guard-headed-browser" || exit 1

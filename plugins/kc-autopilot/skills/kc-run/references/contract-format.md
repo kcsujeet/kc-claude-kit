@@ -20,7 +20,7 @@
 }
 ```
 
-- `check.kind`: `test` (a test proves it), `ui` (walk a flow in the browser), `data` (read a stored value back). A criterion a user can see gets `ui` even if a test also covers it.
+- `check.kind`: `test` (a test proves it), `ui` (test a flow in the browser), `data` (read a stored value back). A criterion a user can see gets `ui` even if a test also covers it.
 - Personas come from who the criteria affect, with behaviours chosen to break this unit: between `limits.qa_personas.min` and `max`. Units with no UI get personas that drive the API or CLI the same way.
 
 - Rules `scripts/validate-units.sh` enforces (it is the authority; the deliver workflow trusts its result):

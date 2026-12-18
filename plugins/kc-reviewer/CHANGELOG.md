@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+
+- QA is no longer called a walk: `QA=`, `qa:` and `qa-item:` lines from select-topics.sh (the readers still take the older keys), "allow QA" and "stop QA" count only as a whole typed message, "skip QA" as before (the older phrases still work); the QA flag asks an older kc-process with `walks`; script and receipt file names are unchanged
+
 ## 1.2.0
 
 - A topic report lists passed boxes on one `PASSED:` line and boxes that don't apply on one `NOT APPLICABLE:` line; only problems are written out, and a sweep keeps its receipt
@@ -33,3 +37,4 @@
 - Depends on `kc-handbook` ^1.0.0
 - `verify-topic-blocks.sh` fails a code diff whose testing block has no `tests: <command> exit 0` line, or has a non-zero one, saying to fix the test load first; `code-review` Step 1 runs the listed tests and fixes a load error before any finding, and takes a ticket link or key (reviews each open PR)
 - `reviewer` checks that something it calls missing is really missing before it reports it
+

@@ -17,6 +17,6 @@ L4b	a design edit to a skill or hook script that needed no shape	guard_design_ed
 L4b	a fix after a second review finding that went in with no new design	guard_stacked	two or more review findings
 L4b	a quick change whose security answer was left blank	shape_blank	§SH10: no "| evidence
 L4b	an edge-case answer given as a bare n/a	shape_bare_na	a bare n/a is not evidence
-L5	a walk receipt written while the review had no record yet	walk_no_record	QA walks run only after a settled code review
-L5	a walk receipt written while a finding was still open	walk_open_record	QA walks run only after a settled code review
-L5	a walk receipt written by a shell redirect before the review settled	walk_redirect	QA walks run only after a settled code review
+L5	a QA receipt written while the review had no record yet	qa_no_record	QA runs only after a settled code review
+L5	a QA receipt written while a finding was still open	qa_open_record	QA runs only after a settled code review
+L5	a QA receipt written by a shell redirect before the review settled	qa_redirect	QA runs only after a settled code review

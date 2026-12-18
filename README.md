@@ -117,7 +117,7 @@ flowchart TD
   M["Main session<br/>Opus · high<br/>plans and routes work"]
   T["Task and review sessions<br/>Opus · medium<br/>assess, judge, decide"]
   X["Mechanical sessions<br/>Opus · medium<br/>exact steps, e.g. cleanup"]
-  H["Hands-on agents<br/>Opus (inherited)<br/>code, tests, walks"]
+  H["Hands-on agents<br/>Opus (inherited)<br/>code, tests, QA"]
   G["Reviewer agents<br/>Opus (inherited) · medium<br/>grades topics box by box"]
   U["Unnamed agents<br/>Opus (default)<br/>no model named"]
   M --> T

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Tests that the walk wording in the ui and ux checklists of kc-qa:test-the-change names the dimensions check-walk-receipt.sh enforces
+# Tests that the QA wording in the ui and ux checklists of kc-qa:test-the-change names the dimensions check-walk-receipt.sh enforces
 # beyond size, locale, print, data and exits: the entry contexts a screen opens from, the view closing
 # or a second click while a write is in flight, and first use (§UX1, the ui checklist Step 4; the checker's
-# own cases are kc-reviewer' check-walk-receipt.test.sh and select-topics.test.sh, kc-reviewer:code-review §G8).
+# own cases are kc-reviewer's check-walk-receipt.test.sh and select-topics.test.sh, kc-reviewer:code-review §G8).
 set -euo pipefail
 
 plugin_dir=$(cd "$(dirname "$0")/.." && pwd)
@@ -11,7 +11,7 @@ failures=0
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 ok() { echo "ok   $1"; }
 
-ui_step=$(grep -n 'Walk narrow' "$plugin_dir/skills/test-the-change/references/ui.md" | head -n 1 | cut -d: -f2-)
+ui_step=$(grep -n 'Test narrow' "$plugin_dir/skills/test-the-change/references/ui.md" | head -n 1 | cut -d: -f2-)
 ux_box=$(grep -E '^- \[ \] §UX1 ' "$plugin_dir/skills/test-the-change/references/ux.md")
 
 check_has() {
@@ -26,16 +26,16 @@ check_has "§UX1 names first use" "$ux_box" 'first use'
 check_has "§UX1 names the view closed mid-action" "$ux_box" 'closed mid-action'
 for dimension in entry in-flight first-use; do
   if grep -q "$dimension" "$topics_dir/scripts/check-walk-receipt.sh" && grep -q "$dimension" "$topics_dir/scripts/select-topics.sh"; then
-    ok "the walk checker and the selector both know the $dimension dimension"
+    ok "the QA checker and the selector both know the $dimension dimension"
   else
-    fail "the walk checker and the selector both know the $dimension dimension"
+    fail "the QA checker and the selector both know the $dimension dimension"
   fi
 done
 
 ui_checklist=$plugin_dir/skills/test-the-change/references/ui.md
-check_has "the ui checklist Tools gives the walk order: the built-in pane first" "$(grep -n 'built-in browser pane' "$ui_checklist" | head -n 1)" 'built-in browser pane when the session has one, fronted'
+check_has "the ui checklist Tools gives the test order: the built-in pane first" "$(grep -n 'built-in browser pane' "$ui_checklist" | head -n 1)" 'built-in browser pane when the session has one, fronted'
 check_has "the ui checklist says headless is for measurements and video frames only" "$(grep -n 'Headless Playwright only' "$ui_checklist" | head -n 1)" 'measurements and video frames, never a visible external browser'
-check_has "the ui checklist says a walk is not delegated to a background agent" "$(grep -n 'never handed to a background agent' "$ui_checklist" | head -n 1)" 'cannot drive the pane'
+check_has "the ui checklist says QA is not delegated to a background agent" "$(grep -n 'never handed to a background agent' "$ui_checklist" | head -n 1)" 'cannot drive the pane'
 for box in §UI25 §UI26 §UI27; do
   check_has "the ui checklist has box $box" "$(grep -E "^- \\[ \\] $box " "$ui_checklist")" "$box"
 done
@@ -59,3 +59,5 @@ check_has "the description keeps the old triggers" "$(sed -n 's/^description: //
 
 echo "$failures failed"
 [ "$failures" -eq 0 ]
+
+

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse hook on the browser tools (the in-app browser, Playwright, Chrome: every MCP tool whose name says
-# browser, playwright or chrome): while the QA walk flag is off, a call that opens a listed host, or acts on
-# the page a listed host last opened, is denied. A QA walk runs only inside a code review, after the review is
+# browser, playwright or chrome): while the QA flag is off, a call that opens a listed host, or acts on
+# the page a listed host last opened, is denied. A QA pass runs only inside a code review, after the review is
 # settled, or when the person allows it (kc-reviewer's qa-flag.sh moves the flag; this hook only reads it).
 #
 # Listed hosts: ${KC_QA_HOSTS_FILE:-~/.claude/kc-qa-hosts.txt}, one per line (an exact host, or *.suffix for its
@@ -187,6 +187,6 @@ while IFS= read -r authority; do
 done <<< "$listed_authorities"
 [ -n "$held_host" ] || exit 0
 
-reason="Blocked by the kc-qa plugin: QA walks run only after a settled code review, and the walk switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow the walk. This browser call is on $held_host, a host in $hosts_file (localhost always is). Hosts not in that file (docs, pull requests, tickets) are not held, and reproducing a problem on a checkout with no changes is not held (the app on a local port, served from a folder with nothing committed, uncommitted or untracked since the default branch). Don't work around this. Any other route is caught."
+reason="Blocked by the kc-qa plugin: QA runs only after a settled code review, and the QA switch for this checkout is off. Turn it on with kc-reviewer's qa-flag.sh: on --own after your own change's clean record, or on --report <report> after a teammate's review. It names each finding not yet settled; settle those, and never ask the person to allow QA. This browser call is on $held_host, a host in $hosts_file (localhost always is). Hosts not in that file (docs, pull requests, tickets) are not held, and reproducing a problem on a checkout with no changes is not held (the app on a local port, served from a folder with nothing committed, uncommitted or untracked since the default branch). Don't work around this. Any other route is caught."
 jq -n --arg reason "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
 exit 0

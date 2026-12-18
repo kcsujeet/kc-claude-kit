@@ -372,6 +372,23 @@ count_typed_phrase() {
   get_typed_texts "$1" "${3:-.}" | grep -ciF -- "$2" || true
 }
 
+# count_whole_typed_messages <transcript> <phrase> [<dir>]: how many typed messages, each read as one whole text, are the
+# phrase and nothing else: trimmed and case-folded, with one trailing "." or "!" allowed ("Allow QA." counts; "don't allow
+# QA yet", "should I allow QA?" and a longer message with the phrase on a line of its own do not); 0 when none or when the
+# transcript cannot be read. For words that switch something on or off, where a phrase quoted in a question, a denial or
+# a pasted line must not count the way count_typed_phrase counts it. A message's inner newlines are folded into a marker
+# character on this reader's path only; get_typed_texts, count_typed_phrase and user_approved still read line by line.
+count_whole_typed_messages() {
+  get_whole_typed_messages "$@" | grep -c . || true
+}
+
+# get_whole_typed_messages <transcript> <phrase> [<dir>]: the typed messages count_whole_typed_messages counts, as typed,
+# one per line.
+get_whole_typed_messages() {
+  TYPED_TEXTS_FOLD=1 get_typed_texts "$1" "${3:-.}" | awk -v phrase="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" '
+    { text = tolower($0); gsub(/^[ \t]+|[ \t]+$/, "", text); sub(/[.!]$/, "", text); if (text == phrase) print $0 }'
+}
+
 # get_typed_texts <transcript> [<dir>]: prints the messages user_approved reads, one text per line; nothing when
 # the transcript cannot be read. In a worker session another session types into, every message looks typed by the
 # person and none is: whoever starts the worker sets CLAUDE_PERSON_TRANSCRIPT to the transcript of the session the
@@ -381,15 +398,16 @@ get_typed_texts() {
   [ -n "$transcript" ] && [ -r "$transcript" ] && command -v jq >/dev/null 2>&1 || return 0
   since=$(branch_start_time "$dir")
   [ -n "$since" ] || created=$(get_branch_created_time "$dir")
-  jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" --argjson created "${created:-null}" 'include "typed-message";
-    def latest_typed: (map(is_typed_message) | rindex(true)) as $last | if $last == null then empty else .[$last] | typed_texts end;
+  jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" --argjson created "${created:-null}" --arg fold "${TYPED_TEXTS_FOLD:-}" 'include "typed-message";
+    def out: if $fold == "" then . else gsub("^\\s+|\\s+$"; "") | gsub("\n"; "\u001f") end;
+    def latest_typed: (map(is_typed_message) | rindex(true)) as $last | if $last == null then empty else .[$last] | typed_texts | out end;
     if $since == null and $created == null then latest_typed
     elif $since == null then
       # A new branch with no commit yet: every message typed since it was created, and the latest one.
       (map(is_typed_message) | rindex(true)) as $last
-      | to_entries[] | select(.value | is_typed_message) | select(.key == $last or (.value | get_entry_time) >= $created) | .value | typed_texts
+      | to_entries[] | select(.value | is_typed_message) | select(.key == $last or (.value | get_entry_time) >= $created) | .value | typed_texts | out
     else
-      .[] | select(is_typed_message and get_entry_time >= $since) | typed_texts
+      .[] | select(is_typed_message and get_entry_time >= $since) | typed_texts | out
     end' "$transcript" 2>/dev/null
 }
 

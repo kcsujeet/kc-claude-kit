@@ -9,7 +9,7 @@ kc-claude-kit/
 ├── .claude-plugin/marketplace.json      # plugin entries carry no "version"
 ├── .github/workflows/ci.yml             # validate, rules lint, script tests, eval records
 ├── .claude/                             # this repo's hand-off checklist and its end-of-turn hook allowlist
-├── scripts/                             # CI checks (lint-rules, check-box-length, check-no-paragraphs, check-no-gate-word, check-skill-composition, check-always-on, check-version-bumps, check-lesson-proof, ...) and their tests; export-agent-skills.sh copies every skill into another tool's skills directory
+├── scripts/                             # CI checks (lint-rules, check-box-length, check-no-paragraphs, check-retired-words, check-skill-composition, check-always-on, check-version-bumps, check-lesson-proof, ...) and their tests; export-agent-skills.sh copies every skill into another tool's skills directory
 ├── docs/architecture.md                 # this file
 ├── CHANGELOG.md
 └── plugins/
@@ -30,7 +30,7 @@ kc-claude-kit/
     │   ├── skills/post-review/             # drafting and posting comments, posted only on the user's signal
     │   ├── agents/reviewer.md              # the one place that says how a topic is graded: loads each handbook topic, returns one TOPIC: block per topic
 │   ├── agents/skeptic.md               # runs before the topics: questions every unit the diff adds and every file it grows, returns one SKEPTIC: block
-    │   ├── hooks/hooks.json                # the guard on GitHub posts, and the walk guard that holds the verification record
+    │   ├── hooks/hooks.json                # the guard on GitHub posts, and the QA guard that holds the verification record
     │   ├── scripts/                        # gather-review, select-topics, trace-uses, orphan-units, wheel-leads, verify-topic-blocks, verify-topic-receipts, check-topic-citations, check-topic-fixes, review-lock, report-locked-change, check-review-report, check-report-findings, check-walk-receipt, skeptic-units, touched-units, unit-surface-growth, review-threads, scope-facts, rename-only-lines, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, qa-flag, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
     │   ├── tests/
     │   └── evals/                          # one fixture per topic group, run with and without the plugin
@@ -62,7 +62,7 @@ kc-claude-kit/
 
 - Skills are written `plugin:skill`, with no `kc-` prefix on the skill: `kc-handbook:naming`, `kc-engineer:assess`, `kc-reviewer:code-review`, `kc-qa:test-the-change`, `kc-process:do-a-task`.
 - Links point one way: process -> roles (engineer, reviewer, qa) -> handbook. A plugin's skills and agents name only plugins below it; a role never names another role. A script two plugins use lives in the lower plugin and the higher one finds it through `scripts/lib/kit-path.sh`, which each plugin that needs it carries (`scripts/tests/kit-path.test.sh` holds the copies equal). `scripts/check-skill-composition.sh` (CI) enforces the direction and fails a cycle.
-- The kit has one word for what a review grades: a topic. `TOPIC:` blocks, `TOPICS=` from `select-topics.sh`, `verify-topic-blocks.sh`. `scripts/check-no-gate-word.sh` (CI) fails the retired word in any tracked file or file name.
+- The kit has one word for what a review grades: a topic. `TOPIC:` blocks, `TOPICS=` from `select-topics.sh`, `verify-topic-blocks.sh`. `scripts/check-retired-words.sh` (CI) fails the retired word in any tracked file or file name.
 - Handbook topics, each a skill at `plugins/kc-handbook/skills/<topic>/SKILL.md`:
 
 | Topic | Graded by the reviewer |
@@ -109,7 +109,7 @@ kc-claude-kit/
 - A guard judges what a command does, not the words in it: `walk_segments` (kc-process's `lib/hook-input.sh`) empties text a command only prints or searches for, unless a shell then runs it, and `guard-batched-wait.sh` reads only the commands a script starts (`guard-mentions.test.sh`).
 - Only the person's own typing approves: `typed-message.jq` leaves out what another session relayed, and a worker session reads the approval from the person's transcript (`CLAUDE_PERSON_TRANSCRIPT`, `person-words.test.sh`). Every phrase asked for is plain words (`approval-phrases.test.sh`).
 - Guards read command text, never what a script a command starts writes, so each has a content backstop: the review lock records the repo's tree (`tree-hash.sh`) and `verify-topic-blocks.sh` voids a round that closes on other content; kc-engineer's `guard-shape.sh` runs as a Stop hook and reports a change on a branch with no approved plan once per content; `guard-commit-record.sh` refuses such a commit. `tree-changes.sh` lists the files and leaves out the commit step's own version bump. A guard's refusal ends "Don't work around this. Any other route is caught."
-- The QA walk flag: `qa-flag.sh` (kc-reviewer) is the only thing that moves it, on a clean self-correct record, a finished review report or the person's typed "allow QA walk", and off when the walk's receipt is written or on "stop QA walk". `guard-review-walk.sh` refuses a receipt while it is off and any other write to its folder (`~/.claude/kc-qa`). kc-qa's `guard-qa-hosts.sh` reads it and refuses a browser tool call on a host in `~/.claude/kc-qa-hosts.txt` (or `localhost`, `*.localhost`), or one with no URL after such a host, while it is off. `process-plan.sh walks` holds a second walk of the same content to the plan's count ("approve extra walk").
+- The QA flag: `qa-flag.sh` (kc-reviewer) is the only thing that moves it, on a clean self-correct record, a finished review report or the person's typed "allow QA", and off when the QA run's receipt is written or on "stop QA". `guard-review-walk.sh` refuses a receipt while it is off and any other write to its folder (`~/.claude/kc-qa`). kc-qa's `guard-qa-hosts.sh` reads it and refuses a browser tool call on a host in `~/.claude/kc-qa-hosts.txt` (or `localhost`, `*.localhost`), or one with no URL after such a host, while it is off. `process-plan.sh tests` holds a second test of the same content to the plan's count ("approve extra QA").
 
 ### One file per convention, used when writing and when reviewing
 

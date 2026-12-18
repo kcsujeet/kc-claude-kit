@@ -6,7 +6,7 @@ description: "Drafts review findings and replies to reviewers as PR comments, po
 
 # Drafting and posting PR comments
 
-Load this before drafting any PR comment or reply (replies to reviewers on your own PR included) and any chat, DM or ticket message the user sends as themselves. This follows a `kc-reviewer:code-review` run on someone else's PR (it already walked the change; no second QA here). Its findings become [Conventional Comments](https://conventionalcomments.org/) here. Nothing is posted without the user's fresh post signal. Full wording, tone examples and the closed spec: `${CLAUDE_PLUGIN_ROOT}/skills/post-review/references/detail.md` (read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole).
+Load this before drafting any PR comment or reply (replies to reviewers on your own PR included) and any chat, DM or ticket message the user sends as themselves. This follows a `kc-reviewer:code-review` run on someone else's PR (it already ran QA on the change; no second QA here). Its findings become [Conventional Comments](https://conventionalcomments.org/) here. Nothing is posted without the user's fresh post signal. Full wording, tone examples and the closed spec: `${CLAUDE_PLUGIN_ROOT}/skills/post-review/references/detail.md` (read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole).
 
 ## Steps
 
@@ -61,7 +61,7 @@ Load this before drafting any PR comment or reply (replies to reviewers on your 
 - [ ] Every claim about the code was re-read at the head SHA; a claim that does not hold is rewritten or the draft dropped.
 - [ ] Whole fix asked: every place with the same case; a test ask names the break it must catch.
 - [ ] §PC1 Code in a comment only for a one- or two-line fix or to point at existing code; more needs a stated reason in `"code"` (`check-draft-format.sh`); it follows the repo conventions and defines every new name.
-- [ ] §PC2 Verified before suggested: a requested behaviour change was walked for every state reaching the line and run on a scratch copy; one that moves a state it is not for is rewritten or dropped.
+- [ ] §PC2 Verified before suggested: a requested behaviour change was tested for every state reaching the line and run on a scratch copy; one that moves a state it is not for is rewritten or dropped.
 - [ ] §PC3 Shown before approved: the exact final text (real SHAs and links, no placeholder) was shown in an earlier message than the one that approves it. Held by `guard-github-post.sh`.
 - [ ] §PC4 Reproduced and seen: an `issue` has a `"ran"` naming what showed the break; a draft on a rendered file has a `"seen"` capture taken after the head commit.
 - [ ] §PC5 Proven and plain: a test ask has a `"ran"` showing it failed with the bug back; code in backticks exists or `"new"` says why not; no hard words. Held by `check-draft-format.sh`, `check-draft-code.sh`.

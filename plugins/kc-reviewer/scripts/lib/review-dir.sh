@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Finding the review gather-review.sh saved, shared by the guards that hold a review to its walk
+# Finding the review gather-review.sh saved, shared by the guards that hold a review to its QA
 # receipt (guard-github-post.sh, guard-review-walk.sh). Sourced, never executed.
 
 # True when <dir> holds what gather-review.sh saved of a review: its diff and changed files.

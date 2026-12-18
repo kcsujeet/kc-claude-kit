@@ -28,16 +28,16 @@
 # (`pulls/<n>/comments` without an id) is denied, since the builder never makes one.
 #
 # With the token present, a review write (a comment, a review, an approval) is also denied while
-# the review's walk receipt fails check-walk-receipt.sh. The review is the `$KC_REVIEW_DIR` folder,
+# the review's QA receipt fails check-walk-receipt.sh. The review is the `$KC_REVIEW_DIR` folder,
 # or else the saved `${TMPDIR:-/tmp}/kc-review-*` folder (gather-review.sh, last day) with the
 # newest meta.env whose `URL=` is this repo (the command's -R, URL or api path, else the origin
 # remote) and whose `PR=<n>` is the pull request the command names, wherever its flags sit or in
 # a URL or api path; a command that names none takes the newest folder of the repo. It holds
 # review.diff, changed-files.txt and walk-receipt.tsv: select-topics.sh is run on the first two, and
-# each `walk-item:` it prints needs a line in the receipt. No review folder, or no walk-item
-# (WALK=not-required), means no check. The walk is the default where the change has something to try, and
+# each `qa-item:` it prints needs a line in the receipt. No review folder, or no qa-item
+# (QA=not-required), means no check. QA is the default where the change has something to try, and
 # skipping it is the person's call: when a message the person typed (kc-process's user_approved) holds
-# "skip walk" or "post without walk", the post passes and the guard records `skipped<TAB>person: <their
+# "skip QA" or "post without QA", the post passes and the guard records `skipped<TAB>person: <their
 # words>` in the receipt, which check-walk-receipt.sh accepts. A skipped line with no such typed words
 # (written by the agent) is refused.
 #
@@ -45,15 +45,15 @@
 # `Verdict: PASSED|FAILED` line) is also run through check-review-report.sh (the report leads with
 # the does-it-work section and labels style findings) and, when the saved review has a verdicts/
 # folder, check-report-findings.sh (every confirmed finding is in it or on a Dropped: line); a body
-# that asks whether to walk or try the change in the app is denied too, since the walk is required.
+# that asks whether to run QA or try the change in the app is denied too, since QA is required.
 #
 # With the token present, an approval (`gh pr review --approve`, or a reviews api write with event
-# APPROVE) is also compared with the head the review walked: the pull request's current head
+# APPROVE) is also compared with the head the review covered: the pull request's current head
 # (`gh pr view --json headRefOid`) against HEAD_SHA in the review folder's meta.env. When they
 # differ and any file the pull request changes differs between the two commits, the approval is
 # denied, naming the files: the new commits were not reviewed, unless the move was a rebase:
 # `git range-diff` of the reviewed commits (merge-base with origin/<the pull request's base
-# branch> up to the walked head) against the current ones then shows every one unchanged (only "="
+# branch> up to the reviewed head) against the current ones then shows every one unchanged (only "="
 # pairs), and the approval goes through with a one-line note. A commit changed, added or dropped
 # is named in the denial; a base branch or commit this clone lacks keeps the denial and says to
 # fetch. When they differ only by commits
@@ -394,9 +394,9 @@ EOF
 # pair is "=", "changed: <marker, short sha and subject of each commit that differs>" when a
 # commit changed, was added or dropped, and "unknown" when the base, a commit or range-diff is
 # unavailable here.
-# Usage: compare_reviewed_commits <base branch> <walked> <current>
+# Usage: compare_reviewed_commits <base branch> <reviewed> <current>
 compare_reviewed_commits() {
-  local base_ref="origin/$1" walked=$2 current=$3 walked_base current_base pairs
+  local base_ref="origin/$1" reviewed=$2 current=$3 reviewed_base current_base pairs
   local short_sha_chars=7
   local has_base_name=false has_base_commit=false
   [ -n "$1" ] && has_base_name=true
@@ -405,9 +405,9 @@ compare_reviewed_commits() {
     echo unknown
     return 0
   fi
-  walked_base=$(git merge-base "$base_ref" "$walked" 2>/dev/null) || { echo unknown; return 0; }
+  reviewed_base=$(git merge-base "$base_ref" "$reviewed" 2>/dev/null) || { echo unknown; return 0; }
   current_base=$(git merge-base "$base_ref" "$current" 2>/dev/null) || { echo unknown; return 0; }
-  pairs=$(git range-diff --no-color "$walked_base..$walked" "$current_base..$current" 2>/dev/null) || { echo unknown; return 0; }
+  pairs=$(git range-diff --no-color "$reviewed_base..$reviewed" "$current_base..$current" 2>/dev/null) || { echo unknown; return 0; }
   printf '%s\n' "$pairs" | awk -v n="$short_sha_chars" '
     match($0, /^ *[0-9-]+: +[0-9a-f-]+ [=!<>] +[0-9-]+: +[0-9a-f-]+ /) {
       split($0, f, " ")
@@ -418,12 +418,12 @@ compare_reviewed_commits() {
     END { if (differ != "") print "changed: " differ; else if (same) print "same"; else print "unknown" }'
 }
 
-# For an approval of a pull request whose head moved since the review walked it: prints the deny
+# For an approval of a pull request whose head moved since the review covered it: prints the deny
 # JSON when a file the pull request changes differs between the two heads, or the one-line note
 # when only commits touching none of its files came in; nothing when the heads match or can't be
 # read.
 get_moved_head_verdict() {
-  local command=$1 review_dir target repo number walked current_head pr_files changed_files block_reason short_walked short_current changed_text base_branch commits_state
+  local command=$1 review_dir target repo number reviewed current_head pr_files changed_files block_reason short_reviewed short_current changed_text base_branch commits_state
   local -a gh_target=() paths=()
   local file
   # The message is shown as a hook message, so the file list is cut to a short length.
@@ -431,36 +431,36 @@ get_moved_head_verdict() {
   is_approval_command "$command" || return 0
   review_dir=$(find_command_review_dir "$command")
   has_review_files "$review_dir" || return 0
-  walked=$(sed -n 's/^HEAD_SHA=//p' "$review_dir/meta.env" 2>/dev/null | head -n 1)
-  [ -n "$walked" ] || return 0
+  reviewed=$(sed -n 's/^HEAD_SHA=//p' "$review_dir/meta.env" 2>/dev/null | head -n 1)
+  [ -n "$reviewed" ] || return 0
   target=$(read_review_target "$command")
   repo=${target%%|*}
   number=${target#*|}
   [ -n "$number" ] && gh_target+=("$number")
   [ -n "$repo" ] && gh_target+=(-R "$repo")
   current_head=$(gh pr view ${gh_target[@]+"${gh_target[@]}"} --json headRefOid --jq .headRefOid 2>/dev/null) || return 0
-  [ -n "$current_head" ] && [ "$current_head" != "$walked" ] || return 0
+  [ -n "$current_head" ] && [ "$current_head" != "$reviewed" ] || return 0
   pr_files=$(gh pr view ${gh_target[@]+"${gh_target[@]}"} --json files --jq '.files[].path' 2>/dev/null) || return 0
   [ -n "$pr_files" ] || return 0
-  git cat-file -e "$walked^{commit}" 2>/dev/null && git cat-file -e "$current_head^{commit}" 2>/dev/null || return 0
+  git cat-file -e "$reviewed^{commit}" 2>/dev/null && git cat-file -e "$current_head^{commit}" 2>/dev/null || return 0
   while IFS= read -r file; do paths+=("$file"); done <<EOF
 $pr_files
 EOF
-  changed_files=$(git diff --name-only "$walked" "$current_head" -- "${paths[@]}" 2>/dev/null) || return 0
-  short_walked=$(printf '%s' "$walked" | cut -c1-"$short_sha_chars")
+  changed_files=$(git diff --name-only "$reviewed" "$current_head" -- "${paths[@]}" 2>/dev/null) || return 0
+  short_reviewed=$(printf '%s' "$reviewed" | cut -c1-"$short_sha_chars")
   short_current=$(printf '%s' "$current_head" | cut -c1-"$short_sha_chars")
   if [ -z "$changed_files" ]; then
-    printf 'the pull request head moved from %s to %s since the review, by commits that touch none of its files (a merge of the default branch), so the approval stands.' "$short_walked" "$short_current"
+    printf 'the pull request head moved from %s to %s since the review, by commits that touch none of its files (a merge of the default branch), so the approval stands.' "$short_reviewed" "$short_current"
     return 0
   fi
   base_branch=$(gh pr view ${gh_target[@]+"${gh_target[@]}"} --json baseRefName --jq .baseRefName 2>/dev/null) || base_branch=
-  commits_state=$(compare_reviewed_commits "$base_branch" "$walked" "$current_head")
+  commits_state=$(compare_reviewed_commits "$base_branch" "$reviewed" "$current_head")
   if [ "$commits_state" = same ]; then
-    printf 'the pull request head moved from %s to %s since the review by a rebase: git range-diff shows every reviewed commit unchanged, so the approval stands.' "$short_walked" "$short_current"
+    printf 'the pull request head moved from %s to %s since the review by a rebase: git range-diff shows every reviewed commit unchanged, so the approval stands.' "$short_reviewed" "$short_current"
     return 0
   fi
   changed_text=$(printf '%s' "$changed_files" | tr '\n' ' ' | sed 's/["\\]//g' | cut -c1-"$max_changed_chars")
-  block_reason="Blocked by the kc-reviewer plugin: the pull request head is $short_current but the review walked $short_walked, and these files of the pull request changed in between: $changed_text. Review the new commits first (gather the review again, then walk and grade them), then approve the head you reviewed."
+  block_reason="Blocked by the kc-reviewer plugin: the pull request head is $short_current but the review covered $short_reviewed, and these files of the pull request changed in between: $changed_text. Review the new commits first (gather the review again, then test and grade them), then approve the head you reviewed."
   case "$commits_state" in
     changed:*) block_reason="$block_reason Commits that differ from the reviewed ones (range-diff: < dropped, > added, ! changed): $(printf '%s' "${commits_state#changed: }" | sed 's/["\\]//g' | cut -c1-"$max_changed_chars")" ;;
     *) block_reason="$block_reason If the head only moved by a rebase, fetch the pull request's base branch and head so git range-diff can compare the reviewed commits, then try again." ;;
@@ -468,7 +468,7 @@ EOF
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$block_reason"
 }
 
-# Prints the deny JSON when the saved review has walk-items without a full receipt line; nothing
+# Prints the deny JSON when the saved review has qa-items without a full receipt line; nothing
 # otherwise, and nothing when no review folder or no select-topics.sh can be found.
 # Prints the first message the person typed that holds a skip phrase (user_approved's messages: typed on this
 # branch, never the agent's text or a relayed message), cut to one short line; nothing when there is none.
@@ -479,11 +479,12 @@ get_typed_skip_words() {
   (
     # shellcheck source=/dev/null
     . "$process_root/scripts/lib/hook-input.sh" 2>/dev/null || exit 0
-    get_typed_texts "$transcript" . | grep -iF -e 'skip walk' -e 'post without walk' | head -n 1
+    # The new words count as a whole message; the older ones as a part of one, as they always did.
+    { get_whole_typed_messages "$transcript" 'skip QA'; get_whole_typed_messages "$transcript" 'post without QA'; get_typed_texts "$transcript" . | grep -iF -e 'skip walk' -e 'post without walk'; } | head -n 1
   ) | tr '\t\r' '  ' | cut -c1-200
 }
 
-get_unwalked_review_verdict() {
+get_missing_qa_verdict() {
   local scripts_dir review_dir selected uses_file problems reason problem_text skip_words receipt
   # The reason is shown as a hook message, so the problem list is cut to a short length.
   local max_problem_chars=600
@@ -496,13 +497,13 @@ get_unwalked_review_verdict() {
     return 0
   fi
   receipt=$review_dir/walk-receipt.tsv
-  # A review with nothing to walk has nothing to skip.
-  grep -q '^walk-item: ' "$selected" || { rm -f "$selected"; return 0; }
+  # A review with nothing to test has nothing to skip.
+  grep -q '^qa-item: ' "$selected" || { rm -f "$selected"; return 0; }
   skip_words=$(get_typed_skip_words "${2:-}")
   if [ -r "$receipt" ] && awk -F'\t' '$1 == "skipped" { found = 1 } END { exit !found }' "$receipt"; then
     rm -f "$selected"
     [ -z "$skip_words" ] || return 0
-    print_deny_reason "Blocked by the kc-reviewer plugin: the walk receipt in $review_dir has a skipped line, but the person has not typed skip walk or post without walk. Skipping the walk is the person's call, so only their typed words skip it. Remove the line and walk each item, or ask the person."
+    print_deny_reason "Blocked by the kc-reviewer plugin: the QA receipt in $review_dir has a skipped line, but the person has not typed skip QA or post without QA. Skipping QA is the person's call, so only their typed words skip it. Remove the line and test each item, or ask the person."
     return 0
   fi
   uses_file=$review_dir/uses.txt
@@ -514,7 +515,7 @@ get_unwalked_review_verdict() {
     return 0
   fi
   problem_text=$(printf '%s' "$problems" | tr '\n' ' ' | sed 's/["\\]//g' | cut -c1-"$max_problem_chars")
-  reason="Blocked by the kc-reviewer plugin: this review changed behaviour it has no walk receipt for, so it cannot be posted or approved yet. A walk is the default where the change has something to try, and skipping it is the person's call: if they want to skip it, they type skip walk or post without walk. Otherwise walk each item on its QA surface (browser, API, terminal, unit) and write one line per item to $review_dir/walk-receipt.tsv (path, what was seen, evidence of that surface: browser a screenshot or recording, api a curl request and its saved response, terminal or unit a run transcript, exit 0: run.txt). $problem_text"
+  reason="Blocked by the kc-reviewer plugin: this review changed behaviour it has no QA receipt for, so it cannot be posted or approved yet. QA is the default where the change has something to try, and skipping it is the person's call: if they want to skip it, they type skip QA or post without QA. Otherwise test each item on its QA surface (browser, API, terminal, unit) and write one line per item to $review_dir/walk-receipt.tsv (path, what was seen, evidence of that surface: browser a screenshot or recording, api a curl request and its saved response, terminal or unit a run transcript, exit 0: run.txt). $problem_text"
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$reason"
 }
 
@@ -523,23 +524,23 @@ is_review_verdict() {
   grep -Eq '^#{2,4} Review:|Verdict:[^A-Za-z]*(PASSED|FAILED)'
 }
 
-# True when the text on stdin asks whether to walk, QA or try the change in the running app: the
-# review requires that walk, so it is never offered as a choice.
-is_walk_offer() {
-  grep -Eo '[^.!?]*\?' | grep -Eiq '(^|[^[:alnum:]])(walk(ing|ed)?|qa)([^[:alnum:]]|$)|(^|[^[:alnum:]])(try(ing)?|test(ing)?|run(ning)?|check(ing)?|open(ing)?|see(ing)?|verify(ing)?)([^[:alnum:]].*)?[^[:alnum:]](the (running )?app|in the browser|the browser|locally|dev server|in a browser|on staging)([^[:alnum:]]|$)'
+# True when the text on stdin asks whether to test, QA or try the change in the running app: the
+# review requires that QA, so it is never offered as a choice.
+is_qa_offer() {
+  grep -Eo '[^.!?]*\?' | grep -Eiq '(^|[^[:alnum:]])qa([^[:alnum:]]|$)|(^|[^[:alnum:]])(try(ing)?|test(ing)?|run(ning)?|check(ing)?|open(ing)?|see(ing)?|verify(ing)?)([^[:alnum:]].*)?[^[:alnum:]](the (running )?app|in the browser|the browser|locally|dev server|in a browser|on staging)([^[:alnum:]]|$)'
 }
 
 # Prints the deny JSON when a body the command posts gives a review verdict whose report leaves out
 # what kc-reviewer:code-review's Step 4 requires (check-review-report.sh, and check-report-findings.sh when
-# the saved review has a verdicts/ folder), or asks whether to walk the app; nothing otherwise.
+# the saved review has a verdicts/ folder), or asks whether to test the app; nothing otherwise.
 get_report_verdict() {
   local command=$1 scripts_dir review_dir body problems="" reason
   local max_problem_chars=900
   scripts_dir=$(dirname "$0")
   review_dir=$(find_command_review_dir "$command")
   while IFS= read -r -d $'\036' body; do
-    if printf '%s' "$body" | is_walk_offer; then
-      problems="$problems The body asks whether to walk or try the change in the running app; the review requires that walk, so it is done and never offered as a choice."
+    if printf '%s' "$body" | is_qa_offer; then
+      problems="$problems The body asks whether to test or try the change in the running app; the review requires that QA, so it is done and never offered as a choice."
     fi
     printf '%s' "$body" | is_review_verdict || continue
     problems="$problems $(printf '%s' "$body" | bash "$scripts_dir/check-review-report.sh" - 2>&1 | tr '\n' ' ')"
@@ -598,7 +599,7 @@ main() {
           printf '%s' "$verdict"
           exit 0
         fi
-        verdict=$(get_unwalked_review_verdict "$command" "$(extract_field "$input" transcript_path)")
+        verdict=$(get_missing_qa_verdict "$command" "$(extract_field "$input" transcript_path)")
         if [ -n "$verdict" ]; then
           printf '%s' "$verdict"
           exit 0

@@ -6,6 +6,11 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-reviewer` 1.2.3: QA is no longer called a walk: select-topics.sh prints `QA=`, `qa:` and `qa-item:` lines (the receipt and screen readers still take the older keys), the QA flag takes "allow QA" and "stop QA" only as a whole message (a question or denial that holds the words no longer counts; the older "allow QA walk" still works), asks an older kc-process with `walks`, and the skip phrases are "skip QA" and "post without QA"; script and receipt file names are unchanged
+- `kc-process` 1.5.6: the plan step is `qa` (a shape file with `step walk` still counts) and "approve extra QA", typed as a whole message, lifts the cap (the older phrase still works; new `count_whole_typed_messages` in hook-input.sh); depends on kc-reviewer ^1.2.3
+- `kc-qa` 2.0.1: the skill, its references and the hook messages say QA and "allow QA", where they said walk
+- `kc-engineer` 1.3.1: `shape-the-change` and the shape guard name the plan step `qa`
+- `kc-autopilot` 1.0.4: the verifier, QA persona and contract format say QA, not walk
 - `kc-qa` 2.0.0: the skills `ui`, `ux` and `e2e` are one skill, `kc-qa:test-the-change`, that picks the checklists by the change's surface (their boxes keep their ids, now in its references) and adds short checklists for an API, a job, an email and an export; `guard-qa-hosts.sh` lets a local app through when the folder serving its port has no change against the default branch, so reproducing a problem is not held (it also judges the listener's command line, and 127.0.0.1 and [::1] are now held like localhost: with no port or from a changed folder they are refused); depends on kc-handbook ^1.2.4
 - `kc-engineer` 1.3.0: new skill `reproduce-the-issue` (§RP1 to §RP3), taken out of `assess` (its §AS1 moved to §RP1)
 - `kc-handbook` 1.2.4: new `lib/default-branch.sh` (`get_default_branch_ref`), the one default-branch lookup, moved from kc-process
@@ -310,3 +315,4 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 - `claude-md` 1.0.0 (2026-08-21): audits a repo's instruction setup and proposes a restructure
 - `testing` 1.0.0 (2026-08-21): `verify-ui` and `verify-e2e` verification workflows
 - `code-review` 1.0.0 (2026-08-11): initial release, the `review-code` skill with one subagent per gate
+
