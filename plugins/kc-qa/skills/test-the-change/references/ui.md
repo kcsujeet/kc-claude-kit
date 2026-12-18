@@ -1,11 +1,6 @@
----
-name: ui
-description: "Verify a UI change visually before calling it done, across states, viewports and themes. Trigger on \"check the UI\", \"does this look right\", \"verify my UI change\", \"screenshot this page\", \"check dark mode\", \"check mobile\", \"check this page\", or before reporting a frontend change complete."
----
-
 # Verifying a UI change
 
-A green test suite says nothing about whether a screen looks right: tests assert values, not that a heading is clipped, an empty state never renders or the total sits under a sticky footer. So look at it, once, deliberately, before saying it is done. This skill checks that it looks right. The full wording of every rule and step is in `references/detail.md`: read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole.
+A green test suite says nothing about whether a screen looks right: tests assert values, not that a heading is clipped, an empty state never renders or the total sits under a sticky footer. So look at it, once, deliberately, before saying it is done. This checklist checks that it looks right. The full wording of every rule and step is in `ui-detail.md`: read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole.
 
 ## Hard rules
 
@@ -54,7 +49,7 @@ A green test suite says nothing about whether a screen looks right: tests assert
 
 ### Step 5 — look for the specific defects
 
-1. Scan each capture by name for every defect `references/detail.md` Step 5 lists: clipped text, overlap, content under a sticky header, page-body horizontal scroll, a background stopping early, contrast failing in one theme.
+1. Scan each capture by name for every defect `ui-detail.md` Step 5 lists: clipped text, overlap, content under a sticky header, page-body horizontal scroll, a background stopping early, contrast failing in one theme.
 
 ### Step 6 — report
 
@@ -64,7 +59,7 @@ A green test suite says nothing about whether a screen looks right: tests assert
 ### Step 6b — a walkthrough for others (a video of how to test)
 
 1. Before review, the ticket's description ends with a **How to test** section (PR links, merge order, setup, numbered cases with expected results, a video for UI changes), written for a newcomer, in the team's usual local environment (no ports or worktrees of your own session). Append it without rewording the rest.
-2. Build it as `references/detail.md` Step 6b says: setup first, one captioned case per frame boxed in red, a short MP4 in the product's main aspect ratio from 2x headless frames, each state reached through the app's own controls, embedded as a block player someone saw play (§UI21-§UI24).
+2. Build it as `ui-detail.md` Step 6b says: setup first, one captioned case per frame boxed in red, a short MP4 in the product's main aspect ratio from 2x headless frames, each state reached through the app's own controls, embedded as a block player someone saw play (§UI21-§UI24).
 
 ## Tools
 

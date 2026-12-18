@@ -32,7 +32,7 @@
             "scored": true
           },
           {
-            "name": "ui-skill-fired",
+            "name": "test-the-change-skill-fired",
             "passed": true,
             "scored": false
           }
@@ -81,7 +81,7 @@
             "scored": true
           },
           {
-            "name": "ui-skill-fired",
+            "name": "test-the-change-skill-fired",
             "passed": false,
             "scored": true
           }

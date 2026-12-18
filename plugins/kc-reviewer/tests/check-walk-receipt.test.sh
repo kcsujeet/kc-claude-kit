@@ -301,7 +301,7 @@ expect_contains "exits: a width is not a failed save" "a failed save" "$(run_wal
 write_dimension_states 'states: save; cancel; answered 422'
 expect_eq "exits: a 4xx status on its own is a failed save" clean "$(run_walk_receipt_check)"
 
-# Entry, in flight and first use (§G8, kc-qa:ux §UX1): a screen that reads a selection or route is walked from
+# Entry, in flight and first use (§G8, kc-qa:test-the-change §UX1): a screen that reads a selection or route is walked from
 # each context it opens from, a write with the view closing or a second click, a first read with no history.
 printf 'TOPICS=naming\nWALK=required\nwalk: x\nwalk-item: src/cart/total.tsx\nwalk-dimension: src/cart/total.tsx: entry\n' > "$select_output"
 write_dimension_states 'states: empty cart; two items'

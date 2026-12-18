@@ -1,4 +1,4 @@
-# kc-qa:ui detail
+# kc-qa:test-the-change ui detail
 
 ### Full wording before the steps rewrite
 
@@ -10,7 +10,7 @@
 
 - So look at it. Once, deliberately, before saying it is done.
 
-- This skill checks that it looks right, not whether a person can use it (the flows, where each action lands, what the words say).
+- This checklist checks that it looks right, not whether a person can use it (the flows, where each action lands, what the words say).
 
 #### Hard rules
 

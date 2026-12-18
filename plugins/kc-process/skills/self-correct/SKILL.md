@@ -59,7 +59,7 @@ Reviews your own change with `kc-reviewer:code-review` (its skeptic, its topics,
 ## Record
 
 1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" write --rounds <1-2> --open <n> --size <small|full> --pass <pass>`. This is the round close: every check of the pass folder runs here once (fixes.txt included), and the push receipt only asks whether a clean record names the pushed content. It keys the record on the working tree's content and refuses when the content changed after the last round, except after the last round: every file changed since must be named by a `final.txt` `fixed` line.
-2. With a clean record on a first push, `kc-reviewer:code-review` Step 5 walks the finished change once (QA), each changed behaviour with `kc-qa:ui`, `kc-qa:ux` and `kc-qa:e2e`; a walk finding is fixed and settled in `final.txt`, a product call goes to the person first.
+2. With a clean record on a first push, `kc-reviewer:code-review` Step 5 walks the finished change once (QA), each changed behaviour with `kc-qa:test-the-change`; a walk finding is fixed and settled in `final.txt`, a product call goes to the person first.
 3. Content changed since the record (a fix, a reviewer's change, a squash that alters it): run this skill again on the delta, as a later round.
 4. Show the person, with the diff, each finding the close prints as dropped or moved, with its reason.
 

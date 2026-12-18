@@ -1,15 +1,10 @@
----
-name: ux
-description: "Verify a person can use a change before calling it done: walk it as a newcomer. Trigger on \"is this easy to use\", \"check the UX\", \"check the flow\", \"walk it like a user\", \"would a user get this\", or before reporting complete a form, flow, link, setting or confirmation. Looks are kc-qa:ui."
----
-
 # Verifying a change is usable
 
-A screen can match its design in every state and still leave people stuck. `kc-qa:ui` checks that the change looks right; this checks that a person can use it. A change a person both sees and uses gets both. The evidence rules are kc-qa:ui's (see it in the running app, realistic data, keep the failure, say what you could not check). Full wording: `references/detail.md`.
+A screen can match its design in every state and still leave people stuck. `ui.md` checks that the change looks right; this checks that a person can use it. A change a person both sees and uses gets both. The evidence rules are those of `ui.md` (see it in the running app, realistic data, keep the failure, say what you could not check). Full wording: `ux-detail.md`.
 
 ## Steps
 
-1. Set up as kc-qa:ui does: list the surfaces the change reaches and get real data and a dev-only sign-in in front of them (`kc-qa:ui` Steps 1 and 2).
+1. Set up as `ui.md` does: list the surfaces the change reaches and get real data and a dev-only sign-in in front of them (`ui.md` Steps 1 and 2).
 2. For each changed screen name the goal it serves and reach it from each entry point as someone who has never seen the product, after the page finished loading. Note every place you had to stop and work something out, even where everything works as built: an action that lands away from what it names, no clear next step, a control nobody would find, a dead end, an error with no way forward. A flow people know keeps its order (`kc-handbook:simplicity` §P17).
 3. A moved field is two screens: follow every pointer ("managed in X", a read-only value with a link), confirm the destination has the field and saves, the first screen shows the new value without a reload, and compare the destination with the design.
 4. Switch the tenant, workspace or account mid-page: every panel follows with no reload.
@@ -24,7 +19,7 @@ A screen can match its design in every state and still leave people stuck. `kc-q
 13. Check signed-in state on every surface that shows it, after signing in from each entry point.
 14. Create a fresh record through the UI and take it through the whole flow it exists for; check inputs before calling a result a bug.
 15. Use the keyboard alone: focus visible, every control reachable.
-16. Report as `kc-qa:ui` Step 6: one line per surface, each finding with its state and the steps from a fresh page load, and what was not checked; add the walkthrough of kc-qa:ui Step 6b for someone who does not know the change.
+16. Report as `ui.md` Step 6: one line per surface, each finding with its state and the steps from a fresh page load, and what was not checked; add the walkthrough of `ui.md` Step 6b for someone who does not know the change.
 
 ## Checklist
 

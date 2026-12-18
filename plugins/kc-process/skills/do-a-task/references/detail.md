@@ -4,7 +4,7 @@ The full wording of boxes shortened to one line in `SKILL.md`, moved verbatim.
 
 ### §DT1
 
-- [ ] §DT1 Assessed first (`kc-engineer:assess` §AS1): the task and its code are not someone else's (`task-claims.sh <key> --repo <owner/name> --path <file>... --since <commit>`), and the cause and fix were presented before any build.
+- [ ] §DT1 Assessed first (`kc-engineer:assess`) and each reported problem reproduced (`kc-engineer:reproduce-the-issue` §RP1): the task and its code are not someone else's (`task-claims.sh <key> --repo <owner/name> --path <file>... --since <commit>`), and the cause and fix were presented before any build.
 
 ### §DT14
 
