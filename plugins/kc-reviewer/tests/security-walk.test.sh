@@ -32,8 +32,7 @@ grep -q 'with the public-path reason, also the audiences walked (signed out incl
 grep -qE '^- \[ \] §V11 .*walk-item.*Walk:.*no receipt FAILS' "$verification" || fail "verification-topic §V11 box: a walk-item with no receipt FAILS"
 grep -q 'signed out in a fresh browser profile included' "$review" || fail "kc-reviewer:code-review: the walk includes signed out"
 ! grep -q 'kc-qa:' "$review" || fail "kc-reviewer:code-review: a role never names another role's skill, so the walk names no kc-qa skill"
-grep -q 'kc-qa:ui' "$plugin_dir/../kc-process/skills/self-correct/SKILL.md" || fail "kc-process:self-correct: the walk names kc-qa:ui"
-grep -q 'kc-qa:e2e' "$plugin_dir/../kc-process/skills/self-correct/SKILL.md" || fail "kc-process:self-correct: the walk names kc-qa:ui and kc-qa:e2e"
+grep -q 'kc-qa:test-the-change' "$plugin_dir/../kc-process/skills/self-correct/SKILL.md" || fail "kc-process:self-correct: the walk names kc-qa:test-the-change"
 grep -q '^- Walk: ' "$review" || fail "kc-reviewer:code-review: the Checklist template has a Walk line"
 grep -qE '^\| security \| a non-test file adds code' "$review" || fail "kc-reviewer:code-review: security row in the topic table"
 grep -qE '^\| security \| \.\.\. \|' "$review" || fail "kc-reviewer:code-review: security row in the topic-status template"
@@ -43,7 +42,7 @@ grep -q 'other walk-items are §V11' "$verification" || fail "verification-topic
 grep -q 'grepped request surface: N hits' "$verification" || fail "verification-topic §V2: the security receipt"
 grep -qE '^\| security, performance \| no non-test code' "$reviewer" || fail "the reviewer's N/A table has the security row"
 [ "$(wc -l < "$review_skill")" -lt "$max_skill_lines" ] || fail "kc-reviewer:code-review SKILL.md must stay under $max_skill_lines lines"
-grep -q 'replayed with another record' "$plugin_dir/../kc-qa/skills/e2e/SKILL.md" || fail "kc-qa:e2e: the replay box"
+grep -q 'replayed with another record' "$plugin_dir/../kc-qa/skills/test-the-change/references/e2e.md" || fail "kc-qa:test-the-change: the e2e replay box"
 ! grep -q 'it is not a security review' "$review" || fail "kc-reviewer:code-review: 'What this skill is not' must not deny the security topic it runs"
 grep -q 'correctness, security, project-conventions) was walked' "$verification" || fail "verification self-review: the topic list includes security"
 

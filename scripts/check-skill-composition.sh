@@ -100,4 +100,21 @@ if [ -n "$cycles" ]; then
   printf '%s\n' "$cycles"
   problems=$((problems + 1))
 fi
+
+# A skill is found by its folder and called by its front matter's name, so the two must agree: a moved
+# folder that keeps its old name leaves every link here pointing at a skill nothing can load.
+misnamed=$(
+  for skill_file in "$repo_root"/plugins/*/skills/*/SKILL.md; do
+    [ -f "$skill_file" ] || continue
+    folder=$(basename "$(dirname "$skill_file")")
+    awk -v folder="$folder" -v file="${skill_file#"$repo_root"/}" '
+      NR == 1 && $0 != "---" { exit }
+      NR > 1 && $0 == "---" { exit }
+      /^name:/ { name = $2; if (name != folder) printf "%s:%d: the skill is named %s but sits in folder %s; make them match\n", file, NR, name, folder; exit }' "$skill_file"
+  done
+)
+if [ -n "$misnamed" ]; then
+  printf '%s\n' "$misnamed"
+  problems=$((problems + 1))
+fi
 [ "$problems" -eq 0 ]

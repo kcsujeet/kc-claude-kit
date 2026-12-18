@@ -1,4 +1,4 @@
-# kc-qa:ux detail
+# kc-qa:test-the-change ux detail
 
 ### Full wording before the steps rewrite
 
@@ -6,19 +6,19 @@
 
 ### Verifying a change is usable
 
-- A screen can match its design in every state and still leave people stuck: a link that opens the wrong part of a page, a step in an order nobody expects, a Discard that already saved, a confirmation whose words don't match what it does. `kc-qa:ui` checks that the change looks right. This checks that a person can use it. A change a person both sees and uses gets both.
+- A screen can match its design in every state and still leave people stuck: a link that opens the wrong part of a page, a step in an order nobody expects, a Discard that already saved, a confirmation whose words don't match what it does. `ui.md` checks that the change looks right. This checks that a person can use it. A change a person both sees and uses gets both.
 
 #### Hard rules
 
 - **Nobody should have to learn the product to use it.** Use the change as a person who has never seen the product and wants to get something done, not as the person who built it. Anything that makes them stop and work it out (hunt, scroll, guess, read instructions, remember another screen) is a usability finding, even when every element works as built: people who have to learn a product to use it give up on it (Step 2).
 - **A moved field is two screens.** When a screen stops editing a value and points elsewhere ("managed in product settings", a read-only value with a link), follow the pointer: open the destination, confirm the field is there and saves, and that the first screen shows the new value without a reload. Compare the destination with the design's version of it too. A pointer to a screen that cannot edit the value is a bug, and so is a read-only value that no screen edits.
-- **The evidence rules are kc-qa:ui's.** See it in the running app, never a stand-in; use realistic data; keep the failure; say what you could not check. Those hard rules in `kc-qa:ui` apply here unchanged.
+- **The evidence rules are `ui.md`'s.** See it in the running app, never a stand-in; use realistic data; keep the failure; say what you could not check. Those hard rules in `ui.md` apply here unchanged.
 
 #### Workflow
 
-##### Step 1 — set up as kc-qa:ui does
+##### Step 1 — set up as `ui.md` does
 
-- [ ] List the surfaces the change reaches and get real data and a dev-only sign-in in front of them: `kc-qa:ui` Steps 1 and 2.
+- [ ] List the surfaces the change reaches and get real data and a dev-only sign-in in front of them: `ui.md` Steps 1 and 2.
 
 ##### Step 2 — walk it as someone new to the product
 
@@ -50,7 +50,7 @@
 
 ##### Step 4 — report
 
-- [ ] Report as `kc-qa:ui` Step 6 does: one line per surface, each finding with the state that produces it and the steps from a fresh page load, and what was not checked. A QA pass on shipped work ends at the report there too. For someone who doesn't know the change, add the walkthrough of kc-qa:ui Step 6b.
+- [ ] Report as `ui.md` Step 6 does: one line per surface, each finding with the state that produces it and the steps from a fresh page load, and what was not checked. A QA pass on shipped work ends at the report there too. For someone who doesn't know the change, add the walkthrough of `ui.md` Step 6b.
 
 #### Checklist
 

@@ -6,6 +6,12 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-qa` 2.0.0: the skills `ui`, `ux` and `e2e` are one skill, `kc-qa:test-the-change`, that picks the checklists by the change's surface (their boxes keep their ids, now in its references) and adds short checklists for an API, a job, an email and an export; `guard-qa-hosts.sh` lets a local app through when the folder serving its port has no change against the default branch, so reproducing a problem is not held (it also judges the listener's command line, and 127.0.0.1 and [::1] are now held like localhost: with no port or from a changed folder they are refused); depends on kc-handbook ^1.2.4
+- `kc-engineer` 1.3.0: new skill `reproduce-the-issue` (§RP1 to §RP3), taken out of `assess` (its §AS1 moved to §RP1)
+- `kc-handbook` 1.2.4: new `lib/default-branch.sh` (`get_default_branch_ref`), the one default-branch lookup, moved from kc-process
+- `kc-process` 1.5.5: `do-a-task` says reproduction runs inside assess and covers a review finding about behaviour; the walk names `kc-qa:test-the-change`; the fix-request reminder names the new skill; uses kc-handbook's `default-branch.sh`; depends on kc-handbook ^1.2.4, kc-engineer ^1.3.0 and kc-qa ^2.0.0
+- `kc-autopilot` 1.0.3: the QA persona loads `kc-qa:test-the-change`; depends on kc-qa ^2.0.0
+- `kc-reviewer` 1.2.2: tests follow the `kc-qa:test-the-change` rename
 - `kc-process` 1.5.4: `self-correct-record.sh` refuses a dismissal that rests on the plan or the scope ("the approved plan keeps it", "outside this ticket", §SH, §G2): the finding is fixed, moved to named work, or asked; `guard-shell-source-reads.sh` reads quoted text and heredocs with kc-handbook's `quoted-text.sh`, so code in a heredoc fed to a shell counts; depends on kc-handbook ^1.2.3
 - `kc-engineer` 1.2.2: `guard-shape.sh` no longer holds a write outside the checkout for a flag, a script or a variable the command sets; one it cannot fill in says to write the full path; depends on kc-handbook ^1.2.3
 - `kc-handbook` 1.2.3: `shell-write-targets.sh` lists only the files of `sed -i` and `perl -i`, fills in variables the command sets and `$HOME`, skips `>&2`, and reads quotes and heredocs with the new `lib/quoted-text.sh` (moved from kc-process), so a write between two quoted words is no longer missed and text is no longer read as a write

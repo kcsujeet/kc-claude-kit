@@ -34,6 +34,8 @@ scripts_dir=$(dirname "$0")
 reviewer_scripts=$(kit_plugin_root kc-reviewer || echo /nonexistent)/scripts
 # shellcheck source=/dev/null
 . "$reviewer_scripts/lib/risk-paths.sh"
+# shellcheck source=/dev/null
+. "$(kit_plugin_root kc-handbook)/scripts/lib/default-branch.sh"
 
 readonly PROSE_PATHS='\.(md|mdx|markdown|rst|adoc)$'
 max_prose_lines=${KC_PROSE_SMALL_LINES:-30}
@@ -65,18 +67,10 @@ print_full() {
   exit 0
 }
 
-default_branch_ref() {
-  local remote_default candidate
-  remote_default=$(git -C "$dir" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) || remote_default=""
-  for candidate in $remote_default origin/main origin/master main master; do
-    git -C "$dir" rev-parse -q --verify "$candidate^{commit}" >/dev/null 2>&1 && { printf '%s' "$candidate"; return; }
-  done
-}
-
 [ "$mode" != rev ] && head_rev=HEAD
 git -C "$dir" rev-parse -q --verify "$head_rev^{commit}" >/dev/null 2>&1 || print_full "no commit $head_rev here"
 if [ -z "$base" ]; then
-  default_ref=$(default_branch_ref)
+  default_ref=$(get_default_branch_ref "$dir")
   [ -n "$default_ref" ] || print_full "no default branch to measure from"
   base=$(git -C "$dir" merge-base "$default_ref" "$head_rev" 2>/dev/null) || print_full "no merge-base with $default_ref"
 fi

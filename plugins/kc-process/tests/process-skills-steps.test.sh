@@ -18,7 +18,7 @@ check_skill() {
   dir="$plugins_root/$plugin/skills/$skill"
   file="$dir/SKILL.md"
   [ -f "$file" ] || { fail "$skill: no SKILL.md"; return; }
-  [ -f "$dir/references/detail.md" ] || fail "$skill: no references/detail.md for the long wording"
+  ls "$dir"/references/*detail.md > /dev/null 2>&1 || fail "$skill: no references/detail.md (or <topic>-detail.md) for the long wording"
   words=$(wc -w < "$file")
   [ "$words" -le "$max_words" ] || fail "$skill: SKILL.md is $words words, over $max_words; move wording to references/detail.md"
   grep -q '^1\. ' "$file" || fail "$skill: no numbered steps"
@@ -28,11 +28,21 @@ check_skill() {
   done
 }
 
+# check_reference <plugin> <skill> <reference> <box ids>...: a reference of a skill that picks its checklists by surface
+check_reference() {
+  local plugin=$1 skill=$2 reference=$3 id
+  shift 3
+  for id in "$@"; do
+    grep -qE "^- \[ \] $id( |\$)" "$plugins_root/$plugin/skills/$skill/references/$reference.md" || fail "$skill $reference: box $id is missing from the checklist"
+  done
+}
+
 ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s ' "$prefix" "$i"; done; }
 
 # shellcheck disable=SC2046 # ids prints one word per box id
 {
-  check_skill kc-engineer assess $(ids §AS 9)
+  check_skill kc-engineer assess §AS2 §AS3 §AS4 §AS5 §AS6 §AS7 §AS8 §AS9
+  check_skill kc-engineer reproduce-the-issue §RP1 §RP2 §RP3
   check_skill kc-process look-back $(ids §LB 8)
   check_skill kc-process clean-up $(ids §CU 7)
   check_skill kc-engineer investigate $(ids §INV 9)
@@ -42,14 +52,20 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
   check_skill kc-process do-a-task §DT1 §DT2 §DT3 §DT4 §DT5 §DT6 §DT7 §DT8 §DT9 §DT10 §DT11 §DT12
   check_skill kc-engineer check-claims $(ids §CL 6)
   check_skill kc-process delegate $(ids §D 2)
-  check_skill kc-qa ui $(ids §UI 24)
-  check_skill kc-qa e2e $(ids §EE 6)
-  check_skill kc-qa ux $(ids §UX 13)
+  check_skill kc-qa test-the-change $(ids §QA 6)
+  check_reference kc-qa test-the-change ui $(ids §UI 27)
+  check_reference kc-qa test-the-change e2e $(ids §EE 6)
+  check_reference kc-qa test-the-change ux $(ids §UX 13)
   check_skill kc-reviewer code-review $(ids §G 4) §G5 §G6 §G7 §G8
   check_skill kc-process self-correct $(ids §SC 5) §SC6 §SC7
   check_skill kc-process ready-for-human-review §H5 §H7 §H9 §H10 §H11 §H12 §H13
   check_skill kc-reviewer post-review $(ids §PC 12)
 }
+
+# do-a-task, the parent of assess and reproduce-the-issue, says reproduction runs inside assess and names the skill.
+do_a_task=$plugins_root/kc-process/skills/do-a-task/SKILL.md
+grep -q 'kc-engineer:reproduce-the-issue' "$do_a_task" || fail "do-a-task: does not name kc-engineer:reproduce-the-issue"
+grep -qE '§DT1 .*§RP1' "$do_a_task" || fail "do-a-task: §DT1 does not cite §RP1"
 
 verification="$plugins_root/kc-reviewer/skills/code-review/references/verification-detail.md"
 for id in $(ids §V 13) §V14 §V15 §V16; do

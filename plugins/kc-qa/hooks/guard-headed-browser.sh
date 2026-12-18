@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook (Bash, REPL, Write, Edit, MultiEdit): denies launching a visible browser for a walk when the
-# session already has the agent's built-in browser tools (kc-qa:ui §UI25). A walk runs in the built-in pane,
+# session already has the agent's built-in browser tools (kc-qa:test-the-change, ui checklist §UI25). A walk runs in the built-in pane,
 # fronted, so the person watching sees it; a second visible browser needs its own sign-in and is not the
 # one they are watching. Headless is for measurements and video frames only.
 #

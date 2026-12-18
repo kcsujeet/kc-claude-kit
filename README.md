@@ -59,7 +59,8 @@
 
 | Skill | Use it to |
 |---|---|
-| [`assess`](plugins/kc-engineer/skills/assess/SKILL.md) | Reproduce a problem before fixing it |
+| [`assess`](plugins/kc-engineer/skills/assess/SKILL.md) | Check the task is yours, find what already exists, ask only what is the person's call |
+| [`reproduce-the-issue`](plugins/kc-engineer/skills/reproduce-the-issue/SKILL.md) | See a problem the way its reporter met it before fixing it |
 | [`shape-the-change`](plugins/kc-engineer/skills/shape-the-change/SKILL.md) | Write and compare the design before code (a hook blocks edits until it passes) |
 | [`investigate`](plugins/kc-engineer/skills/investigate/SKILL.md) | Find the cause of a production problem from existing records |
 | [`check-claims`](plugins/kc-engineer/skills/check-claims/SKILL.md) | Check something is true before saying it |
@@ -78,9 +79,7 @@
 
 | Skill | Checks |
 |---|---|
-| [`ui`](plugins/kc-qa/skills/ui/SKILL.md) | It looks right in every state |
-| [`ux`](plugins/kc-qa/skills/ux/SKILL.md) | A person can actually use it |
-| [`e2e`](plugins/kc-qa/skills/e2e/SKILL.md) | It works front to back |
+| [`qa`](plugins/kc-qa/skills/test-the-change/SKILL.md) | The finished change works on every surface it has: it looks right (`ui`), a person can use it (`ux`), it works front to back (`e2e`), and an API, job, email or export behaves |
 
 ### kc-process: when each step happens
 

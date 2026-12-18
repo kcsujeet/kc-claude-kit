@@ -13,6 +13,8 @@
 . "$(kit_plugin_root kc-reviewer)/scripts/lib/hook-payload.sh"
 # shellcheck source=/dev/null
 . "$(kit_plugin_root kc-handbook)/scripts/lib/quoted-text.sh"
+# shellcheck source=/dev/null
+. "$(kit_plugin_root kc-handbook)/scripts/lib/default-branch.sh"
 
 # A PR's merge endpoint; a GET on it only asks whether the PR is merged.
 readonly PR_MERGE_ENDPOINT='pulls/[0-9]+/merge([^/[:alnum:]]|$)'
@@ -194,15 +196,6 @@ is_commit_staging_all() {
     esac
   done
   return 1
-}
-
-# The default branch of the repository in $1 as a ref that exists, or nothing.
-get_default_branch_ref() {
-  local dir=$1 remote_default candidate
-  remote_default=$(git -C "$dir" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) || remote_default=""
-  for candidate in $remote_default origin/main origin/master main master; do
-    git -C "$dir" rev-parse -q --verify "$candidate^{commit}" >/dev/null 2>&1 && { printf '%s' "$candidate"; return; }
-  done
 }
 
 # True when the repository in $1 is concluding a merge (MERGE_HEAD) of a commit the default branch

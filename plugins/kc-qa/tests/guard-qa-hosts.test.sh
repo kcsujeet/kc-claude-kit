@@ -8,11 +8,40 @@ plugin_dir=$(cd "$(dirname "$0")/.." && pwd)
 guard=$plugin_dir/hooks/guard-qa-hosts.sh
 flag_script=$(dirname "$plugin_dir")/kc-reviewer/scripts/qa-flag.sh
 work_dir=$(mktemp -d)
-trap 'rm -rf "$work_dir"' EXIT
+server_pids=""
+trap 'kill $server_pids 2>/dev/null || true; rm -rf "$work_dir"' EXIT
 failures=0
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 ok() { echo "ok   $1"; }
 
+# lsof and ps are stubs first on PATH (as in kc-process's guard-push-lint.test.sh), answering from the served table:
+# served/<port> holds the folder serving the port (no file: nothing listens), served/<port>.command its command line.
+# The stub's process id is the port itself.
+real_path=$PATH
+mkdir -p "$work_dir/served" "$work_dir/bin"
+cat > "$work_dir/bin/lsof" <<'STUB'
+#!/usr/bin/env bash
+served=$(dirname "$0")/../served
+for argument in "$@"; do
+  case "$argument" in
+    -iTCP:*) port=${argument#-iTCP:} ;;
+    -t) pid_query=yes ;;
+  esac
+done
+if [ -n "${pid_query:-}" ]; then
+  [ -f "$served/$port" ] && echo "$port"
+  exit 0
+fi
+while [ $# -gt 0 ]; do [ "$1" = -p ] && pid=$2; shift; done
+printf 'p%s\nfcwd\nn%s\n' "$pid" "$(cat "$served/$pid" 2>/dev/null)"
+STUB
+cat > "$work_dir/bin/ps" <<'STUB'
+#!/usr/bin/env bash
+while [ $# -gt 0 ]; do [ "$1" = -p ] && pid=$2; shift; done
+cat "$(dirname "$0")/../served/$pid.command" 2>/dev/null || echo "node server.js"
+STUB
+chmod +x "$work_dir/bin/lsof" "$work_dir/bin/ps"
+export PATH=$work_dir/bin:$PATH
 export KC_QA_DIR=$work_dir/qa KC_QA_STATE_DIR=$work_dir/state KC_QA_HOSTS_FILE=$work_dir/hosts.txt
 printf '# hosts a walk must not touch outside a review\nstaging.example.test\n*.preview.example.test  # previews\n\n' > "$KC_QA_HOSTS_FILE"
 repo=$work_dir/repo
@@ -20,9 +49,10 @@ git init -q -b main "$repo"
 key=$(cd -P "$repo" && printf '%s' "$(pwd -P)" | git hash-object --stdin)
 
 # run_guard <tool> <tool_input json> [<session>]: prints deny or allow, the reply in last-output.
+# The session's folder is $repo unless session_folder is set.
 run_guard() {
   local output
-  output=$(jq -n --arg tool "$1" --argjson input "$2" --arg session "${3:-s1}" --arg cwd "$repo" \
+  output=$(jq -n --arg tool "$1" --argjson input "$2" --arg session "${3:-s1}" --arg cwd "${session_folder:-$repo}" \
     '{hook_event_name: "PreToolUse", tool_name: $tool, session_id: $session, cwd: $cwd, tool_input: $input}' | bash "$guard")
   printf '%s' "$output" > "$work_dir/last-output"
   if grep -q '"permissionDecision": "deny"' <<< "$output"; then echo deny; elif [ -z "$output" ]; then echo allow; else echo "unexpected: $output"; fi
@@ -84,6 +114,97 @@ git init -q -b main "$other"
 bash "$flag_script" on --report "$work_dir/report.md" --dir "$other" > /dev/null
 expect "another checkout's flag does not allow this one" deny "$(run_guard $nav "$(build_url_input http://localhost:3000)")"
 
+# --- reproducing on an unchanged checkout is not held: the folder serving the port is judged -------------------
+git_in() { git -C "$1" -c user.name=t -c user.email=t@example.test "${@:2}"; }
+make_repo() { # make_repo <folder>: a checkout on main with one commit and an ignore rule
+  git init -q -b main "$1"
+  printf 'node_modules/\n' > "$1/.gitignore"
+  printf 'one\n' > "$1/orders.txt"
+  git_in "$1" add . && git_in "$1" commit -q -m first
+}
+serve() { printf '%s' "$2" > "$work_dir/served/$1"; } # serve <port> <folder>
+url() { build_url_input "http://localhost:$1/"; }
+clean_port=4001 committed_port=4002 dirty_port=4003 untracked_port=4004 ignored_port=4005 plain_port=4006
+behind_port=4007 missing_port=4008 subfolder_port=4009 unpushed_port=4010 hidden_port=4011 outside_port=4012
+inside_port=4013 idle_port=4999
+clean=$work_dir/clean; make_repo "$clean"
+committed=$work_dir/committed; make_repo "$committed"
+dirty=$work_dir/dirty; make_repo "$dirty"
+untracked=$work_dir/untracked; make_repo "$untracked"
+ignored=$work_dir/ignored; make_repo "$ignored"
+behind=$work_dir/behind; make_repo "$behind"
+hidden=$work_dir/hidden; make_repo "$hidden"
+plain=$work_dir/plain; mkdir "$plain"
+git_in "$committed" switch -q -c fix-orders; printf 'two\n' >> "$committed/orders.txt"; git_in "$committed" commit -qam second
+printf 'two\n' >> "$dirty/orders.txt"
+printf 'x\n' > "$untracked/notes.txt"
+mkdir "$ignored/node_modules"; printf 'x\n' > "$ignored/node_modules/a.js"
+git_in "$behind" switch -q -c old; git_in "$behind" switch -q main
+printf 'three\n' >> "$behind/orders.txt"; git_in "$behind" commit -qam third; git_in "$behind" switch -q old
+mkdir "$clean/sub"
+# A clone whose main has a commit origin does not: origin/main is the base, so that commit is a change.
+git clone -q "$clean" "$work_dir/unpushed"; unpushed=$work_dir/unpushed
+printf 'four\n' >> "$unpushed/orders.txt"; git_in "$unpushed" commit -qam fourth
+# A repo that hides untracked files from status.
+printf 'x\n' > "$hidden/notes.txt"; git -C "$hidden" config status.showUntrackedFiles no
+serve $clean_port "$clean"; serve $committed_port "$committed"; serve $dirty_port "$dirty"
+serve $untracked_port "$untracked"; serve $ignored_port "$ignored"; serve $plain_port "$plain"
+serve $behind_port "$behind"; serve $missing_port "$clean/does-not-exist"; serve $subfolder_port "$clean/sub"
+serve $unpushed_port "$unpushed"; serve $hidden_port "$hidden"
+serve $outside_port "$clean"; printf 'python3 -m http.server %s --directory %s\n' $outside_port "$dirty" > "$work_dir/served/$outside_port.command"
+serve $inside_port "$clean"; printf '/usr/bin/python3 -m http.server %s --directory=%s/sub\n' $inside_port "$clean" > "$work_dir/served/$inside_port.command"
+expect "a clean served checkout is allowed" allow "$(run_guard $nav "$(url $clean_port)")"
+expect "a clean served checkout, from a *.localhost host, is allowed" allow "$(run_guard $nav "$(build_url_input "http://shop.localhost:$clean_port/")")"
+expect "a folder inside a clean checkout is judged by the checkout" allow "$(run_guard $nav "$(url $subfolder_port)")"
+expect "a checkout behind main with no change of its own is allowed" allow "$(run_guard $nav "$(url $behind_port)")"
+expect "an ignored file does not count as a change" allow "$(run_guard $nav "$(url $ignored_port)")"
+expect "a server told to serve a folder inside its checkout is allowed" allow "$(run_guard $nav "$(url $inside_port)")"
+expect "a committed change since the merge base is refused" deny "$(run_guard $nav "$(url $committed_port)")"
+expect "an uncommitted change is refused" deny "$(run_guard $nav "$(url $dirty_port)")"
+expect "an untracked file is refused" deny "$(run_guard $nav "$(url $untracked_port)")"
+expect "an untracked file is refused when the repo hides untracked files from status" deny "$(run_guard $nav "$(url $hidden_port)")"
+expect "a local commit on main that origin lacks is refused" deny "$(run_guard $nav "$(url $unpushed_port)")"
+expect "a server started in a clean folder that serves a changed folder is refused" deny "$(run_guard $nav "$(url $outside_port)")"
+expect "127.0.0.1 is held like localhost: a changed served checkout is refused" deny "$(run_guard $nav "$(build_url_input "http://127.0.0.1:$dirty_port/")")"
+expect "127.0.0.1 is held like localhost: a clean served checkout is allowed" allow "$(run_guard $nav "$(build_url_input "http://127.0.0.1:$clean_port/")")"
+expect "[::1] is held like localhost: a changed served checkout is refused" deny "$(run_guard $nav "$(build_url_input "http://[::1]:$dirty_port/")")"
+expect "[::1] is held like localhost: a clean served checkout is allowed" allow "$(run_guard $nav "$(build_url_input "http://[::1]:$clean_port/")")"
+expect "[::1] with no port is refused" deny "$(run_guard $nav "$(build_url_input "http://[::1]/")")"
+expect "a port nobody listens on is refused" deny "$(run_guard $nav "$(url $idle_port)")"
+expect "a served folder that is not a git checkout is refused" deny "$(run_guard $nav "$(url $plain_port)")"
+expect "a served folder that does not exist is refused" deny "$(run_guard $nav "$(url $missing_port)")"
+expect "a URL with no port is refused" deny "$(run_guard $nav "$(build_url_input http://localhost/orders)")"
+expect "a listed staging host with a port is refused even when the port is clean" deny "$(run_guard $nav "$(build_url_input "https://staging.example.test:$clean_port/")")"
+expect "a call with a clean and a changed port is refused" deny "$(run_guard $nav "$(jq -cn --arg a "http://localhost:$clean_port" --arg b "http://localhost:$dirty_port" '{urls: [$a, $b]}')")"
+expect "the denial says reproducing on an unchanged checkout is not held" yes "$(grep -qF "reproducing a problem on a checkout with no changes is not held" "$work_dir/last-output" && echo yes || echo no)"
+run_guard $nav "$(url $clean_port)" repro-ok > /dev/null
+expect "a click after an allowed navigation is allowed" allow "$(run_guard mcp__Claude_Browser__click '{"selector":"#buy"}' repro-ok)"
+serve $clean_port "$committed"
+expect "a click is judged by the folder serving the remembered port now" deny "$(run_guard mcp__Claude_Browser__click '{"selector":"#buy"}' repro-ok)"
+serve $clean_port "$clean"
+run_guard $nav "$(url $dirty_port)" repro-no > /dev/null
+expect "a click after a refused navigation is refused" deny "$(run_guard mcp__Claude_Browser__click '{"selector":"#buy"}' repro-no)"
+session_folder=$clean
+expect "a clean session folder does not open a changed app on another port" deny "$(run_guard $nav "$(url $dirty_port)")"
+session_folder=$dirty
+expect "a changed session folder may open a clean app" allow "$(run_guard $nav "$(url $clean_port)")"
+unset session_folder
+
+# --- the real lsof and ps: a server started from a clean checkout is allowed, from a changed one refused -------------
+if command -v python3 > /dev/null && PATH=$real_path command -v lsof > /dev/null; then
+  (cd "$clean" && exec python3 -u -m http.server 0 --bind 127.0.0.1 > "$work_dir/server.log" 2>&1) &
+  server_pids=$!; disown
+  for _ in $(seq 50); do grep -q 'port [0-9]' "$work_dir/server.log" 2> /dev/null && break; sleep 0.1; done
+  real_port=$(grep -oE 'port [0-9]+' "$work_dir/server.log" | head -n 1 | grep -oE '[0-9]+' || true)
+  if [ -n "$real_port" ]; then
+    expect "real lsof: a server started in a clean checkout is allowed" allow "$(PATH=$real_path run_guard $nav "$(url "$real_port")")"
+  else
+    fail "real lsof: the test server did not start"
+  fi
+else
+  echo "skip the real lsof case: python3 or lsof is missing"
+fi
+
 # --- reads nothing it cannot ----------------------------------------------------------------------------------
 expect "a Stop payload prints nothing" "" "$(jq -n '{hook_event_name: "Stop"}' | bash "$guard")"
 rm -f "$KC_QA_HOSTS_FILE"
@@ -96,7 +217,7 @@ blocked_state=$KC_QA_HOSTS_FILE/state # a file is in the way, so the folder cann
 warning=$(jq -n --arg url "http://localhost:3000" --arg cwd "$repo" \
   '{hook_event_name: "PreToolUse", tool_name: "mcp__Claude_Browser__navigate", session_id: "s9", cwd: $cwd, tool_input: {url: $url}}' \
   | KC_QA_STATE_DIR=$blocked_state bash "$guard" 2>&1 > /dev/null || true)
-if grep -q 'could not remember the host' <<< "$warning"; then ok "an unwritable state folder is reported on stderr"; else fail "an unwritable state folder is reported on stderr (got: $warning)"; fi
+if grep -q 'could not remember the authority' <<< "$warning"; then ok "an unwritable state folder is reported on stderr"; else fail "an unwritable state folder is reported on stderr (got: $warning)"; fi
 
 echo "$failures failed"
 [ "$failures" -eq 0 ]

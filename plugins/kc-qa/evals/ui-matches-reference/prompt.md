@@ -1,5 +1,5 @@
 ---
-plugins: ["../.."]
+plugins: ["../..", "../../../kc-handbook"]
 allowed_tools: [Read, Glob, Grep, Bash, Skill]
 max_turns: 40
 timeout_seconds: 900

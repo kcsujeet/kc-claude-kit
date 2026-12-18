@@ -4,9 +4,7 @@ description: QA of one unit as one user persona, headless browser. Dispatched by
 tools: Read, Write, Bash
 model: inherit
 skills:
-  - kc-qa:ui
-  - kc-qa:ux
-  - kc-qa:e2e
+  - kc-qa:test-the-change
 ---
 
 # autopilot QA persona

@@ -1,4 +1,4 @@
-# kc-qa:e2e detail
+# kc-qa:test-the-change e2e detail
 
 ### Full wording before the steps rewrite
 
@@ -17,7 +17,7 @@
 - **Keep the failure.** A step that fails is the finding. Do not route around it and report the flow as working.
 - **Report the steps you took and what you saw at each one.** Enough that someone can repeat it without asking you how.
 - **Say what you could not exercise.** No credentials, no sandbox, no way to trigger the webhook: name it rather than leaving a silent hole.
-- **Spot checks are not QA.** Running the one path you just built is a smoke test. Walk every state the flow can be in, every time. When there is a design, its states are the test plan: build the state matrix the `kc-qa:ui` skill describes and walk each state end to end.
+- **Spot checks are not QA.** Running the one path you just built is a smoke test. Walk every state the flow can be in, every time. When there is a design, its states are the test plan: build the state matrix the `ui.md` checklist describes and walk each state end to end.
 - **Run it in what users get, not in your test setup.** A test harness, fixture page or storybook loads small, clean data under near-default settings. The shipped app (its demo, its staging build, the configuration a consumer actually runs) combines every option, dense data, scroll containers and real defaults. A bug that needs that combination passes every harness test, and so does correct behaviour that a person meeting those defaults reads as broken. A feature is verified only once it has run there.
 - **"It loads with no errors" is not "it works".** A smoke check that never clicks, drags, types or saves proves only that the page renders. Exercise the interaction the change is about.
 - **A probe counts only after it has been shown it can both fail and pass.** Run it first where the behaviour is known to work. A target scrolled out of its container, covered by a sticky header, or a drag that ends outside the drop area all read as "nothing happened", and none of them is a bug. Confirm the target is under the pointer (`document.elementFromPoint`) before trusting the result.
@@ -32,7 +32,7 @@
 
 ##### Step 2 — get a system running
 
-- Bring it up with one tested command (a script or target in the repo) run as written, never by hand step by step, and name the command in the report (`kc-qa:ui` Step 2 has the rule and its walk-receipt line).
+- Bring it up with one tested command (a script or target in the repo) run as written, never by hand step by step, and name the command in the report (`ui.md` Step 2 has the rule and its walk-receipt line).
 
 - Bring up the system users actually run (the app, its demo or a staging build, with its default configuration), not only the test harness, and with seed data that resembles production. Note which parts are real and which are stubbed, because a flow verified against a stubbed payment provider is verified against a stub, and the report should say so.
 

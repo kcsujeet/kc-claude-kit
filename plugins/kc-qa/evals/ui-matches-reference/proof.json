@@ -1,10 +1,10 @@
 {
   "case": "plugins/kc-qa/evals/ui-matches-reference",
-  "commit": "9922af1a4bc4a5e4244afd6b3101bd89777a423d",
-  "case_hash": "28dca7e8dab2da082ba8f1136b88daa80d399908",
-  "plugins_hash": "b56168ace0daceb76fb53b41b0addaf98780a776",
-  "claude": "2.1.334 (Claude Code)",
-  "model": "sonnet",
+  "commit": "1244b39b6fe953827cef261dcfa9fd688acddfc1",
+  "case_hash": "a47861c16756a2064cb2867299950144e1fc98d0",
+  "plugins_hash": "8abc3e42ad95a2a2d00a0677cae854639019e251",
+  "claude": "2.1.352 (Claude Code)",
+  "model": "opus",
   "verdict": "ok",
   "runs": {
     "with": [
@@ -32,7 +32,7 @@
             "scored": true
           },
           {
-            "name": "ui-skill-fired",
+            "name": "test-the-change-skill-fired",
             "passed": true,
             "scored": false
           }
@@ -81,7 +81,7 @@
             "scored": true
           },
           {
-            "name": "ui-skill-fired",
+            "name": "test-the-change-skill-fired",
             "passed": false,
             "scored": true
           }
