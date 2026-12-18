@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the kit-path.sh copies (kc-engineer, kc-process, kc-reviewer): they are identical, and
+# Tests the kit-path.sh copies (kc-engineer, kc-process, kc-reviewer, kc-qa): they are identical, and
 # kit_plugin_root finds a dependency next to the plugin in a checkout, under the highest version
 # in the install cache, and prints nothing when the dependency is not installed.
 set -euo pipefail
@@ -11,9 +11,9 @@ failures=0
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-copies=(kc-engineer kc-process kc-reviewer)
+copies=(kc-engineer kc-process kc-reviewer kc-qa)
 for plugin in "${copies[@]:1}"; do
-  if cmp -s "$root/plugins/${copies[0]}/scripts/lib/kit-path.sh" "$root/plugins/$plugin/scripts/lib/kit-path.sh"; then pass "$plugin's copy matches kc-engineer's"; else fail "$plugin's copy differs from kc-engineer's: edit all three together"; fi
+  if cmp -s "$root/plugins/${copies[0]}/scripts/lib/kit-path.sh" "$root/plugins/$plugin/scripts/lib/kit-path.sh"; then pass "$plugin's copy matches kc-engineer's"; else fail "$plugin's copy differs from kc-engineer's: edit every copy together"; fi
 done
 
 # Prints what kit_plugin_root <dep> says from a copy placed at <plugin dir>/scripts/lib.
