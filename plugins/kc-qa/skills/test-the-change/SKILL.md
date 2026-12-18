@@ -1,5 +1,5 @@
 ---
-name: qa
+name: test-the-change
 description: "Check a finished change the way QA would, on its surface: screens (looks, a newcomer's use, the flow end to end), an API, a background job, an email or an export. Trigger on \"check the UI\", \"is this easy to use\", \"test this end to end\", \"does this actually work\", or before reporting a change complete."
 ---
 

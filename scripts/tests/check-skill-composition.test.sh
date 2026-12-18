@@ -106,6 +106,19 @@ expect_eq "a plugin outside the layers may name any layer" 0 "$status"
 reset_layers; make_skill kc-autopilot run "# Run"; make_skill kc-process do-a-task "Hands to kc-autopilot:run."; run_layers
 expect_eq "a layered plugin naming one outside the layers fails" 1 "$status"
 
+# A skill whose front matter name differs from its folder fails, naming the file and line.
+name_repo=$work_dir/names
+mkdir -p "$name_repo/plugins/kc-qa/skills/check-orders" "$name_repo/plugins/kc-handbook/skills/naming"
+printf '# Naming\n' > "$name_repo/plugins/kc-handbook/skills/naming/SKILL.md"
+printf -- '---\nname: check-orders\ndescription: "Checks an order."\n---\nLoads kc-handbook:naming.\n' > "$name_repo/plugins/kc-qa/skills/check-orders/SKILL.md"
+status=0; output=$(bash "$script" "$name_repo" 2>&1) || status=$?
+expect_eq "a skill named after its folder passes" 0 "$status"
+printf -- '---\nname: orders\ndescription: "Checks an order."\n---\nLoads kc-handbook:naming.\n' > "$name_repo/plugins/kc-qa/skills/check-orders/SKILL.md"
+status=0; output=$(bash "$script" "$name_repo" 2>&1) || status=$?
+expect_eq "a skill whose name differs from its folder fails" 1 "$status"
+case "$output" in *"plugins/kc-qa/skills/check-orders/SKILL.md:2: the skill is named orders but sits in folder check-orders"*) found=yes ;; *) found=no ;; esac
+expect_eq "the misnamed skill is reported with its file and line" yes "$found"
+
 status=0; bash "$script" "$work_dir/none" > /dev/null 2>&1 || status=$?
 expect_eq "a folder with no plugins is a usage error" 2 "$status"
 
