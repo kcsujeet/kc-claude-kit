@@ -6,6 +6,9 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-reviewer` 1.2.4: a subagent's prompt (a transcript entry marked isSidechain) is never read as a message the person typed, in the shared typed-message reader every approval check uses
+- `kc-process` 1.5.7: the person's typed words are never read from a subagent's transcript or its prompt (hook-input.sh, through kc-reviewer's reader, and feedback-ledger.sh); depends on kc-reviewer ^1.2.4
+- `kc-qa` 2.0.2: `guard-qa-hosts.sh` judges every server listening on the port, resolves relative and `--option=` paths in its command line, and holds a server run from or serving an ignored folder (a script it runs from node_modules still passes)
 - `kc-reviewer` 1.2.3: QA is no longer called a walk: select-topics.sh prints `QA=`, `qa:` and `qa-item:` lines (the receipt and screen readers still take the older keys), the QA flag takes "allow QA" and "stop QA" only as a whole message (a question or denial that holds the words no longer counts; the older "allow QA walk" still works), asks an older kc-process with `walks`, and the skip phrases are "skip QA" and "post without QA"; script and receipt file names are unchanged
 - `kc-process` 1.5.6: the plan step is `qa` (a shape file with `step walk` still counts) and "approve extra QA", typed as a whole message, lifts the cap (the older phrase still works; new `count_whole_typed_messages` in hook-input.sh); depends on kc-reviewer ^1.2.3
 - `kc-qa` 2.0.1: the skill, its references and the hook messages say QA and "allow QA", where they said walk

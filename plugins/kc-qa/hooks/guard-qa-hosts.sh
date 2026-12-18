@@ -11,9 +11,10 @@
 # Reproducing is not held: an app on a local port (localhost, 127.0.0.1, [::1], *.localhost) passes when the folder
 # serving that port is in a git checkout with no change against its merge base with the default branch (origin/HEAD,
 # else origin/main, origin/master, main, master): nothing committed, nothing uncommitted, no untracked file (ignored
-# files do not count). The listener's own folder is judged (lsof), never the session's, and so is its command line: a
-# server started in a clean folder that is told to serve a path outside it is held. Held as below: no listener, no
-# checkout, any change, no port, a listed host that is not local.
+# files do not count). Every listener on the port is judged (lsof), by its own folder, never the session's, and so is
+# its command line: a server told to serve a path outside its checkout (absolute, relative or --option=path), or run
+# from or serving an ignored folder (built output), is held; a script it runs from node_modules is not. Held as below: no listener, no checkout, any change, no
+# port, a listed host that is not local.
 # Not caught: a clean front end that talks to a changed local back end on another port. Only the app opened is judged.
 #
 # Every call that carries a URL (anywhere in its input, including inside a script's text) records its host as
@@ -92,10 +93,11 @@ get_port() {
   esac
 }
 
-# get_listener_pid <port>: the process listening on the port, nothing when none does.
-get_listener_pid() {
+# get_listener_pids <port>: every process listening on the port (one per address, 127.0.0.1 and [::1] can differ),
+# nothing when none does.
+get_listener_pids() {
   command -v lsof >/dev/null 2>&1 || return 0
-  lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -n 1
+  lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | sort -u
 }
 
 # get_served_folder <pid>: the folder the process runs in.
@@ -117,35 +119,55 @@ is_unchanged_checkout() {
   [ -z "$(git -C "$1" status --porcelain --untracked-files=normal 2>/dev/null)" ]
 }
 
-# is_command_inside <pid> <top>: succeeds when no absolute path in the process's arguments (the program itself aside)
-# is outside the checkout, so a server started here does not serve another folder.
+# is_unignored_checkout_path <path> <top>: succeeds when the path is the checkout top or inside it and git does not
+# ignore it, so what the server reads there is what git compares. An ignored folder (built output such as dist/) is not.
+is_unignored_checkout_path() {
+  case "$1" in "$2") return 0 ;; "$2"/*) ;; *) return 1 ;; esac
+  ! git -C "$2" check-ignore -q -- "$1" 2>/dev/null
+}
+
+# is_command_inside <pid> <folder> <top>: succeeds when every path in the process's arguments (the program itself
+# aside), absolute or relative to the folder it runs in, and every --option=value path, is in the checkout: a folder
+# git does not ignore, or a file (a script the server runs may sit in an ignored dependency folder such as
+# node_modules). So a server started here does not serve another folder or an ignored one. An absolute path that does
+# not exist is held: the command line is split at spaces, so it may be half of a path with a space in it.
 is_command_inside() {
-  local top=$2 word path
+  local folder=$2 top=$3 word path parent
   # shellcheck disable=SC2046 # the command line is split into words on purpose
   set -- $(ps -o command= -p "$1" 2>/dev/null)
   shift 2>/dev/null || return 0
   for word in "$@"; do
     path=${word#*=}
-    # a symlinked path (macOS /var, /tmp) is compared as the folder it is
-    case "$path" in /*) path=$(cd -P "$path" 2>/dev/null && pwd -P || printf '%s' "$path") ;; esac
-    case "$path" in
-      "$top" | "$top"/*) ;;
-      /*) return 1 ;;
-    esac
+    case "$path" in /*) [ -e "$path" ] || return 1 ;; *) path=$folder/$path ;; esac
+    # a relative word that names nothing is an option or a value, not a path; a symlinked path (macOS /var, /tmp)
+    # is compared as what it points at
+    [ -e "$path" ] || continue
+    if [ -d "$path" ]; then
+      path=$(cd -P "$path" && pwd -P)
+      is_unignored_checkout_path "$path" "$top" || return 1
+    else
+      parent=$(cd -P "$(dirname "$path")" && pwd -P)
+      case "$parent" in "$top" | "$top"/*) ;; *) return 1 ;; esac
+    fi
   done
   return 0
 }
 
-# is_reproduction <port>: succeeds when the app on the port is served from a checkout with no change, from that
-# checkout's own files.
+# is_reproduction <port>: succeeds when every app listening on the port is served from a checkout with no change,
+# from folders of that checkout git does not ignore. A hand edit inside an ignored dependency folder the server reads
+# (node_modules) stays outside this check.
 is_reproduction() {
-  local pid folder top
-  pid=$(get_listener_pid "$1")
-  [ -n "$pid" ] || return 1
-  folder=$(get_served_folder "$pid")
-  [ -d "$folder" ] || return 1
-  top=$(git -C "$folder" rev-parse --show-toplevel 2>/dev/null) || return 1
-  is_unchanged_checkout "$top" && is_command_inside "$pid" "$top"
+  local pids pid folder top
+  pids=$(get_listener_pids "$1")
+  [ -n "$pids" ] || return 1
+  for pid in $pids; do
+    folder=$(get_served_folder "$pid")
+    [ -d "$folder" ] || return 1
+    folder=$(cd -P "$folder" && pwd -P)
+    # git prints the checkout top as a physical path, like the folder it is asked from
+    top=$(git -C "$folder" rev-parse --show-toplevel 2>/dev/null) || return 1
+    is_unignored_checkout_path "$folder" "$top" && is_unchanged_checkout "$top" && is_command_inside "$pid" "$folder" "$top" || return 1
+  done
 }
 
 get_flag_key() {
