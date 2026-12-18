@@ -16,9 +16,9 @@ def typed_texts:
   message_texts[] | select(is_not_typed | not);
 
 # True for an entry that is a message the person typed: not a tool result (whose entry can carry
-# text beside it), a summary or a machine note.
+# text beside it), a summary, a machine note or a subagent's prompt (isSidechain: another agent wrote it).
 def is_typed_message:
-  .type == "user" and (.isMeta | not) and (.isCompactSummary | not)
+  .type == "user" and (.isMeta | not) and (.isCompactSummary | not) and (.isSidechain | not)
   and ([.message.content[]? | select(.type == "tool_result")] | length) == 0
   and ([typed_texts] | length) > 0;
 

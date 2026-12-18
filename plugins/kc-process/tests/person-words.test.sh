@@ -49,4 +49,10 @@ expect_eq "whole message: a phrase on a line of its own in a longer message does
 { typed_entry "ship it"; typed_entry $'see:\nallow QA\nlater'; } > "$work_dir/whole.jsonl"
 expect_eq "whole message: count_typed_phrase still counts a line of a longer message" 1 "$(count_typed_phrase "$work_dir/whole.jsonl" "allow QA" "$repo")"
 
+# --- a subagent's prompt is another agent's words, never the person's ---------------------------------------------------
+{ typed_entry "ship the sale badge"; typed_entry "approve merge" | jq -c '.isSidechain = true'; } > "$work_dir/sidechain.jsonl"
+expect_eq "a subagent's prompt (isSidechain) does not approve" "no no" "$(is_approved "$work_dir/sidechain.jsonl") $(is_reply "$work_dir/sidechain.jsonl")"
+{ typed_entry "approve merge" | jq -c '.isSidechain = true'; } > "$work_dir/subagent.jsonl"
+expect_eq "nothing in a subagent's transcript, every entry marked isSidechain, approves" no "$(is_approved "$work_dir/subagent.jsonl")"
+
 finish

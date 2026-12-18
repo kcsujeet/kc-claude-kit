@@ -147,6 +147,7 @@ list_transcript() {
     '"$question_ids_jq"'
     | .[]
     | select(get_entry_time >= $since)
+    | select(.isSidechain | not)  # a subagent'"'"'s entries: its prompt is another agent'"'"'s words
     | if .type == "user" and (.isCompactSummary | not) then
       if (.isMeta == true) then
         (message_texts[] | select(test("^Another Claude session sent a message")) | "session\t" + oneline)

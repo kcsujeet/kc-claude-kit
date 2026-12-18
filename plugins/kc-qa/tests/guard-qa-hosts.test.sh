@@ -29,7 +29,8 @@ for argument in "$@"; do
   esac
 done
 if [ -n "${pid_query:-}" ]; then
-  [ -f "$served/$port" ] && echo "$port"
+  # <port>.pids lists every listener when there is more than one (one per address); else the port is its one pid
+  if [ -f "$served/$port.pids" ]; then cat "$served/$port.pids"; elif [ -f "$served/$port" ]; then echo "$port"; fi
   exit 0
 fi
 while [ $# -gt 0 ]; do [ "$1" = -p ] && pid=$2; shift; done
@@ -126,7 +127,11 @@ serve() { printf '%s' "$2" > "$work_dir/served/$1"; } # serve <port> <folder>
 url() { build_url_input "http://localhost:$1/"; }
 clean_port=4001 committed_port=4002 dirty_port=4003 untracked_port=4004 ignored_port=4005 plain_port=4006
 behind_port=4007 missing_port=4008 subfolder_port=4009 unpushed_port=4010 hidden_port=4011 outside_port=4012
-inside_port=4013 idle_port=4999
+inside_port=4013 relative_port=4014 relative_option_port=4015 two_listeners_port=4016 ignored_cwd_port=4017
+ignored_arg_port=4018 dependency_script_port=4019 spaced_outside_port=4020 outside_file_port=4021
+two_clean_listeners_port=4022 subfolder_relative_port=4023 idle_port=4999
+second_listener_pid=9016 # the second process on two_listeners_port
+second_clean_listener_pid=9022 # the second process on two_clean_listeners_port
 clean=$work_dir/clean; make_repo "$clean"
 committed=$work_dir/committed; make_repo "$committed"
 dirty=$work_dir/dirty; make_repo "$dirty"
@@ -153,6 +158,29 @@ serve $behind_port "$behind"; serve $missing_port "$clean/does-not-exist"; serve
 serve $unpushed_port "$unpushed"; serve $hidden_port "$hidden"
 serve $outside_port "$clean"; printf 'python3 -m http.server %s --directory %s\n' $outside_port "$dirty" > "$work_dir/served/$outside_port.command"
 serve $inside_port "$clean"; printf '/usr/bin/python3 -m http.server %s --directory=%s/sub\n' $inside_port "$clean" > "$work_dir/served/$inside_port.command"
+serve $relative_port "$clean"; printf 'python3 -m http.server %s --directory ../dirty\n' $relative_port > "$work_dir/served/$relative_port.command"
+serve $relative_option_port "$clean"; printf 'python3 -m http.server %s --directory=../dirty\n' $relative_option_port > "$work_dir/served/$relative_option_port.command"
+serve $two_listeners_port "$clean"; serve $second_listener_pid "$dirty"
+printf '%s\n%s\n' $two_listeners_port $second_listener_pid > "$work_dir/served/$two_listeners_port.pids"
+serve $ignored_cwd_port "$ignored/node_modules"
+serve $ignored_arg_port "$ignored"; printf 'python3 -m http.server %s --directory node_modules\n' $ignored_arg_port > "$work_dir/served/$ignored_arg_port.command"
+expect "a server told to serve a folder outside by a relative path is refused" deny "$(run_guard $nav "$(url $relative_port)")"
+expect "a server told --option=relative path outside is refused" deny "$(run_guard $nav "$(url $relative_option_port)")"
+expect "a port with a clean and a changed listener is refused" deny "$(run_guard $nav "$(url $two_listeners_port)")"
+expect "a server run from an ignored folder is refused" deny "$(run_guard $nav "$(url $ignored_cwd_port)")"
+expect "a server told to serve an ignored folder is refused" deny "$(run_guard $nav "$(url $ignored_arg_port)")"
+mkdir -p "$clean/node_modules/.bin"; printf 'x\n' > "$clean/node_modules/.bin/vite"
+serve $dependency_script_port "$clean"; printf 'node %s/node_modules/.bin/vite --port %s\n' "$clean" $dependency_script_port > "$work_dir/served/$dependency_script_port.command"
+expect "a server running a dependency's script from the ignored node_modules is allowed" allow "$(run_guard $nav "$(url $dependency_script_port)")"
+serve $spaced_outside_port "$clean"; printf 'python3 -m http.server %s --directory %s/My Folder/dirty\n' $spaced_outside_port "$work_dir" > "$work_dir/served/$spaced_outside_port.command"
+expect "an outside path with a space (an absolute word that names nothing) is refused" deny "$(run_guard $nav "$(url $spaced_outside_port)")"
+serve $outside_file_port "$clean"; printf 'node %s/orders.txt\n' "$dirty" > "$work_dir/served/$outside_file_port.command"
+expect "a server running a file outside its checkout is refused" deny "$(run_guard $nav "$(url $outside_file_port)")"
+serve $two_clean_listeners_port "$clean"; serve $second_clean_listener_pid "$clean"
+printf '%s\n%s\n' $two_clean_listeners_port $second_clean_listener_pid > "$work_dir/served/$two_clean_listeners_port.pids"
+expect "a port with two clean listeners is allowed" allow "$(run_guard $nav "$(url $two_clean_listeners_port)")"
+serve $subfolder_relative_port "$clean/sub"; printf 'python3 -m http.server %s --directory ../../dirty\n' $subfolder_relative_port > "$work_dir/served/$subfolder_relative_port.command"
+expect "a relative path is resolved from the folder the server runs in" deny "$(run_guard $nav "$(url $subfolder_relative_port)")"
 expect "a clean served checkout is allowed" allow "$(run_guard $nav "$(url $clean_port)")"
 expect "a clean served checkout, from a *.localhost host, is allowed" allow "$(run_guard $nav "$(build_url_input "http://shop.localhost:$clean_port/")")"
 expect "a folder inside a clean checkout is judged by the checkout" allow "$(run_guard $nav "$(url $subfolder_port)")"
