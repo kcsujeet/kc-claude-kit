@@ -94,9 +94,14 @@ mkdir -p "$bin_without_jq"
 ln -s "$(command -v bash)" "$bin_without_jq/bash"
 ln -s "$(command -v cat)" "$bin_without_jq/cat"
 payload_file="$work_dir/payload.json"
-build_payload "$start_session_tool" '{"context":"fork"}' "$transcript_over_limit" > "$payload_file"
+# A payload larger than a pipe's buffer (64 KB on Linux and macOS), so a write into a missing jq fails every time
+# rather than only when jq's absence is noticed before the write ends.
+pipe_overflow=$(head -c 200000 /dev/zero | tr '\0' x)
+build_payload "$start_session_tool" "$(jq -cn --arg pad "$pipe_overflow" '{context: "fork", pad: $pad}')" "$transcript_over_limit" > "$payload_file"
 cases=$((cases + 1))
-no_jq_output=$(PATH="$bin_without_jq" bash "$hook" < "$payload_file" 2>&1)
+# With SIGPIPE ignored, as CI runners start jobs, a write into a closed pipe reports "Broken pipe" instead of
+# ending quietly.
+no_jq_output=$(trap '' PIPE; PATH="$bin_without_jq" bash "$hook" < "$payload_file" 2>&1)
 no_jq_status=$?
 no_jq_allowed=0
 if [ -z "$no_jq_output" ] && [ "$no_jq_status" -eq 0 ]; then no_jq_allowed=1; fi

@@ -5,8 +5,8 @@
 # above 100000 tokens: start_session with context "fork", hand_off_to_session (always a fork of
 # this conversation), and an Agent call with subagent_type "fork". A fresh start with a full brief
 # is allowed, and so is a fork of a short conversation. The context size is the last main-chain
-# call's input plus cached tokens in the payload's transcript. Without jq (each jq call then fails
-# quietly), a transcript, or a usage line, it allows. Output: the deny JSON or nothing; always exits 0. Hook schema:
+# call's input plus cached tokens in the payload's transcript. Without jq (checked first, so nothing is
+# piped into it), a transcript, or a usage line, it allows. Output: the deny JSON or nothing; always exits 0. Hook schema:
 # https://code.claude.com/docs/en/hooks.
 
 set -u
@@ -17,10 +17,13 @@ readonly TOKENS_PER_K=1000
 # the work on a long session.
 readonly TRANSCRIPT_TAIL_LINES=2000
 
+# Without jq nothing can be read, so the call is allowed. Checked before any pipe into jq: one into a jq that is
+# not there can end before the payload is written, and the write's "Broken pipe" error lands on stderr.
+command -v jq >/dev/null 2>&1 || exit 0
 hook_payload=$(cat)
 
 # Succeeds when the call starts a forked session or agent (jq -e: exit 0 on true, non-zero on
-# false, a payload that isn't JSON, or no jq).
+# false or a payload that isn't JSON).
 is_fork_start() {
   printf '%s' "$hook_payload" | jq -e '
     (.tool_name // "") as $tool | (.tool_input // {}) as $args
