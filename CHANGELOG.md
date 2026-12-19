@@ -6,6 +6,7 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-handbook` 1.2.5: shell-write-targets.sh lifts each $( ), ( ), <( ), >( ) and backtick pair out as a command of its own, so a stream copy closing one (2>&1)) is no file, a write inside one is found, and the outer command keeps its later words; an input redirect and its file are never read as written (cp, mv and sed -i included); <> writes; a redirect before the command name (exec 3> log) is read
 - `kc-reviewer` 1.2.5: build-review-report.sh reads a FAIL box id written without its §, as verify-topic-blocks.sh already accepts it, and shows it with the §; both read what a box id is from one place (scripts/lib/box-id.sh)
 - `kc-process` 1.5.8: guard-fork-context.sh allows at once when jq is missing, so no write into a missing jq can print "Broken pipe" (its test now runs the hook with SIGPIPE ignored, as CI does)
 - `kc-engineer` 1.3.2: the shape guard's refusals (plan, look-back, stray-change stop) say that in a worker session the person approves in their own session, never in the worker
