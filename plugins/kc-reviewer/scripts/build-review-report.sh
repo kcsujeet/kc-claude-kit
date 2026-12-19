@@ -61,7 +61,10 @@ for verdict_file in "$round_dir"/verdicts/*.txt; do
   topic_files+=("$verdict_file")
 done
 
-awk -v head_sha="${head_sha:0:7}" -v scope_file="$round_dir/verdicts/scope.txt" -v skeptic_file="$round_dir/skeptic.txt" '
+# shellcheck source=lib/box-id.sh
+. "$scripts_dir/lib/box-id.sh"
+
+awk -v box_id_pattern="$BOX_ID_PATTERN" -v head_sha="${head_sha:0:7}" -v scope_file="$round_dir/verdicts/scope.txt" -v skeptic_file="$round_dir/skeptic.txt" '
   function trim(text) { sub(/^[[:space:]]+/, "", text); sub(/[[:space:]]+$/, "", text); return text }
   function base_name(path) { sub(/.*\//, "", path); return path }
   # "src/a.ts:4@abc", "`src/a.ts:L4`" -> "a.ts:4"; "" when the text holds no path:line.
@@ -92,9 +95,10 @@ awk -v head_sha="${head_sha:0:7}" -v scope_file="$round_dir/verdicts/scope.txt" 
   /^BOXES:/ { section = "boxes"; next }
   /^FINDINGS:/ { section = "findings"; next }
   /^[A-Z][A-Z ]*:/ { section = ""; next }
-  section == "boxes" && /^- \[FAIL\] §[A-Za-z0-9]+/ {
-    match($0, /§[A-Za-z0-9]+/); box_count[topic]++
-    box_id[topic, box_count[topic]] = substr($0, RSTART, RLENGTH); box_text[topic, box_count[topic]] = $0; next
+  # A box id is read with or without its §, as verify-topic-blocks.sh accepts it, and shown with it.
+  section == "boxes" && match($0, "^- \\[FAIL\\] (§)?" box_id_pattern) {
+    failed_box_id = substr($0, RSTART, RLENGTH); sub(/^- \[FAIL\] (§)?/, "§", failed_box_id)
+    box_count[topic]++; box_id[topic, box_count[topic]] = failed_box_id; box_text[topic, box_count[topic]] = $0; next
   }
   section == "findings" && /^- (🔴|🟠|🟡)/ {
     line = substr($0, 3); severity = line; sub(/ .*/, "", severity)

@@ -86,6 +86,8 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 . "$scripts_dir/lib/kit-path.sh"
 # shellcheck source=lib/location.sh
 . "$scripts_dir/lib/location.sh"
+# shellcheck source=lib/box-id.sh
+. "$scripts_dir/lib/box-id.sh"
 usage() {
   echo "usage: $script_name [--later-round] [--own-block [--stdin]] [--topics <a,b,...>] <round-dir> <repo-root>" >&2
   exit 2
@@ -160,7 +162,7 @@ read_blocks() {
   # Byte-wise: a verdict copied from a terminal can hold a byte that is not valid in the session's
   # locale, and a multibyte awk then stops on it.
   # Three words is the shortest evidence that names what was checked and what was found ("read every name").
-  LC_ALL=C awk -v file="$(basename "$1")" -v MIN_EVIDENCE_WORDS=3 -v location_pattern="$LOCATION_PATTERN_FOR_AWK" '
+  LC_ALL=C awk -v file="$(basename "$1")" -v MIN_EVIDENCE_WORDS=3 -v location_pattern="$LOCATION_PATTERN_FOR_AWK" -v box_id_pattern="$BOX_ID_PATTERN" '
     function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
     function say(text) { printf "P\t%s: %s\n", file, text }
     function count_locations(text,   rest, seen, total, location) {
@@ -267,7 +269,7 @@ read_blocks() {
       for (i = 1; i <= total; i++) {
         id = ids[i]
         if (id == "" || id == "none") continue
-        if (id !~ /^(§)?[A-Za-z]+[0-9]+[a-z]?$/) { say(name ": \"" id "\" on the " (in_short_list == "PASS" ? "PASSED:" : "NOT APPLICABLE:") " line is not a box id: name each box"); continue }
+        if (id !~ ("^(§)?" box_id_pattern "$")) { say(name ": \"" id "\" on the " (in_short_list == "PASS" ? "PASSED:" : "NOT APPLICABLE:") " line is not a box id: name each box"); continue }
         if (is_class_box(id) && in_short_list == "PASS") say(name ": " id " is on the PASSED: line: grade it in BOXES:, naming the cause, the search run and a verdict per hit")
         note_verdict(id, in_short_list)
         printf "K\tbox\n"
@@ -278,7 +280,7 @@ read_blocks() {
     }
     # A box has one verdict: an id on a short line and in BOXES:, or on both short lines, must agree.
     function note_verdict(id, verdict,   key) {
-      key = id; sub(/^§/, "", key); if (match(key, /^[A-Za-z]+[0-9]+[a-z]?/)) key = substr(key, 1, RLENGTH)
+      key = id; sub(/^§/, "", key); if (match(key, "^" box_id_pattern)) key = substr(key, 1, RLENGTH)
       if ((block_number, key) in verdict_of && verdict_of[block_number, key] != verdict) say(name ": " id " is both " verdict_of[block_number, key] " and " verdict ": give it one verdict")
       verdict_of[block_number, key] = verdict
     }
@@ -502,7 +504,7 @@ fi
 checklist_root=${KC_TOPIC_CHECKLIST_ROOT:-${conventions_root:+$conventions_root/skills}}
 required_box_count=0
 # Prints the box ids of a checklist file, without their §, one per line.
-list_checklist_ids() { { grep -oE '^- \[ \] (§)?[A-Za-z]+[0-9]+[a-z]?' "$1" || true; } | sed -E 's/^- \[ \] (§)?//' | sort -u; }
+list_checklist_ids() { { grep -oE "^- \\[ \\] (§)?$BOX_ID_PATTERN" "$1" || true; } | sed -E 's/^- \[ \] (§)?//' | sort -u; }
 if [ -f "$work/awk.txt" ]; then
   while IFS= read -r graded_topic; do
     checklist_file=$work/checklist-$graded_topic.md
@@ -515,7 +517,7 @@ if [ -f "$work/awk.txt" ]; then
     list_checklist_ids "$checklist_file" > "$work/required.txt"
     [ -s "$work/required.txt" ] || problem "TOPIC: $graded_topic was graded, but its checklist has no box (- [ ] §X1 ...): the topic has nothing to grade; drop it from the round or give its skill a checklist"
     required_box_count=$((required_box_count + $(grep -c . "$work/required.txt" || true)))
-    awk -F '\t' -v topic="$graded_topic" '$1 == "I" && $2 == topic { id = $3; sub(/^§/, "", id); if (match(id, /^[A-Za-z]+[0-9]+[a-z]?/)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
+    awk -F '\t' -v topic="$graded_topic" -v box_id_pattern="$BOX_ID_PATTERN" '$1 == "I" && $2 == topic { id = $3; sub(/^§/, "", id); if (match(id, "^" box_id_pattern)) print substr(id, 1, RLENGTH) }' "$work/awk.txt" | sort -u > "$work/graded.txt"
     missing_ids=$(comm -23 "$work/required.txt" "$work/graded.txt" | paste -sd ' ' -)
     [ -z "$missing_ids" ] || problem "TOPIC: $graded_topic has no verdict for $missing_ids: grade every box of its checklist (PASS or N/A saying what was checked and what was found, FAIL with path:line)"
   done < <(sed -n 's/^G\t//p' "$work/awk.txt" | sort -u)

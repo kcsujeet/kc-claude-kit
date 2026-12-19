@@ -13,8 +13,9 @@ build_script="$(dirname "$tests_dir")/scripts/build-review-report.sh"
 
 # The script runs verify-topic-blocks.sh from its own folder; a stand-in passes or fails on demand.
 scripts_copy=$work_dir/scripts
-mkdir -p "$scripts_copy"
+mkdir -p "$scripts_copy/lib"
 cp "$build_script" "$scripts_copy/"
+cp "$(dirname "$build_script")/lib/box-id.sh" "$scripts_copy/lib/"
 cat > "$scripts_copy/verify-topic-blocks.sh" <<'STUB'
 #!/usr/bin/env bash
 if [ -f "$VERIFY_PROBLEM_FILE" ]; then cat "$VERIFY_PROBLEM_FILE"; exit 1; fi
@@ -71,6 +72,10 @@ expect_contains "a backticked L-numbered finding is matched by base name and lin
 expect_contains "a style finding is marked non-blocking before fails safe" '- 🟡 `src/notifications/customerCard.ts:L2` (§N4): use name and email. (non-blocking) (fails safe)' "$report"
 sed -i.bak 's/^- \[FAIL\] §N4: .*/- [FAIL] §N4: field names repeat the owner type/' "$round/verdicts/naming.txt"
 expect_contains "a topic with one FAIL box gives its id to a finding the box does not cite" '`src/notifications/customerCard.ts:L2` (§N4)' "$(run_build)"
+sed -i.bak 's/^- \[FAIL\] §N4: .*/- [FAIL] N4: src\/notifications\/customerCard.ts:2 repeats the owner type in each field/' "$round/verdicts/naming.txt"
+expect_contains "a FAIL box id written without its § is read, and shown with it" '`src/notifications/customerCard.ts:L2` (§N4)' "$(run_build)"
+sed -i.bak 's/^- \[FAIL\] N4: /- [FAIL] N4a: /' "$round/verdicts/naming.txt"
+expect_contains "a lettered box id is read whole" '`src/notifications/customerCard.ts:L2` (§N4a)' "$(run_build)"
 expect_contains "a topic with no block is N/A" '| react | ⚪ N/A |' "$report"
 expect_contains "a PASS (N/A) block is N/A" '| testing | ⚪ N/A |' "$report"
 expect_contains "a failing topic is FAIL" '| structure | ❌ FAIL |' "$report"

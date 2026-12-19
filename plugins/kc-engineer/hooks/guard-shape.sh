@@ -26,6 +26,8 @@ set -u
 
 readonly DEFAULT_BRANCHES='^(main|master|develop|trunk)$'
 readonly NO_WORKAROUND="Don't work around this. Any other route is caught."
+# Every message that waits on the person's typed words says where a worker's person types them.
+readonly WORKER_APPROVAL="In a worker session another session types into, the person's words are read from their own session (CLAUDE_PERSON_TRANSCRIPT): they approve there, never in the worker, and the work goes on once they have."
 
 hook_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../scripts/lib/kit-path.sh
@@ -125,9 +127,9 @@ check_approval() {
 # print_held_deny <path>: prints the deny JSON for an edit of <path> that check_approval held.
 print_held_deny() {
   if [ "$approval_kind" = look-back ]; then
-    print_deny "Blocked by the kc-engineer plugin: this branch is a look-back (a lessons branch or one with a ledger folder), and the person has not approved the look-back, so nothing may be edited, prose included ($1). Discuss every lesson with the person; when they type \"approve the look-back\" (or similar), record their words as one line, approved<TAB><their words, quoted exactly>, in $approval_ledger_file; never write them yourself. A shape or plan approval does not open a look-back. $NO_WORKAROUND Now: $approval_problems"
+    print_deny "Blocked by the kc-engineer plugin: this branch is a look-back (a lessons branch or one with a ledger folder), and the person has not approved the look-back, so nothing may be edited, prose included ($1). Discuss every lesson with the person; when they type \"approve the look-back\" (or similar), record their words as one line, approved<TAB><their words, quoted exactly>, in $approval_ledger_file; never write them yourself. A shape or plan approval does not open a look-back. $WORKER_APPROVAL $NO_WORKAROUND Now: $approval_problems"
   else
-    print_deny "Blocked by the kc-engineer plugin: this edits a file ($1) on a branch whose plan is not approved. Write the shape and the plan steps (review rounds, qa, video, rework, each with a reason, and the paths the work stays inside) in the shape file ($approval_shape_file) with kc-engineer:shape-the-change, propose both to the person in one message, and wait: their typed approval words go on its §SH17 line (the whole of a message they typed; never your own words, a relayed message or a trivial: line). A plan the work outgrew needs a new proposal and a new typed approval. Every file in the checkout is held, tests included. $NO_WORKAROUND Problems:\n$approval_problems"
+    print_deny "Blocked by the kc-engineer plugin: this edits a file ($1) on a branch whose plan is not approved. Write the shape and the plan steps (review rounds, qa, video, rework, each with a reason, and the paths the work stays inside) in the shape file ($approval_shape_file) with kc-engineer:shape-the-change, propose both to the person in one message, and wait: their typed approval words go on its §SH17 line (the whole of a message they typed; never your own words, a relayed message or a trivial: line). $WORKER_APPROVAL A plan the work outgrew needs a new proposal and a new typed approval. Every file in the checkout is held, tests included. $NO_WORKAROUND Problems:\n$approval_problems"
   fi
 }
 
@@ -192,7 +194,7 @@ handle_stop_hook() {
   state_file=$(git -C "$edit_repo" rev-parse --absolute-git-dir)/kc-stray/${edit_branch//\//-}
   [ "$(cat "$state_file" 2>/dev/null)" != "$now_tree" ] || exit 0
   mkdir -p "$(dirname "$state_file")" && printf '%s\n' "$now_tree" > "$state_file"
-  printf '{"decision":"block","reason":"%s"}\n' "$(escape_json "Blocked by the kc-engineer plugin: this branch's work is not approved, yet the worktree changed since HEAD in files no edit guard saw written (a script or another route): $(printf '%s' "$changed" | head -n 20 | paste -sd ' ' -). Tell the person how each file changed and why, before going on; then write the shape and plan, propose them and wait for their typed approval. $NO_WORKAROUND Not approved: $approval_problems")"
+  printf '{"decision":"block","reason":"%s"}\n' "$(escape_json "Blocked by the kc-engineer plugin: this branch's work is not approved, yet the worktree changed since HEAD in files no edit guard saw written (a script or another route): $(printf '%s' "$changed" | head -n 20 | paste -sd ' ' -). Tell the person how each file changed and why, before going on; then write the shape and plan, propose them and wait for their typed approval. $WORKER_APPROVAL $NO_WORKAROUND Not approved: $approval_problems")"
 }
 
 # unapproved <dir> [<transcript>]: for the commit guard (kc-process). Prints why and fails when the branch checked
