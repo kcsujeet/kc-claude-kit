@@ -58,18 +58,54 @@ fill_shell_variables() {
 
 # is_redirect_operator <token>: succeeds when the token is a redirect that takes its target from the next token.
 is_redirect_operator() {
-  case $1 in '>' | '>>' | [0-9]'>' | [0-9]'>>' | '&>') ;; *) return 1 ;; esac
+  case $1 in '>' | '>>' | [0-9]'>' | [0-9]'>>' | '&>' | '<>' | [0-9]'<>') ;; *) return 1 ;; esac
 }
 
 # is_attached_redirect <token>: succeeds when the token is a redirect with its target glued to it (>out, 2>>log, &>all).
 is_attached_redirect() {
-  case $1 in '>'* | [0-9]'>'* | '&>'*) ;; *) return 1 ;; esac
+  case $1 in '>'* | [0-9]'>'* | '&>'* | '<>'* | [0-9]'<>'*) ;; *) return 1 ;; esac
+}
+
+# is_input_redirect <token>: succeeds when the token only reads (<, 0<, <<<, <in.txt, <&3); <> opens for writing.
+is_input_redirect() {
+  [[ $1 =~ ^[0-9]*\< && ! $1 =~ ^[0-9]*\<\> ]]
+}
+
+# is_bare_input_redirect <token>: an input redirect whose file or word is the next token (<, 0<, <<<).
+is_bare_input_redirect() {
+  [[ $1 =~ ^[0-9]*\<+$ ]]
+}
+
+# lift_bracketed_commands <command>: prints the command with each $( ), ( ), <( ), >( ) and backtick pair replaced by
+# one word, and the command it held appended after a ';', innermost first. The outer command keeps its name and its
+# later words (echo $(date) > out.txt becomes echo $__substitution__ > out.txt ; date). A substitution becomes a word
+# holding a $, which callers read as a value the text does not give; a subshell or a process substitution names no
+# file. An escaped bracket (sed's \( \)) and a bracket with no partner (a quoted "a)b.md") stay as they are.
+# shellcheck disable=SC2016 # the $, brackets and backticks are the characters themselves
+lift_bracketed_commands() {
+  local text=$1 lifted='' whole word
+  local pair_pattern='(^|[^\\])(\$\(|[<>]\(|\()(([^()`]*[^\\()`])?)\)' tick_pattern='`([^`]*)`'
+  while true; do
+    if [[ $text =~ $pair_pattern ]]; then
+      whole=${BASH_REMATCH[0]}
+      case ${BASH_REMATCH[2]} in '$(') word='$__substitution__' ;; '(') word=__subshell__ ;; *) word=__process__ ;; esac
+      text=${text/"$whole"/"${BASH_REMATCH[1]} $word "}
+      lifted+=" ; ${BASH_REMATCH[3]}"
+    elif [[ $text =~ $tick_pattern ]]; then
+      whole=${BASH_REMATCH[0]}
+      text=${text/"$whole"/' $__substitution__ '}
+      lifted+=" ; ${BASH_REMATCH[1]}"
+    else
+      break
+    fi
+  done
+  printf '%s%s' "$text" "$lifted"
 }
 
 # get_attached_redirect_target <token>: prints the file glued to a redirect (>out, 2>log, &>all, >&out, and out of >&2>out).
 get_attached_redirect_target() {
   local target=${1//[\'\"]/}
-  if [[ "$target" =~ ^[0-9]*(\&\>\>?|\>\>?\&?)(.*)$ ]]; then target=${BASH_REMATCH[2]}; fi
+  if [[ "$target" =~ ^[0-9]*(\&\>\>?|\>\>?\&?|\<\>)(.*)$ ]]; then target=${BASH_REMATCH[2]}; fi
   if [[ "$target" =~ ^[0-9]+\>+(.+)$ ]]; then target=${BASH_REMATCH[1]}; fi
   printf '%s\n' "$target"
 }
@@ -81,8 +117,8 @@ get_copy_destination() {
   for argument in "$@"; do
     [ "$argument" = ';' ] && break
     if [ "$previous_is_redirect" = true ]; then previous_is_redirect=false; continue; fi
-    if is_redirect_operator "$argument"; then previous_is_redirect=true; continue; fi
-    if is_attached_redirect "$argument"; then continue; fi
+    if is_redirect_operator "$argument" || is_bare_input_redirect "$argument"; then previous_is_redirect=true; continue; fi
+    if is_attached_redirect "$argument" || is_input_redirect "$argument"; then continue; fi
     destination=$argument
   done
   printf '%s\n' "${destination//[\'\"]/}"
@@ -97,8 +133,8 @@ get_in_place_files() {
     [ "$argument" = ';' ] && break
     if [[ "$argument" =~ ^-${SHELL_BEFORE_IN_PLACE_FLAG}i ]] || [[ "$argument" == --in-place* ]]; then in_place=true; fi
     if [ "$skips_next" = true ]; then skips_next=false; continue; fi
-    if is_redirect_operator "$raw_argument"; then skips_next=true; continue; fi
-    if is_attached_redirect "$raw_argument" || [ "$raw_argument" = __empty__ ]; then continue; fi
+    if is_redirect_operator "$raw_argument" || is_bare_input_redirect "$raw_argument"; then skips_next=true; continue; fi
+    if is_attached_redirect "$raw_argument" || is_input_redirect "$raw_argument" || [ "$raw_argument" = __empty__ ]; then continue; fi
     # BSD sed takes the backup suffix as the word after a bare -i (`-i .bak`).
     if [ "$suffix_may_follow" = true ]; then
       suffix_may_follow=false
@@ -134,8 +170,9 @@ get_shell_write_targets() {
 
 # list_shell_write_words <command>: the same paths, as written in the command (quoted-text.sh has marked its text).
 list_shell_write_words() {
-  local shell_command=$1 raw_token token pending_redirect=false command_name='' index
+  local shell_command=$1 raw_token token pending_write_target=false pending_input_file=false command_name='' index
   local command_tokens=()
+  shell_command=$(lift_bracketed_commands "$shell_command")
   shell_command=${shell_command//$'\n'/ ; }
   shell_command=${shell_command//&&/ ; }
   shell_command=${shell_command//|/ ; }
@@ -144,21 +181,27 @@ list_shell_write_words() {
   for ((index = 0; index < ${#command_tokens[@]}; index++)); do
     raw_token=${command_tokens[$index]}
     token=${raw_token//[\'\"]/}
-    if [ "$token" = ';' ]; then command_name=''; pending_redirect=false; continue; fi
+    if [ "$token" = ';' ]; then command_name=''; pending_write_target=false; pending_input_file=false; continue; fi
+    if [ "$pending_write_target" = true ]; then printf '%s\n' "$token"; pending_write_target=false; continue; fi
+    if [ "$pending_input_file" = true ]; then pending_input_file=false; continue; fi
+    if is_redirect_operator "$raw_token"; then pending_write_target=true; continue; fi
+    # Copies or closes a stream (>&2, 2>&1, >&10, >&-, >&2-): names no file.
+    if [[ "$raw_token" =~ ^[0-9]*\>\&[0-9]*-?$ ]]; then continue; fi
+    if is_attached_redirect "$raw_token"; then get_attached_redirect_target "$raw_token"; continue; fi
+    # An input redirect reads: neither it nor its file is written.
+    if is_bare_input_redirect "$raw_token"; then pending_input_file=true; continue; fi
+    if is_input_redirect "$raw_token"; then continue; fi
+    # A redirect is read before the command name, so one that comes first (exec 3> log, > out.txt cmd) is still read.
     if [ -z "$command_name" ]; then
       case "$token" in
-        [A-Za-z_]*=* | sudo | env | time | command | exec | nohup | do | then | else | '{' | '(') continue ;;
+        [A-Za-z_]*=* | sudo | env | time | command | exec | nohup | do | then | else | '{') continue ;;
       esac
       command_name=${token##*/}
       continue
     fi
-    if [ "$pending_redirect" = true ]; then printf '%s\n' "$token"; pending_redirect=false; continue; fi
-    if is_redirect_operator "$raw_token"; then pending_redirect=true; continue; fi
-    # Copies or closes a stream (>&2, 2>&1, >&10, >&-, >&2-): names no file.
-    if [[ "$raw_token" =~ ^[0-9]*\>\&[0-9]*-?$ ]]; then continue; fi
-    if is_attached_redirect "$raw_token"; then get_attached_redirect_target "$raw_token"; continue; fi
     case "$command_name" in
-      tee) case "$token" in -*) ;; *) printf '%s\n' "$token" ;; esac ;;
+      # A process substitution tee feeds (tee >(gzip > x.gz)) is a command, lifted out, not a file.
+      tee) case "$token" in -* | __process__) ;; *) printf '%s\n' "$token" ;; esac ;;
       sed | perl)
         get_in_place_files "${command_tokens[@]:$index}" ;;
       cp | mv | install | rsync)
