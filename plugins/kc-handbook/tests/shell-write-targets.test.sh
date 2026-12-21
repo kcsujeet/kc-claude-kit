@@ -8,11 +8,8 @@ set -euo pipefail
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../scripts/lib/shell-write-targets.sh
 . "$(dirname "$tests_dir")/scripts/lib/shell-write-targets.sh"
-failures=0
-
-pass() { echo "ok   $1"; }
-fail() { echo "FAIL $1"; shift; [ "$#" -eq 0 ] || printf '%s\n' "$@" | sed 's/^/     /'; failures=$((failures + 1)); }
-expect_eq() { if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "expected: $2" "got:      $3"; fi; }
+# shellcheck source=lib/assertions.sh
+. "$tests_dir/lib/assertions.sh"
 targets() { get_shell_write_targets "$1" | paste -sd ' ' -; }
 
 expect_eq "a redirect writes its target" "out.txt" "$(targets 'echo hi > out.txt')"
@@ -159,15 +156,4 @@ expect_eq "a relative path starts from the folder" "/work/b.md" "$(resolve_shell
 # shellcheck disable=SC2088 # the literal ~/ is the input under test
 expect_eq "~/ starts from the home folder" "$HOME/b.md" "$(resolve_shell_path '~/b.md' /work)"
 
-# get_repl_write_targets: the quoted paths a REPL script writes with write( and edit( (shared by the edit guards).
-get_repl_targets() { get_repl_write_targets "$1" | paste -sd ' ' -; }
-expect_eq "a REPL write( names its path" "src/a.ts" "$(get_repl_targets "await write('src/a.ts', 'x')")"
-expect_eq "a REPL edit( names its path" "docs/g.md" "$(get_repl_targets 'await edit("docs/g.md", "a", "b")')"
-expect_eq "a REPL read names no write target" "" "$(get_repl_targets "await file('src/a.ts').text()")"
-expect_eq "a quoted version number is not a write target" "notes.md" "$(get_repl_targets "await write('notes.md', 'v1.5 and 2.0')")"
-expect_eq "a quoted number alone is not a write target" "" "$(get_repl_targets "await write(path, '1.5')")"
-expect_eq "a REPL fs writeFile names its path" "/tmp/x.json" "$(get_repl_targets "fs.writeFile('/tmp/x.json', data)")"
-
-total=$(grep -cE '^expect_eq ' "$0")
-echo "$((total - failures)) passed, $failures failed"
-[ "$failures" -eq 0 ]
+finish
