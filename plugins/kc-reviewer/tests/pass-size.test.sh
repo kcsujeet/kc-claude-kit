@@ -66,6 +66,28 @@ expect_contains "policy file: permissions risk" "risk: authentication or permiss
 make_case "$work_dir/pay" 'x = 1' src/checkout/summary.ts
 expect_contains "checkout folder: payments risk" "risk: payments (src/checkout/summary.ts)" "$(size_of "$work_dir/pay")"
 
+# "session" in a shell script's name is a terminal's or an assistant's session, not a visitor's.
+make_case "$work_dir/shell-session" 'x=1' scripts/session-start.sh hooks/save-session.bash
+expect_contains "two shell scripts named after a session: no sign-in risk" "risk: none" "$(size_of "$work_dir/shell-session")"
+make_case "$work_dir/app-session" 'x = 1' scripts/session-start.sh app/controllers/sessions_controller.rb
+expect_contains "a session in app code: sign-in risk, naming that file" "risk: authentication or permissions (app/controllers/sessions_controller.rb)" "$(size_of "$work_dir/app-session")"
+make_case "$work_dir/session-folder" 'x = 1' src/session/store.ts
+expect_contains "a file in a session folder: sign-in risk" "risk: authentication or permissions (src/session/store.ts)" "$(size_of "$work_dir/session-folder")"
+for shell_script in session-start.sh hooks/session.bash hooks/end-session.zsh; do
+  make_case "$work_dir/shell-$shell_script" 'x=1' "$shell_script"
+  expect_contains "$shell_script: no sign-in risk" "risk: none" "$(size_of "$work_dir/shell-$shell_script")"
+done
+# Only a shell ending is left out: a language, a settings file or a bare name nobody listed still counts.
+for session_path in config/session.yml lib/user_session.ex src/session.mts lib/session_store.dart bin/session bin/session-refresh \
+  bin/session-hash src/session.push src/session.mesh scripts/session/start.sh; do
+  make_case "$work_dir/kept-$session_path" 'x = 1' "$session_path"
+  expect_contains "$session_path: sign-in risk" "risk: authentication or permissions ($session_path)" "$(size_of "$work_dir/kept-$session_path")"
+done
+make_case "$work_dir/shell-sign-in" 'x=1' scripts/refresh-session-token.sh
+expect_contains "a shell script that also names a token: sign-in risk" "risk: authentication or permissions (scripts/refresh-session-token.sh)" "$(size_of "$work_dir/shell-sign-in")"
+make_case "$work_dir/two-sign-in" 'x = 1' app/policies/order_policy.rb src/session/store.ts
+expect_eq "a permission file and a session file: one sign-in line" 1 "$(size_of "$work_dir/two-sign-in" | grep -c 'risk: authentication')"
+
 # A public or guest path makes kc-process:ready-for-human-review's signed-out QA pass required (§G8).
 # Only where a file is decides it: no text on a changed line does.
 make_case "$work_dir/guest-flag" '  const canEditFooter = !isPublic && !locked' src/orders/OrderFooter.tsx

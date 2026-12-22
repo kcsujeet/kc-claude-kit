@@ -13,7 +13,7 @@ The wording behind each step of `SKILL.md`. Read the section a step or box point
 
 ### Hand-off
 
-- **Write the PR's title and body,** to `.git/kc-pr/<branch>.md` (first line the title, a blank line, then the body), so the hand-off checklist grades the description as it will be read. Opening the PR uses that file's title and body.
+- **Write the PR's title and body,** to `.git/kc-pr/<branch>.md`, or, when a session kept to its own worktree may not write there, to a file outside the checkout passed to `ship.sh --text` (first line the title, a blank line, then the body), so the hand-off checklist grades the description as it will be read. Opening the PR uses that file's title and body.
 - **Check the hand-off:** grade every box in the repo's `.claude/hand-off-checklist.md` against the PR as it will be read, not the diff: its title and description (the body file), the linked ticket, the paired or stacked PRs, the flags and tasks it names. No such file: check the description against the repo's PR template and say so. **Record a verdict per box** in the pass folder's `checklist.md`: the checklist's box lines copied as they are, each `[ ]` replaced by `[PASS]`, `[FAIL]` or `[N/A: reason]`. A FAIL is fixed (through `kc-process:self-correct`) or goes to the user; a box you know is unmet is never left as "still to do" while a hand-off action runs.
    - **Merge risk.** Whatever the checklist says, the description carries a short **Risk** section, written from the diff you already have, with no agent dispatched for it:
      - **Impact:** what the change reaches, starting from `pass-size.sh`'s `risk:` lines, and naming any sensitive path (authentication, permissions, payments, a shared contract or public API, data deletion).

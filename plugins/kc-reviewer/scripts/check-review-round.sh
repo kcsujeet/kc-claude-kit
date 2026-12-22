@@ -8,6 +8,7 @@
 #                  bugs-1 is asked for.
 #   <round-dir>    verdicts/<reviewer>.txt per dispatch, review.diff, changed-files.txt, meta.env.
 #   <other-root>   Another repo the change spans; a finding may cite a file there.
+# A full path inside a root is first cut, in the saved reports, to the path the report should have cited.
 # Prints one line per problem and exits 1; 2 on a usage error.
 set -euo pipefail
 
@@ -51,6 +52,21 @@ has_line() {
   done
   return 1
 }
+
+# cut_root <report> <root> <prefix>: writes each full path under <root> in the report as <prefix> and the path inside it.
+# The root is tried as the disk has it first: the path it was given by can be the tail of that one.
+cut_root() {
+  local report=$1 root=$2 prefix=$3 text folder
+  [ -d "$root" ] || return 0
+  text=$(cat "$report")
+  for folder in "$(cd "$root" && pwd -P)/" "$(cd "$root" && pwd)/"; do text=${text//"$folder"/"$prefix"}; done
+  printf '%s\n' "$text" > "$report"
+}
+
+while IFS= read -r report; do
+  cut_root "$report" "$repo_root" ""
+  for root in "$@"; do cut_root "$report" "$root" "$(basename "$root")/"; done
+done < <(list_round_reports "$round_dir")
 
 problems=()
 # check_findings <name> <report> <other-root>...: adds to problems each bad line and each place that is not there.

@@ -2,7 +2,7 @@
 # Once the review and QA are clean and the queue is empty, the work is committed and shipped with no question asked
 # (kc-process:do-a-task). Everything that could stop the commit, the push or the pull request is checked first.
 #
-#   ship.sh --transcript <file> [--dir <dir>]
+#   ship.sh --transcript <file> [--dir <dir>] [--text <file>]
 #       Prints each problem and exits 1, or prints the commands left, one per line and in order (commit, receipt, push,
 #       pull request), and exits 0. Run them in one call, each as its own command: every guard still reads each. It
 #       checks that:
@@ -13,8 +13,9 @@
 #         - the changed files pass the repo's lint, and a public repo's change names no private term, as the push asks;
 #         - the content has a clean kc-process:self-correct record, and a first push has an approved plan (the push asks);
 #         - each command of .claude/ci-commands has passed on this content through run-once.sh;
-#         - with no pull request open yet, its text is written (kc-pr/<branch>.md in the git folder) and passes
-#           check-pr-body.sh. A missing video is only noted: it is recorded on the committed version.
+#         - with no pull request open yet, its text is written (--text, else kc-pr/<branch>.md in the git folder, which a
+#           session kept to its own worktree may not write) and passes check-pr-body.sh. A missing video is only
+#           noted: it is recorded on the committed version.
 #       What cannot be read (the remote, gh, the queue) is a problem too, never a pass. The text's body goes to
 #       <text>.body, the file gh pr create reads.
 #
@@ -29,7 +30,7 @@ reviewer_scripts=$(kit_plugin_root kc-reviewer)/scripts
 readonly CONTENT_GUARDS='guard-prose-rule.sh'
 readonly VIDEO_PROBLEM='^no walkthrough video'
 
-usage() { echo "usage: $(basename "$0") --transcript <file> [--dir <dir>]" >&2; exit 2; }
+usage() { echo "usage: $(basename "$0") --transcript <file> [--dir <dir>] [--text <file>]" >&2; exit 2; }
 
 problems=()
 
@@ -103,11 +104,20 @@ read_remote_state() {
     || { pull_request_count=""; problems+=("gh could not say whether a pull request is open for this branch"); }
 }
 
+# Whether git add -A would take a file at this path: in the checkout, outside the git folder, not ignored.
+is_in_commit() {
+  local status=0
+  case "$1" in "$(git -C "$dir" rev-parse --absolute-git-dir)"/*) return 1 ;; esac
+  git -C "$dir" check-ignore -q -- "$1" 2>/dev/null || status=$?
+  [ "$status" -eq 1 ]
+}
+
 # Sets video_note when the only thing the text lacks is the video.
 check_pull_request_text() {
   local body_problem
   [ "$pull_request_count" = 0 ] || return 0
-  if [ ! -s "$pull_request_text_file" ]; then problems+=("the pull request's text is not written: $pull_request_text_file (title, a blank line, the body)"); return 0; fi
+  if [ ! -s "$pull_request_text_file" ]; then problems+=("the pull request's text is not written: $pull_request_text_file (title, a blank line, the body); to keep it elsewhere, pass --text <file>"); return 0; fi
+  if is_in_commit "$pull_request_text_file" || is_in_commit "$pull_request_text_file.body"; then problems+=("the pull request's text is where the commit would take it: $pull_request_text_file (keep it outside the checkout, as in a temporary folder)"); return 0; fi
   while IFS= read -r body_problem; do
     [ -n "$body_problem" ] || continue
     if grep -Eq "$VIDEO_PROBLEM" <<< "$body_problem"; then video_note="# Commit, record the video on that version, put it in the text, run ship.sh again, then go on."; continue; fi
@@ -149,12 +159,13 @@ ship_when_ready() {
   print_ship_commands
 }
 
-dir=. transcript=""
+dir=. transcript="" pull_request_text_file=""
 while [ "$#" -gt 0 ]; do
   [ "$#" -ge 2 ] || usage
   case "$1" in
     --dir) dir=$2 ;;
     --transcript) transcript=$2 ;;
+    --text) pull_request_text_file=$2 ;;
     *) usage ;;
   esac
   shift 2
@@ -166,5 +177,9 @@ branch=$(git -C "$dir" symbolic-ref --short -q HEAD)
 default_ref=$(get_default_branch_ref "$dir")
 default_branch_name=${default_ref#origin/}
 tree=$(cd "$dir" && bash "$reviewer_scripts/tree-hash.sh") || { echo "ship: the working tree's content could not be hashed" >&2; exit 2; }
-pull_request_text_file=$(git -C "$dir" rev-parse --path-format=absolute --git-path "kc-pr/$branch.md")
+case "$pull_request_text_file" in
+  '') pull_request_text_file=$(git -C "$dir" rev-parse --path-format=absolute --git-path "kc-pr/$branch.md") ;;
+  /*) ;;
+  *) pull_request_text_file=$PWD/$pull_request_text_file ;;
+esac
 ship_when_ready
