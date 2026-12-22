@@ -81,6 +81,31 @@ expect_contains "a line in another repo is unknown without its root" "src/orders
 run_check "$round" "$repo" "$other"
 expect_eq "another root the change spans resolves it" 0 "$last_status"
 
+# A reviewer that cites the file by its full path is not asked again: the saved report gets the path inside the repo.
+open_round
+write_clean_reports
+write_report bugs-1 "- 🔴 $repo/src/cart.ts:2 (correctness): differs from $repo/src/cart.ts:1. Fix." "- 🟠 $other/src/orders.rb:3 (security): the other repo. Fix."
+printf 'REVIEW: skeptic\nFINDINGS:\n- 🟡 %s/src/cart.ts:1 (skeptic): reuse it.\n' "$(cd "$repo" && pwd -P)" > "$round/skeptic.txt"
+run_check "$round" "$repo" "$other"
+expect_eq "full paths inside the repos close the round" 0 "$last_status"
+expect_eq "the saved report cites paths inside the repo" '- 🔴 src/cart.ts:2 (correctness): differs from src/cart.ts:1. Fix.
+- 🟠 api/src/orders.rb:3 (security): the other repo. Fix.' "$(grep '^- ' "$round/verdicts/bugs-1.txt")"
+expect_contains "and so does the skeptic's" "- 🟡 src/cart.ts:1 (skeptic)" "$(cat "$round/skeptic.txt")"
+
+open_round
+write_clean_reports
+write_report bugs-1 '- 🔴 src/cart.ts:2 (correctness): a/b is wrong. Fix.'
+run_check "$round" "$repo" "$work_dir/no-such-repo"
+expect_eq "a root that is not there leaves the report as it is" "- 🔴 src/cart.ts:2 (correctness): a/b is wrong. Fix." "$(grep '^- ' "$round/verdicts/bugs-1.txt")"
+
+open_round
+write_clean_reports
+write_report bugs-1 "- 🔴 $repo/src/cart.ts:9 (correctness): past the end. Fix." "- 🔴 $repo-old/src/cart.ts:1 (correctness): another checkout. Fix."
+run_check "$round" .
+expect_eq "full paths that lead nowhere do not close the round" 1 "$last_status"
+expect_contains "a full path to a line that is not there is still refused" "bugs-1: src/cart.ts:9 is not in the reviewed content" "$last_output"
+expect_contains "a checkout whose name only starts the same is another repo" "bugs-1: $repo-old/src/cart.ts:1 is not in the reviewed content" "$last_output"
+
 open_round
 write_clean_reports
 write_report bugs-1 '* 🔴 src/cart.ts:1 (correctness): a star. Fix.' '1. 🟠 src/cart.ts:1 (correctness): numbered. Fix.' '  - 🟡 src/cart.ts:1 (naming): indented. Fix.' 'some loose words'

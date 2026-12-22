@@ -350,7 +350,7 @@ check deny  "blocked: a full-size change (six files), no receipt" \
   "git push -u origin big" "$prose_repo"
 check deny  "blocked: gh pr create for a full-size change" \
   "gh pr create --fill" "$prose_repo"
-commit_branch security-fix tool.sh session-timeout.sh
+commit_branch security-fix tool.sh session-token.sh
 check deny  "blocked: a small change in a security path, no receipt" \
   "git push -u origin security-fix" "$prose_repo"
 expect_contains "a risk line keeps the usual block" "KC_READY_SKIP=1" "$(build_payload 'git push -u origin risky' "$prose_repo" | bash "$scripts/guard-hand-off.sh" 2>/dev/null)"

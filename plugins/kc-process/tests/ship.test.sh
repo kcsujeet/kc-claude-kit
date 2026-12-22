@@ -40,7 +40,7 @@ mkdir -p "$(dirname "$plan")"
 printf '%s\n' '- [x] §SH17 approval: "yes, build it"' '- path: cart.sh' '- step review: 1 | reason: one script' '- step qa: skip | reason: no screen' '- step video: skip | reason: no screen' '- step rework: skip | reason: none' > "$plan"
 
 last_status=0
-run_ship() { last_status=0; last_output=$(bash "$scripts/ship.sh" --dir "$repo" --transcript "$transcript" 2>&1) || last_status=$?; }
+run_ship() { last_status=0; last_output=$(bash "$scripts/ship.sh" --dir "$repo" --transcript "$transcript" "$@" 2>&1) || last_status=$?; }
 record_clean() { local tree; tree=$(cd "$repo" && bash "$tree_hash"); printf 'tree=%s\nrounds=1\nopen=0\nclean=yes\n' "$tree" > "$KC_SELF_CORRECT_DIR/$tree"; }
 
 get_commands() { grep -v '^#' <<< "$last_output" | sed -E 's/^(bash) .*/\1/; s/^(git|gh) ([a-z]+) .*/\1 \2/' | paste -sd '|' -; }
@@ -68,6 +68,38 @@ expect_contains "the receipt is one call" "--verdicts" "$last_output"
 expect_contains "a first push names its remote and branch" "git push -u origin sale-badge" "$last_output"
 expect_not_contains "no merge among them" "merge" "$last_output"
 expect_hook_verdict "$scripts/guard-prose-rule.sh" allow "the commit passes its guard with no more words" "git add -A && git commit -m badge" "$repo" "$transcript"
+
+# A session that may not write the git folder keeps the text elsewhere and names it.
+mv "$text_file" "$work_dir/text.md"
+run_ship
+expect_contains "with no text in the git folder the refusal names the option" "--text <file>" "$last_output"
+run_ship --text "$work_dir/text.md"
+expect_eq "a text kept elsewhere ships" 0 "$last_status"
+expect_contains "the pull request reads its body from beside it" "--body-file $work_dir/text.md.body" "$last_output"
+expect_eq "the body is the text without its title" "The cart shows which items are on sale." "$(cat "$work_dir/text.md.body")"
+(cd "$work_dir" && run_ship --text text.md; printf '%s\n' "$last_output") > "$work_dir/relative.txt"
+expect_contains "a relative path is printed in full, for a command run elsewhere" "--body-file $(cd "$work_dir" && pwd)/text.md.body" "$(cat "$work_dir/relative.txt")"
+# Inside the checkout the commit would take the text, and content nobody reviewed with it.
+cp "$work_dir/text.md" "$repo/text.md"
+run_ship --text "$repo/text.md"
+expect_eq "a text inside the checkout is refused" 1 "$last_status"
+expect_contains "it says where to keep it" "keep it outside the checkout" "$last_output"
+expect_eq "nothing is written beside it" no "$([ -f "$repo/text.md.body" ] && echo yes || echo no)"
+rm "$repo/text.md"
+mkdir -p "$repo/tmp"
+echo '/tmp/' >> "$repo/.git/info/exclude"
+cp "$work_dir/text.md" "$repo/tmp/text.md"
+run_ship --text "$repo/tmp/text.md"
+expect_eq "a text in an ignored folder ships" 0 "$last_status"
+echo '/note.md' >> "$repo/.git/info/exclude"
+cp "$work_dir/text.md" "$repo/note.md"
+run_ship --text "$repo/note.md"
+expect_contains "an ignored text whose body the commit would take is refused" "keep it outside the checkout" "$last_output"
+rm "$repo/note.md"
+run_ship --text "$work_dir/no-such.md"
+expect_eq "a text that is not there is refused" 1 "$last_status"
+expect_contains "it names the file asked for" "text is not written: $work_dir/no-such.md" "$last_output"
+mv "$work_dir/text.md" "$text_file"
 
 last_status=0
 last_output=$(bash "$scripts/ship.sh" --dir "$repo" 2>&1) || last_status=$?

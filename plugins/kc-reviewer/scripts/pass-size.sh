@@ -48,9 +48,14 @@ uncounted_paths=$KC_RISK_UNCOUNTED_PATHS
 
 # Sensitive paths: a change here is never small, whatever its size. Tests, locale and generated
 # files are not checked: a spec of the sign-in controller changes no sign-in.
+#
+# "session" also names a terminal's or an assistant's session, so in a shell script's own name it is no risk. An
+# extended regex has no "not", so the end of a name that is not .sh, .bash or .zsh is spelled out.
+not_shell_ending='([^h/]|[^s/]h|[^.az/]sh|[^b/]ash|[^./]bash|[^./]zsh)$'
+session_paths="(^|/)[^/]*session(\$|[^/]*/|[^/]*$not_shell_ending)"
 sensitive_rules=(
   'schema or data migration|(^|/)(migrations?|migrate)/|(^|/)schema\.(rb|sql|prisma)$|\.sql$'
-  'authentication or permissions|(^|/)[^/]*(auth|session|login|password|permission|polic(y|ies)|oauth|sso|token)[^/]*(/|$)'
+  'authentication or permissions|(^|/)[^/]*(auth|login|password|permission|polic(y|ies)|oauth|sso|token)[^/]*(/|$)|'"$session_paths"
   'payments|(^|/)[^/]*(payment|billing|charge|stripe|refund|payout|checkout|subscription)[^/]*(/|$)'
   'shared contract or public API|(^|/)(contracts?|openapi|graphql|proto|public[-_]?api)(/|$)|\.(proto|graphql)$|(^|/)openapi\.(ya?ml|json)$'
 )
