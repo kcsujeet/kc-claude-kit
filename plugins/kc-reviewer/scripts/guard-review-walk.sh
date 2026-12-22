@@ -1,20 +1,15 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Write, Edit, MultiEdit, Bash, REPL), two holds on the review flow.
+# PreToolUse hook (Write, Edit, MultiEdit, Bash, REPL), the holds on the review flow.
 #
-# Edit lock: while topic reviewers grade a round (review-lock.sh start wrote <round-dir>/review.lock and registered it,
+# Edit lock: while reviewers grade a round (review-lock.sh start wrote <round-dir>/review.lock and registered it,
 # lib/review-locks.sh, wherever the round folder is), an edit inside the repo the lock names is denied: the Write, Edit and MultiEdit tools, and a Bash command that redirects or tees into it,
 # edits files in it (sed -i, rm, mv, cp, touch, mkdir, patch) or runs a git command that writes (checkout,
 # restore, reset, clean, apply, stash, merge, rebase, commit, add, rm, mv and the like), and a REPL script whose
 # write( or edit( names a path in it. The lock names one repo checkout, so another worktree is never held. Edits
 # outside the repo (the pass folder, notes) pass. The guard reads text, never what a script it starts writes:
-# report-locked-change.sh backs it after each call, and verify-topic-blocks.sh when the round closes, both by comparing
-# the content with what review-lock.sh start recorded. verify-topic-blocks.sh lifts the lock when every block is in and its checks pass; a
+# report-locked-change.sh backs it after each call, and check-review-round.sh when the round closes, both by comparing
+# the content with what review-lock.sh start recorded. check-review-round.sh lifts the lock when every report is in and its checks pass; a
 # command containing the literal KC_REVIEW_LOCK_SKIP=1 passes, which the person's words allow for a hung round.
-#
-# Round hold: `review-lock.sh start <round-dir> <repo>` for a self-correct round `round-<k>` is refused when the
-# branch's approved plan (kc-process's process-plan.sh rounds, the plan in the shape file) sets fewer than k review
-# rounds, unless the person typed "approve extra round" once for each round past it. A branch with no plan file
-# is not held here. The block tells the agent to give the person its reason, or skip the step.
 #
 # QA hold: QA runs once, after the review is settled
 # (kc-reviewer:code-review §G8). A QA receipt (walk-receipt.tsv) written into a round of a
@@ -200,40 +195,11 @@ tool_name=$(printf '%s' "$payload" | jq -r '.tool_name // empty' 2>/dev/null)
 session_cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)
 [ -n "$session_cwd" ] || session_cwd=$PWD
 
-# Prints "<k> <repo>" when the action is a Bash command that starts review round k of a pass, nothing otherwise.
-get_round_start() {
-  local command words word_list=() round_name round_dir repo
-  [ "$tool_name" = Bash ] || return 0
-  command=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null)
-  printf '%s' "$command" | grep -Eq 'review-lock\.sh"?[[:space:]]+start[[:space:]]' || return 0
-  words=$(printf '%s' "$command" | sed -E 's/^.*review-lock\.sh"?[[:space:]]+start[[:space:]]+//' | tr -d "\"'" | sed -E 's/[;&|].*$//')
-  read -ra word_list <<< "$words"
-  round_dir=${word_list[0]:-}
-  repo=${word_list[1]:-}
-  is_pass_round "$round_dir" || return 0
-  case "$repo" in /*) ;; *) repo=$session_cwd/$repo ;; esac
-  round_name=$(basename "$round_dir")
-  printf '%s %s\n' "${round_name#round-}" "$repo"
-}
-
-round_start=$(get_round_start)
-if [ -n "$round_start" ]; then
-  process_root=$(kit_plugin_root kc-process 2>/dev/null) || process_root=""
-  if [ -f "$process_root/scripts/process-plan.sh" ]; then
-    round_block=$(bash "$process_root/scripts/process-plan.sh" rounds "${round_start%% *}" --dir "${round_start#* }" \
-      --transcript "$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null)") || {
-      round_block="$round_block $NO_WORKAROUND"
-      printf '%s' "$round_block" | jq -Rsc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: .}}'
-      exit 0
-    }
-  fi
-fi
-
 locked_edit=$(get_locked_edit)
 if [ -n "$locked_edit" ]; then
   locked_repo=${locked_edit%%$'\t'*}
   locked_word=${locked_edit#*$'\t'}
-  lock_reason="Blocked by the kc-reviewer plugin: A review round is open. Note this change and build it after the round ends. Topic reviewers are grading a saved diff of $locked_repo, and an edit to it now changes what they grade. Wait until every block is in and verify-topic-blocks.sh passes on the round (it lifts the lock). Edits outside the repo, such as the pass folder, are allowed. When the person says the round is hung, run KC_REVIEW_LOCK_SKIP=1 bash \"$scripts_dir/review-lock.sh\" lift <round-dir>. $NO_WORKAROUND"
+  lock_reason="Blocked by the kc-reviewer plugin: A review round is open. Note this change and build it after the round ends. Reviewers are grading a saved diff of $locked_repo, and an edit to it now changes what they grade. Wait until every report is in and check-review-round.sh passes on the round (it lifts the lock). Edits outside the repo, such as the pass folder, are allowed. When the person says the round is hung, run KC_REVIEW_LOCK_SKIP=1 bash \"$scripts_dir/review-lock.sh\" lift <round-dir>. $NO_WORKAROUND"
   case "$locked_word" in
     *'$'*) lock_reason="$lock_reason This path uses a variable the guard can't read. Write the full path and run it again." ;;
   esac
@@ -297,6 +263,6 @@ record_script=$process_root/scripts/self-correct-record.sh
 tree=$(cd "$session_cwd" 2>/dev/null && bash "$scripts_dir/tree-hash.sh" 2>/dev/null) || end_qa
 (cd "$session_cwd" && bash "$record_script" check "$tree" --clean) >/dev/null 2>&1 && end_qa
 
-block_reason="Blocked by the kc-reviewer plugin: QA runs once, after the review is settled (code-review §G8), and this content (tree $tree) has no clean kc-process:self-correct record, so a finding or a decision is still open. Settle each one (fix it, drop it with its reason, or move it to a named ticket or pull request), write the record (self-correct-record.sh write names any left), then test the finished change and write $RECEIPT_NAME. A QA finding is fixed and settled in final.txt; a product call goes to the person first. $NO_WORKAROUND"
+block_reason="Blocked by the kc-reviewer plugin: QA runs once, after the review is settled (code-review §G8), and this content (tree $tree) has no clean kc-process:self-correct record, so a finding or a decision is still open. Settle each one (fix it, drop it with its reason, or move it to a named ticket or pull request), write the record (self-correct-record.sh write names any left), then test the finished change and write $RECEIPT_NAME. A QA finding is fixed and settled in fixes.txt; a product call goes to the person first. $NO_WORKAROUND"
 print_deny_reason "$block_reason"
 exit 0

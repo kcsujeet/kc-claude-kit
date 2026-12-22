@@ -16,7 +16,7 @@ Answers one question: is this change ready for a human reviewer? It does not rev
 ## Confirm the review
 
 1. Hash the content being handed over: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-reviewer-script.sh" tree-hash.sh HEAD`.
-2. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" check <tree>` prints the record: rounds, open, size, pass folder. No record, or an unclean one: run `kc-process:self-correct` on the content (on the delta, when it changed since a record), then come back.
+2. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" check <tree>` prints the record: open, size, pass folder. No record, or an unclean one: run `kc-process:self-correct` on the content (on the delta, when it changed since a record), then come back.
 3. Open findings in the record go to the person with the fix, as decisions.
 
 ## Hand-off

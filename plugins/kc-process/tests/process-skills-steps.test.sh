@@ -57,7 +57,7 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
   check_reference kc-qa test-the-change e2e $(ids §EE 6)
   check_reference kc-qa test-the-change ux $(ids §UX 13)
   check_skill kc-reviewer code-review $(ids §G 4) §G5 §G6 §G7 §G8
-  check_skill kc-process self-correct $(ids §SC 5) §SC6 §SC7
+  check_skill kc-process self-correct $(ids §SC 5) §SC6
   check_skill kc-process ready-for-human-review §H5 §H7 §H9 §H10 §H11 §H12 §H13
   check_skill kc-reviewer post-review $(ids §PC 12)
 }
@@ -67,11 +67,10 @@ do_a_task=$plugins_root/kc-process/skills/do-a-task/SKILL.md
 grep -q 'kc-engineer:reproduce-the-issue' "$do_a_task" || fail "do-a-task: does not name kc-engineer:reproduce-the-issue"
 grep -qE '§DT1 .*§RP1' "$do_a_task" || fail "do-a-task: §DT1 does not cite §RP1"
 
-verification="$plugins_root/kc-reviewer/skills/code-review/references/verification-detail.md"
-for id in $(ids §V 13) §V14 §V15 §V16; do
-  grep -qE "^- \[ \] $id " "$verification" || fail "verification record: box $id is missing"
+detail="$plugins_root/kc-reviewer/skills/code-review/references/detail.md"
+for id in §V10 §V11; do
+  grep -qE "^- \[ \] $id " "$detail" || fail "code-review detail: box $id is missing"
 done
-grep -q 'verify-topic-receipts.sh' "$verification" || fail "verification record: does not name the receipts script it relies on"
 
 [ "$failures" -eq 0 ] && echo "ok   process and review skills are steps and a checklist"
 exit "$failures"

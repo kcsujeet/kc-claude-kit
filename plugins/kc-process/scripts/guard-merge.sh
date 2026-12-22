@@ -2,7 +2,7 @@
 # PreToolUse guard for Bash: a pull request merges only when every problem its review found is
 # solved. On `gh pr merge`, for a pull request the signed-in user authored, it blocks unless the
 # head commit has a clean kc-process:ready-for-human-review receipt (ready-receipt.sh check <sha> --clean): the
-# last topic round found nothing, nothing was left open, and the head is that round's head.
+# review closed clean, nothing was left open, and the head holds the reviewed content.
 # Someone else's pull request is theirs to merge by their own rules, so it is not checked.
 #
 # A command containing the literal KC_MERGE_APPROVED=1 passes only when the user's own words approve
@@ -106,7 +106,7 @@ check_segment() {
   fi
   # In the pull request's repo: a merge of the default branch into a clean head counts as clean.
   (cd "$dir" && bash "$scripts_dir/ready-receipt.sh" check "$head" --clean >/dev/null 2>&1) && return 0
-  print_pretooluse_deny "Blocked by the kc-process plugin: this pull request's head (${head:0:$SHORT_SHA_LENGTH}) has no clean review receipt: a pull request merges only when its last topic round found nothing and nothing is left open. Fix what is open and review the fixes as the next round (kc-process:self-correct on the delta, then kc-process:ready-for-human-review for the receipt), or, when the rounds are used up, ask the user about the approach. Ask the user: only their typed words approve a merge with problems left. When a message they typed on this branch says \"approve merge\", prefix the command with KC_MERGE_APPROVED=1; the token without those words stays blocked.$(needed_phrases_sentence "$dir" "$APPROVAL_PHRASE")"
+  print_pretooluse_deny "Blocked by the kc-process plugin: this pull request's head (${head:0:$SHORT_SHA_LENGTH}) has no clean review receipt: a pull request merges only when its review closed clean with nothing left open. Settle what is open (kc-process:self-correct, then kc-process:ready-for-human-review for the receipt). Ask the user: only their typed words approve a merge with problems left. When a message they typed on this branch says \"approve merge\", prefix the command with KC_MERGE_APPROVED=1; the token without those words stays blocked.$(needed_phrases_sentence "$dir" "$APPROVAL_PHRASE")"
   return 1
 }
 

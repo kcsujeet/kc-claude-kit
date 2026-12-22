@@ -18,7 +18,7 @@ A role, built from topic skills the way a person in it uses them. The design com
 
 ## Sweep
 
-- `drilled-props.sh` (§FE3): a prop handed on unchanged (`name={name}`, `:name="name"`) in two or more changed component files. Receipt: `grepped drilled props: N hits`, one verdict per hit.
+- `drilled-props.sh` (§FE3): a prop handed on unchanged (`name={name}`, `:name="name"`) in two or more changed component files. Give one verdict per hit.
 
   `~bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/staff-frontend-engineer/scripts/drilled-props.sh" <diff-file>

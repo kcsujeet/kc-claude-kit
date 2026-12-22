@@ -24,7 +24,7 @@ paths:
 - [ ] §B5 Every submitted field is traced from input through transform and payload to the receiver's handling, for each state (set, changed, cleared, untouched, invalid); no trace FAILS.
 - [ ] §B6 A new reference between modules closes no load cycle through definition-time work (inheritance, registry, decorator) unless it is lazy; the evidence follows the back references.
 - [ ] §B7 Every count, total or summary uses the same filter as its list (soft-deleted, archived, other-tenant alike); the evidence names both queries. (N/A: no count or summary added or changed)
-- [ ] §B8 Every use of a changed function, hook, component, field, prop, route or column gets a verdict from `trace-uses.sh`, receipt `uses: <n> listed, <n> judged`; a breaking use FAILS.
+- [ ] §B8 Every use of a changed function, hook, component, field, prop, route or column gets a verdict from `trace-uses.sh`, stated as `uses: <n> listed, <n> judged`; a breaking use FAILS.
 - [ ] §B9 A claim about what a value holds (comment, commit message, test reasoning, LLM prompt, UI copy, docs) was checked against every writer and every return of the code that produces it. (N/A: no such claim)
 - [ ] §B10 A bug fix names its cause as a searchable pattern, the grep run across code and tests, a verdict per hit (fixed, or safe and why). The same bug elsewhere is never out of scope. (N/A: the diff fixes no bug)
 - [ ] §B11 A client mirroring a server calculation reads each input from the record the server reads; the evidence puts both side by side. (N/A: no mirrored server calculation)

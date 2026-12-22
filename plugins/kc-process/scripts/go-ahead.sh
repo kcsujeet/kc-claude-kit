@@ -10,7 +10,7 @@
 #         - the commit guards that judge the content (CONTENT_GUARDS) would let it through, with everything in it staged.
 #           guard-publish-noise.sh and guard-unchecked-claim.sh read the commit's message, so they speak at the commit;
 #         - the changed files pass the repo's lint, and a public repo's change names no private term, as the push asks;
-#         - the content has a clean kc-process:self-correct record once the branch is on its remote (the push asks);
+#         - the content has a clean kc-process:self-correct record, and a first push has an approved plan (the push asks);
 #         - each command of .claude/ci-commands has passed on this content through run-once.sh;
 #         - with no pull request open yet, its text is written (kc-pr/<branch>.md in the git folder) and passes
 #           check-pr-body.sh. A missing video is only noted: it is recorded after the yes, on the final version.
@@ -29,7 +29,7 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 . "$scripts_dir/lib/hook-input.sh"
 reviewer_scripts=$(kit_plugin_root kc-reviewer)/scripts
 
-readonly CONTENT_GUARDS='guard-commit-record.sh guard-prose-rule.sh guard-loop-stop.sh'
+readonly CONTENT_GUARDS='guard-prose-rule.sh'
 readonly VIDEO_PROBLEM='^no walkthrough video'
 readonly YES_WORDS='(^|[^a-z])(yes|yep|yeah|go|ok|okay|approved?|lgtm|good|great|perfect|ship|commit|push|proceed|right)([^a-z]|$)'
 # A yes with a condition or a change in it is not a yes to what was shown.
@@ -65,12 +65,20 @@ check_changed_files() {
   private_terms=$(bash "$scripts_dir/guard-client-terms.sh" branch "$dir" "$tree") || problems+=("the push would be refused, private terms in a public repo: $private_terms")
 }
 
-# A branch that is on its remote was pushed before: the push guard then asks for a record of the new content.
+# The push guard asks for a clean record of the content: the receipt of a first push is written from it. A first
+# push also asks for an approved plan.
 check_reviewed() {
   local remote_status=0
   is_branch_on_remote "$dir" "$branch" || remote_status=$?
-  [ "$remote_status" -ne "$NOT_ON_REMOTE" ] || return 0
-  if [ "$remote_status" -ne 0 ]; then problems+=("the remote could not be read, so whether the branch was pushed is not known"); return 0; fi
+  if [ "$remote_status" -eq "$NOT_ON_REMOTE" ]; then
+    ! (cd "$dir" && bash "$scripts_dir/branch-skip.sh" check "$branch" "$dir") 2>/dev/null || return 0
+    ! get_unapproved_files "$dir" "$transcript" "$base_commit^{tree}" "$tree" \
+      || problems+=("the push would be refused: the plan is not approved ($unapproved_reason), and these files changed: $unapproved_files")
+    [ "$(get_plan_value review "$dir" "$transcript")" != 0 ] || return 0
+  elif [ "$remote_status" -ne 0 ]; then
+    problems+=("the remote could not be read, so whether the branch was pushed is not known")
+    return 0
+  fi
   (cd "$dir" && bash "$scripts_dir/self-correct-record.sh" check "$tree" --clean) > /dev/null 2>&1 \
     || problems+=("the push would be refused: this content has no clean kc-process:self-correct record")
 }

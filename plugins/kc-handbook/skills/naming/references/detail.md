@@ -330,7 +330,7 @@ export const useWidgetFormTypedPrice = () => { /* ... */ }
 
 - Chains are greppable, so find them mechanically **before** reading for meaning, over the diff's **added lines only** — over the diff you were given (e.g. `gh pr diff <num>` for a PR, `git diff <default-branch>...HEAD` for a branch), saved to a file and passed to the `and-or-chains.sh` sweep (see Sweeps).
 
-- The script matches `&&` and `||`. For a language with other operators (`and`/`or` chains, `a if c else b` conditional expressions, `x.(T)` / `cast()` type assertions, etc.), run the language-appropriate pattern by hand as well; `0 hits` is only a valid receipt after the language-appropriate pattern was run, and the receipt states which script or pattern was used.
+- The script matches `&&` and `||`. For a language with other operators (`and`/`or` chains, `a if c else b` conditional expressions, `x.(T)` / `cast()` type assertions, etc.), run the language-appropriate pattern by hand as well; `0 hits` counts only after the language-appropriate pattern was run; say which script or pattern was used.
 
 - A condition split one clause per line yields one hit per line, and each line on its own looks like a single operand. Before giving a verdict, reassemble the whole condition from its first line to its last and count the clauses, not the lines: a four-clause `Boolean(...)` wrapped one clause per line is four operands, the same as if it were on one line. Give the verdict once, on the condition's first line, and mark the continuation hits as part of it.
 
@@ -344,7 +344,7 @@ grepped &&/||: 6 hits
 ...
 ```
 
-- A group line ("booleans look fine") is insufficient. **Silence is not a pass:** a topic that found none must print `grepped &&/||: 0 hits`, so "no receipt" can never be mistaken for "nothing there." Single-operand JSX guards (`{editMode && <X />}`) pass trivially, but they still get listed — the count is what proves the sweep ran.
+- A group line ("booleans look fine") is insufficient. **Silence is not a pass:** a topic that found none must print `grepped &&/||: 0 hits`, so "no line" can never be mistaken for "nothing there." Single-operand JSX guards (`{editMode && <X />}`) pass trivially, but they still get listed — the count is what proves the sweep ran.
 
 - When a checklist box cites a convention rather than a hard rule (e.g. what counts as an established helper name in this codebase), grep the target repo for 2–3 existing examples before citing the convention — do not assert a house style from memory.
 

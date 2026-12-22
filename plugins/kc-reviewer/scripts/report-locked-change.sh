@@ -30,7 +30,7 @@ while IFS= read -r lock_file; do
   printf '%s\n' "$reported_line" >> "$lock_file.reported"
   round_dir=$(dirname "$lock_file")
   changed_files=$(git -C "$repo_root" diff --name-only "$locked_tree" "$current_tree" | head -n 10 | paste -sd ' ' -)
-  notes+="A review round of $repo_root is still open, and its files changed: $changed_files. The round's reports are void unless the content it opened on comes back. Stop editing it. If the edits are yours, run bash \"$scripts_dir/review-lock.sh\" set-aside \"$round_dir\": it saves them as a patch and puts the content back. Close the round (verify-topic-blocks.sh passes), then apply the patch. "
+  notes+="A review round of $repo_root is still open, and its files changed: $changed_files. The round's reports are void unless the content it opened on comes back. Stop editing it. If the edits are yours, run bash \"$scripts_dir/review-lock.sh\" set-aside \"$round_dir\": it saves them as a patch and puts the content back. Close the round (check-review-round.sh passes), then apply the patch. "
 done <<< "$open_locks"
 [ -n "$notes" ] || exit 0
 jq -nc --arg notes "$notes" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $notes}}'

@@ -19,9 +19,9 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 - **Verify conventions against the codebase before flagging.** Do not cite a "convention" from memory. Before saying "this codebase does it like X", grep the repo and confirm there are at least 2-3 existing examples of X. Cite the example file paths in your finding.
 - **Before flagging, confirm it's actually a deviation, not a misread.** Some things look wrong in isolation but are the house style when you grep. Grep to confirm the thing genuinely deviates from how the codebase does it, and cite the evidence. This check is about ACCURACY (don't raise a non-issue based on a misunderstanding); it is NOT a license to suppress. Once something genuinely deviates from a rule, you surface it; see the next two rules.
 - **Report what you can confirm; drop what you cannot.** A finding you cannot confirm (a possible bug you could not trace, a judgment call you cannot back with evidence from the code or docs) is dropped, not softened into a "maybe". A confirmed violation of a checklist box is never dropped or softened: whether it is acceptable is the user's (and the PR author's) call, not yours, so "intentional", "defensible", "matches the neighbors" or "low-value" is still never a reason to withhold one. Those words may be added as descriptions for the human's benefit.
-- **Any finding fails its topic. There is no finding that "still passes."** A topic is PASS only when nothing is found in it; the moment one thing is found, that topic is FAIL and the overall verdict is FAILED. Severity labels (🔴/🟠/🟡, issue/suggestion/nitpick) calibrate only the *weight communicated to the author*; they do NOT affect whether the finding is reported or whether the topic passes. A single 🟡 nitpick fails its topic and therefore the review. Report FAILED plainly; never round up to "looks good with minor nits."
+- **Any finding fails the review.** Severity labels (🔴/🟠/🟡) only weigh it for the author; report FAILED plainly, never "looks good with minor nits."
 - (Self-review parallel: when reviewing *my own* work, precedent never excuses a violation either; the same confirmed-findings bar applies before I call work done.)
-- **A round reviews one version of the code.** Do not change the code under review while its topics run, and never carry a PASS onto code that changed after the topic saw it. Fixes written after a round are reviewed as the next round, on the fixes alone plus every use of what they changed, never the whole diff again, each round's fixes smaller than the last and at most two rounds.
+- **A review reads one version of the code.** Do not change the code while its reviewers run, and never carry a verdict onto code that changed after it.
 - **A duplication finding on a one- or two-line expression is answered inline.** The fix never adds a file, hook or helper for a plain expression (`kc-reviewer:skeptic` §SK2); it leaves the expression inline at each site or reuses a unit that already exists.
 - **A contested call is settled once and recorded in the repo.** A call is contested when two topics' fixes for one construct conflict, or a finding reverses a call an earlier round or run made on the same construct. A code-style conflict is yours: take the fix with the fewest moving parts and say so. Only a product, scope or irreversible call is the user's, asked in plain words (`guard-ask-product-only.sh`). Either way write the answer to the repo's `.claude/review-conventions.md`, so the next run in that repo holds the code to it instead of deciding again:
   - When the file is missing, create it: a short header saying it holds calls the owner settled, which win over the built-in rules; `## Rules`, with the call as `### R<n>` (the rule as a do or don't, what fails it, an example path or snippet); and `## Checklist`, with one box per rule ending in its N/A condition. The project-conventions topic walks those boxes.
@@ -29,7 +29,7 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
   - Say in the report which rules were added, and leave the file for the user to commit.
 - **When a rule lists examples, examples are illustrations, never an exhaustive boundary.** State the principle first, examples second, explicitly labeled as illustrations. Apply the rule to *every* item in the diff that matches the principle, including items not in the example list. If you find yourself thinking "this item isn't in the listed examples so the rule doesn't apply," you're misreading the rule. This applies BOTH when reading rules (don't narrow to the listed examples) AND when writing rules (don't frame a rule around a specific domain when the principle is general).
 - **Brevity is a hard rule on every surface: chat findings, drafted comments, and replies.** Length is the most consistently violated rule in this skill. Every unit of output has a budget, and a sentence past it must earn its place: **a chat finding is one line**, **a drafted comment is one to three sentences**, **a reply accepting feedback is one sentence plus the commit SHA**. A drafted `suggestion` carries one brief reason inside its budget. Prose that restates the rule, justifies a change the reader already asked for, re-describes what a linked commit shows, or over-justifies a finding past that one reason does NOT earn its place; cut it. If the reader needs more of the why, they will ask. Count before you show: an over-budget unit is a rewrite *before* the user sees it, never after they ask you to shorten it.
-- **No em dashes (U+2014) in any output.** Not in the chat report, verdict blocks, drafted comments or replies. Use a period, comma, colon or parentheses instead.
+- **No em dashes (U+2014) in any output.** Not in the chat report, drafted comments or replies. Use a period, comma, colon or parentheses instead.
 - **A pre-existing problem is flagged at most once, and only when it intersects the change.** Code the diff did not touch is not the author's to fix in this PR. When an untouched line interacts with a changed one (the change calls into it, extends it, or depends on its behavior), raise it once, briefly, marked `pre-existing: path:line`; otherwise leave it out. A violation the diff copies or moves is not pre-existing: it is the diff's own (see "Matches the existing pattern" below).
 - **Read the actual changed code yourself** with the `Read` tool, after fetching the diff. Topic verdicts are a starting point: the specific issues live in specific lines and you need to see them to call them out usefully.
 - **A finding about a screen is seen, and a bug is reproduced, before it is reported.** A finding on a component, template or stylesheet says what a person sees, so it is checked in the running app and captured; a finding that says something is broken is shown broken by a test, a request or a capture. One not yet checked is reported as unchecked, never as a finding. Examples: a field limit that cuts off real input, a margin that never applies, a card that shows in the wrong state, a header a guest request can still read.
@@ -41,13 +41,6 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 - **This review is the only QA, for your own PR and someone else's.** There is no second test. Test it in the running app, for how it looks and whether a person can use it, with the project's QA rules, every state the change reaches (every shape its output can take, listed on the receipt's `states:` field), as every audience that reaches it: each role it serves, and signed out in a fresh browser profile for a page a visitor opens without an account. A `risk: public or guest path` line from `pass-size.sh` makes the signed-out QA pass required even when the change is about something else, since a shared component that gains a public use breaks for the visitor while every signed-in test passes. A change nobody sees: run the specs that cover it and exercise the endpoint, job or admin screen it changed.
 - **Evidence for the reviewer.** For a change a person sees, keep one "after" screenshot per distinct flow the change reaches (not one per state tested), and a "before" one where the change alters an existing screen and the issue's report doesn't show it. Say which flow each shows; on your own PR give them to the user for the description, on someone else's attach them to the review.
 - **Cite line numbers, file paths, and head SHA** for every finding. Vague feedback is useless.
-- **Locale diffs require a per-key audit table, never an aggregate grep, never your memory.** This is enforced by the i18n reviewer: if the diff touches translation/locale files, that agent must produce a per-key audit table (one row per new key, checking namespace placement, pluralization, naming, and duplication; see the `kc-handbook:i18n` skill's §I1) as its evidence, and a missing/incomplete table is a topic FAIL. You may NOT write any locale verdict, including "no new keys", "no issues this round", or silently dropping i18n from the checklist, without the table. An aggregate report ("greped N keys, all unique") is an automatic incomplete review: a direct-duplicate grep alone cannot catch a generic noun that belongs in a shared strings file, a count shown with no plural-aware key, or a key whose name doesn't match its own value. "It matches the neighbors" / "low-value" / "no new keys" are the three rationalizations that have caused this miss; none of them is valid without the table.
-
-### Workflow: one reviewer agent
-
-- The review is NOT a single inline pass. It is the `kc-reviewer:reviewer` agent grading the diff topic by topic, and this session aggregating its blocks into a single PASS/FAIL verdict. It runs **every time the skill is invoked**, a re-review included, and there is no "I already looked at this" shortcut for code a topic has not read. What a re-review reads is the code that is new: the commits the author pushed since the head reviewed last time (Step 1 gathers that delta on its own), with `select-topics.sh` run on that delta, so a topic the new commits don't need isn't graded. Reading the whole pull request again spends a full review to re-judge lines that already had one, and a second sampling of old lines finds things by chance, which sends the author a new list each round. A fix that brings a new violation is in the delta, so the reviewer still sees it. The whole diff is reviewed again only when the delta can't be made (the author rebased). A re-review is for someone else's new push; your own fixes are reviewed as later rounds (see "A round reviews one version of the code").
-
-- **Why an agent instead of inline:** an inline reviewer silently skips checklist items ("low-value", "matches the neighbors", "no new keys"); this has been the repeated failure mode. A dedicated agent that grades one topic at a time and must return a per-box PASS/FAIL verdict has no other job to crowd it out, so it cannot quietly drop a box.
 
 ### Step 1: gather context (you, the orchestrator)
 
@@ -55,7 +48,7 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 
 - **Diff, head SHA, changed files:** `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gather-review.sh" <num>` for a PR, or `bash "${CLAUDE_PLUGIN_ROOT}/scripts/gather-review.sh" --branch [<base>]` for a local branch (base: `origin/HEAD`, then `main`, then `master`). It saves `review.diff` and `changed-files.txt` under `${TMPDIR:-/tmp}/kc-review-<sha>/` and prints `meta.env`: `HEAD_SHA`, `BASE`, `TITLE`, `DIFF_FILE`, `CHANGED_FILES`, and `PR` in PR mode. Branch mode adds `BASE_STALE=` when a local base is behind its upstream, so the diff holds merged work: gather again with the `--branch` ref it names. Every topic gets `DIFF_FILE` and `HEAD_SHA` from it; the sweep scripts run against `DIFF_FILE`.
 - **A ticket as input:** a tracker link or key (`ABC-123`) names no diff. List the ticket's open PRs (`gh search prs <key> --state open`, once per repo it touches), review each as its own PR with its own review folder and record, and report one section per PR. When the search finds none, say so rather than reviewing a branch by guess.
-- **Tests run before findings:** the tests `trace-uses.sh` lists and the changed tests' own command are run, and each run's command and exit code are written in the testing block as `tests: <command> exit 0`. A command that errors on load (missing dependency, import or syntax error) is not a result: fix the load, run again, and only then give findings; `verify-topic-blocks.sh` fails a code diff whose testing block has no such line or has a non-zero one.
+- **Tests run before findings:** the tests `trace-uses.sh` lists and the changed tests' own command are run. A command that errors on load (missing dependency, import or syntax error) is not a result: fix the load, run again, and only then give findings.
 - **Head checkout:** when `meta.env` has a `FETCH=` line, the working tree is not on the head commit. Run that command so the reviewers can read files at the exact head SHA via `git show <sha>:<path>`.
 - **Scope facts (PRs):** `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scope-facts.sh" <num>` prints the author, base, commit and file counts, the author's other open PRs, and each linked issue, saving the PR description (`pr-body.md`) and each issue body (`issue-<n>.md`) beside the diff. The §G1-§G3 boxes below are judged from it.
 - **A re-review is a delta, by script.** `gather-review.sh <num>` looks up the last review you submitted on the pull request and, when the head has moved since, saves only what changed from the commit that review read: `meta.env` has `SINCE=`, and `DIFF_FILE` and `CHANGED_FILES` hold the delta, which every later step uses. When it prints `SINCE_SKIPPED=` with "run the FETCH command", run it and gather again; with a rebase, the files hold the whole diff: review that, and say so in the report. Pass `--since <sha>` to name the commit yourself, or `--whole` when the user asks for the whole pull request again.
@@ -70,7 +63,7 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 
 - If a script fails, relay its message; fall back to the equivalent `gh`/`git` command by hand only when the script itself is unavailable, and say so in the report.
 
-- **Scope checks (you, before the fan-out).** These are about the target as a whole, so no single topic owns them. Walk each box yourself and record the result as a `SCOPE:` block in the same `BOXES:` shape the reviewers return (Step 3); the verification record audits it (its §V7). A scope finding goes into the report like any topic finding and fails the review the same way.
+- **Scope checks (you, before the fan-out).** These are about the target as a whole, so no single topic owns them. Walk each box yourself. A scope finding is said in **Overall** and the review does not pass.
 
 - [ ] §G1 The target is not stacked: the author's other open PRs were listed (`scope-facts.sh`), and when the diff is large (30+ files) or the PR's base or commits belong to another open branch (compare its head, base and commit count with the listed PRs), the review stops and reports the stacking before any line-level finding, suggesting a rebase onto the default branch. A stacked diff cannot be reviewed in isolation. (N/A: local diff, or the author has no other open PR)
 - [ ] §G2 The diff does only what its title and description say. Out-of-scope work (an unrelated refactor, removed public surface, a new abstraction, a bundled feature or option) is one finding asking to split the PR, naming which commits belong in which PR; it is not reviewed silently as if it were in scope. On a re-review the box is checked again against the commits added since the last round: work that arrived between rounds is scoped like a new pull request before any of it is reviewed. (N/A: never; every target has a stated purpose, even if it is only a branch name)
@@ -78,163 +71,33 @@ The full text of `SKILL.md` before it was cut to steps, moved verbatim (`## ` he
 - [ ] §G4 A diff too large to read in one pass (roughly 35KB or more) was read from the saved file in offset/limit chunks, every chunk; no hunk was skimmed. The reviewers get the saved path, not a truncated paste. (N/A: the diff was read whole)
 - [ ] §G5 The approach was questioned before the lines. The orchestrator wrote down the result the change is after, then at least one other way to get it, and compared them: fewer mechanisms, fewer places that know the same thing, less code. When another way is materially simpler, it is one design finding that leads the report and any drafted comment, and the line findings it would delete are folded under it instead of listed as separate asks. The orchestrator also grades the diff on the 16 design dimensions listed under the box, one short line of evidence each (a search and its hit count, a file:line, a number, or n/a with a reason): a dimension the diff fails, such as a near-duplicate of something that exists or a value derived where it should be stored, is a finding under the approach. Evidence: the goal in one line, the alternative considered, and why it is or is not simpler. On a re-review it is tested again, and when this round finds a new case of a defect an earlier round fixed in the same code, the recurrence is the evidence: the approach comes back as a finding (a question citing the rounds), even when the author declined it before. (N/A: never; even a one-line change has a goal another shape could meet)
 - Design dimensions (§G5): need, existing, ownership, simplicity, scale, correctness, data, compatibility, performance, security, failure, testability, user, convention, cost to keep, scope.
-- [ ] §G6 Under the title, `**Does it work / what can it break**` gives before and after numbers (or `not measured: <why>`) and the `Uses:` line; naming and clarity findings end `(non-blocking)` and still fail their topic. Held by `check-review-report.sh`. (N/A: never)
-- [ ] §G8 QA tested once, after the review is settled (a clean record for the content), never while a finding or decision is open: a fix after the test changes what was tested, so it is tested again. On your own change the test follows a clean self-correct record (`guard-review-walk.sh` refuses the receipt before); on a teammate's PR (no record) it follows the report, and `guard-github-post.sh` holds the post until it passes. Every shape the changed output can take (the data and options it can show, listed in the receipt's `states:` field, two or more per item or `only state: <why>`), every audience (each role; signed out in a fresh profile for each `risk: public or guest path` line), one "after" screenshot per distinct flow. A QA finding is fixed and settled in `final.txt`; a product call goes to the person first. Held by `check-walk-receipt.sh` and `guard-review-walk.sh`. (N/A: `QA=not-required`)
+- [ ] §G6 Under the title, `**Does it work / what can it break**` gives before and after numbers (or `not measured: <why>`) and the `Uses:` line; naming and clarity findings end `(non-blocking)` and still fail the review. Held by `check-review-report.sh`. (N/A: never)
+- [ ] §G8 QA tested once, after the review is settled (a clean record for the content), never while a finding or decision is open: a fix after the test changes what was tested, so it is tested again. On your own change the test follows a clean self-correct record (`guard-review-walk.sh` refuses the receipt before); on a teammate's PR (no record) it follows the report, and `guard-github-post.sh` holds the post until it passes. Every shape the changed output can take (the data and options it can show, listed in the receipt's `states:` field, two or more per item or `only state: <why>`), every audience (each role; signed out in a fresh profile for each `risk: public or guest path` line), one "after" screenshot per distinct flow. A QA finding is fixed and settled in `fixes.txt`; a product call goes to the person first. Held by `check-walk-receipt.sh` and `guard-review-walk.sh`. (N/A: `QA=not-required`)
 - [ ] §G9 The PR description reads in under a minute: what changed and why, how to test it, the evidence. It holds no process notes (rounds, topics, receipts), no word counts and no restatement of the diff. (N/A: never)
-- [ ] §G11 The skeptic ran before any topic (`kc-reviewer:skeptic`, its block in `<round-dir>/skeptic.txt` passing `skeptic-units.sh check`), then one `kc-reviewer:reviewer` dispatch per topic, all in one message; the blocks were saved by `save-topic-blocks.sh`; the session graded none and wrote no rule of its own into the pass, and no verification agent ran. (N/A: never)
-- [ ] §G12 Read each changed file whole at the head commit, in offset/limit chunks when long, before grading or trusting a sweep: patterns find only the shapes they name, and the misses a reviewer catches by reading are the ones no sweep lists (a `useMemo` left after its input became stable, a cast to a type that already allows the value, the same chip or badge written twice in one component). The `SCOPE:` block's §G12 line names every file in `changed-files.txt` with its line count (`read whole at the head: src/a.ts (120 lines), src/b.tsx (88 lines)`). Held by `verify-topic-blocks.sh`. (N/A: never)
+- [ ] §G11 The skeptic ran first and alone (`kc-reviewer:skeptic`), then one `kc-reviewer:reviewer` dispatch per `reviewer:` line, all in one message; `save-review-reports.sh` saved the reports; the session graded none and wrote no rule of its own into the pass. (N/A: never)
+- [ ] §G12 Read each changed file whole at the head commit, in offset/limit chunks when long, before grading or trusting a sweep: patterns find only the shapes they name, and the misses a reviewer catches by reading are the ones no sweep lists (a `useMemo` left after its input became stable, a cast to a type that already allows the value, the same chip or badge written twice in one component). (N/A: never)
 - [ ] §G10 Screenshots and a walkthrough video are in the PR description, attached as §H9 says. (N/A: the branch changes no file people see rendered)
-- [ ] §G13 The repo was locked before the topic reviewers ran (`review-lock.sh start`) and not edited until `verify-topic-blocks.sh` passed and lifted the lock, which is later than the last reviewer's return (`guard-review-walk.sh` denies an edit it can read, `report-locked-change.sh` reports any other), and a failed block was regraded by its own reviewer on the same diff, not by a new round 1. (N/A: never)
-- [ ] §G7 Every finding in `verdicts/*.txt` citing `path:line` is in the report by file basename and line, or on a `Dropped: <file:line> <reason>` line. Held by `check-report-findings.sh`. (N/A: never)
+- [ ] §G13 The repo was locked before the reviewers ran (`review-lock.sh start`) and not edited until `check-review-round.sh` closed the round (`guard-review-walk.sh` denies an edit it can read, `report-locked-change.sh` reports any other). A report it refused went back to its own reviewer on the same diff. (N/A: never)
+- [ ] §G7 Every finding in `verdicts/*.txt` is in the report by file basename and line, or on a `Dropped: <file:line> <reason>` line. Held by `check-report-findings.sh`. (N/A: never)
 
-### Step 2: select the topics, run the skeptic, dispatch the reviewer (mandatory: every topic the diff needs, EVERY round)
+### Step 2: the skeptic, then the reviewers
 
-- First decide which topics this diff needs, by script, never by judgment: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/select-topics.sh" "$DIFF_FILE" "$CHANGED_FILES"`, from the target repo's root. It prints `TOPICS=` (the topics to grade) and one line per topic saying why it runs or why it is N/A, then `QA=required` or `QA=not-required` with its reason (see the hard rule on the test), read from the changed files and the added lines (React only when the diff has `.jsx`/`.tsx` files or a changed module imports React, Rails only for Ruby, rake, Gemfile or `db/` files, and so on).
+- **Select by script:** `select-topics.sh` reads the changed files and added lines and prints the topics and one `reviewer:` line per dispatch. Never add or drop a topic by judgment.
+- **The skeptic goes first and alone.** It asks whether the job needed doing this way and whether each new or grown unit should exist: it reports only what to delete, reuse, move or untangle. The author applies that before the reviewers read, so nobody grades code about to be deleted. `skeptic-units.sh list` names every unit for it to question.
+- **Two bug reviewers, one rules reviewer.** `bugs-1` and `bugs-2` take the same topics and inputs and do not know of each other: two independent reads find more than one. `rules` takes the other topics. A group with no picked topic is not dispatched.
+- **Context you add** (what the author already settled) informs a reviewer; it never narrows what it checks. No reviewer is given a rule of yours.
+- **Uses:** the bug reviewers get the `uses.txt` of Step 1 and the results of its tests.
+- **A report holds problems only**, one bullet per finding (`lib/findings.sh` holds the shape). `check-review-round.sh` refuses a missing report, a bullet that is no finding, a line that is not there and a repo that changed.
 
-- On a later round (the delta of your own fixes), run it with `--later-round`: the always-run topics then follow the delta. A delta of test files only runs testing (the code under test did not change, and testing owns whether an assertion is exact); a delta whose every changed line is a rename (`rename-only-lines.sh`) runs naming; any other delta runs the same topics as round 1. Round 1 and a teammate's re-review run it without the flag.
+### Step 4: one verdict
 
-- [ ] Dispatch the `kc-reviewer:reviewer` agent with the Agent tool, once per listed topic, all in one message, after the skeptic (below), and give it `HEAD_SHA`, `DIFF_FILE` and `CHANGED_FILES` from `meta.env`, the repo root and its topics. The reviewer loads each topic's `kc-handbook:<topic>` skill itself, so you paste no rules into the prompt.
+- **PASSED** only with no finding and no failing scope box. State a FAILED plainly.
+- `build-review-report.sh` prints the head line and every finding, so none is lost or reworded between a reviewer and the report; the same line from both bug reviewers is printed once. `guard-github-post.sh` runs `check-review-report.sh` and `check-report-findings.sh` before a post.
+- On a re-review, run Steps 1 to 4 on the delta and fold in the author's replies to your prior comments (Step 1): mark each carried-over item fixed (verified at head), declined with a reason, or still open. A finding says where it came from: new code, missed earlier, or our own suggestion.
+- **Self-review:** when you wrote the change, a review runs only before marking it ready or on request.
+- **"Matches the existing pattern" is a yellow flag:** new code that copies a violating shape violates the rule too.
 
-- [ ] **Lock the repo while the topic reviewers run, and put the block format in every brief.** Before the dispatch run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-lock.sh" start <round-dir> <repo-root>` (a round folder anywhere outside the repo): it writes `<round-dir>/review.lock` and registers it where the guards look, and `guard-review-walk.sh` denies every edit inside that repo (the edit tools, a REPL `write(` or `edit(`, a redirect or `tee`, `sed -i`, `rm`, `mv`, `cp` into it, a git command that writes) until the lock lifts. Edits outside the repo, the pass folder and notes included, stay allowed. An edit made while reviewers read the saved diff changes what they grade, so the fix waits for the blocks. The guard reads command text, never what a script or a helper writes, so the lock also records the repo's content (`tree-hash.sh`), and `report-locked-change.sh` compares it after every call and names what changed. Then run `review-lock.sh set-aside <round-dir>`: it saves the edits as a patch in the round folder and puts the content back; a reviewer that was running meanwhile grades its topic again, and the patch is applied once the round has closed. The mistake this holds is wider than reviews: do not change what a step reads until that step is finished, and it is finished when its result is checked, not when its workers return. A round that closes on other content is void, the checker lists the files, and you tell the person how each changed before starting a new round. Feedback that arrives while a round is open is noted, not built, and the caller checks it in its next round. The lock lifts itself when `verify-topic-blocks.sh` passes on the round (every block in, every check clean; `build-review-report.sh` runs it); a reviewer's own `--own-block` check lifts nothing. When the person says a round is hung, `KC_REVIEW_LOCK_SKIP=1 bash "${CLAUDE_PLUGIN_ROOT}/scripts/review-lock.sh" lift <round-dir>`, on their words only. Each brief starts with the block format (the `## Output` section of `agents/reviewer.md`, pasted whole), so a reviewer cannot return a block of another shape. Each reviewer checks its own blocks with `verify-topic-blocks.sh --own-block` before returning (its definition says how); a block that still fails on the session's verification goes back to the same reviewer to be regraded on the same saved diff, never a new round 1: a new round 1 re-reads everything the others settled. (§G13)
-
-| Topic | Dispatch note |
-|-------|---------------|
-| naming | always |
-| clarity | always |
-| structure | always |
-| simplicity | always |
-| datetime | when an added line has date or time code |
-| react | when a `.jsx`/`.tsx` file changed or a changed JS/TS module imports React |
-| rails | when a Ruby, rake, Gemfile or `db/` file changed |
-| i18n | when a locale file changed or an added line calls a translation |
-| testing | always; the reviewer returns PASS (N/A) if the diff changes no behavior and touches no test file |
-| correctness | always |
-| security | when a controller, route, API or route handler, middleware or auth, session, token or webhook file changed, or an added line reads request input or declares a handler |
-| project-conventions | when the target repo has `.claude/review-conventions.md` |
-
-- **Verification record.** After the blocks are saved to `verdicts/<topic>.txt`, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-blocks.sh" [--later-round] <round-dir> <repo-root>` and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/verify-topic-receipts.sh" <round-dir>` (the headline receipt of each trigger group the diff hits): they list one line per mechanical problem (citations that don't resolve at the head, a sweep's hits without a verdict each, a box contradicting its own verdict, a STATUS its boxes contradict, a missing topic or `SCOPE:` block) and you fix those first. The passing output of `verify-topic-blocks.sh` is the verification record, every round: there is no verification agent. What only a reader can judge (cited library claims, defended findings, re-review origins: §V4, §V5, §V6, §V8, §V9, §V10, §V11 in `verification-detail.md`) is for you to check yourself while you verify findings in Step 3.
-
-- [ ] Dispatch exactly the topics `TOPICS=` lists: never leave a listed topic out because it looks inapplicable, and never add or drop one by judgment. A topic the script leaves out is reported ⚪ N/A in the topic table with the script's reason, and `verify-topic-blocks.sh` audits it from that line. A listed topic whose rules turn out not to apply once the reviewer reads the diff still returns `PASS (N/A)` **with the reason**; that verdict is the reviewer's, never an assumption you make on its behalf. When a review covers several diffs at once (a backend and a frontend PR, a stack), each diff gets its own `select-topics.sh` run, and the reviewer can grade every diff that lists a topic, returning one block per diff.
-
-- The `project-conventions` topic is how this skill stays repo-agnostic while still enforcing house rules: the reviewer reads the target repo's own `.claude/review-conventions.md` (if one exists) and grades the diff against whatever that file declares. A repo with no such file is legitimately N/A; it is not this skill's job to invent conventions for a repo that hasn't written any down. When a repo rule contradicts a handbook convention, the repo rule wins for that repo: the reviewer lists the override (its §X3), and you report the handbook box as overridden, citing the repo rule, instead of failing it.
-
-- **Fallback when the reviewer agent is unavailable.** If the Agent call fails because the `kc-reviewer:reviewer` agent type does not exist (for example, the plugin's agents are not registered), dispatch a `general-purpose` agent instead, and tell it to read `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md` and follow it exactly. If a `kc-handbook:<topic>` skill cannot be loaded, that topic's block is FAIL with the evidence "topic skill unavailable"; never grade a topic from memory. Report every fallback in the output (see Output format).
-
-### The skeptic, before the topics
-
-- The topics grade how each line is written; none asks whether a piece should exist. `kc-reviewer:skeptic` (`${CLAUDE_PLUGIN_ROOT}/agents/skeptic.md`) does, one fresh agent with that one job, dispatched after `select-topics.sh` and before the reviewer. It gets the head SHA, the diff, the changed files and the repo root, and never the author's notes (PR body, commit messages, design files, fix records): they argue for the units it is there to doubt.
-- `skeptic-units.sh list` names every unit the diff adds (a file, function, hook, component, constant, type, job, test, config key), every existing type or function that grew and every existing file it touches. Its block answers each with `keep: <reason>` or a finding (`delete`, `reuse`, `move`, `simplify`, `untangle`), and `skeptic-units.sh check` fails one left out. The reuse search and the one-expression-helper rule live there (its §SK2), not in a topic.
-- What follows its findings depends on whose change it is. Your own (self-correct): its `delete` and `reuse` findings are fixed first, since a deleted unit needs no grading, and the topics run on what is left. A teammate's PR: the topics run right after it, nothing waits on the author, and each skeptic finding goes in the report under **Skeptic:** and is handled like any topic finding: posted only on the person's word.
-
-### Step 3: what the reviewer is given and returns
-
-- The reviewer's definition (`${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`) holds how a topic is graded and the block it returns; the dispatch prompt supplies the inputs:
-
-- the head SHA (`HEAD_SHA` from `meta.env`);
-- the path to the saved unified diff file (`DIFF_FILE` from `meta.env`);
-- the changed-file list (`CHANGED_FILES` from `meta.env`);
-- the target repo root;
-- the topics to grade, in order.
-
-- **Context you add** (what the author already settled) informs the reviewer; it never narrows what it checks in the diff it was given. On a re-review that diff is the delta, and the reviewer still reads the changed files whole at the head, so new code is judged against the old code it touches. Settled means a design stays, not that it works: the prompt still has the reviewer test every input that design handles. A brief that called a text-matching swap "accepted; review its correctness" and listed only the round's fix had every topic check that fix, while inputs the design never handled went unchecked for three rounds.
-
-- **Optional inputs**, for a caller that acts on the findings itself (a review on request passes none, and its findings stay one line each). The chat report still shows each finding as one line.
-  - `fixes: yes`: the reviewer adds `FIX:` lines and, for mechanical fixes only, `EDIT`/`DELETE`/`MOVE` edits (its definition has the shapes; `check-topic-fixes.sh` lists any edit that breaks them, and the caller reads it as a description). One writer, the caller, writes the code, having read every finding. The reviewer applies no edit.
-  - **Mutation output**, for the testing topic (`surviving-mutants.sh`, `kc-handbook:testing`). The caller runs the sweep, not the reviewer: once per area with `--paths` (the unit specs for the server code, a page's end-to-end spec for that page) and the install command as `--setup` when a fresh checkout needs one. It starts the sweep before dispatching the reviewer and dispatches it when the sweep is done. Run inside a dispatch, the sweep's test runs would overlap other dispatches' runs, and a suite that takes a fixed port or a shared build would read another run's server.
-  - **Uses**, on every review, for the correctness topic: the `uses.txt` Step 1 saved and the results of the tests it lists. The reviewer gives each listed use one verdict (correctness §B8).
-
-- A block that does not have the shape in the definition, or that has a box with no evidence, is rejected: send it back to the reviewer that wrote it (SendMessage) for the per-box `BOXES:` breakdown, on the same saved diff, before aggregating.
-
-### Step 4: aggregate into one verdict (you, the orchestrator)
-
-- Overall verdict is **PASSED** only when every topic returned `PASS` or `PASS (N/A)`, and the `SCOPE:` block has no FAIL box.
-- **A single FAIL box in any one topic means overall FAILED.** State plainly that the review has not passed; do not soften a FAILED into "looks mostly good" or "just nits". A nitpick-severity finding still fails its box and therefore the review; severity calibrates the *comment*, not whether the topic passed.
-- **A topic PASSES only when it found nothing. Any finding = that topic FAILED.** Do not let a reviewer (or yourself) return PASS while also listing a finding; that is contradictory and means FAIL. Aggregate by surfacing every finding from every topic; never drop or merge-away a confirmed finding because you judged it intentional/acceptable (that call is the user's; see Hard rules). The report lists all findings found, and the verdict is FAILED if the list is non-empty.
-- A built-in box the project-conventions topic lists as overridden (§X3) is reported as overridden, citing the repo rule, and does not fail its topic.
-- **Mark what fails safe.** For each finding, ask whether what it describes lets something wrong through: a wrong result or state, data lost or exposed, a crash, a broken use, or a rule broken in code that ships. A finding that doesn't, one that only refuses too much or fails safe (a guard that blocks more than it must, an input nobody sends rejected with an error, an edge case whose worst outcome is a refusal or a no-op), still fails its topic and is reported, with `(fails safe)` at the end of its line. A caller that fixes leaves those unfixed: each is dropped with its reason or moved to a named ticket or pull request.
-- Save each topic block verbatim to `verdicts/<topic>.txt` beside `review.diff`. `guard-github-post.sh` runs `check-review-report.sh` and `check-report-findings.sh` on a posted verdict report (§G6, §G7), so run them on it first.
-- Run `build-review-report.sh [--later-round] <round-dir> <repo-root>`: after `verify-topic-blocks.sh` passes it prints the head line with the verdict, the topic-status table, every finding with the ids of the FAIL boxes that cite its line, and the `Dropped:` lines. Put its output in the report unchanged (see Output format); to change a finding line, change the topic block or `dropped.txt` and run it again.
-- On a re-review, run Steps 1-4 on the delta and fold in the author's replies to your prior comments (Step 1): mark each carried-over item as fixed (verify the whole class), declined-with-reason (surface it, don't re-post over their reply), or still-open. Report the new verdict; do not carry forward a prior round's PASS.
-
-- **Self-review trigger:** when *I* am the one implementing changes (not reviewing a teammate's PR), the topic fan-out runs in two cases only: when the user asks for a review, or on the finished change (committed or not) before hand-off, whose fixes are held by tests and reviewed as later rounds. It does not run after each fix, commit or push; the fan-out costs too much time and too many tokens for that. When it runs, lint and types passing is not the same as topic-clean, and every topic's checklist is tested box by box to a PASS. Separately, UI work is looked at rendered in a browser before I call it done (see the verification record's self-review group), since tests lay nothing out; on a task headed for a pull request, that test is the review's QA step (Step 5, after the review is settled), not a second test while building.
-
-- **"Matches the existing pattern" is a yellow flag, not a green light.** A reviewer must not pass a box because the diff copied the shape of nearby code. If the surrounding pattern violates the rule, the new code that extends it violates it too. Every copied block, every matched helper, every duplicated key style is evaluated against the rule on its own; nearby precedent is not the evaluation.
-
-### Output format
-
-- [ ] Report directly in chat. No file output. **Be terse.** The reader is the user, not the PR author; they want to scan, not read prose.
-
-- **Rules:**
-- One finding = one line. Two short lines max if a fix snippet is genuinely needed.
-- **No explanation paragraphs anywhere in the report**: not under a finding, not under the verdict, not as a preamble to a section. The topic table, the finding line and the fix carry the whole message.
-- Prefix every finding with a severity color so the user can scan weight at a glance: 🔴 must-fix (real bug, regression, security, drift from a stated convention), 🟠 should-address (correctness gap, validation hole, behavior question that needs an answer), 🟡 low (style, naming, nit, cleanup). These emojis are chat-only: never put them in posted PR comment bodies, where the Conventional Comments label (`issue` / `suggestion` / `nitpick`) carries the weight instead.
-- Lead with the file:line. Then the issue. Then the fix (as inline code or short phrase, not a code block, when it fits).
-- No code blocks unless the suggested fix is multi-line and cannot be expressed inline.
-- Do not repeat the same finding under two topics. Pick the closer fit.
-- Skip an empty section's header.
-
-- **Format:**
-
-```
-### Review: <PR title>
-**Head:** `<short-sha>` · **Verdict:** ✅ PASSED | ❌ FAILED (<n> topic(s) failing)   <- build-review-report.sh; add (re-review: `since <short-sha>`) after the sha
-
-**Does it work / what can it break**
-- Measured: <before 420 ms -> after 38 ms>, or `not measured: <why>`.
-- Uses: <n> names, <n> uses, <n> break, <n> change; <n> tests run, <n> failed (or why they couldn't run).
-
-**Approach:** <one line: the simpler design and the line findings it replaces, or "no simpler shape found: <the alternative weighed>">.
-
-**Topic status:** (build-review-report.sh, unchanged from here to the Dropped: lines)
-| Topic | Status |
-|------|--------|
-| naming | ✅ PASS / ❌ FAIL / ⚪ N/A |
-| clarity | ... |
-| structure | ... |
-| simplicity | ... |
-| datetime | ... |
-| react | ... |
-| rails | ... |
-| i18n | ... |
-| testing | ... |
-| correctness | ... |
-| security | ... |
-| project-conventions | ... |
-| verification | ... |
-
-**Naming:**
-- 🔴 `<file>:L<n>` (§<box ids>): <issue>. <fix as inline code or short phrase>. (non-blocking)
-- 🟡 `<file>:L<n>` (§<box ids>): <issue>. <fix>. (non-blocking) (fails safe)
-
-**Clarity:**
-- 🟠 `<file>:L<n>` (§<box ids>): <issue>. <fix>. (non-blocking)
-
-Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason from dropped.txt>.
-
-**i18n:** (paste the per-key audit table from the i18n topic when locale files changed)
-
-**Overridden by repo conventions:** (only when the project-conventions topic listed an override)
-- <topic> §<box>: overridden by <repo rule>, `.claude/review-conventions.md:L<n>`.
-
-**Checklist:** (one line per applicable trigger group, per the verification record's "How to use this in the output": a cited receipt, or `n/a, diff does not touch X`)
-- Always: <files read at sha, findings cite file:line + sha, nothing posted to GitHub>.
-- Scope: <§G1-§G5 and §G12 results, e.g. "not stacked (author has no other open PR); title matches; no linked issue; diff read whole; approach: weighed one grouping step for both cases, the diff's two are needed because <reason>">.
-- <trigger group>: <receipt, or "n/a, diff does not touch X">.
-- QA: <`QA=not-required`, or one line per `qa-item` (the same lines as `walk-receipt.tsv`) with what was seen on that surface; with the public-path reason, also the audiences tested (signed out included) and each replayed write's result>.
-- Integrity: <n> fixes re-checked; <n> rewrites checked; <n> findings, <n> verified, <n> dropped, <n> fail safe.
-
-**Fallbacks:** (only when a topic ran as a `general-purpose` agent) <topic>: `kc-reviewer:<topic>` unavailable, ran as general-purpose with `kc-handbook:<topic>`.
-
-**Overall:** <one short sentence; if FAILED, name what must change for the next round to pass>.
-```
-
-- The verification record's "How to use this in the output" section, with a full worked Checklist example, is in `${CLAUDE_PLUGIN_ROOT}/skills/code-review/references/verification-detail.md`.
-
-- The **Topic status table is mandatory and follows the §G6 section**: it is the receipt that every topic was checked by its agent this round. A review without the full table (all topics listed, each with PASS / FAIL / N/A) is incomplete. The top-line **Verdict is FAILED if any topic is FAIL**, full stop; do not report PASSED with a failing topic, and do not omit a topic to make the table look clean.
-
-- **Each topic's verdict reflects every box in its checklist, not just the headline rule.** A reviewer reports `PASS` only after testing every box in its topic's `## Review checklist`. A box that holds is listed by id on `PASSED:` with no words, so a block is short and a skipped box still shows; `BOXES:` keeps the failures and the sweep receipts, whose counts a script checks. A vague "naming looks fine" is a rejected verdict. `verify-topic-blocks.sh` holds this (§V13): it lists every box of the topic's checklist (the topic skill's, or the repo's `.claude/review-conventions.md` for project-conventions) that has no verdict, and every box whose evidence is under three words.
-
-- **Examples of good vs bad findings:**
+- Examples of good vs bad findings:
 
 - Bad (too wordy, paragraph-shaped):
 > 1. **Opaque local names: `current` / `prev`** (`Widget.tsx:63-66`)
@@ -242,22 +105,6 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason from dropped.txt>
 
 - Good (single line, fix in-place):
 > - `Widget.tsx:63,66`: `current` / `prev` are opaque. Rename `newItem` / `previouslyRemovedItem`.
-
-- Bad:
-> 4. **Magic spread + override + default mix** (`Widget.tsx:72-77`)
->    Three different things happening in one literal: spread, override, default. Reads cleaner as a named helper: ...
-
-- Good:
-> - `Widget.tsx:72-77`: Spread + override + default in one literal. Extract a named `revivedItem`.
-
-- If the whole PR looks clean, one line:
-
-```
-### Review: <PR title>
-**Does it work / what can it break**
-- not measured: <why>. Uses: <n> traced, <n> checked.
-`<short-sha>` `<file>`: follows existing conventions and naming. No changes.
-```
 
 ### Drafting and posting PR comments
 
@@ -285,8 +132,7 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason from dropped.txt>
    - Who may call a handler, ids that must belong together, replay, scoping, server-owned values, secrets, redirects, injection → `plugins/kc-handbook/skills/security/SKILL.md`
    - Logic bugs, edge cases, data-shape mismatches, regressions of fixed bugs → `plugins/kc-handbook/skills/correctness/SKILL.md`
    - A new deterministic sweep → a script in that topic's `scripts/`, listed under its `## Sweeps`, with a fixture in `plugins/kc-handbook/tests/sweeps/<topic>.sh`
-   - Receipts one topic must show for another → `plugins/kc-reviewer/skills/code-review/references/verification-detail.md`
-   - How a topic is graded (inputs, procedure, verdict shape) → `plugins/kc-reviewer/agents/reviewer.md`
+   - How a reviewer works (inputs, procedure, report shape) → `plugins/kc-reviewer/agents/reviewer.md`
    - PR scope, stacking, linked issues, reading large diffs → the scope checks in this `SKILL.md` (Step 1)
    - Workflow change, output format change, hard rule → this `SKILL.md`
    - Feedback that is specific to one target repo, not a general rule → suggest the user add it to that repo's own `.claude/review-conventions.md` instead of any file in this kit.
@@ -314,8 +160,10 @@ Dropped: `<file>:L<n>` (§<box ids>) <finding> Reason: <reason from dropped.txt>
 ### §G8
 
 - The test is the default where the change has something to try. Skipping it is the person's call, by typing "skip QA" or "post without QA"; `guard-github-post.sh` records those words in the receipt, and an agent-written skip line is refused.
-- **Get it ready while the review runs, look at nothing yet.** Start the app's servers with the project's one command, sign in to nothing by hand, and run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/list-screens.sh" <select-topics output> <round-dir>/uses.txt --repo <repo-root>`: it prints each screen the change reaches, how to open it and the data that shows it, from the repo's `.claude/qa-screens.tsv` and this machine's `~/.claude/kc-qa-screens/`. Find each `unlisted:` file's screen now and make its data exist. The test then opens a list of pages; most of a slow test was finding a page with the right data on it.
+- **Get it ready while the review runs.** Start the app's servers with the project's one command, sign in to nothing by hand, and run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/list-screens.sh" <select-topics output> <round-dir>/uses.txt --repo <repo-root>`: it prints each screen the change reaches, how to open it and the data that shows it, from the repo's `.claude/qa-screens.tsv` and this machine's `~/.claude/kc-qa-screens/`. Find each `unlisted:` file's screen now and make its data exist. The test then opens a list of pages; most of a slow test was finding a page with the right data on it.
 - Each test leaves the list better: `list-screens.sh --add '<file glob>' '<screen>' '<how to open it>' '<data that shows it>'` for every screen it had to find. It writes this machine's list, not the repo, whose content was just reviewed.
 - A recheck after a later fix runs the same script on the fix's own `select-topics.sh` output, so only the screens that fix changed are opened.
 - Turn the test on first: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/qa-flag.sh" on --own` for your own change after a clean self-correct record, or `on --report <report>` for a teammate's PR after the report. Only that script moves the flag, and the receipt turns it off.
-- A reviewer writes nothing while the review lock holds; it checks its block on stdin and the session saves it with `save-topic-blocks.sh`, which copies the words from the reviewer's transcript. Typing ten blocks out again took minutes of one review and could change a word.
+- A reviewer writes nothing while the review lock holds: it returns its report and the session saves it with `save-review-reports.sh`.
+- [ ] §V10 With the public-path reason (`qa: public or guest path`), the **QA** line names each audience tested with what it saw (signed out included) and both replays of each write a link, callback or return URL triggers. (N/A: no public-path reason)
+- [ ] §V11 Each `qa-item:` line has a receipt of what was seen on its surface, a change made for another reviewer's comment included; a re-review tests the delta's items. (N/A: no `qa-item` lines)

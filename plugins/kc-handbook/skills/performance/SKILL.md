@@ -23,9 +23,9 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file and run the script over it; `-` reads the diff from stdin. It prints one `path:line: text` hit per line. Give every hit its own verdict, and state the receipt with its count, `0 hits` included.
+- [ ] Save the diff under review to a file and run the script over it; `-` reads the diff from stdin. It prints one `path:line: text` hit per line. Give every hit its own verdict, and state its count, `0 hits` included.
 
-- `boundary-payloads.sh` (§PF1, and security §SEC10 for hits whose payload is request input): added lines in non-test source files that hand a whole object, a spread or deep copy, or raw request input to a job enqueue, cache or store write, log line, event publish, outgoing request or response. A payload built on an earlier line and passed by name is not seen, so read each sink the diff adds whole. Receipt: `grepped boundary payloads: N hits`.
+- `boundary-payloads.sh` (§PF1, and security §SEC10 for hits whose payload is request input): added lines in non-test source files that hand a whole object, a spread or deep copy, or raw request input to a job enqueue, cache or store write, log line, event publish, outgoing request or response. A payload built on an earlier line and passed by name is not seen, so read each sink the diff adds whole.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/performance/scripts/boundary-payloads.sh" <diff-file>

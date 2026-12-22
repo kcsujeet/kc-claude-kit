@@ -330,66 +330,22 @@ printf -- '--- a/x\n+++ b/x\n@@ -0,0 +1 @@\n+  placed_at: Time.current\n' >> "$w
 expect_eq "mixed: react, rails and datetime all run, in table order" \
   "TOPICS=naming,clarity,structure,simplicity,datetime,react,rails,testing,correctness,security,performance" "$(topics_for "$work_dir/mixed")"
 
-# --- later rounds: the always-run topics follow the delta -----------------------
-later_topics_for() {
-  bash "$select_topics" --later-round "$1/review.diff" "$1/changed-files.txt" "$1/repo" | sed -n 1p
+# --- who grades what: one line per reviewer to dispatch ---------------------------
+reviewers_for() { select_topics_output "$1" | sed -n '/^reviewer: /p'; }
+expect_eq "mixed: two bug reviewers get the same topics, one rules reviewer the rest" \
+  "reviewer: bugs-1: datetime,react,rails,correctness,security,performance
+reviewer: bugs-2: datetime,react,rails,correctness,security,performance
+reviewer: rules: naming,clarity,structure,simplicity,testing" "$(reviewers_for "$work_dir/mixed")"
+make_raw_case() {
+  mkdir -p "$1/repo"
+  printf '%s\n' "$2" > "$1/changed-files.txt"
+  printf -- '--- a/%s\n+++ b/%s\n%b' "$2" "$2" "$3" > "$1/review.diff"
 }
-later_output_for() {
-  bash "$select_topics" --later-round "$1/review.diff" "$1/changed-files.txt" "$1/repo"
-}
-
-# One changed line in a test file: only the testing topic.
-mkdir -p "$work_dir/later-test/repo"
-printf 'src/cart.test.ts\n' > "$work_dir/later-test/changed-files.txt"
-printf -- '--- a/src/cart.test.ts\n+++ b/src/cart.test.ts\n@@ -3 +3 @@\n-  expect(total).toBeGreaterThan(0)\n+  expect(total).toBe(3)\n' > "$work_dir/later-test/review.diff"
-later_test_output=$(later_output_for "$work_dir/later-test")
-expect_eq "later round, tests only: just testing runs" "TOPICS=testing" "$(printf '%s\n' "$later_test_output" | sed -n 1p)"
-expect_contains "later round, tests only: the skipped topics say why" "correctness: N/A (later round: every changed file is a test, nothing for correctness to grade)" "$later_test_output"
-expect_contains "later round, tests only: the round line names the case" "round: later, tests only" "$later_test_output"
-expect_eq "round 1 on the same delta still runs every always topic" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(topics_for "$work_dir/later-test")"
-expect_not_contains "round 1 prints no round line" "round:" "$(select_topics_output "$work_dir/later-test")"
-
-# A test file that adds date code still gets the datetime topic: trigger topics keep their triggers.
-mkdir -p "$work_dir/later-test-date/repo"
-printf 'src/cart.test.ts\n' > "$work_dir/later-test-date/changed-files.txt"
-printf -- '--- a/src/cart.test.ts\n+++ b/src/cart.test.ts\n@@ -3 +3 @@\n-  const at = 1\n+  const at = new Date(0)\n' > "$work_dir/later-test-date/review.diff"
-expect_eq "later round, tests only: a trigger topic still runs on its trigger" "TOPICS=datetime,testing" "$(later_topics_for "$work_dir/later-test-date")"
-
-# A test and a source file together: the full set.
-make_case "$work_dir/later-mixed" '  def total = items.sum(&:price)' app/models/order.rb spec/models/order_spec.rb
-expect_eq "later round, source and test: every always topic runs" \
-  "TOPICS=naming,clarity,structure,simplicity,rails,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-mixed")"
-expect_not_contains "later round, full delta: no round line" "round:" "$(later_output_for "$work_dir/later-mixed")"
-
-# Renames only: just naming.
-mkdir -p "$work_dir/later-rename/repo"
-printf 'src/cart.ts\n' > "$work_dir/later-rename/changed-files.txt"
-printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,2 +1,2 @@\n-const cartTotal = sum(items)\n-export default cartTotal\n+const orderTotal = sum(items)\n+export default orderTotal\n' > "$work_dir/later-rename/review.diff"
-later_rename_output=$(later_output_for "$work_dir/later-rename")
-expect_eq "later round, renames only: just naming runs" "TOPICS=naming" "$(printf '%s\n' "$later_rename_output" | sed -n 1p)"
-expect_contains "later round, renames only: the round line names the case" "round: later, renames only" "$later_rename_output"
-
-# A rename beside a changed line is not renames only.
-printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,2 +1,3 @@\n-const cartTotal = sum(items)\n-export default cartTotal\n+const orderTotal = sum(items)\n+export default orderTotal\n+log(orderTotal)\n' > "$work_dir/later-rename/review.diff"
-expect_eq "later round, a rename plus a new line: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-rename")"
-printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,3 +1,2 @@\n-const cartTotal = sum(items)\n-export default cartTotal\n-log(cartTotal)\n+const orderTotal = sum(items)\n+export default orderTotal\n' > "$work_dir/later-rename/review.diff"
-expect_eq "later round, a rename plus a removed line: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-rename")"
-printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1 +1 @@\n-const cartTotal = sum(items)\n+const cartTotal = sum(items, 2)\n' > "$work_dir/later-rename/review.diff"
-expect_eq "later round, a changed argument is not a rename: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-rename")"
-
-# A rename in one hunk and a removed line in another is not renames only.
-printf -- '--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1 +1 @@\n-const cartTotal = sum(items)\n+const orderTotal = sum(items)\n@@ -9,2 +9 @@\n-log(cartTotal)\n keep()\n' > "$work_dir/later-rename/review.diff"
-expect_eq "later round, a rename hunk plus a removal hunk: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness,security,performance" "$(later_topics_for "$work_dir/later-rename")"
-
-# An empty delta has nothing to narrow by: the full set.
-: > "$work_dir/later-empty.diff"; : > "$work_dir/later-empty.txt"
-expect_eq "later round, an empty delta: the full set" \
-  "TOPICS=naming,clarity,structure,simplicity,testing,correctness" "$(bash "$select_topics" --later-round "$work_dir/later-empty.diff" "$work_dir/later-empty.txt" "$work_dir/ruby/repo" | sed -n 1p)"
+make_raw_case "$work_dir/prose-only" docs/guide.md '@@ -1 +1 @@\n-old\n+new\n'
+expect_eq "a group with no picked topic is not dispatched when nothing in it applies" \
+  "reviewer: bugs-1: correctness
+reviewer: bugs-2: correctness
+reviewer: rules: naming,clarity,structure,simplicity,testing" "$(reviewers_for "$work_dir/prose-only")"
 
 # --- AI: one "not code" list, and the triggers that read code -------------------
 # Writes <diff-text> (printf escapes expanded) as the diff of <path> in <case-dir>.

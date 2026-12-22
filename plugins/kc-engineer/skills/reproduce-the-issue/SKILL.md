@@ -11,7 +11,7 @@ A cause reasoned from code alone is a guess. Before any fix, see the problem hap
 
 1. List the problems: one entry per thing that is wrong, each with who met it and how (a screen, an API call, a job, an email, an export).
 2. For each, rebuild the reporter's conditions: their entry point, runtime and version, environment, and real-shaped data (the long name, the empty list, the old record). A copy of one layer (a template rendered alone, another browser version, a fixture) is not a reproduction.
-3. Reproduce it there, on the surface the reporter used: look at the screen, make the call, run the job, open the email or file. An app on a local port served from a checkout with no changes is not held by the QA switch: the browser tools open it without asking anyone to allow a test.
+3. Reproduce it there, on the surface the reporter used: look at the screen, make the call, run the job, open the email or file. The QA switch does not hold an app on this machine: the browser tools open it without asking anyone to allow a test.
 4. Read what the failing run records (the request and its status, the log line, the stack trace, the console) before reading code to explain it.
 5. When it does not reproduce, say so and why (a version, a record, a setting you could not match); never write the cause you expect as if it were seen.
 6. Put a `Reproduced:` line per problem in the proposal, or `Not reproduced: <why>`. The proposal is approved before any build.

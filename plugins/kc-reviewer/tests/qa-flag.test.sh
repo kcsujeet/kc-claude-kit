@@ -160,7 +160,7 @@ expect_eq "run count: a tree written under walks-<key>.txt counts as a finished 
 # --- an older kc-process (a separate install) rejects the qa subcommand: the flag asks with walks ------------------
 old_plugins=$work_dir/old-plugins
 mkdir "$old_plugins"
-cp -R "$(dirname "$scripts_dir")" "$(dirname "$scripts")" "$old_plugins/"
+cp -R "$(dirname "$scripts_dir")" "$(dirname "$scripts")" "$(dirname "$(dirname "$tests_dir")")/kc-handbook" "$old_plugins/"
 mv "$old_plugins/kc-process/scripts/process-plan.sh" "$old_plugins/kc-process/scripts/process-plan-current.sh"
 # shellcheck disable=SC2016 # the stub script's own $1 and $@ are written out unexpanded
 printf '#!/usr/bin/env bash\n[ "$1" != qa ] || { echo "usage: process-plan.sh walks" >&2; exit 2; }\nexec bash "$(dirname "$0")/process-plan-current.sh" "$@"\n' > "$old_plugins/kc-process/scripts/process-plan.sh"

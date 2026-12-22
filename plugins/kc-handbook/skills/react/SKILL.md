@@ -67,7 +67,7 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each receipt with its count, `0 hits` included.
+- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each count, `0 hits` included.
 
 - `added-lines.sh` (citation map): every added line as `path:line: text`, with the source line number at the head SHA. Cite every finding's line from this output or from a sweep hit, never from a position in the diff file.
 
@@ -75,79 +75,79 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
   ```
 
-- `mutate-async.sh` (§R13): added lines calling `mutateAsync`. Receipt: `grepped mutateAsync: N hits`.
+- `mutate-async.sh` (§R13): added lines calling `mutateAsync`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/mutate-async.sh" <diff-file>
   ```
 
-- `pass-through-hooks.sh` (§R12): hook calls whose results the component only hands on as props, read from the whole changed file (pass the repo root second when not running from it). Receipt: `checked pass-through hooks: N hits`.
+- `pass-through-hooks.sh` (§R12): hook calls whose results the component only hands on as props, read from the whole changed file (pass the repo root second when not running from it).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/pass-through-hooks.sh" <diff-file> [repo-root]
   ```
 
-- `memo-hooks.sh` (§R16): added lines calling `useMemo` or `useCallback`. Receipt: `grepped memo hooks: N hits`.
+- `memo-hooks.sh` (§R16): added lines calling `useMemo` or `useCallback`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/memo-hooks.sh" <diff-file>
   ```
 
-- `index-key.sh` (§R3): added `key` props built from a list position. Receipt: `grepped index keys: N hits`.
+- `index-key.sh` (§R3): added `key` props built from a list position.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/index-key.sh" <diff-file>
   ```
 
-- `effect-only-component.sh` (§R10): component files that call `useEffect` and return only `null`, read whole (pass the repo root second when not running from it). Receipt: `checked effect-only components: N hits`.
+- `effect-only-component.sh` (§R10): component files that call `useEffect` and return only `null`, read whole (pass the repo root second when not running from it).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/effect-only-component.sh" <diff-file> [repo-root]
   ```
 
-- `raw-fetch.sh` (§R11): added `fetch`, `axios`, `useQuery` or `useMutation` calls in a component file. Receipt: `grepped raw fetches: N hits`.
+- `raw-fetch.sh` (§R11): added `fetch`, `axios`, `useQuery` or `useMutation` calls in a component file.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/raw-fetch.sh" <diff-file>
   ```
 
-- `forward-ref.sh` (§R20): added lines using `forwardRef`. Receipt: `grepped forwardRef: N hits`.
+- `forward-ref.sh` (§R20): added lines using `forwardRef`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/forward-ref.sh" <diff-file>
   ```
 
-- `hand-rolled-async-flags.sh` (§R39): each state the diff adds whose setter is called with true and with false around an awaited call, read from the whole changed file (pass the repo root second when not running from it). Receipt: `checked hand-rolled async flags: N hits`.
+- `hand-rolled-async-flags.sh` (§R39): each state the diff adds whose setter is called with true and with false around an awaited call, read from the whole changed file (pass the repo root second when not running from it).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/hand-rolled-async-flags.sh" <diff-file> [repo-root]
   ```
 
-- `unstable-deps.sh` (§R40): hook dependency arrays naming a value declared in the component as a literal, a mapped or filtered copy, or an inline function, read from the whole changed file. Receipt: `checked unstable deps: N hits`.
+- `unstable-deps.sh` (§R40): hook dependency arrays naming a value declared in the component as a literal, a mapped or filtered copy, or an inline function, read from the whole changed file.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/unstable-deps.sh" <diff-file> [repo-root]
   ```
 
-- `repeated-jsx.sh` (§R41): each self-closing element the diff adds that, props included, appears again in the same file, read whole. Receipt: `checked repeated jsx: N hits`.
+- `repeated-jsx.sh` (§R41): each self-closing element the diff adds that, props included, appears again in the same file, read whole.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/repeated-jsx.sh" <diff-file> [repo-root]
   ```
 
-- `repeated-reads.sh` (§R42): each data-reading hook the diff calls that a component in the same folder or the one above already calls, when nothing marks the data fresh. Receipt: `checked repeated reads: N hits`.
+- `repeated-reads.sh` (§R42): each data-reading hook the diff calls that a component in the same folder or the one above already calls, when nothing marks the data fresh.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/repeated-reads.sh" <diff-file> [repo-root]
   ```
 
-- `tooltip-focus.sh` (§R43): each tooltip the diff adds whose child is plain text, a span, div, paragraph, Typography or Box with nothing focusable inside, read from the whole changed file. Receipt: `checked tooltip focus: N hits`.
+- `tooltip-focus.sh` (§R43): each tooltip the diff adds whose child is plain text, a span, div, paragraph, Typography or Box with nothing focusable inside, read from the whole changed file.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/tooltip-focus.sh" <diff-file> [repo-root]
   ```
 
-- `cache-updates.sh` (§R22): added cache invalidations, refetches and patches; judge each key against the data the write changes. Receipt: `grepped cache updates: N hits`.
+- `cache-updates.sh` (§R22): added cache invalidations, refetches and patches; judge each key against the data the write changes.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/react/scripts/cache-updates.sh" <diff-file>

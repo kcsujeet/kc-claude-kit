@@ -32,7 +32,7 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file and run the scripts over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each receipt with its count, `0 hits` included.
+- [ ] Save the diff under review to a file and run the scripts over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each count, `0 hits` included.
 
 - `added-lines.sh` (citation map): every added line as `path:line: text`, with the source line number at the head SHA. Cite every finding's line from this output or from a sweep hit, never from a position in the diff file.
 
@@ -40,13 +40,13 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
   ```
 
-- `request-surface.sh` (§SEC9): added lines in non-test source files that read request input (params, query, body, headers, cookies, session, route ids), declare a route or handler, or skip an authentication or request-forgery filter. Receipt: `grepped request surface: N hits`. Per hit: `conditions:` each condition the action sits behind and the server line that checks it, compared with its sibling actions.
+- `request-surface.sh` (§SEC9): added lines in non-test source files that read request input (params, query, body, headers, cookies, session, route ids), declare a route or handler, or skip an authentication or request-forgery filter. Per hit: `conditions:` each condition the action sits behind and the server line that checks it, compared with its sibling actions.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/security/scripts/request-surface.sh" <diff-file>
   ```
 
-- `boundary-payloads.sh` (§SEC10), from kc-handbook:performance: added lines that hand a whole object or raw request input to a job, cache, log, event, outgoing request or response. Judge each hit whose payload is request input. Receipt: `grepped boundary payloads: N hits`.
+- `boundary-payloads.sh` (§SEC10), from kc-handbook:performance: added lines that hand a whole object or raw request input to a job, cache, log, event, outgoing request or response. Judge each hit whose payload is request input.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/performance/scripts/boundary-payloads.sh" <diff-file>

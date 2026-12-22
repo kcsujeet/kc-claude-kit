@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every topic select-topics.sh can dispatch has a handbook skill with at least one checklist box, so a
-# reviewer always has boxes to grade and verify-topic-blocks.sh always has boxes to check. project-conventions
+# reviewer always has boxes to grade. project-conventions
 # grades the repo's own .claude/review-conventions.md, so it is not looked up in the handbook.
 # Usage: select-topics-skills.test.sh [<select-topics script> <handbook skills dir>] (defaults: this kit's).
 set -euo pipefail

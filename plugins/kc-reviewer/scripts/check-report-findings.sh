@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
-# Checks a review report names every finding the topics confirmed, so a confirmed finding never
-# vanishes between a topic's block and the report (kc-reviewer:code-review Step 4 saves each topic block to
-# verdicts/<topic>.txt in the review folder; kc-reviewer:code-review Step 4 runs this on the report before it is sent).
+# Checks a review report names every finding the reviewers confirmed, so a confirmed finding never
+# vanishes between a reviewer's report (verdicts/<reviewer>.txt) and the one sent (kc-reviewer:code-review Step 4).
 #
 # Usage: check-report-findings.sh <verdicts-dir> <reply-file|->
 #
-#   <verdicts-dir>  the folder of saved topic blocks (*.txt); a missing or empty one has nothing
+#   <verdicts-dir>  the folder of saved reviewer reports (*.txt); a missing or empty one has nothing
 #                   to check.
 #   <reply-file|->  the review reply; - reads stdin.
 #
-# Every finding line under FINDINGS: in those blocks that cites a path with a line number
-# (`path:line`, `path:Lline`, optionally with `@sha`) must appear in the reply as
+# Every finding in them (lib/findings.sh) must appear in the reply as
 # `<basename>:<line>` or `<basename>:L<line>`, or on a line of the reply starting with
 # `Dropped:` that names it as `<basename>:<line>`, `<basename>:L<line>` or `<basename> line <N>`
 # and gives reason text after it. A Dropped: line that names only the file and line
@@ -21,6 +19,8 @@
 set -euo pipefail
 
 script_name=$(basename "$0")
+# shellcheck source=lib/findings.sh
+. "$(dirname "$0")/lib/findings.sh"
 [ "$#" -eq 2 ] || { echo "usage: $script_name <verdicts-dir> <reply-file|->" >&2; exit 2; }
 verdicts_dir=$1
 reply_arg=$2
@@ -53,24 +53,9 @@ is_dropped_with_reason() {
 }
 
 # One "basename:line" per cited finding, each once.
-findings=$(
-  for block in "$verdicts_dir"/*.txt; do
-    [ -f "$block" ] || continue
-    awk '
-      /^[[:space:]]*FINDINGS:/ { in_findings = 1; next }
-      /^[[:space:]]*[A-Z][A-Z _-]*:[[:space:]]*$/ { in_findings = 0 }
-      in_findings && /^[[:space:]]*(-|\*)/ {
-        if (match($0, /[A-Za-z0-9_.\/-]+:L?[0-9]+(@[0-9a-f]+)?/)) {
-          cited = substr($0, RSTART, RLENGTH)
-          sub(/@[0-9a-f]+$/, "", cited)
-          sub(/:L/, ":", cited)
-          n = split(cited, parts, "/")
-          print parts[n]
-        }
-      }
-    ' "$block"
-  done | sort -u
-)
+reports=()
+for report in "$verdicts_dir"/*.txt; do [ ! -f "$report" ] || reports+=("$report"); done
+findings=$(list_findings ${reports[@]+"${reports[@]}"} | awk -F '\t' '{ n = split($3, parts, "/"); print parts[n] ":" $4 }' | sort -u)
 
 has_missing_finding=0
 while IFS= read -r finding; do
@@ -81,7 +66,7 @@ while IFS= read -r finding; do
   pattern="(^|[^A-Za-z0-9_.-])$escaped_name:L?$line_number([^0-9]|$)"
   if grep -Eq "$pattern" <<<"$reported_lines"; then continue; fi
   if is_dropped_with_reason "$escaped_name" "$line_number"; then continue; fi
-  echo "a topic found $finding and the reply neither reports it nor lists it under Dropped: with a reason"
+  echo "a reviewer found $finding and the reply neither reports it nor lists it under Dropped: with a reason"
   has_missing_finding=1
 done <<EOF
 $findings

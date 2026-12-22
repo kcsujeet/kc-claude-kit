@@ -6,6 +6,13 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-instructions` 3.4.2: kc-audit no longer names the removed guard on shell reads
+- `kc-process` 1.5.10: the guards on printing code in the shell, on a commit's review record and on fixing an earlier fix are gone, with the plan's rework step and "approve rework"; the first push now holds changes with no approved plan; a plan line `- follows:` carries one approval to each branch of a task; a change gets one review, and later edits are listed in fixes.txt unless the new next-review.sh finds a new risk or over 200 added lines
+- `kc-engineer` 1.3.5: the shape guard no longer holds a write whose path it cannot read (a variable, a substitution, a flag)
+- `kc-handbook` 1.2.7: shell-write-targets.sh keeps a substitution inside the path it is part of
+- `kc-qa` 2.0.3: an app on this machine is never held by the QA switch; hosts in the hosts file still are
+- `kc-reviewer` 1.2.7: a comment or reply on your own pull request posts without the approval token or the shown-before check; a review is the skeptic, then two bug reviewers and one rules reviewer, reporting problems only and closed by the new check-review-round.sh; the topic receipts and their checkers are gone
+- `kc-autopilot` 1.0.5: a unit is reviewed by the two bug reviewers and the rules reviewer, checked by check-review-round.sh
 - `kc-process` 1.5.9: the checks that look for the person's typed words read only what the session transcript gained since the last check, so an edit no longer waits longer the longer the session runs (about 7 s to 0.8 s on a 96 MB transcript, 1.6 s for the first one)
 - `kc-reviewer` 1.2.6: new scripts/lib/person-entries.sh keeps the few transcript entries that can hold the person's words and reads on from where it stopped
 - `kc-engineer` 1.3.4: the shape guard's tests keep their transcript entries in their own folder

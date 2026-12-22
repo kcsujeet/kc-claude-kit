@@ -328,13 +328,17 @@ commit_branch() {
   git -C "$prose_repo" -c user.name=t -c user.email=t@example.test commit -q -m "$branch"
 }
 commit_branch wording rules.md
-check allow "allowed: first push of a small prose branch, no receipt and no phrase" \
-  "git push -u origin wording" "$prose_repo"
+# A first push asks for an approved plan (guard-hand-off-unapproved.test.sh), so these branches have one.
+small_transcript="$work_dir/small-transcript.jsonl"
+write_approved_plan "$prose_repo" "$small_transcript" rules.md review 1
+expect_hook_verdict "$scripts/guard-hand-off.sh" allow "allowed: first push of a small prose branch, no receipt and no phrase" \
+  "git push -u origin wording" "$prose_repo" "$small_transcript"
 check allow "allowed: gh pr create for a small prose branch, no receipt and no phrase" \
   "gh pr create --fill" "$prose_repo"
 commit_branch wording-and-tool rules.md tool.sh
-check allow "allowed: first push of a small code branch with no risk line, no receipt" \
-  "git push -u origin wording-and-tool" "$prose_repo"
+write_approved_plan "$prose_repo" "$small_transcript" "rules.md tool.sh" review 1
+expect_hook_verdict "$scripts/guard-hand-off.sh" allow "allowed: first push of a small code branch with no risk line, no receipt" \
+  "git push -u origin wording-and-tool" "$prose_repo" "$small_transcript"
 check allow "allowed: gh pr create for a small code branch with no risk line, no receipt" \
   "gh pr create --fill" "$prose_repo"
 commit_branch risky auth-rules.md tool.sh
@@ -366,8 +370,9 @@ check deny  "blocked: a small code branch with the checklist unmet, no receipt n
 small_checklist_head=$(git -C "$small_checklist_repo" rev-parse HEAD)
 printf '%b' '- [PASS] The shop total is documented in the README for readers.\n' > "$work_dir/small-graded.md"
 (cd "$small_checklist_repo" && bash "$scripts/ready-receipt.sh" write "$small_checklist_head" --verdicts "$work_dir/small-graded.md" >/dev/null 2>&1)
-check allow "allowed: a small code branch with every checklist box PASS, no pass receipt" \
-  "git push -u origin small-tool" "$small_checklist_repo"
+write_approved_plan "$small_checklist_repo" "$small_transcript" tool.sh review 1
+expect_hook_verdict "$scripts/guard-hand-off.sh" allow "allowed: a small code branch with every checklist box PASS, no pass receipt" \
+  "git push -u origin small-tool" "$small_checklist_repo" "$small_transcript"
 
 # A redirection on the push command is the shell's: `2>&1` is neither the remote nor a branch.
 record_on

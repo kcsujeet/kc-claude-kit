@@ -51,7 +51,7 @@ describe_distinct_scenarios() {
     printf 'FAIL\t%s needs %s or more distinct scenarios, has %s\n' "$2" "$min_distinct_scenarios" "$distinct_example_count"
   fi
 }
-for lesson in L1 L2 L2b L4a L4b; do
+for lesson in L1 L4a L4b; do
   distinct_result=$(describe_distinct_scenarios "$lessons_table" "$lesson")
   report "${distinct_result%%$'\t'*}" "${distinct_result#*$'\t'}"
 done

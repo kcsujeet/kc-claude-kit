@@ -14,6 +14,11 @@ failures=0
 # No saved review folder from a real session may reach these cases.
 TMPDIR=$(mktemp -d)
 export TMPDIR
+# No case may ask the real GitHub who wrote a pull request.
+offline_bin=$(mktemp -d)
+printf '#!/usr/bin/env bash\nexit 1\n' > "$offline_bin/gh"
+chmod +x "$offline_bin/gh"
+export PATH="$offline_bin:$PATH"
 
 # Wraps a shell command (no double quotes or backslashes in it) in the
 # PreToolUse stdin payload.
@@ -595,10 +600,81 @@ check deny "tone: hope this helps is denied" "$qa_token gh pr comment 12 -b 'Ren
 check allow "tone: a plain reply posts" "$qa_token gh api -X POST repos/acme/shop/pulls/12/comments/9/replies -f body='Done in abc1234.'"
 check allow "tone: okay in another sense posts" "$qa_token gh pr comment 12 -b 'The okay button now closes the dialog.'"
 
+# --- a comment or a reply on our own pull request needs no approval and no shown text ---
+own_bin=$(mktemp -d)
+cat > "$own_bin/gh" <<'STUB'
+#!/usr/bin/env bash
+# Pull request 12 is ours (sam), 13 is alex's, and 12 in acme/other is alex's; anything else is no pull request.
+case "$*" in
+  'api user --jq .login') [ -n "${STUB_ME:-}" ] || exit 1; printf '%s\n' "$STUB_ME" ;;
+  'pr view 12 -R acme/other --json author --jq .author.login') echo alex ;;
+  'pr view 12 '*'--json author --jq .author.login' | 'pr view 12 --json author --jq .author.login') echo sam ;;
+  'pr view 13 '*'--json author '* | 'pr view 13 --json author '*) echo alex ;;
+  *) exit 1 ;;
+esac
+STUB
+chmod +x "$own_bin/gh"
+saved_path=$PATH
+export PATH="$own_bin:$PATH" STUB_ME=sam
+replies='gh api -X POST repos/acme/shop/pulls/12/comments/9/replies'
+check allow "own: gh pr comment needs no token" "gh pr comment 12 -b 'Done in abc1234.'"
+check allow "own: a reply needs no token" "$replies -f body='Done in abc1234.'"
+check allow "own: a reply with placeholder owner and repo" "gh api -X POST repos/{owner}/{repo}/pulls/12/comments/9/replies -f body='Done in abc1234.'"
+check allow "own: a conversation comment through the api" "gh api repos/acme/shop/issues/12/comments -f body='Done in abc1234.'"
+check allow "own: a comment named by URL" "gh pr comment https://github.com/acme/shop/pull/12 -b 'Done in abc1234.'"
+check allow "own: two replies in one command" "$replies -f body='Done in abc1234.' && $replies -f body='Renamed.'"
+check deny "own: the tone check still reads the text" "gh pr comment 12 -b 'Renamed it. Hope this helps.'"
+expect_last_reason "own: the denial is the tone one" "stock softener"
+check deny "own: a new inline comment still goes through the payload builder" "gh api repos/acme/shop/pulls/12/comments -f body='x' -f path=cart.sh"
+expect_last_reason "own: the denial is the inline one" "build-comment-payloads.sh"
+check deny "own: a review keeps the rule" "gh pr review 12 --comment -b 'Done.'"
+check deny "own: an approval keeps the rule" "gh pr review 12 --approve"
+check deny "own: the reviews api keeps the rule" "gh api -X POST repos/acme/shop/pulls/12/reviews -f event=COMMENT -f body='Done.'"
+check deny "own: a comment and a review together keep the rule" "gh pr comment 12 -b 'Done.' && gh pr review 12 --approve"
+check deny "own: an issue comment keeps the rule" "gh issue comment 12 -b 'Done.'"
+check deny "own: an edit keeps the rule" "gh api -X PATCH repos/acme/shop/pulls/comments/9 -f body='Done.'"
+check deny "own: a delete keeps the rule" "gh api -X DELETE repos/acme/shop/issues/12/comments"
+check deny "own: deleting the last comment keeps the rule" "gh pr comment 12 --delete-last"
+# The payload is JSON, so a double quote in the command is written \" there; the substitutions stay literal.
+# shellcheck disable=SC2016
+check deny "theirs: a write nested in our own comment's body" 'gh pr comment 12 -R acme/shop -b \"$(gh pr comment 13 -R acme/shop -b hi)\"'
+# shellcheck disable=SC2016
+check deny "theirs: nested in backticks" 'gh pr comment 12 -b \"`gh pr comment 13 -b hi`\"'
+# shellcheck disable=SC2016
+check allow "own: a nested read keeps the own rule" 'gh pr comment 12 -b \"at $(git rev-parse --short HEAD)\"'
+check deny "theirs: a comment needs the token" "gh pr comment 13 -b 'Done.'"
+check deny "theirs: a reply needs the token" "gh api -X POST repos/acme/shop/pulls/13/comments/9/replies -f body='Done.'"
+check deny "theirs: ours and theirs together need the token" "gh pr comment 12 -b 'Done.' && gh pr comment 13 -b 'Done.'"
+check deny "theirs: the named repository is the one asked" "gh pr comment 12 -R acme/other -b 'Done.'"
+check deny "unread: the pull request's author" "gh pr comment 99 -b 'Done.'"
+check deny "unread: no number is named" "gh pr comment -b 'Done.'"
+check deny "unread: a number held in a variable" "gh pr comment \$PR -b 'Done.'"
+check deny "unread: another folder's repository" "cd ../elsewhere && gh pr comment 12 -b 'Done.'"
+check deny "unread: a repository set in the environment" "GH_REPO=acme/other gh pr comment 12 -b 'Done.'"
+check deny "unread: gh run by another program" "bash -c 'gh pr comment 12 -b Done'"
+STUB_ME=""
+check deny "unread: the signed-in user" "gh pr comment 12 -b 'Done.'"
+STUB_ME=sam
+
+own_transcript=$own_bin/transcript.jsonl
+jq -nc '{type: "user", message: {role: "user", content: "answer the review"}}' > "$own_transcript"
+get_unshown() {
+  jq -nc --arg command "$1" --arg transcript "$own_transcript" \
+    '{hook_event_name: "PreToolUse", tool_name: "Bash", transcript_path: $transcript, tool_input: {command: $command}}' | bash "$guard"
+}
+if [ -z "$(get_unshown "$qa_token gh pr comment 12 -b 'Done in abc1234.'")" ]; then passes=$((passes + 1)); else failures=$((failures + 1)); echo "FAIL own: text not shown first still posts"; fi
+case "$(get_unshown "$qa_token gh pr comment 13 -b 'Done in abc1234.'")" in
+  *'was not shown'*) passes=$((passes + 1)) ;;
+  *) failures=$((failures + 1)); echo "FAIL theirs: text not shown first is still held" ;;
+esac
+export PATH=$saved_path
+unset STUB_ME
+rm -rf "$own_bin"
+
 cd "$tests_dir"
 rm -rf "$rb_repo"
 TMPDIR=$base_tmp
-rm -rf "$qa_tmp" "$qa_repo" "$stub_bin"
+rm -rf "$qa_tmp" "$qa_repo" "$stub_bin" "$offline_bin"
 
 echo "$passes passed, $failures failed"
 [ "$failures" -eq 0 ]

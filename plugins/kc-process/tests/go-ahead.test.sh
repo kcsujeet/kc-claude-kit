@@ -32,7 +32,7 @@ git -C "$repo" push -q origin main
 run_git_in "$repo" checkout -q -b sale-badge
 echo 'total=2' > "$repo/cart.sh"
 get_current_time() { date -u +%Y-%m-%dT%H:%M:%S.000Z; }
-# The plan the person approved for this branch; the commit guard asks for it.
+# The plan the person approved for this branch; the first push asks for it.
 transcript="$work_dir/session.jsonl"
 { typed_entry_at "$(get_current_time)" "add a sale badge"; typed_entry_at "$(get_current_time)" "yes, build it"; } > "$transcript"
 plan=$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-shape/sale-badge.md)
@@ -79,7 +79,7 @@ run_ship "looks good, go ahead"
 expect_eq "§DT16 one typed yes is accepted" 0 "$last_status"
 expect_eq "§DT16 and covers the commit, the push and the pull request, in order, never a merge" "git add|git commit|bash|git push|gh pr" "$(sed -E 's/^(bash) .*/\1/; s/^(git|gh) ([a-z]+) .*/\1 \2/' <<< "$last_output" | paste -sd '|' -)"
 expect_not_contains "§DT16 no merge among them" "merge" "$last_output"
-expect_hook_verdict "$scripts/guard-commit-record.sh" allow "§DT16 the commit passes its guard with no more words" "git add -A && git commit -m badge" "$repo" "$transcript"
+expect_hook_verdict "$scripts/guard-prose-rule.sh" allow "§DT16 the commit passes its guard with no more words" "git add -A && git commit -m badge" "$repo" "$transcript"
 
 echo 'total=3' > "$repo/cart.sh"
 run_ship "looks good, go ahead"

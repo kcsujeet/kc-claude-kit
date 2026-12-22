@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Classifies a change, by script, never by judgment, so the guards that ask the user for typed words
-# ask only when a change needs it. Read by guard-loop-stop.sh, guard-hand-off.sh, guard-merge.sh
+# ask only when a change needs it. Read by guard-hand-off.sh, guard-merge.sh
 # and approvals-needed.sh.
 #
 # Usage: change-class.sh [--dir <repo>] [--base <rev>] [--head <rev> | --staged | --all]

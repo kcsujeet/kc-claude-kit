@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests the guards of a commit for one command that changes what they judge: staging then committing
-# (guard-prose-rule.sh, guard-loop-stop.sh). Real repos in a temp folder. Each hook case runs twice,
+# (guard-prose-rule.sh). Real repos in a temp folder. Each hook case runs twice,
 # once with jq and once through the sed fallback. The guards of a publish are in
 # guard-chained-publish.test.sh, so each file runs inside a hook's time limit.
 set -euo pipefail

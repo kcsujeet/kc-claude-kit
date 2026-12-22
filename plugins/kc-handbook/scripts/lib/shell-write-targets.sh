@@ -90,12 +90,13 @@ lift_bracketed_commands() {
   while true; do
     if [[ $text =~ $pair_pattern ]]; then
       whole=${BASH_REMATCH[0]}
-      case ${BASH_REMATCH[2]} in '$(') word='$__substitution__' ;; '(') word=__subshell__ ;; *) word=__process__ ;; esac
-      text=${text/"$whole"/"${BASH_REMATCH[1]} $word "}
+      # A substitution stays inside the word it is part of; a subshell or a process substitution is a word of its own.
+      case ${BASH_REMATCH[2]} in '$(') word='$__substitution__' ;; '(') word=' __subshell__ ' ;; *) word=' __process__ ' ;; esac
+      text=${text/"$whole"/"${BASH_REMATCH[1]}$word"}
       lifted+=" ; ${BASH_REMATCH[3]}"
     elif [[ $text =~ $tick_pattern ]]; then
       whole=${BASH_REMATCH[0]}
-      text=${text/"$whole"/' $__substitution__ '}
+      text=${text/"$whole"/'$__substitution__'}
       lifted+=" ; ${BASH_REMATCH[1]}"
     else
       break

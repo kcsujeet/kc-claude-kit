@@ -15,7 +15,7 @@ write_approved_plan() {
   {
     printf '# Plan for the test\n\n- [x] §SH17 approval: "%s"\n\n## Plan\n\n' "$words"
     for prefix in $path_prefix; do printf -- '- path: %s\n' "$prefix"; done
-    for name in review qa video rework; do
+    for name in review qa video; do
       default='do'
       [ "$name" != review ] || default=1
       [ "$name" != "$step" ] || default=$step_value

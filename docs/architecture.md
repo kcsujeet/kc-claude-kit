@@ -28,10 +28,10 @@ kc-claude-kit/
     ├── kc-reviewer/                        # judges a diff; depends on kc-handbook
     │   ├── skills/code-review/             # orchestrator as numbered steps and a checklist; references/ hold the long wording
     │   ├── skills/post-review/             # drafting and posting comments, posted only on the user's signal
-    │   ├── agents/reviewer.md              # the one place that says how a topic is graded: loads each handbook topic, returns one TOPIC: block per topic
-│   ├── agents/skeptic.md               # runs before the topics: questions every unit the diff adds and every file it grows, returns one SKEPTIC: block
+    │   ├── agents/reviewer.md              # how a reviewer works: loads its topics' checklists, reports problems only
+│   ├── agents/skeptic.md               # runs first: what to delete, reuse, move or untangle
     │   ├── hooks/hooks.json                # the guard on GitHub posts, and the QA guard that holds the verification record
-    │   ├── scripts/                        # gather-review, select-topics, trace-uses, orphan-units, wheel-leads, verify-topic-blocks, verify-topic-receipts, check-topic-citations, check-topic-fixes, review-lock, report-locked-change, check-review-report, check-report-findings, check-walk-receipt, skeptic-units, touched-units, unit-surface-growth, review-threads, scope-facts, rename-only-lines, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, qa-flag, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
+    │   ├── scripts/                        # gather-review, select-topics, trace-uses, orphan-units, wheel-leads, check-review-round, save-review-reports, build-review-report, review-lock, report-locked-change, check-review-report, check-report-findings, check-walk-receipt, skeptic-units, touched-units, unit-surface-growth, review-threads, scope-facts, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, qa-flag, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
     │   ├── tests/
     │   └── evals/                          # one fixture per topic group, run with and without the plugin
     ├── kc-qa/                              # sees it work; depends on nothing
@@ -43,7 +43,7 @@ kc-claude-kit/
     │   ├── rules/                          # hand-written, installed by install-rules.sh
     │   │   ├── kc-process.md               # pointer rule: "doing X -> load skill Y", scoped by paths to code and manifests
     │   │   └── kc-always.md                # always loaded: reply rules and pointers to the skills that hold the order of work
-    │   ├── hooks/hooks.json                # session-start reminder; first-prompt rules install; guards for hand-offs, merges, loop stops, prose rules, lessons and unchecked claims; look-back and reload reminders; per-turn reply rules
+    │   ├── hooks/hooks.json                # session-start reminder; first-prompt rules install; guards for hand-offs, merges, prose rules, lessons and unchecked claims; look-back and reload reminders; per-turn reply rules
     │   ├── scripts/                        # self-correct-record, ready-receipt, change-class, approvals-needed, feedback-ledger, branch-skip, task-claims, the guard-* and remind-* scripts, install-rules, update-marketplace, check-loaded-version, cost scripts, lib/ (hook-input, reply-misses, kit-path.sh)
     │   └── tests/
     ├── kc-autopilot/
@@ -62,7 +62,7 @@ kc-claude-kit/
 
 - Skills are written `plugin:skill`, with no `kc-` prefix on the skill: `kc-handbook:naming`, `kc-engineer:assess`, `kc-reviewer:code-review`, `kc-qa:test-the-change`, `kc-process:do-a-task`.
 - Links point one way: process -> roles (engineer, reviewer, qa) -> handbook. A plugin's skills and agents name only plugins below it; a role never names another role. A script two plugins use lives in the lower plugin and the higher one finds it through `scripts/lib/kit-path.sh`, which each plugin that needs it carries (`scripts/tests/kit-path.test.sh` holds the copies equal). `scripts/check-skill-composition.sh` (CI) enforces the direction and fails a cycle.
-- The kit has one word for what a review grades: a topic. `TOPIC:` blocks, `TOPICS=` from `select-topics.sh`, `verify-topic-blocks.sh`. `scripts/check-retired-words.sh` (CI) fails the retired word in any tracked file or file name.
+- The kit has one word for what a review grades: a topic (`TOPICS=` from `select-topics.sh`). `scripts/check-retired-words.sh` (CI) fails the retired word in any tracked file or file name.
 - Handbook topics, each a skill at `plugins/kc-handbook/skills/<topic>/SKILL.md`:
 
 | Topic | Graded by the reviewer |
@@ -74,7 +74,7 @@ kc-claude-kit/
 | type-safety, error-handling, dependencies | no (rules only); the autopilot lens reviewers use them |
 
 - One more topic has no handbook skill: `project-conventions`, graded from the target repo's `.claude/review-conventions.md`.
-- One reviewer agent, `kc-reviewer:reviewer`, grades them all: given the diff file, changed files, head sha, repo root, `uses.txt` and a list of topics, it loads each topic's skill and returns one `TOPIC:` block per topic, a verdict and evidence for every box, one dispatch per topic. The session grades no topic itself. `verify-topic-blocks.sh` output is the verification record; there is no verification agent. Before the topics, `kc-reviewer:skeptic` questions every unit the diff adds (listed by `skeptic-units.sh`) and every existing file it touches; `skeptic-units.sh check` fails a SKEPTIC: block that leaves one out.
+- One review per change: `kc-reviewer:skeptic` first, then three `kc-reviewer:reviewer` dispatches at once, two for bugs and one for the rules. Each reports problems only; `check-review-round.sh` closes the round. Later edits get no review unless `next-review.sh` finds a new risk or over 200 new lines.
 
 - Autopilot agents, at `plugins/kc-autopilot/agents/<role>.md`, dispatched by `workflows/deliver.js` as `agentType: 'kc-autopilot:<role>'`:
 
@@ -98,18 +98,18 @@ kc-claude-kit/
 - A process or review skill (`kc-engineer:assess`, `kc-process:look-back`, `kc-reviewer:code-review`, `kc-process:self-correct`, `kc-process:ready-for-human-review`, `kc-qa:test-the-change`, and the like) is numbered steps, each one action or script call, ending in a checklist of boxes to tick. Its long wording and examples live in `references/detail.md` under `### Step N` or `### §<id>`, the section of each step that applies read before acting (a file under ~200 lines read whole); target at most 2,000 words in the `SKILL.md`.
 2. `## Sweeps`: the bundled scripts, each run as `bash "${CLAUDE_PLUGIN_ROOT}/skills/<topic>/scripts/<name>.sh" <diff-file>`, printing one `file:line: text` hit per line and nothing else. A lookup, which takes a name or a key instead of a diff (`naming/scripts/name-collisions.sh`, `i18n/scripts/locale-duplicates.sh`), is listed there too and says so. kc-engineer's two sweeps run through kc-handbook's runner (`run-sweeps.sh plugins/kc-engineer`). A sweep is built for recall, not precision: it lists every candidate of its class, loose matches included, and the topic gives each hit a verdict (a finding, or dismissed with its reason). A shape left out to keep a sweep quiet never reaches the reviewer; a hit the reviewer dismisses costs one line.
 
-- Posting approval token: a GitHub write passes the kc-reviewer guard only when the same Bash command contains `KC_REVIEW_POST_APPROVED=1`, typed after the user's explicit post signal.
+- Posting approval token: a GitHub write passes the kc-reviewer guard only when the same Bash command contains `KC_REVIEW_POST_APPROVED=1`, typed after the user's explicit post signal. A comment or reply on the signed-in user's own pull request needs none.
 
 - Each checklist box (under `## Review checklist`, `## Checklist`, `## Investigation checklist` or `## Approach checklist`) is one line of at most 220 characters (`scripts/check-box-length.sh`, CI); longer wording lives in the skill's `references/detail.md` under `### §<id>`.
 
-- Typed-phrase approvals (`approve rework`, `approve merge`, `approve the new rule`): the guard passes only when the command carries its `KC_*=1` token and a message the user typed since the branch's first commit over the default branch holds the phrase (`user_approved` in kc-process's `lib/hook-input.sh`); on the default branch only the latest typed message counts. A phrase typed before the branch existed never counts. `guard-unchecked-claim.sh` counts the staged diff as read for a commit message, and text inside a commit's `-m` is not read as a command by the publish guards (`without_commit_message` in `lib/hook-input.sh`).
+- Typed-phrase approvals (`approve merge`, `approve the new rule`): the guard passes only when the command carries its `KC_*=1` token and a message the user typed since the branch's first commit over the default branch holds the phrase (`user_approved` in kc-process's `lib/hook-input.sh`); on the default branch only the latest typed message counts. A phrase typed before the branch existed never counts. `guard-unchecked-claim.sh` counts the staged diff as read for a commit message, and text inside a commit's `-m` is not read as a command by the publish guards (`without_commit_message` in `lib/hook-input.sh`).
 
 ## Decisions
 
 - A guard judges what a command does, not the words in it: `walk_segments` (kc-process's `lib/hook-input.sh`) empties text a command only prints or searches for, unless a shell then runs it, and `guard-batched-wait.sh` reads only the commands a script starts (`guard-mentions.test.sh`).
 - Only the person's own typing approves: `typed-message.jq` leaves out what another session relayed, and a worker session reads the approval from the person's transcript (`CLAUDE_PERSON_TRANSCRIPT`, `person-words.test.sh`). Every phrase asked for is plain words (`approval-phrases.test.sh`).
-- Guards read command text, never what a script a command starts writes, so each has a content backstop: the review lock records the repo's tree (`tree-hash.sh`) and `verify-topic-blocks.sh` voids a round that closes on other content; kc-engineer's `guard-shape.sh` runs as a Stop hook and reports a change on a branch with no approved plan once per content; `guard-commit-record.sh` refuses such a commit. `tree-changes.sh` lists the files and leaves out the commit step's own version bump. A guard's refusal ends "Don't work around this. Any other route is caught."
-- The QA flag: `qa-flag.sh` (kc-reviewer) is the only thing that moves it, on a clean self-correct record, a finished review report or the person's typed "allow QA", and off when the QA run's receipt is written or on "stop QA". `guard-review-walk.sh` refuses a receipt while it is off and any other write to its folder (`~/.claude/kc-qa`). kc-qa's `guard-qa-hosts.sh` reads it and refuses a browser tool call on a host in `~/.claude/kc-qa-hosts.txt` (or `localhost`, `*.localhost`), or one with no URL after such a host, while it is off. `process-plan.sh tests` holds a second test of the same content to the plan's count ("approve extra QA").
+- Guards read command text, never what a script a command starts writes, so each has a content backstop: the review lock records the repo's tree (`tree-hash.sh`) and `check-review-round.sh` refuses a round that closes on other content; kc-engineer's `guard-shape.sh` runs as a Stop hook and reports a change on a branch with no approved plan once per content; `guard-hand-off.sh` refuses its first push. `tree-changes.sh` lists the files and leaves out the commit step's own version bump. A guard's refusal ends "Don't work around this. Any other route is caught."
+- The QA flag: `qa-flag.sh` (kc-reviewer) is the only thing that moves it, on a clean self-correct record, a finished review report or the person's typed "allow QA", and off when the QA run's receipt is written or on "stop QA". `guard-review-walk.sh` refuses a receipt while it is off and any other write to its folder (`~/.claude/kc-qa`). kc-qa's `guard-qa-hosts.sh` reads it and refuses a browser tool call on a host in `~/.claude/kc-qa-hosts.txt`, or one with no URL after such a host, while it is off (an app on this machine is never held). `process-plan.sh tests` holds a second test of the same content to the plan's count ("approve extra QA").
 
 ### One file per convention, used when writing and when reviewing
 
@@ -151,7 +151,7 @@ kc-claude-kit/
 
 - **Workers are plugin agents.** A workflow resolves a plugin agent by `agentType`; the hook input for such an agent carries `agent_type` as `<plugin>:<name>`, here `kc-autopilot:engineer` (spike S1, [subagents](https://code.claude.com/docs/en/sub-agents)). A worktree is chosen by the absolute path in the agent's prompt: both the agents' and the hooks' `cwd` stay at the launch repo, not the worktree (spike S1, confirmed in the e2e run). So `guard.sh` decides on `tool_input` paths and never on `cwd`.
 
-- **Workflow agents cannot spawn agents.** Measured in the e2e run: an agent dispatched from a workflow has no `Agent` tool. `kc-reviewer:code-review` fans out its topics by dispatching agents, so inside a unit it cannot run as written; `deliver.js` runs the topic fan-out itself, using kc-reviewer's gather script, one `kc-reviewer:reviewer` dispatch per topic and `verify-topic-blocks.sh` through the ops agent (found through `scripts/plugin-root.sh`), and aggregating the receipts the same way.
+- **Workflow agents cannot spawn agents.** Measured in the e2e run: an agent dispatched from a workflow has no `Agent` tool. So `deliver.js` runs `kc-reviewer:code-review`'s steps itself: the gather script, one dispatch per reviewer and `check-review-round.sh` through the ops agent (found through `scripts/plugin-root.sh`).
 
 - **QA is a real browser, driven by Bash.** Three parallel runs of a pinned Playwright 1.64.0 script, started within 7 ms of each other, each produced its screenshot with no profile-lock errors, because `launch()` uses a temporary profile per browser (spike S2). So each persona drives its own headless browser against its unit's own app instance, whose port comes from `launch.ports` and whose data must be isolated per unit by the recipe, otherwise `init` sets `max_parallel_units` to 1.
 

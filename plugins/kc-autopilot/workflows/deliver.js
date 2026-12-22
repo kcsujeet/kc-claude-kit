@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Design', detail: 'engineer proposes, staff reviewer picks' },
     { title: 'Build', detail: 'engineer builds and fixes in the unit worktree' },
-    { title: 'Review', detail: 'kc-reviewer topics plus lens reviewers, skeptics, triage' },
+    { title: 'Review', detail: 'kc-reviewer reviewers plus lens reviewers, skeptics, triage' },
     { title: 'QA', detail: 'personas drive the running app; verifier confirms' },
     { title: 'Ship', detail: 'staff final check, push, ready PR, CI' },
   ],
@@ -23,8 +23,7 @@ const STAFF = CFG.models.staff
 const SCRIPTS = `${A.plugin_root}/scripts`
 const CONFIG_PATH = `${A.run_dir}/config.json`
 // kc-reviewer:code-review's topics (plugins/kc-reviewer/skills/code-review/SKILL.md, Step 2).
-// A full review runs all eleven, one kc-reviewer:reviewer dispatch each; a topic with no file it
-// applies to (APPLIES) gets its PASS (N/A) block without an agent.
+// The bug topics go to two reviewers, the rest to one; a topic with no file it applies to (APPLIES) is left out.
 const REVIEW_TOPICS = ['naming', 'clarity', 'structure', 'simplicity', 'datetime', 'react', 'rails', 'i18n', 'testing', 'correctness', 'project-conventions']
 const LENSES = ['security', 'data', 'compatibility', 'concurrency', 'accessibility', 'observability', 'plan-fit', 'readability', 'simplicity',
   'type-safety', 'error-handling', 'performance', 'dependencies']
@@ -65,8 +64,8 @@ const FINAL = {
 const FINDING = { type: 'object', required: ['location', 'scenario', 'severity'], properties: { location: str, scenario: str, consequence: str, severity: str, lens: str } }
 const FINDINGS = { type: 'object', required: ['findings'], properties: { findings: { type: 'array', items: FINDING }, skipped: str } }
 const PREP = {
-  type: 'object', required: ['exit_code', 'head_sha', 'diff_file', 'changed_files', 'files', 'scope'],
-  properties: { exit_code: { type: 'number' }, output: str, head_sha: str, diff_file: str, changed_files: str, files: strs, scope: str },
+  type: 'object', required: ['exit_code', 'head_sha', 'diff_file', 'changed_files', 'files', 'scope_fails', 'reviewer_lines'],
+  properties: { exit_code: { type: 'number' }, output: str, head_sha: str, diff_file: str, changed_files: str, files: strs, scope_fails: strs, reviewer_lines: strs },
 }
 const REFUTES = {
   type: 'object', required: ['verdicts'],
@@ -222,8 +221,8 @@ async function runUnit(unit, baseBranch, progress, parentPr) {
   const qaLog = Object.fromEntries(personas.map(p => [p.name, { persona: p.name, confirmed: [], evidence: [] }]))
   // Confirmed bugs the verifier traced to the base branch, outside this unit's criteria.
   const qaPreexisting = []
-  // Verification problems left after one topic recheck, from the last review.
-  let reviewReceipts = []
+  // Report problems left after one recheck, from the last review.
+  let reviewProblems = []
   let criteria = []
   let finalRationale = ''
   let prUrl = null
@@ -246,7 +245,7 @@ async function runUnit(unit, baseBranch, progress, parentPr) {
     if (checks.exit_code !== 0) { nextRound('checks', [checks.output]); continue }
 
     const review = await reviewStage({ ...ctx, history, reviewRound: progress.rounds + 1, focus })
-    reviewReceipts = review.receipts
+    reviewProblems = review.problems
     reviewLog.deferred_minor = (review.deferred || []).map(f => `${f.location} ${f.scenario}`)
     reviewLog.fixed.push(...review.fix.map(f => f.finding))
     reviewLog.dismissed.push(...review.dismiss)
@@ -286,7 +285,7 @@ async function runUnit(unit, baseBranch, progress, parentPr) {
     finalRationale = final.rationale
     note('final check', 'approve', final.rationale)
 
-    const result = unitResult(unit, progress.rounds, criteria, decision.rationale, finalRationale, reviewLog, { qa: Object.values(qaLog), preexisting: qaPreexisting, receipts: reviewReceipts }, decisions)
+    const result = unitResult(unit, progress.rounds, criteria, decision.rationale, finalRationale, reviewLog, { qa: Object.values(qaLog), preexisting: qaPreexisting, problems: reviewProblems }, decisions)
     const ship = await call(`Worktree: ${worktree}\nBranch: ${branch}\nBase: ${baseBranch}\nTitle: ${unit.contract.pr_title}\nScratch: ${state}\nScripts directory: ${SCRIPTS}\ndry_run: ${A.dry_run}\nparent_pr: ${parentPr || 'none'}\nDeferred minor items: ${JSON.stringify(result.review.deferred_minor)}`,
       { agentType: 'kc-autopilot:shipper', model: WORKERS, schema: SHIP, label: `${tag} ship`, phase: 'Ship' })
     if (!ship) throw new Stop('failed', 'shipper returned nothing')
@@ -313,9 +312,9 @@ function contractResults(unit, checked) {
     : { id, statement, passes: false, evidence: NOT_CHECKED }))
 }
 
-// ---------- review: kc-reviewer topics + lenses, skeptics, triage ----------
-// Returns {fix, dismiss, receipts, deferred}: triage's verdict on every topic FAIL and
-// surviving lens finding, the review's incomplete receipts, and minor findings deferred to the PR.
+// ---------- review: kc-reviewer + lenses, skeptics, triage ----------
+// Returns {fix, dismiss, problems, deferred}: triage's verdict on every topic FAIL and
+// surviving lens finding, the review's problems, and minor findings deferred to the PR.
 async function reviewStage({ unit, tag, worktree, baseBranch, state, context, call, ops, note, retryOnce, history, reviewRound, focus }) {
   const earlier = history.length
     ? `Earlier review decisions (do not re-raise or reverse one unless you give a new concrete scenario it did not consider): ${JSON.stringify(history)}`
@@ -327,7 +326,7 @@ async function reviewStage({ unit, tag, worktree, baseBranch, state, context, ca
   const reviewTopics = REVIEW_TOPICS.filter(t => inFocus(t, ALWAYS_TOPICS, focus ? focus.topics : []))
   const lensNames = LENSES.filter(l => inFocus(l, ALWAYS_LENSES, focus ? focus.lenses : []))
   for (const name of [...reviewTopics, ...lensNames].filter(n => !applies(n, files))) note(`${REVIEW_TOPICS.includes(name) ? 'topic' : 'lens'} ${name}`, 'skipped', 'no file it applies to in the diff')
-  const topicsReview = () => codeReviewTopics({ tag, worktree, call, ops, note, prep, files, reviewTopics })
+  const topicsReview = () => codeReview({ tag, worktree, call, ops, note, prep, files, reviewTopics })
   // The repo's own review skills run beside the kit's topics, as lenses, every full review and
   // again on the fix when they found something.
   const repoSkills = CFG.review.skills.map(skill => `skill:${skill}`).filter(lens => !focus || focus.lenses.includes(lens))
@@ -369,7 +368,7 @@ async function reviewStage({ unit, tag, worktree, baseBranch, state, context, ca
     judged = toJudge.filter((f, index) => refutations(index) < 2)
   }
   const kept = [...judged, ...lensFindings.filter(f => !serious(f))]
-  const receipts = topicResult.receiptsIncomplete
+  const problems = topicResult.reviewProblems
   const minor = f => f.severity === 'minor'
   // Minor findings never start a fix round on their own; they ride along with a
   // serious one in the first review rounds, and are listed in the PR otherwise.
@@ -380,11 +379,11 @@ async function reviewStage({ unit, tag, worktree, baseBranch, state, context, ca
   const headSha = prep.head_sha
   // The checks whose findings the fix answers; the re-review of the fix runs them again.
   const next = { topics: [...new Set(fails.map(f => f.lens).filter(l => REVIEW_TOPICS.includes(l)))], lenses: [...new Set(toTriage.map(f => f.lens).filter(l => LENSES.includes(l) || l.startsWith('skill:')))] }
-  if (!fails.length && !toTriage.length) return { fix: [], dismiss: [], receipts, deferred, headSha, next }
+  if (!fails.length && !toTriage.length) return { fix: [], dismiss: [], problems, deferred, headSha, next }
 
   const triage = await call(`Triage these findings for ${worktree}.\n${planSpecs(unit)}\nTopic FAILs: ${JSON.stringify(fails)}\nLens findings: ${JSON.stringify(toTriage)}${earlier && `\n${earlier}\nDismiss an item that only reverses an earlier decision, with reason "reverses round N decision without new scenario" (N from that decision).`}`,
     { agentType: 'kc-autopilot:triage', model: WORKERS, schema: TRIAGE, label: `${tag} triage`, phase: 'Review' })
-  return { ...(triage || { fix: [...fails, ...toTriage].map(f => ({ finding: `${f.location} ${f.scenario}`, reason: 'triage returned nothing' })), dismiss: [] }), receipts, deferred, headSha, next }
+  return { ...(triage || { fix: [...fails, ...toTriage].map(f => ({ finding: `${f.location} ${f.scenario}`, reason: 'triage returned nothing' })), dismiss: [] }), problems, deferred, headSha, next }
 }
 
 // What the plan fixes for this unit: names, signatures and files there are
@@ -397,126 +396,106 @@ function planSpecs(unit) {
     `Units that depend on this one: ${JSON.stringify(dependents)}`].join('\n')
 }
 
-// ---------- kc-reviewer topics, dispatched the way kc-reviewer:code-review does ----------
+// ---------- kc-reviewer, dispatched the way kc-reviewer:code-review does ----------
 // Workflow agents cannot spawn agents, so the workflow runs kc-reviewer:code-review's
-// orchestration itself (plugins/kc-reviewer/skills/code-review/SKILL.md): Step 1 gather + SCOPE
-// block, Step 2 one kc-reviewer:reviewer dispatch per topic in parallel (its parallel shape), then
-// verify-topic-blocks.sh on their verbatim blocks as the verification record (no verification
-// agent), Step 4 aggregation.
+// orchestration itself (plugins/kc-reviewer/skills/code-review/SKILL.md): Step 1 gather + scope
+// boxes, Step 2 one kc-reviewer:reviewer dispatch per reviewer in parallel, then
+// check-review-round.sh on their verbatim reports, Step 4 aggregation.
 const CR = () => A.code_review_root
 const SEVERITY = { '🔴': 'blocker', '🟠': 'major', '🟡': 'minor' }
 
-// Parses a reviewer's TOPIC block (TOPIC/STATUS/BOXES/FINDINGS lines; a SCOPE:
-// header reads as BOXES); null when it does not have kc-reviewer:code-review's shape.
-function parseTopicBlock(text) {
-  if (typeof text !== 'string') return null
-  const sections = { BOXES: [], FINDINGS: [] }
-  let status = null
-  let current = null
-  let sawBoxes = false
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    const header = line.match(/^(TOPIC|STATUS|BOXES|FINDINGS|SCOPE):\s*(.*)$/)
-    if (header) {
-      current = header[1] === 'SCOPE' ? 'BOXES' : header[1]
-      if (current === 'STATUS') status = (header[2].match(/^(PASS \(N\/A\)|PASS|FAIL)\b/) || [])[1] || null
-      if (current === 'BOXES') sawBoxes = true
-      if (!(current in sections)) current = null
-      continue
-    }
-    if (current && line.startsWith('- ')) sections[current].push(line.slice(2))
-  }
-  if (!status || !sawBoxes) return null
-  const failBoxes = sections.BOXES.filter(b => b.startsWith('[FAIL]')).map(b => b.slice(6).trim())
-  const findings = sections.FINDINGS.filter(f => !/^(none|n\/a)\.?$/i.test(f))
-  return { status, failBoxes, findings }
+// The finding lines of a reviewer's report (REVIEW:/FINDINGS:), or null when it has no such shape.
+function parseReport(text) {
+  if (typeof text !== 'string' || !/^REVIEW: /m.test(text) || !/^FINDINGS:/m.test(text)) return null
+  const lines = text.slice(text.search(/^FINDINGS:/m)).split('\n').map(l => l.trimEnd())
+  // A marked line that is no finding bullet would drop out unread, so the report is asked for again.
+  if (lines.some(l => /🔴|🟠|🟡/.test(l) && !/^- (?:🔴|🟠|🟡) +\S+:L?\d+/.test(l))) return null
+  return lines.filter(l => l.startsWith('- ')).map(l => l.slice(2)).filter(f => !/^(none|n\/a)\.?$/i.test(f))
 }
 
-const locationOf = text => (text.match(/[\w./-]+\.[\w]+:\d+(?:[-,]\d+)*(?:@[0-9a-f]+)?/) || [null])[0]
+const locationOf = text => (text.match(/[\w./-]+\.[\w]+:L?\d+/) || [null])[0]
 
-// One fail entry per finding line; with no findings, one per FAIL box; with
-// neither, one saying the topic FAILED without box details (never nothing).
-function topicFails(topic, parsed) {
-  const fromFindings = parsed.findings.map(f => {
-    const sev = Object.keys(SEVERITY).find(e => f.startsWith(e))
-    return { location: locationOf(f) || topic, scenario: `${topic}: ${f}`, severity: sev ? SEVERITY[sev] : 'major', lens: topic }
-  })
-  if (fromFindings.length) return fromFindings
-  if (parsed.failBoxes.length) return parsed.failBoxes.map(b => ({ location: locationOf(b) || topic, scenario: `${topic} ${b}`, severity: 'major', lens: topic }))
-  return [{ location: topic, scenario: `${topic}: FAILED without box details`, severity: 'major', lens: topic }]
+function toFail(line, reviewer) {
+  const sev = Object.keys(SEVERITY).find(e => line.startsWith(e))
+  const topic = (line.match(/:L?\d+\S* \(([\w-]+)\):/) || [])[1] || reviewer
+  return { location: locationOf(line) || topic, scenario: `${topic}: ${line}`, severity: sev ? SEVERITY[sev] : 'major', lens: topic }
 }
 
 async function reviewPrep({ unit, tag, worktree, reviewBase, state, call, retryOnce, reviewRound, partial }) {
   if (!CR()) throw new Stop('failed', 'code_review_root missing from the workflow args')
   const outDir = `${state}/review/r${reviewRound}${partial ? '-fix' : ''}`
   const prep = await retryOnce('review prep', label => call(
-    `You are kc-reviewer:code-review's orchestrator for Step 1 only (read ${CR()}/skills/code-review/SKILL.md, "Step 1: gather context" and "Scope checks").\n` +
+    `You are kc-reviewer:code-review's orchestrator for Step 1 only (read ${CR()}/skills/code-review/SKILL.md, "Step 1: gather context").\n` +
     `1. Run exactly: cd ${worktree} && bash ${CR()}/scripts/gather-review.sh --branch ${reviewBase} --out-dir ${outDir}\n` +
-    `2. Read the diff it saved in full (in offset/limit chunks if it is 35KB or more), and write the SCOPE: block for this local branch, one box per line in the BOXES: shape, each with evidence or its N/A reason: §G1 (N/A: local diff), §G2 against the stated purpose "${unit.title}: ${unit.scope}", §G3 (N/A: no linked issue), §G4, §G5 (the goal in one line and one other way compared), and §G12 (read each changed file whole at the head; the line names every path in CHANGED_FILES with its line count).\n` +
-    `Return exit_code (gather-review.sh's), output (its stdout and stderr), head_sha, diff_file and changed_files (HEAD_SHA, DIFF_FILE, CHANGED_FILES from its meta.env), files (the paths listed in CHANGED_FILES), and scope (the whole SCOPE: block starting with "SCOPE:").`,
+    `2. Run exactly: cd ${worktree} && bash ${CR()}/scripts/select-topics.sh ${outDir}/review.diff ${outDir}/changed-files.txt ${worktree}\n` +
+    `3. Read the diff it saved in full (in offset/limit chunks if it is 35KB or more) and each changed file at the head, then check §G2 against the stated purpose "${unit.title}: ${unit.scope}", §G4, §G5 (the goal in one line and one other way compared) and §G12.\n` +
+    `Return exit_code (gather-review.sh's), output (its stdout and stderr), head_sha, diff_file and changed_files (HEAD_SHA, DIFF_FILE, CHANGED_FILES from its meta.env), files (the paths listed in CHANGED_FILES), and scope_fails (one line per box that fails, its id first; empty when none does), and reviewer_lines (select-topics.sh's "reviewer:" lines, verbatim).`,
     { agentType: 'kc-autopilot:review-prep', model: WORKERS, effort: 'low', schema: PREP, label: `${tag} ${label}`, phase: 'Review' }))
   if (!prep) throw new Stop('failed', 'kc-reviewer prep did not run')
   if (prep.exit_code !== 0) throw new Stop('failed', `kc-reviewer gather failed: ${prep.output || ''}`)
+  if (!(prep.reviewer_lines || []).length) throw new Stop('failed', 'kc-reviewer prep returned no reviewer: lines')
   return { ...prep, out_dir: outDir }
 }
 
-async function codeReviewTopics({ tag, worktree, call, ops, note, prep, files, reviewTopics }) {
+async function codeReview({ tag, worktree, call, ops, note, prep, files, reviewTopics }) {
   const inputs = [`Head SHA: ${prep.head_sha}`, `Diff file: ${prep.diff_file}`, `Changed files: ${prep.changed_files}`, `Repo root: ${worktree}`].join('\n')
+  const picked = reviewTopics.filter(t => applies(t, files))
+  // Which reviewer takes which topic is select-topics.sh's call; only the topics picked here are kept.
+  const reviewers = prep.reviewer_lines.map(line => line.match(/^reviewer: ([\w-]+): (\S+)/)).filter(Boolean)
+    .map(([, name, topics]) => [name, topics.split(',').filter(t => picked.includes(t))])
+    .filter(([, topics]) => topics.length)
 
-  // A null or malformed block is retried once (kc-reviewer:code-review sends a shapeless block back); twice fails closed.
-  // A FAIL naming no FAIL box and no finding is malformed too, but a second one
-  // is kept: topicFails turns it into a "FAILED without box details" item.
-  const unexplainedFail = p => p.status === 'FAIL' && !p.failBoxes.length && !p.findings.length
-  const runTopic = async (topic, prompt, pass = '') => {
-    let parsed = null
-    let text = null
-    for (const label of [`topic ${topic}${pass}`, `topic ${topic}${pass} retry`]) {
-      text = await call(`Topics: ${topic}\n${prompt}`, { agentType: 'kc-reviewer:reviewer', model: WORKERS, label: `${tag} ${label}`, phase: 'Review' })
-      parsed = parseTopicBlock(text)
-      if (parsed && !unexplainedFail(parsed)) break
-      const why = parsed ? 'STATUS: FAIL with no FAIL box or finding' : (text ? 'block has no STATUS:/BOXES:' : 'returned nothing')
-      note(`topic ${topic}`, parsed ? 'malformed' : 'null', `${why}; retrying once`)
+  // A missing or shapeless report is retried once; twice fails closed.
+  const runReviewer = async ([name, topics], extra = '', pass = '') => {
+    for (const label of [`reviewer ${name}${pass}`, `reviewer ${name}${pass} retry`]) {
+      const text = await call(`Reviewer: ${name}\nTopics: ${topics.join(',')}\n${inputs}${extra}`, { agentType: 'kc-reviewer:reviewer', model: WORKERS, label: `${tag} ${label}`, phase: 'Review' })
+      const findings = parseReport(text)
+      if (findings) return { name, topics, text: text.trim(), findings }
+      note(`reviewer ${name}`, text ? 'malformed' : 'null', 'no report; retrying once')
     }
-    if (!parsed) throw new Stop('failed', `kc-reviewer ${topic} topic did not return a block`)
-    return { topic, text: text.trim(), ...parsed }
+    throw new Stop('failed', `kc-reviewer ${name} did not return a report`)
   }
-  // A topic with no file it applies to gets the N/A block it would return itself.
-  const notApplicable = topic => {
-    const text = `TOPIC: ${topic}\nSTATUS: PASS (N/A)\nBOXES:\n- [N/A] no file this topic applies to in the diff\nFINDINGS:\n- none`
-    return { topic, text, ran: false, ...parseTopicBlock(text) }
-  }
-  let blocks = await settle(reviewTopics.map(topic => () => (applies(topic, files) ? runTopic(topic, inputs) : notApplicable(topic))))
+  let reports = await settle(reviewers.map(reviewer => () => runReviewer(reviewer)))
 
-  // The verification record is verify-topic-blocks.sh's output: the blocks that ran and the SCOPE
-  // block are saved beside the gathered diff, and the script is run on them through ops.
-  const verify = async pass => {
-    const saved = [...blocks.filter(b => b.ran !== false).map(b => [b.topic, b.text]), ['scope', prep.scope]]
-    const writes = saved.map(([name, text], index) => `cat > ${prep.out_dir}/verdicts/${name}.txt <<'KC_BLOCK_${index}'\n${text}\nKC_BLOCK_${index}`).join('\n')
-    const ranTopics = blocks.filter(b => b.ran !== false).map(b => b.topic).join(',')
-    const out = await ops(`verify${pass}`, `mkdir -p ${prep.out_dir}/verdicts\n${writes}\nbash ${CR()}/scripts/verify-topic-blocks.sh --topics ${ranTopics} ${prep.out_dir} ${worktree}`, worktree)
+  // The reports are saved beside the gathered diff and check-review-round.sh is run on them through ops.
+  const check = async pass => {
+    const writes = reports.map((r, index) => `cat > ${prep.out_dir}/verdicts/${r.name}.txt <<'KC_REPORT_${index}'\n${r.text}\nKC_REPORT_${index}`).join('\n')
+    const out = await ops(`verify${pass}`, `mkdir -p ${prep.out_dir}/verdicts\n${writes}\nbash ${CR()}/scripts/check-review-round.sh ${prep.out_dir} ${worktree}`, worktree)
     if (out.exit_code === 0) return []
-    if (out.exit_code !== 1) throw new Stop('failed', `verify-topic-blocks.sh failed: ${out.output}`)
-    return out.output.split('\n').map(l => l.trim()).filter(l => /^\S+: /.test(l))
+    if (out.exit_code !== 1) throw new Stop('failed', `check-review-round.sh failed: ${out.output}`)
+    return out.output.split('\n').map(l => l.trim()).filter(l => /^[\w-]+: /.test(l))
   }
 
-  // Each problem line the script prints is about the review's write-up (citations, receipts, a
-  // missing verdict), so it is a receipt: the topics it names run again once, and whatever is
-  // left is recorded as incomplete receipts and does not block the unit.
-  let problems = await verify('')
+  // A refused report goes back to its reviewer once; what is left is recorded and does not block the unit.
+  let problems = await check('')
   if (problems.length) {
-    const named = reviewTopics.filter(t => applies(t, files) && problems.some(line => new RegExp(`(^|[^\\w-])${t}([^\\w-]|$)`, 'i').test(line)))
     const listed = problems.map(line => `- ${line}`).join('\n')
-    const rerun = await settle(named.map(topic => () => runTopic(topic, `${inputs}\n\nThe verification record (verify-topic-blocks.sh) failed your last block's receipts:\n${listed}\nReturn a complete block that fixes them.`, ' recheck')))
-    blocks = blocks.map(b => rerun.find(r => r.topic === b.topic) || b)
-    problems = await verify(' recheck')
+    const named = reviewers.filter(([name]) => problems.some(line => line.startsWith(`${name}: `)))
+    const rerun = await settle(named.map(reviewer => () => runReviewer(reviewer, `\n\ncheck-review-round.sh refused your last report:\n${listed}\nReturn a complete report that fixes them.`, ' recheck')))
+    reports = reports.map(r => rerun.find(again => again.name === r.name) || r)
+    problems = await check(' recheck')
   }
 
-  const scope = parseTopicBlock(`STATUS: PASS\n${prep.scope}`) || { failBoxes: ['scope block unreadable'], findings: [] }
-  const failed = b => b.status === 'FAIL' || b.findings.length > 0
-  const fails = [...blocks.flatMap(b => (failed(b) ? topicFails(b.topic, b) : [])),
-    ...scope.failBoxes.map(b => ({ location: 'scope', scenario: `scope ${b}`, severity: 'major', lens: 'scope' }))]
-  const passed = !blocks.some(failed) && !scope.failBoxes.length
-  return { passed, fails, receiptsIncomplete: problems.map(line => `verification: ${line}`) }
+  // A line cited twice by the bug reviewers is one finding that keeps both texts: they may be two problems.
+  const byLocation = new Map()
+  const rulesFails = []
+  const rank = severity => Object.values(SEVERITY).reverse().indexOf(severity)
+  const textOf = line => line.replace(/^.*?:L?\d+\S*( \([\w-]+\))?:?\s*/, '')
+  for (const r of reports) {
+    for (const line of r.findings) {
+      const fail = toFail(line, r.name)
+      const known = byLocation.get(fail.location)
+      if (r.name === 'rules') rulesFails.push(fail)
+      else if (!known) byLocation.set(fail.location, fail)
+      else if (textOf(known.scenario) !== textOf(line)) {
+        known.scenario += ` Also: ${textOf(line)}`
+        if (rank(fail.severity) > rank(known.severity)) known.severity = fail.severity
+      }
+    }
+  }
+  const scopeFails = (prep.scope_fails || []).map(b => ({ location: 'scope', scenario: `scope ${b}`, severity: 'major', lens: 'scope' }))
+  const fails = [...byLocation.values(), ...rulesFails, ...scopeFails]
+  return { passed: !fails.length, fails, reviewProblems: problems.map(line => `verification: ${line}`) }
 }
 
 // ---------- QA: boot, personas in parallel, verifier, stop ----------
@@ -553,11 +532,11 @@ async function qaStage({ unit, tag, worktree, state, context, call, ops, note })
   }
 }
 
-function unitResult(unit, rounds, criteria, design, final, review, { qa, preexisting, receipts }, decisions) {
+function unitResult(unit, rounds, criteria, design, final, review, { qa, preexisting, problems }, decisions) {
   return {
     plan_title: A.plan.title, unit: { id: unit.id, title: unit.title }, rounds,
     criteria: criteria.map(({ id, statement, passes, evidence }) => ({ id, statement, passes, evidence })),
-    staff: { design, final }, review, review_receipts_incomplete: receipts, qa, qa_preexisting: preexisting, decisions,
+    staff: { design, final }, review, review_problems: problems, qa, qa_preexisting: preexisting, decisions,
   }
 }
 

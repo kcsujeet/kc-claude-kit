@@ -1,7 +1,7 @@
 {
   "name": "kc-reviewer",
-  "description": "Judges a diff: one reviewer agent grades the handbook topics box by box, with the review scripts, receipts and the guard on GitHub posts; code-review and post-review skills",
-  "version": "1.2.6",
+  "description": "Judges a diff: a skeptic first, then two bug reviewers and one rules reviewer, with the review scripts and the guard on GitHub posts; code-review and post-review skills",
+  "version": "1.2.7",
   "author": {
     "name": "Sujeet Kc"
   },

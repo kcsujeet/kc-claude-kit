@@ -5,7 +5,7 @@ description: "Check a finished change the way QA would, on its surface: screens 
 
 # QA a finished change
 
-Green tests say nothing about a change as the person who meets it does. Once the change is finished and reviewed, look at it on each surface it has, deliberately, before calling it done. Seeing a problem before its fix, to reproduce it, is another job, not this one.
+Green tests say nothing about a change as the person who meets it does. Once the change is finished, look at it on each surface it has, deliberately, before calling it done. Seeing a problem before its fix, to reproduce it, is another job, not this one.
 
 ## Pick the checklists by the change's surface
 

@@ -42,7 +42,7 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each receipt on its own line with its count, `0 hits` included.
+- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each count on its own line, `0 hits` included.
 
 - `added-lines.sh` (citation map): every added line as `path:line: text`, with the source line number at the head SHA. Cite every finding's line from this output or from a sweep hit, never from a position in the diff file.
 
@@ -50,55 +50,55 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
   ```
 
-- `ternaries.sh` (§C15): added lines holding a ternary `?`, skipping `?.`, `??` and optional `?:`. Receipt: `grepped ternaries: N hits`.
+- `ternaries.sh` (§C15): added lines holding a ternary `?`, skipping `?.`, `??` and optional `?:`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/ternaries.sh" <diff-file>
   ```
 
-- `as-casts.sh` (§C4, §C17): added lines holding an `as` type assertion, lowercase types and `as const` included. Receipt: `grepped as-casts: N hits`.
+- `as-casts.sh` (§C4, §C17): added lines holding an `as` type assertion, lowercase types and `as const` included.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/as-casts.sh" <diff-file>
   ```
 
-- `any-types.sh` (§C17): added lines holding `: any`, `<any>`, `as any` or `any[]`. Receipt: `grepped any: N hits`.
+- `any-types.sh` (§C17): added lines holding `: any`, `<any>`, `as any` or `any[]`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/any-types.sh" <diff-file>
   ```
 
-- `conditional-spreads.sh` (§C19): added lines holding `...(`, an object built with `= ... && {`, or a ternary whose other branch is `{}`. Receipt: `grepped conditional spreads: N hits`.
+- `conditional-spreads.sh` (§C19): added lines holding `...(`, an object built with `= ... && {`, or a ternary whose other branch is `{}`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/conditional-spreads.sh" <diff-file>
   ```
 
-- `non-null-assertions.sh` (§C17): added lines holding a non-null assertion, skipping `!=`, `!==` and negation. Receipt: `grepped non-null assertions: N hits`.
+- `non-null-assertions.sh` (§C17): added lines holding a non-null assertion, skipping `!=`, `!==` and negation.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/non-null-assertions.sh" <diff-file>
   ```
 
-- `dense-expressions.sh` (§C13): added lines in non-test code files holding a call chain of 3+ links (2+ of them calls), calls nested 3+ deep, or 3+ non-trivial parts (call, `??`/`||` fallback, ternary, cast) in 70+ characters. Receipt: `grepped dense expressions: N hits`; `verify-topic-blocks.sh` checks N against the script's own count and that each hit is named `path:line`.
+- `dense-expressions.sh` (§C13): added lines in non-test code files holding a call chain of 3+ links (2+ of them calls), calls nested 3+ deep, or 3+ non-trivial parts (call, `??`/`||` fallback, ternary, cast) in 70+ characters.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/dense-expressions.sh" <diff-file>
   ```
 
-- `thin-wrappers.sh` (§C12): added functions (const arrow, `function`, Ruby `def`) whose whole body is one comparison, one property read or one call passing its own arguments straight through, and a new file whose only content is one. Plain reads and checks joined by `&&`, `||`, `??` or Ruby `and`/`or` are listed too, and so is an arrow whose body starts on the next line. A function that adds a rule (arithmetic, a literal in a calculation, a format) is not listed. Test files are skipped. The sweep is built to list too much rather than too little: each hit is a finding, or dismissed with the reason this one carries knowledge its callers should not hold, whatever the caller count. Receipt: `grepped thin wrappers: N hits`.
+- `thin-wrappers.sh` (§C12): added functions (const arrow, `function`, Ruby `def`) whose whole body is one comparison, one property read or one call passing its own arguments straight through, and a new file whose only content is one. Plain reads and checks joined by `&&`, `||`, `??` or Ruby `and`/`or` are listed too, and so is an arrow whose body starts on the next line. A function that adds a rule (arithmetic, a literal in a calculation, a format) is not listed. Test files are skipped. The sweep is built to list too much rather than too little: each hit is a finding, or dismissed with the reason this one carries knowledge its callers should not hold, whatever the caller count.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/thin-wrappers.sh" <diff-file>
   ```
 
-- `numeric-literals.sh` (§C16): added code lines holding a bare number other than 0 or 1, skipping comments, a declaration that names its number, and an exact expected value in an assertion. Test files are included, since a delay or a date offset in a test is as magic as one in code. Receipt: `grepped numeric literals: N hits`.
+- `numeric-literals.sh` (§C16): added code lines holding a bare number other than 0 or 1, skipping comments, a declaration that names its number, and an exact expected value in an assertion. Test files are included, since a delay or a date offset in a test is as magic as one in code.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/numeric-literals.sh" <diff-file>
   ```
 
-- `raw-style-values.sh` (§C16): added UI code lines holding a hex, rgb or hsl colour, or a px or bare font size, outside test and theme files. Receipt: `grepped raw style values: N hits`.
+- `raw-style-values.sh` (§C16): added UI code lines holding a hex, rgb or hsl colour, or a px or bare font size, outside test and theme files.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/clarity/scripts/raw-style-values.sh" <diff-file>

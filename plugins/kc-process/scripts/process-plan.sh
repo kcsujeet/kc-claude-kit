@@ -8,13 +8,18 @@
 #   - [x] §SH17 approval: "<the person's reply, quoted exactly>"
 #   - path: <path prefix the work stays inside>                   (one or more)
 #   - step <step>: <value> | reason: <why>                         (every step below, once)
+#   - follows: <absolute path of an approved plan's shape file>   (optional)
+# With a follows line the approval words may have been typed at any time in the session, so one approval covers each
+# branch of a task, in any repo: the followed plan passes check, is stamped with its plan lines, quotes the same words
+# and follows no other plan. A follower's steps were not shown to the person, so its review and qa are never
+# weaker than the followed plan's.
 # The approval stands for the plan the person saw: the first time it is confirmed, the plan's path and step lines are
 # stamped (<shape file>.stamp), and a later change to them voids the approval until the person types it again.
 # Steps and values:
-#   review   0 | 1 | 2   self-correct rounds; 0 skips the pass, its receipt and its commit record
+#   review   0 | 1       the self-correct review; 0 skips the pass, its receipt and its commit record (an older 2 reads as 1)
 #   qa       do | skip   the QA pass (an older plan names it walk; it still counts)
 #   video    do | skip   the how-to-test video (only a visual change gets one)
-#   rework   do | skip   a fix may rewrite an earlier round's fix
+# A "step rework:" line of an older plan is ignored.
 # Merging is never a step: it keeps its own approval.
 #
 # Usage: process-plan.sh check <shape file>
@@ -28,13 +33,10 @@
 #        process-plan.sh approved [--dir <dir>] [--transcript <file>] [--target <file>]
 #          The edit guard (kc-engineer's guard-shape.sh): exits 0 when the plan is approved as for value and
 #          the target file (and every changed file) is inside its paths; else prints the problem and exits 1.
-#        process-plan.sh rounds <k> [--dir <dir>] [--transcript <file>]
-#          Exits 0 when review round <k> is inside the approved plan's count (plus one for each typed
-#          "approve extra round") or the branch has no plan file; else prints the block message and exits 1.
 #        process-plan.sh qa <k> [--dir <dir>] [--transcript <file>]
-#          The same for QA pass <k> on one change's content (qa-flag.sh asks): the plan's qa step is "do" for
+#          Exits 0 when QA pass <k> on one change's content (qa-flag.sh asks) is inside the plan: the qa step is "do" for
 #          1 pass or "skip" for none, plus one for each typed "approve extra QA" (the older "approve extra walk"
-#          and subcommand `walks` still work). Exits 1 with the block message.
+#          and subcommand `walks` still work), or the branch has no plan file; else prints the block message and exits 1.
 #        process-plan.sh path [--dir <dir>]
 #          Prints where the shape file of the branch checked out in <dir> goes; exits 1 with no branch.
 #        Exit 2 on a usage error.
@@ -44,8 +46,7 @@ scripts_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib/hook-input.sh
 . "$scripts_dir/lib/hook-input.sh"
 
-readonly STEP_VALUES='review:0|1|2 qa:do|skip video:do|skip rework:do|skip'
-readonly EXTRA_ROUND_PHRASE='approve extra round'
+readonly STEP_VALUES='review:0|1 qa:do|skip video:do|skip'
 readonly EXTRA_QA_PHRASE='approve extra QA'
 readonly OLD_EXTRA_QA_PHRASE='approve extra walk'
 # An older shape file names the QA step walk: the step reads as qa, so its approval and stamp stand.
@@ -55,7 +56,7 @@ readonly OLDER_QA_STEP_ROW='(s == "qa" && $2 == "walk")'
 readonly STEP_ROW_MATCH='$1 == "step" && ($2 == s || '"$OLDER_QA_STEP_ROW"')'
 
 usage() {
-  echo "usage: $(basename "$0") check <shape file> | value <step> | approved | rounds <k> | qa <k> [--dir <dir>] [--transcript <file>] [--target <file>] | path [--dir <dir>]" >&2
+  echo "usage: $(basename "$0") check <shape file> | value <step> | approved | qa <k> [--dir <dir>] [--transcript <file>] [--target <file>] | path [--dir <dir>]" >&2
   exit 2
 }
 
@@ -99,6 +100,9 @@ read_plan() {
   ' "$1"
 }
 
+# An older plan may set two review rounds: there is one review.
+read_step_value() { if [ "$1" = review ] && [ "$2" = 2 ]; then echo 1; else printf '%s\n' "$2"; fi; }
+
 check_plan() {
   local plan_file=$1 pair step allowed rows row_count step_value reason problems name
   [ -f "$plan_file" ] || { echo "no shape file at $plan_file"; return 1; }
@@ -116,11 +120,13 @@ check_plan() {
       fi
       step_value=$(printf '%s\n' "$rows" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH { print \$3 }")
       reason=$(printf '%s\n' "$rows" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH { print \$4 }")
+      step_value=$(read_step_value "$step" "$step_value")
       printf '%s\n' "$step_value" | grep -Eqx "$allowed" || echo "step $step: value '$step_value' is not one of $allowed"
       printf '%s' "$reason" | grep -q '[^[:space:]]' || echo "step $step: no reason"
     done
     for name in $(printf '%s\n' "$rows" | awk -F'\t' '$1 == "step" { print $2 }' | sort -u); do
-      [ -n "$(get_allowed_values "$name")" ] || echo "step $name: not a plan step (review, qa, video, rework)"
+      [ "$name" != rework ] || continue
+      [ -n "$(get_allowed_values "$name")" ] || echo "step $name: not a plan step (review, qa, video)"
     done
   )
   [ -z "$problems" ] || { printf '%s\n' "$problems"; return 1; }
@@ -182,10 +188,12 @@ parse_dir_options() {
 # typed messages hold them, and a hash of the plan lines); later the same approval with other plan lines is void.
 # A new typed message holding the words (or other words) is a new approval and is stamped afresh.
 get_plan_edit_problem() {
-  local plan_file=$1 dir=$2 transcript=$3 stamp words approval_key plan_hash stamped_key="" stamped_plan=""
+  local plan_file=$1 dir=$2 transcript=$3 stamp words typed approval_key plan_hash stamped_key="" stamped_plan=""
   stamp=${plan_file%.md}.stamp
   words=$(get_approval_words "$plan_file")
-  approval_key=$(printf '%s %s' "$words" "$(count_typed_phrase "$transcript" "$words" "$dir")" | git hash-object --stdin)
+  # A follows plan is approved once, with the plan it follows: messages typed later do not stamp it afresh.
+  if [ -n "$(get_followed_plan "$plan_file")" ]; then typed=follows; else typed=$(count_typed_phrase "$transcript" "$words" "$dir"); fi
+  approval_key=$(printf '%s %s' "$words" "$typed" | git hash-object --stdin)
   plan_hash=$(read_plan "$plan_file" | git hash-object --stdin)
   if [ -f "$stamp" ]; then
     read -r stamped_key stamped_plan < "$stamp" || true
@@ -198,10 +206,45 @@ get_plan_edit_problem() {
     || echo "process-plan: could not write the approval stamp $stamp, so a later edit of the approved plan will not be caught" >&2
 }
 
+# get_followed_plan <plan file>: the path on the follows line, or nothing.
+get_followed_plan() {
+  sed -n 's/^[[:space:]]*- follows:[[:space:]]*//p' "$1" | head -n 1 | sed 's/[[:space:]]*$//'
+}
+
+# get_follow_problem <followed plan> <this plan's words> <this plan>: prints what keeps the followed plan from carrying the
+# approval, or nothing.
+get_follow_problem() {
+  local followed=$1 words=$2 plan_file=$3 stamped_plan="" step own_value followed_value
+  case "$followed" in /*) ;; *) printf 'the follows line needs the absolute path of a shape file, not %s\n' "$followed"; return 0 ;; esac
+  if ! check_plan "$followed" >/dev/null; then printf 'the followed plan %s does not pass check\n' "$followed"; return 0; fi
+  if [ -n "$(get_followed_plan "$followed")" ]; then
+    printf 'the followed plan %s follows another plan itself: name the first plan\n' "$followed"
+    return 0
+  fi
+  [ ! -f "${followed%.md}.stamp" ] || read -r _ stamped_plan < "${followed%.md}.stamp" || true
+  if [ "$stamped_plan" != "$(read_plan "$followed" | git hash-object --stdin)" ]; then
+    printf 'the followed plan %s was never approved as it stands (no stamp for its plan lines)\n' "$followed"
+    return 0
+  fi
+  [ "$(get_approval_words "$followed")" = "$words" ] || { printf 'the followed plan %s quotes other approval words\n' "$followed"; return 0; }
+  for step in review qa; do
+    followed_value=$(get_step_value "$followed" "$step")
+    own_value=$(get_step_value "$plan_file" "$step")
+    case "$step:$followed_value:$own_value" in
+      review:1:0 | qa:do:skip) printf 'step %s is %s here, weaker than the %s of the followed plan %s: copy the followed value\n' "$step" "$own_value" "$followed_value" "$followed" ;;
+    esac
+  done
+}
+
+# get_step_value <plan file> <step>: the value the plan gives the step.
+get_step_value() {
+  read_step_value "$2" "$(read_plan "$1" | awk -F'\t' -v s="$2" "$STEP_ROW_MATCH { print \$3 }")"
+}
+
 # get_plan_problem <plan file> <dir> <transcript> [<target>]: prints what keeps the plan from standing, or nothing
 # when it is complete, approved in words the person typed, and the work is inside its paths.
 get_plan_problem() {
-  local plan_file=$1 dir=$2 transcript=$3 target=${4:-} problems words outside
+  local plan_file=$1 dir=$2 transcript=$3 target=${4:-} problems words problem followed
   problems=$(check_plan "$plan_file") || { printf 'the plan in %s is incomplete:\n%s\n' "$plan_file" "$problems"; return 0; }
   words=$(get_approval_words "$plan_file")
   if [ -z "$transcript" ] || [ ! -r "$transcript" ]; then
@@ -210,12 +253,20 @@ get_plan_problem() {
   fi
   # Typed on this branch, and the whole of one message the person typed, so a word that sits inside any
   # message, or a message another session relayed, is not enough.
-  if ! user_approved "$transcript" "$words" "$dir" || ! bash "$scripts_dir/feedback-ledger.sh" typed-reply "$transcript" "$words" >/dev/null 2>&1; then
+  followed=$(get_followed_plan "$plan_file")
+  if [ -n "$followed" ]; then
+    problem=$(get_follow_problem "$followed" "$words" "$plan_file")
+    if [ -n "$problem" ]; then printf '%s\n' "$problem"; return 0; fi
+    if ! bash "$scripts_dir/feedback-ledger.sh" typed-reply "$transcript" "$words" >/dev/null 2>&1; then
+      printf 'the approval "%s" is not the whole of a message the person typed in this session\n' "$words"
+      return 0
+    fi
+  elif ! user_approved "$transcript" "$words" "$dir" || ! bash "$scripts_dir/feedback-ledger.sh" typed-reply "$transcript" "$words" >/dev/null 2>&1; then
     printf 'the approval "%s" is not the whole of a message the person typed on this branch\n' "$words"
     return 0
   fi
-  outside=$(get_plan_edit_problem "$plan_file" "$dir" "$transcript")
-  if [ -n "$outside" ]; then printf '%s\n' "$outside"; return 0; fi
+  problem=$(get_plan_edit_problem "$plan_file" "$dir" "$transcript")
+  if [ -n "$problem" ]; then printf '%s\n' "$problem"; return 0; fi
   outside=$(get_first_outside_path "$plan_file" "$dir" "$target")
   [ -z "$outside" ] || printf 'the plan has grown: %s is outside the approved paths, so the approval is void\n' "$outside"
 }
@@ -227,7 +278,7 @@ print_value() {
   [ -n "$(get_allowed_values "$step")" ] || usage
   plan_file=$(get_plan_file "$dir") || return 1
   [ -z "$(get_plan_problem "$plan_file" "$dir" "$transcript")" ] || return 1
-  read_plan "$plan_file" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH { print \$3 }"
+  get_step_value "$plan_file" "$step"
 }
 
 print_approved() {
@@ -239,36 +290,22 @@ print_approved() {
   [ -z "$problem" ] || { printf '%s\n' "$problem"; return 1; }
 }
 
-# print_limit <step> <noun> <short noun> <extra phrase> <older extra phrase or ""> <use number> <typed-phrase counter> [options]: exits 0 when the <use number>th use of the step is inside the
-# approved plan's count (plus one for each typed <extra phrase>) or the branch has no plan file; else prints the block
-# message and exits 1. A review step's value is its count; a QA pass's "do" is 1 and "skip" is 0.
-print_limit() {
-  local step=$1 noun=$2 short_noun=$3 phrase=$4 old_phrase=$5 use_number=$6 count_typed=$7 dir=. transcript="" target="" plan_file problem count typed_extra_count
-  shift 7
+# print_qa <pass number> [options]: exits 0 when that QA pass is inside the approved plan's count (do is 1, skip 0, plus
+# one for each typed extra phrase) or the branch has no plan file; else prints the block message and exits 1.
+print_qa() {
+  local pass_number=$1 dir=. transcript="" target="" plan_file problem count typed_extra_count
+  shift
   parse_dir_options "$@"
   plan_file=$(get_plan_file "$dir") || return 0
   [ -f "$plan_file" ] || return 0
   problem=$(get_plan_problem "$plan_file" "$dir" "$transcript")
   if [ -n "$problem" ]; then printf 'No approved plan: %s\n' "$problem"; return 1; fi
-  count=$(read_plan "$plan_file" | awk -F'\t' -v s="$step" "$STEP_ROW_MATCH { if (\$3 == \"do\") print 1; else if (\$3 == \"skip\") print 0; else print \$3 }")
-  typed_extra_count=$($count_typed "$transcript" "$phrase" "$dir")
-  [ -z "$old_phrase" ] || typed_extra_count=$((typed_extra_count + $($count_typed "$transcript" "$old_phrase" "$dir")))
-  [ "$use_number" -le $((count + typed_extra_count)) ] && return 0
-  printf 'Blocked: the plan you approved sets %s %s%s, and this would start %s %s. Why are you trying this? If there'"'"'s a real reason the plan didn'"'"'t foresee, stop and ask the engineer, giving that reason; they can allow it by typing "%s". Otherwise skip this step and carry on with the rest of the work.\n' \
-    "$count" "$noun" "$([ "$count" = 1 ] || echo s)" "$short_noun" "$use_number" "$phrase"
+  count=$(read_plan "$plan_file" | awk -F'\t' -v s=qa "$STEP_ROW_MATCH { print (\$3 == \"do\" ? 1 : 0) }")
+  typed_extra_count=$(($(count_whole_typed_messages "$transcript" "$EXTRA_QA_PHRASE" "$dir") + $(count_whole_typed_messages "$transcript" "$OLD_EXTRA_QA_PHRASE" "$dir")))
+  [ "$pass_number" -le $((count + typed_extra_count)) ] && return 0
+  printf 'Blocked: the plan you approved sets %s QA run%s, and this would start QA run %s. Why are you trying this? If there'"'"'s a real reason the plan didn'"'"'t foresee, stop and ask the engineer, giving that reason; they can allow it by typing "%s". Otherwise skip this step and carry on with the rest of the work.\n' \
+    "$count" "$([ "$count" = 1 ] || echo s)" "$pass_number" "$EXTRA_QA_PHRASE"
   return 1
-}
-
-print_rounds() {
-  local round=$1
-  shift
-  print_limit review 'review round' round "$EXTRA_ROUND_PHRASE" "" "$round" count_typed_phrase "$@"
-}
-
-print_qa() {
-  local pass_number=$1
-  shift
-  print_limit qa 'QA run' 'QA run' "$EXTRA_QA_PHRASE" "$OLD_EXTRA_QA_PHRASE" "$pass_number" count_whole_typed_messages "$@"
 }
 
 print_path() {
@@ -282,7 +319,6 @@ case "$1" in
   check) [ "$#" -eq 2 ] || usage; check_plan "$2" ;;
   value) [ "$#" -ge 2 ] || usage; shift; print_value "$@" ;;
   approved) shift; print_approved "$@" ;;
-  rounds) [ "$#" -ge 2 ] || usage; shift; print_rounds "$@" ;;
   qa | walks) [ "$#" -ge 2 ] || usage; shift; print_qa "$@" ;;
   path) shift; print_path "$@" ;;
   *) usage ;;

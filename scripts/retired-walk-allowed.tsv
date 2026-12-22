@@ -18,7 +18,6 @@ plugins/(kc-reviewer/scripts/guard-github-post.sh)	skip walk
 plugins/(kc-reviewer/scripts/lib/qa-surface.sh)	older|= walk|qa \| walk
 plugins/(kc-reviewer/scripts/list-screens.sh)	\(qa\|walk\)
 plugins/(kc-reviewer/scripts/qa-flag.sh)	older|allow QA walk|stop QA walk|walks-|process-plan.sh" walks
-plugins/(kc-reviewer/scripts/verify-topic-receipts.sh)	walked
 plugins/(kc-reviewer/skills/code-review/)	Walk each|walks those boxes|walk §I3|walked exactly|Walk the file|walk it box|items walked|boxes walked|box walked|walks §G1|Walk these|was walked against|walked individually|checks were walked
 plugins/(kc-reviewer/skills/post-review/)	boxes walked|Walk each box|walked|Walked as asked
 plugins/(kc-reviewer/tests/check-walk-receipt.test.sh)	older

@@ -69,7 +69,7 @@ grep -v '^- step qa' "$work_dir/passing.md" > "$work_dir/no-test-step.md"
 expect_verdict fail "a shape missing one step is refused" "$work_dir/no-test-step.md" "plan: step qa: 0 lines"
 make_variant step-bad-value 's|^- step review: 1|- step review: 5|'
 expect_verdict fail "a step with a value outside its set is refused" "$work_dir/step-bad-value.md" "step review: value '5'"
-make_variant step-ledger 's|^- step rework:|- step ledger:|'
+make_variant step-ledger 's|^- step video:|- step ledger:|'
 expect_verdict fail "the removed ledger step is refused" "$work_dir/step-ledger.md" "step ledger: not a plan step"
 
 make_variant no-screen 's|(§SH13 user:.*[|] evidence:).*|\1 n/a: no screen changes at all|'

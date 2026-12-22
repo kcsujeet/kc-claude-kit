@@ -8,7 +8,6 @@
 # Runs, in check-only mode (KC_CHECK_ONLY=1: a guard's block then lists nothing itself), the guards
 # that take typed words, each on the command of a step still ahead, in <repo>:
 #   - guard-prose-rule.sh on `git commit` (what is staged): "approve the new rule"
-#   - guard-loop-stop.sh on `git commit` (what is staged, inside an open review pass): "approve rework"
 #   - guard-merge.sh on `gh pr merge` (the branch's pull request): "approve merge"; before the pull
 #     request exists, the same phrase when HEAD has a review receipt that is not clean.
 # A guard that would block only for want of Claude's own work (a pass receipt, a checklist) asks no
@@ -34,9 +33,7 @@ print_phrase() { sed -n "s/^readonly APPROVAL_PHRASE='\(.*\)'$/\1/p" "$scripts_d
 command -v jq >/dev/null 2>&1 || exit 0
 git -C "$dir" rev-parse -q --verify HEAD >/dev/null 2>&1 || exit 0
 
-for commit_guard in guard-prose-rule.sh guard-loop-stop.sh; do
-  [ -z "$(get_guard_denial "$commit_guard" "git commit -m check" "$dir")" ] || print_phrase "$commit_guard"
-done
+[ -z "$(get_guard_denial guard-prose-rule.sh "git commit -m check" "$dir")" ] || print_phrase guard-prose-rule.sh
 head=$(git -C "$dir" rev-parse HEAD)
 # has_receipt --pass|--clean: run inside the repo, where a receipt kept by content is found.
 has_receipt() { (cd "$dir" && bash "$scripts_dir/ready-receipt.sh" check "$head" "$1") >/dev/null 2>&1; }

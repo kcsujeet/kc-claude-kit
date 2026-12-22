@@ -6,7 +6,7 @@
 - Read what the failing run records (the request that failed and its status, the log line, the stack trace) before reading code to explain it. A cause reasoned from code alone is a guess until the failing run shows it.
 - The proposal names that evidence for each problem on a `Reproduced:` line (the screenshot, the failing request, the log line), or says `Not reproduced: <why>`. The box below is required in every cause-and-fix proposal, and the person's approval of the proposal comes before any build.
 - A review finding about behaviour is reproduced the same way before it is fixed or dismissed.
-- Reproducing is looking, not QA: on a checkout with no changes it needs no QA switch.
+- Reproducing is looking, not QA: an app on this machine needs no QA switch.
 
 ### Examples
 

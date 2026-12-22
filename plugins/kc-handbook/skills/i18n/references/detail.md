@@ -115,7 +115,7 @@ t('orderCount', { count: orders.length })   // never { count: 2 } to get the wor
 
 - **A neighbouring key stored as a plural message and read with a literal count is a pre-existing miss, not precedent.** A new label stays a plain key.
 
-- **Checklist wording (moved from SKILL.md):** A fixed label, heading, column or nav item is a plain string key (`addOn`, `addOns`); an ICU plural message is only for a real count, uses `#`, and is read with the actual count variable. A literal count (`count: 0`, `1`, `2`) passed to get a word form FAILS, as does a message that shows a count with no plural and an `x`/`xs` key pair picked by `count === 1`. A finding on this carries its short why (§I6 detail). **Enumerate with the `literal-plural-count.sh` sweep** (see Sweeps). (N/A: no label, count message or translation call added in the diff — state which; the receipt `grepped literal plural counts: N hits` is stated either way)
+- **Checklist wording (moved from SKILL.md):** A fixed label, heading, column or nav item is a plain string key (`addOn`, `addOns`); an ICU plural message is only for a real count, uses `#`, and is read with the actual count variable. A literal count (`count: 0`, `1`, `2`) passed to get a word form FAILS, as does a message that shows a count with no plural and an `x`/`xs` key pair picked by `count === 1`. A finding on this carries its short why (§I6 detail). **Enumerate with the `literal-plural-count.sh` sweep** (see Sweeps). (N/A: no label, count message or translation call added in the diff — state which; `grepped literal plural counts: N hits` is stated either way)
 
 ### §I7. Never concatenate translations
 

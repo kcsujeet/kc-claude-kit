@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/approvals-needed.sh: it lists every phrase the steps still ahead on a branch need
-# (approve the new rule, approve rework, approve merge), each once, by running those guards in check-only
+# (approve the new rule, approve merge), each once, by running those guards in check-only
 # mode, and nothing for a small prose branch or outside a repository. Real repos in a temp folder,
 # receipts written by hand into KC_READY_DIR, the stub gh in lib/ answering every lookup with a failure.
 set -euo pipefail
@@ -53,20 +53,6 @@ printf 'Always ship orders in one box.\nNever split a refund.\n' >> "$repo/CLAUD
 run_git add CLAUDE.md
 expect_eq "a staged rule with no check: approve the new rule" "approve the new rule" "$(needed)"
 run_git reset -q --hard HEAD
-
-# Inside an open review pass, a staged rewrite of an earlier round's fix needs "approve rework".
-run_git checkout -q -b loop main
-sed '1s/.*/echo first/' "$repo/order.sh" > "$work_dir/o.tmp" && mv "$work_dir/o.tmp" "$repo/order.sh"
-run_git commit -q -am "change under review"
-mkdir -p "$KC_PASS_ROOT/kc-pass-loop/round-1"
-printf 'HEAD_SHA=%s\n' "$(git -C "$repo" rev-parse HEAD)" > "$KC_PASS_ROOT/kc-pass-loop/round-1/meta.env"
-sed '2s/.*/echo round one fix/' "$repo/order.sh" > "$work_dir/o.tmp" && mv "$work_dir/o.tmp" "$repo/order.sh"
-run_git commit -q -am "round 1 fix"
-sed '2s/.*/echo a second round fix/' "$repo/order.sh" > "$work_dir/o.tmp" && mv "$work_dir/o.tmp" "$repo/order.sh"
-run_git add order.sh
-expect_eq "inside a review pass, a staged rewrite of a round's fix: approve rework" "approve rework" "$(needed)"
-run_git reset -q --hard HEAD
-rm -rf "$KC_PASS_ROOT/kc-pass-loop"
 
 mkdir -p "$work_dir/not-a-repo"
 expect_eq "outside a repository: no phrase" "" "$(bash "$scripts/approvals-needed.sh" --dir "$work_dir/not-a-repo")"

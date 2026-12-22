@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Recall benchmark for the review: how many of the findings a set of known cases should produce did a
-# review's verdict blocks actually name. It never calls a model and needs no key: a person runs the
-# review locally on each case, saves its verdict blocks, scores them with `score` and commits the
+# review's reports actually name. It never calls a model and needs no key: a person runs the
+# review locally on each case, saves its reports, scores them with `score` and commits the
 # result with `record`; CI only checks the committed record (`check-record`), so the score cannot
 # drop unnoticed and no secret is needed there.
 #
@@ -10,10 +10,8 @@
 #   <cases>/<case>/expected.tsv   one line per finding the review must make:
 #                                 <path>:<line><TAB><one-line class of the mistake>
 #                                 (<line> is the line in the new file, and an added line of review.diff)
-# A review's verdict folder holds one folder per case with the topic blocks the reviewer wrote for it
-# (the same TOPIC:/STATUS:/BOXES:/FINDINGS: blocks verify-topic-blocks.sh reads):
+# A review's verdict folder holds one folder per case with the reports its reviewers wrote for it (lib/findings.sh):
 #   <verdicts>/<case>/*.txt
-# A finding is a bullet under FINDINGS: or a FAIL box, that names <path>:<line> (or <path>:L<line>).
 # An expected finding is matched when a finding names its path within --window lines (default 3) of it.
 #
 # Usage:
@@ -47,6 +45,8 @@ readonly DEFAULT_WINDOW=3
 
 # shellcheck source=lib/location.sh
 . "$(dirname "$0")/lib/location.sh"
+# shellcheck source=lib/findings.sh
+. "$(dirname "$0")/lib/findings.sh"
 
 # Prints the cases' names, one per line.
 list_cases() {
@@ -88,27 +88,11 @@ validate_cases() {
   [ "$problems" -eq 0 ]
 }
 
-# Prints `path<TAB>line` for each finding the verdict files of folder $1 name.
-list_findings() {
-  local folder=$1
-  [ -d "$folder" ] || return 0
-  LC_ALL=C awk -v location_pattern="$LOCATION_PATTERN_FOR_AWK" '
-    FNR == 1 { in_findings = 0 }
-    /^(TOPIC|SCOPE):/ { in_findings = 0; next }
-    /^(STATUS|BOXES):/ { in_findings = 0; next }
-    /^FINDINGS:/ { in_findings = 1; next }
-    { is_finding = (in_findings && /^[[:space:]]*- /) || /^[[:space:]]*- \[FAIL\]/ }
-    is_finding && !/^[[:space:]]*- (none|None)/ {
-      rest = $0
-      while (match(rest, location_pattern)) {
-        location = substr(rest, RSTART, RLENGTH)
-        rest = substr(rest, RSTART + RLENGTH)
-        line = location; sub(/^.*:L?/, "", line)
-        path = location; sub(/:L?[0-9]+$/, "", path); sub(/^\.\//, "", path)
-        printf "%s\t%s\n", path, line
-      }
-    }
-  ' "$folder"/* 2>/dev/null || true
+# Prints `path<TAB>line` for each finding the reports of folder $1 name.
+list_named_findings() {
+  local folder=$1 report reports=()
+  for report in "$folder"/*; do [ ! -f "$report" ] || reports+=("$report"); done
+  list_findings ${reports[@]+"${reports[@]}"} | awk -F '\t' '{ print $3 "\t" $4 }'
 }
 
 # score_cases <cases> <verdicts> <window>: writes `case<TAB>expected<TAB>matched` lines to $work/scores.txt
@@ -118,7 +102,7 @@ score_cases() {
   : > "$work/scores.txt"
   : > "$work/misses.txt"
   while IFS= read -r case_name; do
-    list_findings "$verdicts/$case_name" > "$work/findings.txt"
+    list_named_findings "$verdicts/$case_name" > "$work/findings.txt"
     expected=0
     matched=0
     while IFS=$'\t' read -r location line_text; do

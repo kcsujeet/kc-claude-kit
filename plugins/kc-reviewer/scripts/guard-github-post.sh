@@ -9,6 +9,10 @@
 # when it contains the literal KC_REVIEW_POST_APPROVED=1, which the
 # kc-reviewer:post-review skill adds after the user's explicit post signal.
 #
+# A comment or a reply (`gh pr comment`, a `gh api` post on a pull request's comments) needs neither the
+# token nor the shown text when the signed-in GitHub user (`gh api user`) wrote that pull request; every
+# other check below still runs. When either name can't be read, the rule above holds.
+#
 # With the token present, each body the command posts must also be text the user was shown
 # before their latest message (the post signal): the guard reads the transcript (the payload's
 # `transcript_path`) and denies a body that appears in no assistant text before that message. So
@@ -578,6 +582,92 @@ get_tone_verdict() {
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$reason"
 }
 
+# Prints "<owner/repo>|<number>" for one command's tokens when they are a comment or a reply on a numbered
+# pull request: `gh pr comment`, or a `gh api` post on its comments or replies. Fails for anything else. An
+# owner and repo left to gh are empty.
+read_comment_target() {
+  local word expecting="" repo="" number="" endpoints=0
+  local url_pattern='^https://github\.com/([^/]+/[^/]+)/pull/([0-9]+)$'
+  local api_pattern='^/?repos/([^/]+/[^/]+)/(pulls|issues)/([0-9]+)/comments(/[0-9]+/replies)?$'
+  while [ "$#" -gt 0 ] && [[ $1 =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do shift; done
+  [ "${1:-}" = gh ] || return 1
+  case "${2:-} ${3:-}" in
+    'pr comment')
+      shift 3
+      for word in "$@"; do
+        if [ -n "$expecting" ]; then
+          [ "$expecting" != repo ] || repo=$word
+          expecting=""
+        elif [[ $word =~ $url_pattern ]]; then
+          repo=${BASH_REMATCH[1]} number=${BASH_REMATCH[2]}
+        else
+          case "$word" in
+            -R | --repo) expecting=repo ;;
+            --repo=*) repo=${word#--repo=} ;;
+            -b | --body | -F | --body-file) expecting=text ;;
+            --body=* | --body-file=*) ;;
+            '' | *[!0-9]*) return 1 ;;
+            *) number=$word ;;
+          esac
+        fi
+      done
+      ;;
+    'api '*)
+      shift 2
+      for word in "$@"; do
+        [[ $word =~ $api_pattern ]] || continue
+        repo=${BASH_REMATCH[1]} number=${BASH_REMATCH[3]}
+        endpoints=$((endpoints + 1))
+      done
+      [ "$endpoints" -eq 1 ] || return 1
+      ;;
+    *) return 1 ;;
+  esac
+  case "$repo" in *'{'*) repo="" ;; esac
+  [ -n "$number" ] || return 1
+  printf '%s|%s' "$repo" "$number"
+}
+
+# True when every write in the command is a comment or a reply on a pull request the signed-in GitHub
+# user wrote. Anything that can't be read this way is false, so today's rule holds.
+# Usage: is_own_pr_comment <command>
+is_own_pr_comment() {
+  local command=$1 token target repo number me="" author writes=0 moved=false
+  local -a segment=()
+  # A review, an issue comment, a change to a posted comment, or another host or repository set aside.
+  printf '%s' "$command" | grep -Eiq 'pr[[:space:]]+review|issue[[:space:]]+comment|/reviews|(-X|--method)[[:space:]=]*["'"'"']?(PATCH|PUT|DELETE)|GH_REPO|GH_HOST|--hostname' && return 1
+  # A command inside another's text runs too: each is lifted out and judged on its own.
+  local handbook_root
+  handbook_root=$(kit_plugin_root kc-handbook) || return 1
+  # shellcheck source=/dev/null
+  . "$handbook_root/scripts/lib/shell-write-targets.sh"
+  command=$(lift_bracketed_commands "$(drop_heredoc_bodies "$command")")
+  while IFS= read -r -d $'\036' token; do
+    [ "$token" != $'\037' ] || return 1
+    if [ "$token" != $'\035' ]; then
+      segment+=("$token")
+      continue
+    fi
+    [ "${#segment[@]}" -gt 0 ] || continue
+    case "${segment[0]}" in cd | pushd) moved=true ;; esac
+    if is_review_write_segment "${segment[*]}"; then
+      target=$(read_comment_target "${segment[@]}") || return 1
+      repo=${target%%|*}
+      number=${target#*|}
+      # After a change of folder, only a named repository says where gh posts.
+      [ -n "$repo" ] || [ "$moved" = false ] || return 1
+      [ -n "$me" ] || me=$(gh api user --jq .login 2>/dev/null) || return 1
+      author=$(gh pr view "$number" ${repo:+-R "$repo"} --json author --jq .author.login 2>/dev/null) || return 1
+      [ -n "$me" ] && [ "$author" = "$me" ] || return 1
+      writes=$((writes + 1))
+    fi
+    segment=()
+  done <<EOF
+$(tokenize "$command")$(printf '\035\036')
+EOF
+  [ "$writes" -gt 0 ]
+}
+
 print_deny() {
   cat <<'EOF'
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-reviewer plugin: this command writes a PR or issue comment or review to GitHub without the approval token. Do not retry and do not add the token yourself. Show the user the full draft, the head SHA it anchors to and the posting shape, then stop and wait for an explicit, fresh post signal in their latest message. Only after that signal, prefix each write command with KC_REVIEW_POST_APPROVED=1 in the same command (see /kc-reviewer:post-review)."}}
@@ -585,57 +675,55 @@ EOF
 }
 
 main() {
-  local input command transcript verdict verdict_unshown
+  local input command transcript verdict verdict_unshown own=false
   input="$(cat)"
   command="$(extract_field "$input" command)"
-  if [ -z "$command" ]; then
+  if [ -z "$command" ] || ! contains_review_write "$command"; then
     exit 0
   fi
-  case "$command" in
-    *"$APPROVAL_TOKEN"*)
-      if contains_review_write "$command"; then
-        verdict=$(unchecked_comments_verdict "$command")
-        if [ -n "$verdict" ]; then
-          printf '%s' "$verdict"
-          exit 0
-        fi
-        verdict=$(get_missing_qa_verdict "$command" "$(extract_field "$input" transcript_path)")
-        if [ -n "$verdict" ]; then
-          printf '%s' "$verdict"
-          exit 0
-        fi
-        verdict=$(get_report_verdict "$command")
-        if [ -n "$verdict" ]; then
-          printf '%s' "$verdict"
-          exit 0
-        fi
-        verdict=$(get_tone_verdict "$command")
-        if [ -n "$verdict" ]; then
-          printf '%s' "$verdict"
-          exit 0
-        fi
-        verdict=$(get_moved_head_verdict "$command")
-        case "$verdict" in
-          '{'*)
-            printf '%s' "$verdict"
-            exit 0
-            ;;
-        esac
-        transcript="$(extract_field "$input" transcript_path)"
-        verdict_unshown=$(unshown_body_verdict "$command" "$transcript")
-        if [ -n "$verdict_unshown" ]; then
-          printf '%s' "$verdict_unshown"
-        elif [ -n "$verdict" ]; then
-          printf '{"systemMessage":"%s"}' "$verdict"
-        fi
-      fi
+  ! is_own_pr_comment "$command" || own=true
+  case "$own $command" in
+    true* | *"$APPROVAL_TOKEN"*) ;;
+    *)
+      print_deny
       exit 0
       ;;
   esac
-  if contains_review_write "$command"; then
-    print_deny
+  verdict=$(unchecked_comments_verdict "$command")
+  if [ -n "$verdict" ]; then
+    printf '%s' "$verdict"
+    exit 0
+  fi
+  verdict=$(get_missing_qa_verdict "$command" "$(extract_field "$input" transcript_path)")
+  if [ -n "$verdict" ]; then
+    printf '%s' "$verdict"
+    exit 0
+  fi
+  verdict=$(get_report_verdict "$command")
+  if [ -n "$verdict" ]; then
+    printf '%s' "$verdict"
+    exit 0
+  fi
+  verdict=$(get_tone_verdict "$command")
+  if [ -n "$verdict" ]; then
+    printf '%s' "$verdict"
+    exit 0
+  fi
+  verdict=$(get_moved_head_verdict "$command")
+  case "$verdict" in
+    '{'*)
+      printf '%s' "$verdict"
+      exit 0
+      ;;
+  esac
+  transcript="$(extract_field "$input" transcript_path)"
+  verdict_unshown=""
+  [ "$own" = true ] || verdict_unshown=$(unshown_body_verdict "$command" "$transcript")
+  if [ -n "$verdict_unshown" ]; then
+    printf '%s' "$verdict_unshown"
+  elif [ -n "$verdict" ]; then
+    printf '{"systemMessage":"%s"}' "$verdict"
   fi
   exit 0
 }
-
 main

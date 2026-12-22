@@ -46,7 +46,7 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each receipt with its count, `0 hits` included.
+- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each count, `0 hits` included.
 
 - `added-lines.sh` (citation map): every added line as `path:line: text`, with the source line number at the head SHA. Cite every finding's line from this output or from a sweep hit, never from a position in the diff file.
 
@@ -54,37 +54,37 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
   ```
 
-- `switch-else-if-iife.sh` (§S5): added lines holding a `switch`, an `else if`, or an IIFE assigned to a value. Receipt: `grepped switch/else-if/IIFE: N hits`.
+- `switch-else-if-iife.sh` (§S5): added lines holding a `switch`, an `else if`, or an IIFE assigned to a value.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/switch-else-if-iife.sh" <diff-file>
   ```
 
-- `nested-ifs.sh` (§S5): nested `if` statements on added lines, found by an indentation scan of each changed file. It reads the files, so run it from the repo root with the diff's new side checked out, or pass the root as a second argument. Receipt: `grepped nested ifs: N hits`.
+- `nested-ifs.sh` (§S5): nested `if` statements on added lines, found by an indentation scan of each changed file. It reads the files, so run it from the repo root with the diff's new side checked out, or pass the root as a second argument.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/nested-ifs.sh" <diff-file>
   ```
 
-- `component-file-exports.sh` (§S15): added `export`s of a `.tsx`/`.jsx` file that are not components: a camelCase function or constant (helper, hook), an UPPER_SNAKE constant, a PascalCase value that is not a component, an enum. Types, `export default`, re-exports, test and story files and framework route files are left out. Receipt: `grepped component-file exports: N hits`.
+- `component-file-exports.sh` (§S15): added `export`s of a `.tsx`/`.jsx` file that are not components: a camelCase function or constant (helper, hook), an UPPER_SNAKE constant, a PascalCase value that is not a component, an enum. Types, `export default`, re-exports, test and story files and framework route files are left out.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/component-file-exports.sh" <diff-file>
   ```
 
-- `default-exports.sh` (§S24): each default export on an added line, and each one already in a file the diff touches (it reads the files, so pass the repo root); page, layout, route and other framework files, config files and stories are left out. Receipt: `grepped default exports: N hits`.
+- `default-exports.sh` (§S24): each default export on an added line, and each one already in a file the diff touches (it reads the files, so pass the repo root); page, layout, route and other framework files, config files and stories are left out.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/default-exports.sh" <diff-file> <repo-root>
   ```
 
-- `misplaced-modules.sh` (§S11): a context, hook, or non-component module under a components folder, over every changed and untracked file. It reads the files and `git ls-files`, so run it from the repo root, or pass the root as a second argument. A file-level hit is reported at line 1 with its reason in place of the line text. Receipt: `grepped misplaced modules: N hits`.
+- `misplaced-modules.sh` (§S11): a context, hook, or non-component module under a components folder, over every changed and untracked file. It reads the files and `git ls-files`, so run it from the repo root, or pass the root as a second argument. A file-level hit is reported at line 1 with its reason in place of the line text.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/misplaced-modules.sh" <diff-file>
   ```
 
-- `crowded-folders.sh` (§S23): each folder the diff adds 3+ code files to that holds more than 12 files after it; group the new unit in a folder named after it, or say why it stays flat. Receipt: `grepped crowded folders: N hits`.
+- `crowded-folders.sh` (§S23): each folder the diff adds 3+ code files to that holds more than 12 files after it; group the new unit in a folder named after it, or say why it stays flat.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/structure/scripts/crowded-folders.sh" <diff-file> <repo-root>

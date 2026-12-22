@@ -4,13 +4,13 @@
 # ${KC_READY_DIR:-$HOME/.claude/ready-for-human-review}. guard-hand-off.sh lets a
 # PR go to review only when its head commit has one.
 #
-#   ready-receipt.sh write <sha> [--rounds <n>] [--open <n>] [--pass <dir>] [--size small|full]
+#   ready-receipt.sh write <sha> [--open <n>] [--pass <dir>] [--size small|full]
 #       After a pass. It checks two things only: the pushed content is the reviewed content
 #       (kc-process:self-correct left a record for <sha>'s tree: self-correct-record.sh check
 #       <tree of sha>), and nothing is open (the record's open=, or --open, is 0, and no PR
 #       comment is unanswered, below). The pass folder is not read again: self-correct-record.sh
-#       write, the round close, ran every check of it once. --rounds, --open and --pass default
-#       to the record's. The receipt records clean=yes only when the record is clean and nothing is
+#       write, the round close, ran every check of it once. --open and --pass default to the
+#       record's. The receipt records clean=yes only when the record is clean and nothing is
 #       open; guard-merge.sh merges only a clean head. A commit's tree is the content, so a record
 #       made before the commit, on the working tree, matches the commit. The receipt names the tree
 #       (tree=), and is also kept under tree-<tree>: another commit of the same content (an amend,
@@ -21,9 +21,8 @@
 #   ready-receipt.sh write <sha> --after <pass-sha> [--body-changed]
 #       After commits that only hold fixes to that pass: the ones the user
 #       picked from its open list, or a reviewer asked for. It lets the PR
-#       stay in review but never makes the head clean: to merge, review those
-#       fixes as the pass's next round and write --rounds <k> for the new
-#       head. A PR already with a human reviewer needs only two things for
+#       stay in review but never makes the head clean: to merge, record the
+#       new content and write its receipt. A PR already with a human reviewer needs only two things for
 #       the new content: a clean self-correct record for its tree (the fixes
 #       were reviewed and fixed until clean), and a reply on every comment
 #       (below). The hand-off checklist and the PR body are not graded
@@ -98,8 +97,7 @@ record_problem() { problems+=("$1"); }
 get_record_field() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -n 1; }
 
 write_pass_receipt() {
-  local rounds=$1 open=$2 size=$3 sha_tree record="" clean=no
-  [ -z "$rounds" ] || grep -Eqx '[1-9][0-9]*' <<< "$rounds" || { echo "ready-receipt: --rounds is a count of topic rounds" >&2; exit 2; }
+  local open=$1 size=$2 sha_tree record="" clean=no
   [ -z "$open" ] || grep -Eqx '[0-9]+' <<< "$open" || { echo "ready-receipt: --open is a count" >&2; exit 2; }
   case "$size" in '' | small | full) ;; *) echo "ready-receipt: --size is small or full" >&2; exit 2 ;; esac
   git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "ready-receipt: run it from the repo the pass reviewed" >&2; exit 2; }
@@ -110,7 +108,6 @@ write_pass_receipt() {
   if ! record=$(bash "$scripts_dir/self-correct-record.sh" check "$sha_tree" 2>/dev/null); then
     record_problem "no kc-process:self-correct record for this content (tree $sha_tree): the pushed content is not the reviewed content; run /kc-process:self-correct on it, or on what changed since its last record, then write the receipt"
   fi
-  [ -n "$rounds" ] || rounds=$(get_record_field "$record" rounds)
   [ -n "$open" ] || open=$(get_record_field "$record" open)
   [ -n "$pass_dir" ] || pass_dir=$(get_record_field "$record" pass)
   [ -n "$size" ] || size=$(get_record_field "$record" size)
@@ -122,7 +119,7 @@ write_pass_receipt() {
   fi
   if [ "$(get_record_field "$record" clean)" = yes ] && [ "${open:-0}" = 0 ]; then clean=yes; fi
   {
-    printf 'sha=%s\ndate=%s\nrounds=%s\nopen=%s\nclean=%s\npass=%s\ntree=%s\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rounds" "${open:-0}" "$clean" "$pass_dir" "$sha_tree"
+    printf 'sha=%s\ndate=%s\nopen=%s\nclean=%s\npass=%s\ntree=%s\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${open:-0}" "$clean" "$pass_dir" "$sha_tree"
     [ -z "$size" ] || printf 'size=%s\n' "$size"
     [ -z "$no_video_words" ] || printf 'no-video=%s\n' "$no_video_words"
   } > "$receipts_dir/$sha"
@@ -415,14 +412,13 @@ check_task_verdicts() {
 }
 
 write_receipt() {
-  local rounds="" open="" after="" size="" checklist=false verdicts="" task="" body_changed=false after_tree
+  local open="" after="" size="" checklist=false verdicts="" task="" body_changed=false after_tree
   shift
   pass_dir=""
   no_video_words=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --checklist) checklist=true; shift ;;
-      --rounds) rounds=$2; shift 2 ;;
       --open) open=$2; shift 2 ;;
       --size) size=$2; shift 2 ;;
       --after) after=$2; shift 2 ;;
@@ -439,7 +435,7 @@ write_receipt() {
     exit 2
   fi
   mkdir -p "$receipts_dir"
-  if [ -n "$verdicts$task" ] && ! $checklist && [ -z "$after$rounds$open$pass_dir$size" ]; then
+  if [ -n "$verdicts$task" ] && ! $checklist && [ -z "$after$open$pass_dir$size" ]; then
     write_verdicts "$sha" "$verdicts" "$task"
     return
   fi
@@ -474,7 +470,7 @@ write_receipt() {
     [ -z "$no_video_words" ] || printf 'no-video=%s\n' "$no_video_words" >> "$receipts_dir/$sha"
     [ -n "$verdicts$task" ] || $body_changed || inherit_verdicts "$after" "$sha"
   else
-    write_pass_receipt "$rounds" "$open" "$size"
+    write_pass_receipt "$open" "$size"
   fi
   [ -z "$verdicts$task" ] || write_verdicts "$sha" "$verdicts" "$task" >&2
   echo "receipt written: $receipts_dir/$sha"
