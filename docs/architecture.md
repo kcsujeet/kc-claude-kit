@@ -44,7 +44,7 @@ kc-claude-kit/
     │   │   ├── kc-process.md               # pointer rule: "doing X -> load skill Y", scoped by paths to code and manifests
     │   │   └── kc-always.md                # always loaded: reply rules and pointers to the skills that hold the order of work
     │   ├── hooks/hooks.json                # session-start reminder; first-prompt rules install; guards for hand-offs, merges, prose rules, lessons and unchecked claims; look-back and reload reminders; per-turn reply rules
-    │   ├── scripts/                        # self-correct-record, ready-receipt, change-class, approvals-needed, feedback-ledger, branch-skip, task-claims, the guard-* and remind-* scripts, install-rules, update-marketplace, check-loaded-version, cost scripts, lib/ (hook-input, reply-misses, kit-path.sh)
+    │   ├── scripts/                        # self-correct-record, ready-receipt, change-class, approvals-needed, feedback-ledger, feedback-queue, ship, branch-skip, task-claims, the guard-* and remind-* scripts, install-rules, update-marketplace, check-loaded-version, cost scripts, lib/ (hook-input, reply-misses, kit-path.sh)
     │   └── tests/
     ├── kc-autopilot/
     │   ├── skills/                         # kc-init (writes and proves .claude/autopilot.json), kc-run (the staff engineer: validate, decide, contract, start the workflow, report)

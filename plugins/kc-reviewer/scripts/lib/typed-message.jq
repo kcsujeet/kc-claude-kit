@@ -3,8 +3,12 @@
 # and `jq -L <this folder>` (https://jqlang.org/manual/#modules), by feedback-ledger.sh and
 # check-reply-sources.sh, so both agree on where the person's messages are.
 
+# How a notice or another session's message opens: not typed, yet it starts a turn.
+def turn_note_start:
+  "<task-notification>|<cross-session-message|Another Claude session sent a message|\\[Cross-session delivery notice\\]|\\[SYSTEM NOTIFICATION";
+
 def is_not_typed:
-  test("^(<system-reminder>|<task-notification>|<local-command|<command-name>|<command-message>|<agent-message|<cross-session-message|Another Claude session sent a message|Caveat: |Base directory for this skill: )");
+  test("^(\(turn_note_start)|<system-reminder>|<local-command|<command-name>|<command-message>|<agent-message|Caveat: |Base directory for this skill: |Tool loaded\\.$)");
 
 # The entry's text blocks, as strings.
 def message_texts:
@@ -30,6 +34,15 @@ def get_entry_time:
 # when there is none. Called on the whole transcript, read as one array (`jq -s`).
 def turn_entries:
   .[((map(is_typed_message) | rindex(true) // -1) + 1):];
+
+# True for an entry that starts a turn: a typed message, a background task's notice or another session's message.
+def is_prompt:
+  is_typed_message or (.type == "user" and (.isCompactSummary | not) and (.isSidechain | not)
+    and ([message_texts[] | select(test("^(\(turn_note_start))"))] | length) > 0);
+
+# The entries since the last prompt of any kind, or all of them. Called on the whole transcript, as turn_entries.
+def prompt_entries:
+  .[((map(is_prompt) | rindex(true) // -1) + 1):];
 
 # The path, command, code or pattern a tool call was given, newlines as " ; ".
 def get_tool_call_target:

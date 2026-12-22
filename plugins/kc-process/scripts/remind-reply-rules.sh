@@ -20,6 +20,9 @@
 # When the prompt asks for text a person will read (a comment, reply, message, PR description or review
 # text), it adds one line: load kc-handbook:write-for-humans before drafting it. No line otherwise.
 #
+# While the branch has an approved plan, a typed prompt that is no question gets one line: queue new work and
+# carry on. The line says what counts now.
+#
 # Input: the UserPromptSubmit payload on stdin (its session_id and prompt). Output: the reminder,
 # which Claude Code adds to the turn as context; the misses file is removed once named. Always
 # exits 0. Hook schema: https://code.claude.com/docs/en/hooks
@@ -62,6 +65,21 @@ if asks_text "$(extract_field "$input" prompt)"; then
 fi
 
 command -v jq >/dev/null 2>&1 || exit 0
+
+# True when the person typed the prompt: not the app's own line or a relayed message (kc-reviewer's typed-message.jq).
+is_typed_prompt() {
+  jq -ne -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --arg prompt "$1" 'include "typed-message"; $prompt | is_not_typed | not' > /dev/null 2>&1
+}
+
+# With work under way (the branch's plan is approved) new work waits in the queue, and a question is answered at once.
+prompt=$(extract_field "$input" prompt)
+cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
+if [ -n "$cwd" ] && is_typed_prompt "$prompt" && ! is_question "$prompt" && git -C "$cwd" symbolic-ref --short -q HEAD > /dev/null 2>&1; then
+  if bash "$(dirname "$0")/process-plan.sh" approved --dir "$cwd" --transcript "$(extract_field "$input" transcript_path)" > /dev/null 2>&1; then
+    echo "Work is under way: queue new work, say so in one line and carry on; do it after the review. A stop, an approval or an answer to your question counts now."
+  fi
+fi
+
 session_id=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)
 misses_file=$(reply_misses_file "$session_id")
 [ -s "$misses_file" ] || exit 0

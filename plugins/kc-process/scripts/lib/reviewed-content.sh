@@ -26,54 +26,34 @@ get_round_content() {
   echo "${tree:--} ${base:--} ${head:--}"
 }
 
-# Prints the findings of every closed round of pass folder $1, "<path>:<line> (<topic>) <text>" each. A line both
-# bug reviewers cite is one finding. Needs list_merged_findings (kc-reviewer's lib/findings.sh).
+# Prints the findings of every closed round of pass folder $1, "<round>.<n><TAB><path>:<line> (<topic>) <text>" each:
+# the number is what a fixes.txt line names it by. A line both bug reviewers cite is one finding. Needs
+# list_merged_findings (kc-reviewer's lib/findings.sh).
 list_pass_findings() {
   local round report reports
   while IFS= read -r round; do
     if [ -z "$round" ] || ! is_closed_round "$round"; then continue; fi
     reports=()
     while IFS= read -r report; do reports+=("$report"); done < <(list_round_reports "$round")
-    list_merged_findings ${reports[@]+"${reports[@]}"} | awk -F '\t' '{ print $3 ":" $4 ($5 == "" ? "" : " (" $5 ")") " " $6 }'
+    list_merged_findings ${reports[@]+"${reports[@]}"} \
+      | awk -F '\t' -v round="${round##*/round-}" '{ print round "." NR "\t" $3 ":" $4 ($5 == "" ? "" : " (" $5 ")") " " $6 }'
   done < <(list_round_dirs "$1")
 }
 
-# Prints the findings (the lines of <items file>) that no line of <outcomes file> names.
-# An outcome names each item whose text holds, or is held by, its own, and the item at its path:line when there is
-# just one: with two there, one could hide the other.
+# Prints the unsettled findings record $1 carries, as list_pass_findings prints them: each keeps its number; one
+# recorded before findings had numbers is 0.<n>.
+list_carried_findings() {
+  sed -n 's/^unsettled=//p' "$1" | awk '
+    match($0, /^[0-9]+\.[0-9]+ /) { print substr($0, 1, RLENGTH - 1) "\t" substr($0, RLENGTH + 1); next }
+    { print "0." ++count "\t" $0 }'
+}
+
+# Prints the findings (the lines of <items file>) whose number no line of <outcomes file> names: an outcome's second
+# field starts with the number, or several joined by commas.
 list_unnamed_items() {
   awk -F '\t' '
-    function get_location(text,   found) {
-      if (!match(text, /[A-Za-z0-9_.\/-]+\.[A-Za-z0-9]+:[0-9]+/)) return ""
-      found = substr(text, RSTART, RLENGTH); sub(/^(\.\/)+/, "", found)
-      return found
-    }
-    # Two locations are one when equal or when one is the other with leading folders, so a short
-    # file name and a full path settle the same finding (b.txt:1 and src/shop/b.txt:1).
-    function is_same_location(a, b) {
-      if (a == "" || b == "") return 0
-      if (a == b) return 1
-      if (length(a) > length(b)) return substr(a, length(a) - length(b)) == "/" b
-      return substr(b, length(b) - length(a)) == "/" a
-    }
-    # A quote of a finding may leave its (topic) out.
-    function drop_topic(text) {
-      if (match(text, /:[0-9]+ \([a-z0-9_ -]+\):?/)) return substr(text, 1, RSTART) substr(text, RSTART + 1, index(substr(text, RSTART), " ") - 2) substr(text, RSTART + RLENGTH)
-      return text
-    }
-    FILENAME == ARGV[1] { items[++item_count] = drop_topic(tolower($0)); item_texts[item_count] = $0; next }
-    {
-      named_text = tolower($2); if (match(named_text, /:l[0-9]/)) named_text = substr(named_text, 1, RSTART) substr(named_text, RSTART + 2)
-      named_text = drop_topic(named_text); named_location = get_location(named_text)
-      located_count = 0
-      for (i = 1; i <= item_count; i++) {
-        is_text_match = index(items[i], named_text) > 0 || index(named_text, items[i]) > 0
-        if (is_text_match && named_text != named_location) named[i] = 1
-        if (is_same_location(named_location, get_location(items[i]))) { located_count++; located_item = i }
-      }
-      if (located_count == 1) named[located_item] = 1
-    }
-    END { for (i = 1; i <= item_count; i++) if (!(i in named)) print item_texts[i] }' "$1" "$2"
+    FILENAME == ARGV[1] { split($2, words, " "); count = split(words[1], numbers, ","); for (i = 1; i <= count; i++) named[numbers[i]] = 1; next }
+    !($1 in named)' "$2" "$1"
 }
 
 # The files the fixed and mechanical lines of fixes.txt lines on stdin name, one per line.

@@ -25,6 +25,9 @@ expect_same_as_full_read() { expect_eq "$1" "$(get_typed_messages < "$transcript
 get_read_bytes_on_file() { head -n 1 "$KC_PERSON_ENTRIES_DIR"/*.jsonl | jq -r .read_bytes; }
 count_lines() { wc -l | tr -d ' '; }
 
+app_lines=$({ typed_entry "Tool loaded."; typed_entry "[Cross-session delivery notice] delivered"; typed_entry "[SYSTEM NOTIFICATION - NOT USER INPUT]"; typed_entry "Tool loaded. Now rename it"; } | get_typed_messages)
+expect_eq "the app's own lines are no typed message" "Tool loaded. Now rename it" "$app_lines"
+
 { typed_entry "fix the checkout"; assistant_entry "ok"; tool_result_entry "typed by nobody"; build_question_entry q1; build_answer_entry q1 "the second one"; relayed_entry "go on"; typed_entry "another agent's words" | mark_as_subagent; build_answer_entry q2 "asked by a subagent" | mark_as_subagent; build_queued_entry "also the cart" | mark_as_subagent; typed_entry "yes, go"; typed_entry "a machine note" | jq -c '.isMeta = true'; typed_entry "a session summary" | jq -c '.isCompactSummary = true'; } > "$transcript"
 found=$(print_person_entries "$transcript")
 expect_same_as_full_read "first read: the typed messages of the whole transcript"

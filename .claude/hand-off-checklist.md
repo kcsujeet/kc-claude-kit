@@ -20,7 +20,7 @@ Read by `kc-process:ready-for-human-review` before a pull request here is opened
 
 ## It comes from the whole look-back
 
-- [ ] The lessons come from a listed look-back: `feedback-ledger.sh list` was run over the session transcript, with the review comments and QA rows as `--extra` files, every item has a verdict in the ledger, and `feedback-ledger.sh check` passes against this PR's diff (and a sibling repo's lesson diff where the lesson went there). The ledger (`lookback-feedback.tsv`) is kept and updated and blocks nothing; the checklist receipt (`ready-receipt.sh write <sha> --checklist`) scans this public repo's diff for private client terms. The PR description gives the counts: items listed, and how many a first look-back from memory had missed.
+- [ ] The lessons come from a listed look-back: `feedback-ledger.sh list` was run over the session transcript and piped through `feedback-queue.sh annotate`, every item has a verdict in the ledger, and `feedback-ledger.sh check` passes against this PR's diff (and a sibling repo's lesson diff where the lesson went there). The ledger (`lookback-feedback.tsv`) is kept and updated and blocks nothing; the checklist receipt (`ready-receipt.sh write <sha> --verdicts <graded checklist>`) scans this public repo's diff for private client terms. The PR description gives the counts: items listed, and how many a first look-back from memory had missed.
 
 ## Nothing names where it came from
 

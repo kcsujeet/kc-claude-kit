@@ -41,7 +41,7 @@ This repo is public. Anyone can install and read these plugins.
 
 ## Lessons
 
-- A lesson comes from the maintainer's other work: a correction, a review comment or a QA finding that a habit would have caught, and that passes the bar in `kc-process:do-a-task` step 6. What this kit's own review pass finds on a kit PR is fixed in that PR or left open, never the reason for the next one. Each lesson is its own PR, written to the two sections above, and merged once its checks pass.
+- A lesson comes from the maintainer's other work: a correction, a review comment or a QA finding that a habit would have caught, and that passes the bar in `kc-process:look-back`. What this kit's own review pass finds on a kit PR is fixed in that PR or left open, never the reason for the next one. Each lesson is its own PR, written to the two sections above, and merged once its checks pass.
 
 - Installs update only with auto-update on for this marketplace. Where `DISABLE_AUTOUPDATER=1` is set (desktop app sessions have been seen with it), `FORCE_AUTOUPDATE_PLUGINS=1` in `~/.claude/settings.json` is also needed; the README's "Install" section says how. kc-process also updates installs during a session, and each plugin tells Claude when the session runs an older version than is installed, so Claude asks for `/reload-plugins`. When a lesson does not show up, check `claude plugin list` before assuming it loaded.
 
@@ -67,7 +67,7 @@ This repo is public. Anyone can install and read these plugins.
    - Name each box's id in the case or test that proves it. A rule file that gains lines with no box added or rewritten gained prose no topic walks, and needs the `held-by:` line too. An agent or `kc-always.md` has no boxes, so a change that adds to one always does.
    - Before calling a lesson wording-only, look for the check a script could make (a draft check, a sweep, a mutant, a hook) and make it.
 
-- The checklist applies to draft PRs too (`drafts: true` in its front matter). The hand-off guard will not open even a draft PR here until its head commit has a checklist receipt (`ready-receipt.sh write <sha> --checklist`).
+- The checklist applies to draft PRs too (`drafts: true` in its front matter). The hand-off guard will not open even a draft PR here until its head commit has a receipt (`ready-receipt.sh write <sha> --verdicts <graded checklist>`).
 
 ## Versions
 

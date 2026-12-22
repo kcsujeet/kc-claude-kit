@@ -17,7 +17,7 @@
 #
 # A cause proposed with no reproduction is kc-engineer:assess's required `Reproduced:` box, not this hook's.
 #
-# A turn whose latest message was only a question (is_only_question) and that made Edit or Write
+# A turn whose prompt was a typed message that only asked (is_only_question) and that made Edit or Write
 # calls is noted too: a question is not a change request.
 #
 # A reply that says a tool, CLI, API or similar cannot do something ("can't", "cannot", "has no way
@@ -33,9 +33,6 @@
 #     update-after-merge.sh), the reply's first line gives the reload status.
 #   - A reply that says it can't confirm or doesn't know something is noted as a reminder to check
 #     every source that could settle it first; the script can't tell whether that happened.
-#
-# A reply that asks for the go-ahead to commit, push or open the pull request is noted when its turn never ran
-# go-ahead.sh show: the problems that would stop the commit then turn up after the person said yes.
 #
 # A reply that asks the person to run something is noted when a call of its turn was blocked or failed on a permission
 # and nothing was tried after it: another route comes first, and a command is handed over only when none is left.
@@ -70,9 +67,6 @@ readonly CAPABILITY_STOPWORDS=' the can cannot isn doesn does not support suppor
 # A sentence that says something couldn't be settled.
 readonly UNCERTAIN_CLAIM="(can.t|cannot|couldn.t|could not) (confirm|verify|tell whether|tell if|say whether)|I don.t know (whether|if)|not sure (whether|if)"
 
-# A sentence that asks for, or waits on, a yes to commit, push or open the pull request.
-readonly GO_AHEAD_REQUEST='(shall i|should i|want me to|may i|can i|ready for you|waiting for your|your (go-ahead|green signal|ok|approval)|say (go|yes|the word))[^.!?]{0,80}(commit|push|open (the|a) (pr|pull request))'
-
 # A sentence that asks the person to run something themselves. Asking for words to type is an approval, not a command.
 readonly RUN_REQUEST='(please|could you|can you|you.ll (need|have) to|you (need|have) to|you can|then|just) (run|paste|execute)([^[:alnum:]]|$)|(^|[[:space:]])run (this|it|the command)[^.!?]{0,40}(yourself|in your terminal|for me)|`! [a-z]'
 
@@ -98,9 +92,9 @@ misses=()
 has_edited_files=false
 printf '%s\n' "$turn_tool_calls" | grep -Eq "$EDIT_CALLS" && has_edited_files=true
 
-# A turn whose latest message was only a question and that then edited files: the question gets
+# A turn whose prompt was a typed message that only asked and that then edited files: the question gets
 # its answer, and nothing is changed until the person asks.
-prompt=$(jq -L "$reviewer_lib" -rs 'include "typed-message"; [.[] | select(is_typed_message)] | last | [typed_texts] | join("\n")' "$transcript" 2>/dev/null)
+prompt=$(jq -L "$reviewer_lib" -rs 'include "typed-message"; [.[] | select(is_prompt)] | last | select(is_typed_message) | [typed_texts] | join("\n")' "$transcript" 2>/dev/null)
 if is_only_question "$prompt" && [ "$has_edited_files" = true ]; then
   misses+=("You edited files after a question; answer and stop.")
 fi
@@ -108,7 +102,7 @@ fi
 # True when a hook this turn asked for the reload status on the reply's first line.
 reload_line_asked=$(jq -L "$reviewer_lib" -rs '
   include "typed-message";
-  [turn_entries[] | select(.attachment.type == "hook_additional_context")
+  [prompt_entries[] | select(.attachment.type == "hook_additional_context")
      | .attachment.content[]? | select(test("first line of your reply"))] | length > 0
 ' "$transcript" 2>/dev/null)
 first_line=$(printf '%s\n' "$reply" | grep -m1 -v '^[[:space:]]*$')
@@ -156,11 +150,6 @@ fi
 if printf '%s' "$reply" | tr '\n' ' ' | grep -Eiq "$INSTRUCTIONS_CLAIM" \
   && ! printf '%s\n' "$turn_tool_calls" | grep -Eq "$INSTRUCTIONS_SOURCE"; then
   misses+=("It said what instructions hold or require (the kit, a rule, a checklist, CLAUDE.md) without reading them first.")
-fi
-
-if printf '%s' "$reply" | tr '\n' ' ' | grep -Eiq "$GO_AHEAD_REQUEST" \
-  && ! printf '%s\n' "$turn_tool_calls" | grep -Eq 'go-ahead\.sh"?[[:space:]]+show'; then
-  misses+=("It asked for the go-ahead to commit or push without running go-ahead.sh show that turn, so a problem can turn up after the person says yes.")
 fi
 
 # stopped_at_block: succeeds when the turn's last blocked or refused call had no call after it.

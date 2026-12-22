@@ -53,7 +53,7 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
   check_skill kc-engineer check-claims $(ids §CL 6)
   check_skill kc-process delegate $(ids §D 2)
   check_skill kc-qa test-the-change $(ids §QA 6)
-  check_reference kc-qa test-the-change ui $(ids §UI 27)
+  check_reference kc-qa test-the-change ui $(ids §UI 27 | sed -E 's/[^ ]*UI20( |$)//')
   check_reference kc-qa test-the-change e2e $(ids §EE 6)
   check_reference kc-qa test-the-change ux $(ids §UX 13)
   check_skill kc-reviewer code-review $(ids §G 4) §G5 §G6 §G7 §G8

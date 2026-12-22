@@ -36,6 +36,11 @@ words="yes, one review and no QA"
 write_plan() {
   printf '# Shape\n\n- [x] §SH17 approval: "%s"\n\n## Plan\n\n- path: docs/\n- step review: %s | reason: wording only\n- step qa: skip | reason: no screen\n- step video: skip | reason: no screen\n- step rework: do | reason: small\n' "$words" "${1:-1}" > "$plan_file"
 }
+write_plan
+expect_eq "approval-words: the words quoted on the plan's approval line" "$words" "$(bash "$scripts/process-plan.sh" approval-words --dir "$repo")"
+rm "$plan_file"
+expect_eq "approval-words: nothing, and no failure, with no plan" "" "$(bash "$scripts/process-plan.sh" approval-words --dir "$repo")"
+
 get_value() { bash "$scripts/process-plan.sh" value "$1" --dir "$repo" --transcript "$transcript"; }
 get_approved() { bash "$scripts/process-plan.sh" approved --dir "$repo" --transcript "$transcript" "$@"; }
 # write_transcript <message>...: the task first, then each message the person typed.

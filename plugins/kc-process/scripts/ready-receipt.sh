@@ -4,11 +4,13 @@
 # ${KC_READY_DIR:-$HOME/.claude/ready-for-human-review}. guard-hand-off.sh lets a
 # PR go to review only when its head commit has one.
 #
-#   ready-receipt.sh write <sha> [--open <n>] [--pass <dir>] [--size small|full]
-#       After a pass. It checks two things only: the pushed content is the reviewed content
-#       (kc-process:self-correct left a record for <sha>'s tree: self-correct-record.sh check
-#       <tree of sha>), and nothing is open (the record's open=, or --open, is 0, and no PR
-#       comment is unanswered, below). The pass folder is not read again: self-correct-record.sh
+#   ready-receipt.sh write <sha> [--open <n>] [--pass <dir>] [--size small|full] [--verdicts <graded-checklist>]
+#       After a pass, one call: with --verdicts and a clean record it writes everything a push, a pull request and a
+#       merge ask for. A repo whose checklist front matter has `public: true` also has this pull request's diff
+#       scanned for private client terms (guard-client-terms.sh scan); a hit refuses the receipt. It checks three things
+#       only: the pushed content is the reviewed content (self-correct-record.sh check <tree of sha>), nothing is open
+#       (the record's open=, or --open, is 0, and no PR comment is unanswered, below) and, in a public repo, the diff
+#       names no private client term. The pass folder is not read again: self-correct-record.sh
 #       write, the round close, ran every check of it once. --open and --pass default to the
 #       record's. The receipt records clean=yes only when the record is clean and nothing is
 #       open; guard-merge.sh merges only a clean head. A commit's tree is the content, so a record
@@ -35,12 +37,6 @@
 #       default branch did not have (only a plugin manifest's version field or
 #       CHANGELOG entry order resolved), is clean with no new pass: the write
 #       says so, and check --clean accepts it (guard-merge.sh merges it).
-#   ready-receipt.sh write <sha> --checklist
-#       After walking the repo's hand-off checklist alone, before opening a
-#       draft PR in a repo whose checklist applies to drafts. Front matter
-#       with `public: true` (a public repo) also scans this PR's diff for the
-#       private client terms (guard-client-terms.sh scan); a hit refuses the
-#       receipt. The look-back's ledger is never checked here.
 #   ready-receipt.sh write <sha> --verdicts <graded-checklist> [--task <KEY>]
 #       Records the checklist verdicts of the repo's hand-off checklist as it
 #       is at <sha> (.claude/hand-off-checklist.md), beside the receipt, in
@@ -48,7 +44,7 @@
 #       `[ ]` replaced by `[PASS]`, `[FAIL]` or `[N/A: reason]` (the box's
 #       text copied as it is, or its first 20+ characters). A box with no
 #       line, FAIL, or N/A with no reason is recorded as unmet. It can be
-#       given with any other write mode, or alone; --task <KEY> (a tracker
+#       given with any other write mode, or alone for a content with no clean record; --task <KEY> (a tracker
 #       issue key) lets guard-tracker-transition.sh find it with no repo.
 #       A `--after` write copies the pass's verdicts when the checklist is
 #       unchanged.
@@ -105,6 +101,7 @@ write_pass_receipt() {
     echo "ready-receipt: refused; commit $sha is not in this clone" >&2
     exit 1
   fi
+  check_client_terms
   if ! record=$(bash "$scripts_dir/self-correct-record.sh" check "$sha_tree" 2>/dev/null); then
     record_problem "no kc-process:self-correct record for this content (tree $sha_tree): the pushed content is not the reviewed content; run /kc-process:self-correct on it, or on what changed since its last record, then write the receipt"
   fi
@@ -112,6 +109,8 @@ write_pass_receipt() {
   [ -n "$pass_dir" ] || pass_dir=$(get_record_field "$record" pass)
   [ -n "$size" ] || size=$(get_record_field "$record" size)
   check_unanswered_comments
+  # A write with no --no-video keeps the no the receipt already there holds.
+  [ -n "$no_video_words" ] || no_video_words=$(get_recorded_no_video "$sha")
   if [ "${#problems[@]}" -gt 0 ]; then
     echo "ready-receipt: refused (every problem found is listed):" >&2
     printf '  %s\n' "${problems[@]}" >&2
@@ -125,6 +124,13 @@ write_pass_receipt() {
   } > "$receipts_dir/$sha"
   # Kept by content too, so another commit of the same tree finds it (see check_receipt).
   cp "$receipts_dir/$sha" "$receipts_dir/tree-$sha_tree"
+}
+
+# Prints the no-video= words of commit $1's receipt, or nothing.
+get_recorded_no_video() {
+  local file
+  file=$(find_receipt_file "$1") || return 0
+  sed -n 's/^no-video=//p' "$file" | head -n 1
 }
 
 # Records a problem per PR comment its author has not answered (nothing when there is no PR or no
@@ -269,7 +275,7 @@ is_checklist_flag_set() {
        END { exit !found }' "$checklist"
 }
 
-# Refuses the checklist receipt of a public repo (checklist front matter `public: true`) whose PR diff from the
+# Refuses the receipt of a public repo (checklist front matter `public: true`) whose PR diff from the
 # default branch names a private client term (guard-client-terms.sh scan). The look-back's ledger is never
 # checked here: it is kept and updated, and blocks nothing.
 check_client_terms() {
@@ -411,14 +417,20 @@ check_task_verdicts() {
   print_unmet "$found"
 }
 
+# Succeeds when commit $1's content has a clean kc-process:self-correct record.
+has_clean_record() {
+  local tree
+  tree=$(git rev-parse -q --verify "$1^{tree}" 2>/dev/null) || return 1
+  bash "$scripts_dir/self-correct-record.sh" check "$tree" --clean > /dev/null 2>&1
+}
+
 write_receipt() {
-  local open="" after="" size="" checklist=false verdicts="" task="" body_changed=false after_tree
+  local open="" after="" size="" verdicts="" task="" body_changed=false after_tree
   shift
   pass_dir=""
   no_video_words=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --checklist) checklist=true; shift ;;
       --open) open=$2; shift 2 ;;
       --size) size=$2; shift 2 ;;
       --after) after=$2; shift 2 ;;
@@ -435,14 +447,17 @@ write_receipt() {
     exit 2
   fi
   mkdir -p "$receipts_dir"
-  if [ -n "$verdicts$task" ] && ! $checklist && [ -z "$after$open$pass_dir$size" ]; then
+  local is_verdicts_only=false is_record_clean=false
+  ! has_clean_record "$sha" || is_record_clean=true
+  if [ -n "$verdicts$task" ] && [ -z "$after$open$pass_dir$size$no_video_words" ]; then
+    if [ -z "$verdicts" ] || ! $is_record_clean; then is_verdicts_only=true; fi
+  fi
+  if $is_verdicts_only; then
     write_verdicts "$sha" "$verdicts" "$task"
+    [ -z "$verdicts" ] || echo "ready-receipt: no receipt written: this content has no clean self-correct record (none for its tree, or one with unsettled findings): run kc-process:self-correct until clean, then write again" >&2
     return
   fi
-  if $checklist; then
-    check_client_terms
-    printf 'sha=%s\ndate=%s\nchecklist=walked\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$receipts_dir/$sha"
-  elif [ -n "$after" ]; then
+  if [ -n "$after" ]; then
     is_full_sha "$after" || { echo "ready-receipt: --after needs a full SHA" >&2; exit 2; }
     if ! check_receipt "$after" --pass >/dev/null; then
       echo "ready-receipt: $after has no pass receipt; run the pass first" >&2
@@ -457,15 +472,13 @@ write_receipt() {
       exit 1
     fi
     after_tree=$(git rev-parse -q --verify "$sha^{tree}" 2>/dev/null) || after_tree=""
-    has_clean_record=false
-    if [ -n "$after_tree" ] && bash "$scripts_dir/self-correct-record.sh" check "$after_tree" --clean > /dev/null 2>&1; then has_clean_record=true; fi
-    if ! is_clean_default_merge "$sha" && ! $has_clean_record; then
+    if ! is_clean_default_merge "$sha" && ! has_clean_record "$sha"; then
       echo "ready-receipt: $sha has no clean kc-process:self-correct record for its content (tree ${after_tree:-unknown}): review and fix the new content until clean, then write the receipt" >&2
       exit 1
     fi
     refuse_unanswered_comments
     ! is_clean_default_merge "$sha" || echo "ready-receipt: $sha only merges the default branch into a clean head, so it counts as clean: guard-merge.sh merges it with no new pass"
-    [ -n "$no_video_words" ] || no_video_words=$(sed -n 's/^no-video=//p' "$(find_receipt_file "$after")" | head -n 1)
+    [ -n "$no_video_words" ] || no_video_words=$(get_recorded_no_video "$after")
     printf 'sha=%s\ndate=%s\nafter=%s\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$after" > "$receipts_dir/$sha"
     [ -z "$no_video_words" ] || printf 'no-video=%s\n' "$no_video_words" >> "$receipts_dir/$sha"
     [ -n "$verdicts$task" ] || $body_changed || inherit_verdicts "$after" "$sha"

@@ -5,7 +5,7 @@
 # review closed clean, nothing was left open, and the head holds the reviewed content.
 # Someone else's pull request is theirs to merge by their own rules, so it is not checked.
 #
-# A command containing the literal KC_MERGE_APPROVED=1 passes only when the user's own words approve
+# A command containing the literal KC_MERGE_APPROVED=1 skips the review check only when the user's own words approve
 # it: a message they typed on this branch in the session transcript (the payload's transcript_path)
 # contains "approve merge" (user_approved in lib/hook-input.sh). The token without those words, no
 # transcript, or a session with no typed message (a subagent) stays blocked.
@@ -15,6 +15,8 @@
 # no receipt: it merges once every check
 # GitHub lists for it has passed (or with --auto, which waits for them). A head this clone doesn't
 # have is classed full.
+#
+# A merge is also blocked while an item of the session's queue has no verdict (feedback-queue.sh check --merge).
 #
 # Everything the guard cannot read (no gh, no pull request, a failed lookup) is not blocked.
 # Output: the PreToolUse deny JSON on a blocked command, nothing otherwise. Always exits 0.
@@ -80,10 +82,18 @@ get_merge_target() {
   printf '%s|%s' "$pr_ref" "$repo"
 }
 
-# Checks one shell segment, run in directory $2.
+# Checks one shell segment, run in directory $2: a merge needs its review, then an answered queue.
 check_segment() {
+  local queued
+  is_merge_segment "$1" || return 0
+  $is_review_skipped || check_merge_review "$1" "$2" || return 1
+  queued=$(get_queue_refusal "$session_transcript" "$2" --merge)
+  [ -z "$queued" ] || { print_pretooluse_deny "Blocked by the kc-process plugin: a merge waits for the queue. $queued"; return 1; }
+}
+
+# Fails, printing the deny JSON, when merge segment $1, run in directory $2, lacks its review.
+check_merge_review() {
   local segment=$1 dir=$2 gh_words_list=() merge_target pr_ref repo pr_fields head author base_branch unpassed_checks me has_head=false is_by_me=false is_own_pull_request=false change_class
-  is_merge_segment "$segment" || return 0
   read -ra gh_words_list <<< "$(gh_words "$segment")"
   # Split on the separator by hand: an empty ref before a --repo value stays empty.
   merge_target=$(get_merge_target "${gh_words_list[@]}")
@@ -112,12 +122,14 @@ check_segment() {
 
 main() {
   local input command dir
+  is_review_skipped=false
   input="$(cat)"
   command="$(extract_field "$input" command)"
   [ -n "$command" ] || exit 0
   dir="$(extract_field "$input" cwd)"
+  session_transcript="$(extract_field "$input" transcript_path)"
   case "$command" in
-    *"$APPROVAL_TOKEN"*) ! user_approved "$(extract_field "$input" transcript_path)" "$APPROVAL_PHRASE" "${dir:-$PWD}" || exit 0 ;;
+    *"$APPROVAL_TOKEN"*) ! user_approved "$session_transcript" "$APPROVAL_PHRASE" "${dir:-$PWD}" || is_review_skipped=true ;;
   esac
   walk_segments "$command" "${dir:-$PWD}" check_segment || true
   exit 0

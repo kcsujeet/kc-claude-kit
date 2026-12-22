@@ -13,7 +13,7 @@
 #                                                      public repo's pull request)
 #        guard-client-terms.sh branch <repo dir> <commit or tree>
 #                                                      the push's own check on that content: prints the hits and
-#                                                      exits 1 when there is one (go-ahead.sh, before the commit)
+#                                                      exits 1 when there is one (ship.sh, before the commit)
 # KC_GUARD_NO_JQ=1 forces the sed fallback for reading the payload (used by the tests).
 
 # shellcheck disable=SC2329 # walk_segments calls check_segment by name

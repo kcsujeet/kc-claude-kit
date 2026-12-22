@@ -54,7 +54,6 @@ A green test suite says nothing about whether a screen looks right: tests assert
 ### Step 6 — report
 
 1. One line per surface: what you looked at, in which configurations, what you saw. Then findings, each with the state and configuration that produce it, then what you did not check and why.
-2. A QA pass on shipped work ends at the report: change no code until the user agrees which findings are bugs or questions and which go in a hotfix versus a ticket. A remark about one finding is input to the triage, not a go-ahead.
 
 ### Step 6b — a walkthrough for others (a video of how to test)
 
@@ -89,7 +88,6 @@ A green test suite says nothing about whether a screen looks right: tests assert
 - [ ] §UI17 Narrow, the other theme and the largest font scale were done (or the report says why not); every varied dimension is on the QA receipt's `states:` field.
 - [ ] §UI18 Every UI fix was seen fixed in a browser before it was called done, internal admin pages included, not only covered by specs.
 - [ ] §UI19 The report lists each state checked, each finding with its state, and what was not checked.
-- [ ] §UI20 After a QA pass on shipped work, no code changed until the user agreed which findings are bugs, which are questions, and hotfix versus ticket.
 - [ ] §UI21 Before review the ticket ends with How to test (PR links, setup, numbered cases, expected results) and the walkthrough MP4 that opens with the setup, captions each case and boxes what to look at.
 - [ ] §UI22 The How to test setup (ticket and PR) is the team's usual local environment, with no port, worktree or server entry from your own session.
 - [ ] §UI23 The walkthrough is in the product's main aspect ratio, every frame the same size, captured at 2x in a headless browser and encoded at its own size; a frame read at 100% is sharp.

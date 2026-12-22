@@ -156,7 +156,7 @@ expect_token_needs_typed_words() {
 }
 
 # expect_token_phrase_scoped_to_branch <the same arguments>: on a copy of <cwd> whose branch has a commit
-# over the default branch, a phrase typed two messages ago after the branch began passes, and one typed
+# over the default branch, a phrase typed one message ago after the branch began passes, and one typed
 # before the branch existed stays blocked.
 expect_token_phrase_scoped_to_branch() {
   local hook_script=$1 token=$2 phrase=$3 command=$4 cwd=$5 transcript="$work_dir/approval-transcript.jsonl" branch_repo="$work_dir/approval-branch-repo" base_ref ref
@@ -177,7 +177,7 @@ expect_token_phrase_scoped_to_branch() {
   fi
   # commit-tree, not commit: the staged changes under test stay staged.
   git -C "$branch_repo" update-ref HEAD "$(run_git_in "$branch_repo" commit-tree 'HEAD^{tree}' -p HEAD -m "first commit on the branch")"
-  { typed_entry_at 2099-01-01T00:00:00.000Z "$phrase"; assistant_entry "done"; typed_entry_at 2099-01-01T00:00:01.000Z "thanks"; typed_entry_at 2099-01-01T00:00:02.000Z "keep going"; } > "$transcript"
+  { typed_entry_at 2099-01-01T00:00:00.000Z "$phrase"; assistant_entry "done"; typed_entry_at 2099-01-01T00:00:02.000Z "ok"; } > "$transcript"
   expect_hook_verdict "$hook_script" allow "$token with the phrase typed two messages ago on this branch" "$token $command" "$branch_repo" "$transcript"
   { typed_entry_at 2000-01-01T00:00:00.000Z "$phrase"; typed_entry_at 2099-01-01T00:00:00.000Z "keep going"; } > "$transcript"
   expect_hook_verdict "$hook_script" deny "$token with the phrase typed before the branch existed" "$token $command" "$branch_repo" "$transcript"
@@ -202,11 +202,11 @@ expect_token_phrase_before_first_commit() {
   git -C "$new_repo" update-ref refs/remotes/origin/main HEAD
   git -C "$new_repo" symbolic-ref -q --delete refs/remotes/origin/HEAD 2> /dev/null || true
   GIT_COMMITTER_DATE="2099-01-01T00:00:00Z" git -C "$new_repo" checkout -q -b lesson-first-commit-branch
-  { typed_entry_at 2099-01-01T00:00:05.000Z "$phrase"; assistant_entry "done"; typed_entry_at 2099-01-01T00:00:06.000Z "thanks"; typed_entry_at 2099-01-01T00:00:07.000Z "keep going"; } > "$transcript"
+  { typed_entry_at 2099-01-01T00:00:05.000Z "$phrase"; assistant_entry "done"; typed_entry_at 2099-01-01T00:00:07.000Z "ok"; } > "$transcript"
   expect_hook_verdict "$hook_script" allow "$token with the phrase typed on a new branch that has no commit yet" "$token $command" "$new_repo" "$transcript"
   { typed_entry_at 2000-01-01T00:00:00.000Z "$phrase"; typed_entry_at 2099-01-01T00:00:07.000Z "keep going"; } > "$transcript"
   expect_hook_verdict "$hook_script" deny "$token with the phrase typed before the new branch was created" "$token $command" "$new_repo" "$transcript"
-  { typed_entry_at 2099-01-01T00:00:05.000Z "$phrase"; assistant_entry "done"; typed_entry_at 2099-01-01T00:00:12.000Z "thanks"; typed_entry_at 2099-01-01T00:00:13.000Z "keep going"; } > "$transcript"
+  { typed_entry_at 2099-01-01T00:00:05.000Z "$phrase"; assistant_entry "done"; typed_entry_at 2099-01-01T00:00:13.000Z "ok"; } > "$transcript"
   GIT_COMMITTER_DATE="2099-01-01T00:00:10Z" git -C "$new_repo" update-ref HEAD "$(GIT_COMMITTER_DATE="2099-01-01T00:00:10Z" run_git_in "$new_repo" commit-tree 'HEAD^{tree}' -p HEAD -m "first commit on the branch")"
   expect_hook_verdict "$hook_script" allow "$token with the phrase typed just before the branch's first commit" "$token $command" "$new_repo" "$transcript"
   { typed_entry_at 2000-01-01T00:00:00.000Z "$phrase"; typed_entry_at 2099-01-01T00:00:13.000Z "keep going"; } > "$transcript"

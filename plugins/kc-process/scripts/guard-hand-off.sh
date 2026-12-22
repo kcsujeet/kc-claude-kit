@@ -53,6 +53,9 @@
 # approval, or no look-back approval): only a script's write can have produced them past the edit guards. The
 # files are listed. Judged when the pushed commit is the one checked out; KC_READY_SKIP passes it too.
 #
+# `gh pr create` is also blocked while an item of the session's queue has no verdict (feedback-queue.sh check),
+# whatever the change's size. A push is not held.
+#
 # Before any such push (a branch the remote has or doesn't), the repo's lint runs on the files the
 # push adds (lint-changed-files.sh: `.claude/lint-command`, else `npx biome check` when biome.json
 # is at the repo root, else nothing) and a failure blocks the push with the lint output.
@@ -402,6 +405,11 @@ check_hand_off_segment() {
   rest=$(gh_words "$segment")
   [ -n "$rest" ] || return 0
   is_hand_off "$rest" || return 0
+  if [[ $rest == "pr create"* ]]; then
+    local queued
+    queued=$(get_queue_refusal "$session_transcript" "$dir")
+    [ -z "$queued" ] || { print_pretooluse_deny "Blocked by the kc-process plugin: a pull request opens once the queue is answered. $queued"; exit 0; }
+  fi
   is_review_skipped_by_plan "$dir" && return 0
   branch=$(resolve_branch "$rest" "$dir")
   if [ -n "$branch" ] && $STANDING_SKIP; then
