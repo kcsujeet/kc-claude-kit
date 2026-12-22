@@ -58,6 +58,9 @@ ids() { local prefix=$1 count=$2 i; for i in $(seq 1 "$count"); do printf '%s%s 
   check_skill kc-reviewer code-review $(ids §G 4) §G5 §G6 §G7 §G8
   check_skill kc-process self-correct $(ids §SC 5) §SC6
   check_skill kc-process ready-for-human-review §H5 §H7 §H9 §H10 §H11 §H12 §H13
+  # shellcheck disable=SC2016 # the backticks are the text looked for
+  grep -qF 'record a walkthrough video (`kc-qa:record-video`)' "$plugins_root/kc-process/skills/ready-for-human-review/SKILL.md" ||
+    fail "ready-for-human-review: the video step does not name the skill that records"
   check_skill kc-reviewer comment-on-pr $(ids §PC 9) §PC11 §PC13
 }
 

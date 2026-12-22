@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Records a video of a web app from a JSON list of steps: headless Chrome plays the steps with a drawn pointer,
 // captions, highlights and cards, and ffmpeg writes one MP4. The steps are data: nothing in them runs as code.
+// Frames come from Chrome itself, not Playwright's page.screencast, so any Playwright version a project has will do.
 // Usage: record-video.mjs --help. Exit 0 recorded, 1 a step or the encoder failed, 2 a usage or setup problem.
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -162,12 +163,6 @@ async function launchChrome(chromium) {
   } catch {
     return chromium.launch({ headless: true, args })
   }
-}
-
-// The size is set on the page, not the window: a window has a frame, and Chrome refuses one as narrow as a phone.
-// A page ratio of 0 keeps the launch flag's.
-async function sizePage(session, size) {
-  await session.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 0, mobile: false })
 }
 
 // Runs in the page. Everything drawn over the app sits in one closed shadow root in the top layer, above dialogs,
@@ -473,7 +468,9 @@ async function record(options, plan) {
     page.on('pageerror', (error) => appErrors.add(error.message.split('\n')[0]))
     page.on('console', (message) => { if (message.type() === 'error') appErrors.add(message.text().split('\n')[0]) })
     const session = await context.newCDPSession(page)
-    await sizePage(session, size)
+    // The size is set on the page, not the window: a window has a frame, and Chrome refuses one as narrow as a phone.
+    // A page ratio of 0 keeps the launch flag's.
+    await session.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 0, mobile: false })
     const recorder = new Recorder(page, session, size, options.baseUrl, framesDir)
     const runAll = async (list, name) => {
       for (const [i, step] of list.entries()) {

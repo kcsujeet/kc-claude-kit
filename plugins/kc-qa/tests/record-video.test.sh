@@ -29,7 +29,6 @@ done
 ui_checklist=$plugin_dir/skills/test-the-change/references/ui.md
 expect "§UI21 asks for the walkthrough on the ticket" grep -qE '^- \[ \] §UI21 .*walkthrough' "$ui_checklist"
 expect "§UI23 names the skill that records" grep -qE '^- \[ \] §UI23 .*kc-qa:record-video' "$ui_checklist"
-expect "the hand-off names the skill that records" grep -qF 'record a walkthrough video (`kc-qa:record-video`)' "$plugin_dir/../kc-process/skills/ready-for-human-review/SKILL.md"
 expect "§UI24 asks for a player someone saw play" grep -qE '^- \[ \] §UI24 .*play' "$ui_checklist"
 
 # --- the steps file ---
