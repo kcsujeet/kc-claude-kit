@@ -58,7 +58,7 @@ A green test suite says nothing about whether a screen looks right: tests assert
 ### Step 6b — a walkthrough for others (a video of how to test)
 
 1. Before review, the ticket's description ends with a **How to test** section (PR links, merge order, setup, numbered cases with expected results, a video for UI changes), written for a newcomer, in the team's usual local environment (no ports or worktrees of your own session). Append it without rewording the rest.
-2. Build it as `ui-detail.md` Step 6b says: setup first, one captioned case per frame boxed in red, a short MP4 in the product's main aspect ratio from 2x headless frames, each state reached through the app's own controls, embedded as a block player someone saw play (§UI21-§UI24).
+2. Make the video with `kc-qa:record-video`, embed it as a block player, and have someone see it play (§UI21-§UI24).
 
 ## Tools
 
@@ -90,8 +90,8 @@ A green test suite says nothing about whether a screen looks right: tests assert
 - [ ] §UI19 The report lists each state checked, each finding with its state, and what was not checked.
 - [ ] §UI21 Before review the ticket ends with How to test (PR links, setup, numbered cases, expected results) and the walkthrough MP4 that opens with the setup, captions each case and boxes what to look at.
 - [ ] §UI22 The How to test setup (ticket and PR) is the team's usual local environment, with no port, worktree or server entry from your own session.
-- [ ] §UI23 The walkthrough is in the product's main aspect ratio, every frame the same size, captured at 2x in a headless browser and encoded at its own size; a frame read at 100% is sharp.
-- [ ] §UI24 The walkthrough is a block player, seen playing on the ticket; each state was reached through the app's own controls and every frame read whole.
+- [ ] §UI23 The walkthrough was recorded with `kc-qa:record-video` and its checklist is ticked. (N/A: no rendered UI file changed)
+- [ ] §UI24 The walkthrough is a block player on the ticket, not a file chip, and someone signed in saw it play.
 - [ ] §UI25 Each test ran in the built-in pane (headless only for measurements and frames), never a visible external browser; the receipt's `browser` line names it, its saved screenshots are the captures.
 - [ ] §UI26 A visual fix has a screenshot of every state it touches on the receipt (`visual-fix` line, `shots:`), never computed style or a unit test; a cause found in a pattern is fixed at every use of the pattern.
 - [ ] §UI27 Each screen and state was judged on a screenshot against the design, 2-3 siblings and each repeated element on it (alignment, spacing, type, colour, controls, edges); redone after each fix.

@@ -121,13 +121,7 @@
 
 - The walkthrough, when a video is due:
 
-- **Open with the setup**: the data each case needs, the switch or setting and where it lives, and the checks in order.
-- **One case per frame or clip, captioned** with the state ("Flag on, record not archived") and the expected result in one sentence.
-- **Box what to look at.** A red outline around the part that changes, with a short label inside it ("Archived item hidden"). Where the change is something missing, box what remains and say so ("Only the open item shows").
-- **Make it a video, not a GIF.** A GIF can't be paused or scrubbed, and a still first frame reads as an image, so people stop watching. Build a short MP4 (H.264, `yuv420p`, `+faststart`) with each frame held for a set time (about 5 seconds a case, 6 for the setup); the player's own controls let people pause on a case. With `ffmpeg`, give each image its own `-loop 1 -t <seconds>` input and join them with the `concat` filter: the concat demuxer's `duration` lines cut the first image short.
-- **Shape it like the screen people use.** Record in the aspect ratio of the device the product is mainly used on: 16:9 for a product used on laptops (a 1440×810 viewport at 2x gives 2880×1620), portrait only when the ticket is about phones. Full-page shots of a long page come out tall and shrink to nothing in a player, so frame each case on the part that changes and keep every frame the same size.
-- **Keep it sharp.** Capture each frame at 2x device pixels from a headless browser (Playwright's `deviceScaleFactor: 2`, a full-page or clipped `screenshot`), never from an agent tool's screenshot, which comes back downscaled and JPEG-compressed. Draw the captions and boxes into the page before the shot so they stay text, not scaled pixels; to caption a screenshot already saved, load it into a page built from a string as a `data:` URL (such a page can't load `file://`), and don't count on the encoder to draw text, since builds without a font library have no text filter. Encode at the frames' own size (`-crf 16 -tune stillimage`) without scaling down. Before sending it, pull a frame back out of the video and read small text at 100%.
-- **Drive it the way a person does, and read every frame whole.** Reach each state through the app's own controls (a click on the tab, not a script scrolling the page), since a script's own scroll or state change can leave the page in a state no person reaches. Then look at everything in each frame, not only the boxed part: a highlighted menu item, a stale badge, a dev overlay or a wrong active tab is what the viewer sees too. For example, a capture that scrolled a settings card into the middle of the page showed the side menu highlighting the next section, which the viewer caught and the recorder didn't.
+- **Record it with `kc-qa:record-video`**: that skill holds how the video is planned, recorded and checked. The storyboard follows the numbered cases, one part per case, and the title card names the setup: the data each case needs, and the switch or setting and where it lives.
 - **Embed it as a player, and see it play.** Trackers render an attached video either as a block player or as an inline file chip, and the chip often won't play. A connector's "append this file inline" option tends to produce the chip, so write the block media node yourself, copying one from a ticket whose video already plays. Then have someone signed in open the ticket and press play before it goes to review: a successful upload says nothing about playback.
 
 #### Tools
@@ -159,12 +153,10 @@
 - [ ] Narrow viewport, the other theme and the largest font scale were done, or the report says why not; every dimension the change varies along (viewport widths including 1920 or more, data size, locale, print) was tested and named on the QA receipt's `states:` field.
 - [ ] Every UI fix was seen fixed in a browser before it was reported done or anyone was told it is fixed, internal admin pages included (signed in through a dev-only credential, as in Step 2), not only covered by specs.
 - [ ] The report lists each state checked, each finding with the state that produces it, and what was not checked.
-- [ ] Before review, the ticket's description ends with a How to test section (PR links, setup, numbered cases, expected results) and the walkthrough: a short MP4, not a GIF, that opens with the setup, captions each case with its state and expected result, and boxes and labels what to look at.
+- [ ] Before review, the ticket's description ends with a How to test section (PR links, setup, numbered cases, expected results) and the walkthrough: a short MP4, not a GIF, that covers the same cases.
 - [ ] The How to test setup, on the ticket and the pull request, is the team's usual local environment, with no port, worktree or server entry from your own session.
-- [ ] The walkthrough is in the product's main device aspect ratio (16:9 for a laptop product, portrait only for a phone ticket), every frame the same size.
-- [ ] The walkthrough's frames were captured at 2x in a headless browser, not from a downscaled tool screenshot, encoded at their own size, and a frame pulled from the video reads sharp at 100%.
+- [ ] The walkthrough was recorded with `kc-qa:record-video`, with that skill's checklist ticked.
 - [ ] The walkthrough is embedded as a block player, not an inline file chip, and was seen playing on the ticket.
-- [ ] Each walkthrough state was reached through the app's own controls, and every frame was read whole (menus, highlights, badges, overlays), not only the boxed part, before it was sent.
 
 ### §UI7
 

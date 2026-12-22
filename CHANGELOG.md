@@ -6,6 +6,7 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-qa` 2.1.0: new skill `record-video`: a script plays a list of steps in headless Chrome and writes one MP4 at twice the page's pixels, with a title card, captions, highlights and a recap; the ui checklist hands the walkthrough to it
 - `kc-process` 1.5.13: the queue on a look-back's branch starts at the yes to that look-back, not at the start of the session (`feedback-queue.sh`)
 - `kc-engineer` 1.3.6: an investigation states the size of everything that was reported before it splits it into parts (`check-investigation.sh`, §INV1)
 - `kc-process` 1.5.12: `ship.sh` takes the pull request text's path (`--text`), for a session that may not write the git folder
