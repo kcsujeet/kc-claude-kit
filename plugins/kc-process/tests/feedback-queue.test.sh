@@ -130,6 +130,44 @@ transcript="$work_dir/session-5.jsonl"
 expect_eq "an approval of an earlier session, typed again, hides nothing" "typed	make it bigger" "$(queue list | cut -f2,3)"
 rm "${plan%.md}.stamp"; write_plan "yes, build it"
 
+# --- a look-back keeps its yes in the branch's ledger, not in a plan ----------------------------------
+unset KC_LEDGER_DIR
+run_git_in "$repo" checkout -q -b lesson-badge
+ledger_root=$(git -C "$repo" rev-parse --absolute-git-dir)/kc-ledger
+ledger=$ledger_root/lesson-badge/lookback-feedback.tsv
+mkdir -p "$ledger_root/lesson-badge" "$ledger_root/sale-badge"
+transcript="$work_dir/session-6.jsonl"
+{ typed_entry "add a sale badge"; typed_entry "make it green"; typed_entry "approve the look-back"; typed_entry "and check the footer"; } > "$transcript"
+listed_from_task="make it green|approve the look-back|and check the footer"
+list_texts() { queue list | cut -f3 | paste -sd '|' -; }
+expect_eq "a look-back with no yes yet counts from the task" "$listed_from_task" "$(list_texts)"
+printf 'F1\tone-off\tdone\napproved\tApprove the look-back\n' > "$ledger"
+expect_eq "the look-back's yes starts its queue" "and check the footer" "$(list_texts)"
+mkdir "$work_dir/ledger-elsewhere"
+printf 'approved\tand check the footer about the look-back\n' > "$work_dir/ledger-elsewhere/lookback-feedback.tsv"
+expect_eq "a ledger folder set by KC_LEDGER_DIR is the one read" "$listed_from_task" "$(KC_LEDGER_DIR="$work_dir/ledger-elsewhere" list_texts)"
+printf 'approved\tmake it green\n' > "$ledger"
+expect_eq "words that do not name the look-back start nothing" "$listed_from_task" "$(list_texts)"
+printf 'approved\tyes, approve the look-back now\n' > "$ledger"
+expect_eq "a yes nobody typed starts nothing" "$listed_from_task" "$(list_texts)"
+printf 'approved\tapprove the look-back\n' | tee "$ledger" > "$ledger_root/sale-badge/lookback-feedback.tsv"
+question='{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"q1","name":"AskUserQuestion","input":{}}]}}'
+answer='{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"q1","content":"User has answered your questions: \"Is approve the look-back fine?\"=\"Approve the look-back\". You can now continue."}]}}'
+{ typed_entry "add a sale badge"; typed_entry "make it green"; echo "$question"; echo "$answer"; typed_entry "and check the footer"; } > "$transcript"
+expect_eq "a yes chosen as an answer starts the queue too" "and check the footer" "$(list_texts)"
+queue add review "approve the look-back" > /dev/null
+expect_eq "a comment with the same words is no yes" "and check the footer|approve the look-back" "$(list_texts)"
+settle "$(get_id "approve the look-back")" answered "a comment" > /dev/null
+{ typed_entry "add a sale badge"; echo "$question"; echo "${answer/Approve the look-back/Not yet}"; typed_entry "and check the footer"; } > "$transcript"
+expect_contains "words only the question holds start nothing" "Not yet" "$(list_texts)"
+# A task's branch that goes on to its look-back starts at the plan's yes only: what came before the look-back's stays.
+run_git_in "$repo" checkout -q sale-badge
+{ typed_entry "add a sale badge"; typed_entry "yes, build it"; typed_entry "make it green"; typed_entry "approve the look-back"; } > "$transcript"
+expect_eq "with a plan's yes in the session, the queue starts there" "make it green|approve the look-back" "$(list_texts)"
+{ typed_entry "carry on with the badge"; typed_entry "make it green"; typed_entry "approve the look-back"; } > "$transcript"
+expect_eq "with a plan's yes in an earlier session, nothing asked in this one is hidden" "make it green|approve the look-back" "$(list_texts)"
+rm -r "$ledger_root"
+
 mkdir "$work_dir/bad-jq"
 printf '#!/bin/sh\nexit 1\n' > "$work_dir/bad-jq/jq"
 chmod +x "$work_dir/bad-jq/jq"

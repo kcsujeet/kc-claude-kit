@@ -178,6 +178,7 @@ approval_transcript=$work_dir/approval-session.jsonl
 printf 'approved\tapprove the look-back\n' > "$work_dir/approval-only.tsv"
 output=$(bash "$script" approval "$work_dir/approval-only.tsv" "$approval_transcript" 2>&1) && actual=passed || actual=failed
 expect_eq "approval: the person's typed approve the look-back passes" passed "$actual"
+expect_eq "approval: and prints the words it accepted" "approve the look-back" "$output"
 printf 'approved\tyes, go ahead with that shape\n' > "$work_dir/approval-only.tsv"
 output=$(bash "$script" approval "$work_dir/approval-only.tsv" "$approval_transcript" 2>&1) && actual=passed || actual=failed
 expect_eq "approval: a shape approval the person typed does not open the look-back" failed "$actual"
