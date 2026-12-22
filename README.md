@@ -79,6 +79,7 @@
 | Skill | Checks |
 |---|---|
 | [`test-the-change`](plugins/kc-qa/skills/test-the-change/SKILL.md) | The finished change works on every surface it has: it looks right (`ui`), a person can use it (`ux`), it works front to back (`e2e`), and an API, job, email or export behaves |
+| [`record-video`](plugins/kc-qa/skills/record-video/SKILL.md) | Records the change working: one sharp MP4 with cards, captions and highlights |
 
 ### kc-process: when each step happens
 

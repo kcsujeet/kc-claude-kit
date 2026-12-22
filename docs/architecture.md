@@ -36,7 +36,7 @@ kc-claude-kit/
     │   └── evals/                          # one fixture per topic group, run with and without the plugin
     ├── kc-qa/                              # sees it work; depends on kc-handbook
     │   ├── hooks/                          # guard-headed-browser, guard-qa-hosts
-    │   ├── skills/                         # test-the-change
+    │   ├── skills/                         # test-the-change (ui, ux and e2e checklists), record-video (its recorder in scripts/)
     │   └── evals/
     ├── kc-process/                         # decides who acts when; depends on kc-engineer, kc-reviewer, kc-qa
     │   ├── skills/                         # do-a-task, self-correct, ready-for-human-review, look-back, clean-up, delegate, init

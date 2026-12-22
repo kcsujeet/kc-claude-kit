@@ -216,6 +216,16 @@ jobs:
         job: ${{ fromJSON(needs.plugin-test-jobs.outputs.jobs) }}
     steps:
       - uses: actions/checkout@v7
+
+      # The video recorder's test records a real page: Chrome and node are on the runner image, these two are not.
+      - name: Tools for the video recorder's test
+        if: matrix.job == 'kc-qa'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          npm install --no-save --prefix "$RUNNER_TEMP/video" playwright-core@1.66.0
+          echo "KC_VIDEO_PLAYWRIGHT=$RUNNER_TEMP/video" >> "$GITHUB_ENV"
+          echo "KC_VIDEO_TEST_REQUIRED=1" >> "$GITHUB_ENV"
+
       - name: Plugin test runners
         env:
           JOB: ${{ matrix.job }}
