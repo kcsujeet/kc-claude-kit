@@ -23,8 +23,8 @@ has() { grep -qF -- "$2" "$1"; }
 finish() { echo "$failures failed"; [ "$failures" -eq 0 ]; }
 
 # --- the text ---
-for id in 1 2 3 4 5 6 7 8; do
-  expect "the skill has box §RV$id" grep -qE "^- \[ \] §RV$id " "$skill_dir/SKILL.md"
+for id in §RV1 §RV2 §RV3 §RV4 §RV5 §RV6 §RV7 §RV8; do
+  expect "the skill has box $id" grep -qE "^- \[ \] $id " "$skill_dir/SKILL.md"
 done
 ui_checklist=$plugin_dir/skills/test-the-change/references/ui.md
 expect "§UI21 asks for the walkthrough on the ticket" grep -qE '^- \[ \] §UI21 .*walkthrough' "$ui_checklist"
