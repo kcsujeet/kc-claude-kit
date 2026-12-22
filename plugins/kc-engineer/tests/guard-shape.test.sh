@@ -18,6 +18,7 @@ hook="$plugin_dir/hooks/guard-shape.sh"
 skill="$plugin_dir/skills/shape-the-change/SKILL.md"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export KC_PERSON_ENTRIES_DIR=$work_dir/person-entries
 # The hook falls back to its own cwd when a path has no existing folder: keep that outside any checkout.
 cd "$work_dir" || exit 1
 

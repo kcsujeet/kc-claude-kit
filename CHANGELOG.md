@@ -6,6 +6,9 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 1.5.9: the checks that look for the person's typed words read only what the session transcript gained since the last check, so an edit no longer waits longer the longer the session runs (about 7 s to 0.8 s on a 96 MB transcript, 1.6 s for the first one)
+- `kc-reviewer` 1.2.6: new scripts/lib/person-entries.sh keeps the few transcript entries that can hold the person's words and reads on from where it stopped
+- `kc-engineer` 1.3.4: the shape guard's tests keep their transcript entries in their own folder
 - `kc-handbook` 1.2.6: repl-write-targets.sh (split out of shell-write-targets.sh) reads a REPL script as code, so a key or path quoted inside a longer string it writes is no write target; a path joined to something else stays unfilled, which a guard holds
 - `kc-engineer` 1.3.3: the shape guard no longer holds a REPL script for text quoted inside what it writes, and asks for the full path when a path is joined to a variable
 - `kc-handbook` 1.2.5: shell-write-targets.sh lifts each $( ), ( ), <( ), >( ) and backtick pair out as a command of its own, so a stream copy closing one (2>&1)) is no file, a write inside one is found, and the outer command keeps its later words; an input redirect and its file are never read as written (cp, mv and sed -i included); <> writes; a redirect before the command name (exec 3> log) is read

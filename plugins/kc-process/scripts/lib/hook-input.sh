@@ -12,6 +12,8 @@
 # shellcheck source=/dev/null
 . "$(kit_plugin_root kc-reviewer)/scripts/lib/hook-payload.sh"
 # shellcheck source=/dev/null
+. "$(kit_plugin_root kc-reviewer)/scripts/lib/person-entries.sh"
+# shellcheck source=/dev/null
 . "$(kit_plugin_root kc-handbook)/scripts/lib/quoted-text.sh"
 # shellcheck source=/dev/null
 . "$(kit_plugin_root kc-handbook)/scripts/lib/default-branch.sh"
@@ -398,7 +400,7 @@ get_typed_texts() {
   [ -n "$transcript" ] && [ -r "$transcript" ] && command -v jq >/dev/null 2>&1 || return 0
   since=$(branch_start_time "$dir")
   [ -n "$since" ] || created=$(get_branch_created_time "$dir")
-  jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" --argjson created "${created:-null}" --arg fold "${TYPED_TEXTS_FOLD:-}" 'include "typed-message";
+  print_person_entries "$transcript" | jq -rs -L "$(kit_plugin_root kc-reviewer)/scripts/lib" --argjson since "${since:-null}" --argjson created "${created:-null}" --arg fold "${TYPED_TEXTS_FOLD:-}" 'include "typed-message";
     def out: if $fold == "" then . else gsub("^\\s+|\\s+$"; "") | gsub("\n"; "\u001f") end;
     def latest_typed: (map(is_typed_message) | rindex(true)) as $last | if $last == null then empty else .[$last] | typed_texts | out end;
     if $since == null and $created == null then latest_typed
@@ -408,7 +410,7 @@ get_typed_texts() {
       | to_entries[] | select(.value | is_typed_message) | select(.key == $last or (.value | get_entry_time) >= $created) | .value | typed_texts | out
     else
       .[] | select(is_typed_message and get_entry_time >= $since) | typed_texts | out
-    end' "$transcript" 2>/dev/null
+    end' 2>/dev/null
 }
 
 # get_plan_value <step> <dir> <transcript>: prints the step's value from the branch's approved process

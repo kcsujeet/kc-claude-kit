@@ -11,6 +11,8 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 # A round a test opens is never registered with the machine's own.
 export KC_REVIEW_LOCK_ROOT=$work_dir/review-locks
+# Nor are its transcripts kept with the machine's own (person-entries.sh).
+export KC_PERSON_ENTRIES_DIR=$work_dir/person-entries
 
 record() {
   local label=$1 verdict=$2 detail=${3:-}
