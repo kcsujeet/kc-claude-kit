@@ -40,7 +40,8 @@
 #          and subcommand `walks` still work), or the branch has no plan file; else prints the block message and exits 1.
 #        process-plan.sh approval-words [--dir <dir>]
 #          Prints the words of every approval confirmed for the plan, one per line, oldest first; with none kept, the
-#          words quoted on the approval line, or nothing.
+#          words quoted on the approval line; with no plan, the words that approved the branch's look-back
+#          (feedback-ledger.sh approval); or nothing.
 #        process-plan.sh path [--dir <dir>]
 #          Prints where the shape file of the branch checked out in <dir> goes; exits 1 with no branch.
 #        Exit 2 on a usage error.
@@ -315,13 +316,25 @@ print_qa() {
   return 1
 }
 
+# get_look_back_words <dir>: the words that approved the look-back of the branch checked out in <dir>, or nothing.
+get_look_back_words() {
+  local branch engineer_root
+  branch=$(git -C "$1" symbolic-ref --short -q HEAD)
+  engineer_root=$(kit_plugin_root kc-engineer) || return 0
+  # shellcheck source=../../kc-engineer/scripts/lib/ledger-dir.sh
+  . "$engineer_root/scripts/lib/ledger-dir.sh"
+  bash "$scripts_dir/feedback-ledger.sh" approval "$(get_ledger_dir "$1" "$branch")/lookback-feedback.tsv" 2>/dev/null
+}
+
 print_approval_words() {
-  local dir=. transcript="" target="" plan_file stamp kept_words=""
+  local dir=. transcript="" target="" plan_file stamp words=""
   parse_dir_options "$@"
   plan_file=$(get_plan_file "$dir") || return 0
   stamp=${plan_file%.md}.stamp
-  [ ! -f "$stamp" ] || kept_words=$(tail -n +2 "$stamp")
-  if [ -n "$kept_words" ]; then printf '%s\n' "$kept_words"; else get_approval_words "$plan_file"; fi
+  [ ! -f "$stamp" ] || words=$(tail -n +2 "$stamp")
+  [ -n "$words" ] || words=$(get_approval_words "$plan_file")
+  [ -n "$words" ] || words=$(get_look_back_words "$dir") || return 0
+  [ -z "$words" ] || printf '%s\n' "$words"
 }
 
 print_path() {

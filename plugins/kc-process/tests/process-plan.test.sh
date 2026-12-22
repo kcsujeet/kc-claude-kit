@@ -40,6 +40,16 @@ write_plan
 expect_eq "approval-words: the words quoted on the plan's approval line" "$words" "$(bash "$scripts/process-plan.sh" approval-words --dir "$repo")"
 rm "$plan_file"
 expect_eq "approval-words: nothing, and no failure, with no plan" "" "$(bash "$scripts/process-plan.sh" approval-words --dir "$repo")"
+ledger_dir=$(git -C "$repo" rev-parse --absolute-git-dir)/kc-ledger/lesson-plan
+mkdir -p "$ledger_dir"
+printf 'approved\tapprove the look-back\n' > "$ledger_dir/lookback-feedback.tsv"
+expect_eq "approval-words: with no plan, the words that approved the look-back" "approve the look-back" "$(bash "$scripts/process-plan.sh" approval-words --dir "$repo")"
+write_plan
+expect_eq "approval-words: a plan's words stand alone beside a look-back's" "$words" "$(bash "$scripts/process-plan.sh" approval-words --dir "$repo")"
+rm "$plan_file"
+printf 'approved\tyes, do it\n' > "$ledger_dir/lookback-feedback.tsv"
+expect_eq "approval-words: words that do not name the look-back are none" "" "$(bash "$scripts/process-plan.sh" approval-words --dir "$repo")"
+rm -r "$ledger_dir"
 
 get_value() { bash "$scripts/process-plan.sh" value "$1" --dir "$repo" --transcript "$transcript"; }
 get_approved() { bash "$scripts/process-plan.sh" approved --dir "$repo" --transcript "$transcript" "$@"; }

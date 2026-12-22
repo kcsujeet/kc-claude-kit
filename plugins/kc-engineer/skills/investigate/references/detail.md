@@ -18,7 +18,7 @@
 
 #### Investigation checklist
 
-- [ ] §INV1 Hops: the symptom is split into the hops it passes (request in, write, enqueue, queue wait, pick-up, work, response or delivery), and each hop is timed from a record that already exists (a trace, a job's created and started times, a log timestamp), with the query that read it. Example: a slow async create split into the request (1 s) and the wait before a worker picked the job up (minutes).
+- [ ] §INV1 Hops: everything that was reported is measured first, end to end (`whole: <what>, <figure>;`), not only the part named last or loudest, then split into the hops it passes (request in, write, enqueue, queue wait, pick-up, work, response or delivery), and each hop is timed from a record that already exists (a trace, a job's created and started times, a log timestamp), with the query that read it. Example: a slow async create split into the request (1 s) and the wait before a worker picked the job up (minutes). Example of a missed whole: "closing the month takes all day, and the export at the end drags" answered with the export (20 minutes of 7 hours).
 - [ ] §INV2 Dimensions: the timings are bucketed by input size, time window, tenant or account, and host or version, and the bucket that moves with the symptom is named with its numbers. Example: the median wait at 1 s under 5 MB and at minutes above 15 MB.
 - [ ] §INV3 Infrastructure: the datastore's slow log, network or byte metrics, the clients' own health warnings, and CPU or throttling on the hosts involved were read for the window. Example: a queue store's slow log listing the large writes, and the workers warning that the connection to it was slow. (N/A: says which of these the system has none of)
 - [ ] §INV4 Failures nearby: the error tracker's stacks and the status codes on the same path in the same window. Example: request timeouts whose stacks end in logging the job's arguments.
@@ -33,7 +33,7 @@
 ```markdown
 # Slow order import
 
-- [x] §INV1 hops: request 1.1 s (`select duration from traces where name = 'orders#create'`), queue wait median 41 s (`select started_at - created_at from jobs`)
+- [x] §INV1 whole: order import, median 43 s end to end; hops: request 1.1 s (`select duration from traces where name = 'orders#create'`), queue wait median 41 s (`select started_at - created_at from jobs`)
 - [x] §INV2 dimensions: wait 1.2 s under 5 MB, 176 s at 15-25 MB (same query grouped by request size)
 - [x] §INV3 infrastructure: queue store slow log lists 17 MB writes; workers log slow-connection warnings
 - [x] §INV4 failures nearby: 12 request timeouts, stacks end in argument logging (https://errors.example/issues/ABC-1)

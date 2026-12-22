@@ -49,6 +49,15 @@ expect_investigation_verdict fail "§INV4: a box with no evidence fails" "$(writ
 expect_investigation_verdict pass "§INV6: a reasoned n/a passes" "$(write_variant na-ok 's/^- \[x\] §INV6 .*/- [x] §INV6 n\/a: nothing measured through a library hook/')"
 expect_investigation_verdict fail "§INV6: an n/a with no reason fails" "$(write_variant na-short 's/^- \[x\] §INV6 .*/- [x] §INV6 n\/a: none/')" "§INV6: n/a needs a reason"
 expect_investigation_verdict fail "§INV1: n/a is not allowed for hops" "$(write_variant na-hops 's/^- \[x\] §INV1 .*/- [x] §INV1 n\/a: we already know the slow hop/')" "§INV1: n/a is not allowed"
+# shellcheck disable=SC2016 # the backticks are the write-up's own
+hops='request 1.1 s, queue wait 41 s (`select started_at from jobs`)'
+expect_investigation_verdict fail "§INV1: hops with no whole fail" "$(write_variant no-whole "s/^- \[x\] §INV1 .*/- [x] §INV1 hops: $hops/")" "§INV1: no whole"
+expect_investigation_verdict fail "§INV1: a whole with no figure fails" "$(write_variant whole-no-figure "s/^- \[x\] §INV1 .*/- [x] §INV1 whole: the order import; hops: $hops/")" "§INV1: no whole"
+expect_investigation_verdict fail "§INV1: a hop's figure is not the whole's when nothing closes the whole" "$(write_variant whole-open "s/^- \[x\] §INV1 .*/- [x] §INV1 whole: the order import, hops: $hops/")" "§INV1: no whole"
+expect_investigation_verdict fail "§INV1: nor when the hops come before the first semicolon" "$(write_variant whole-runs-on "s/^- \[x\] §INV1 .*/- [x] §INV1 whole: the order import. Hops: $hops; slow/")" "§INV1: no whole"
+expect_investigation_verdict fail "§INV1: a whole given after the hops fails" "$(write_variant whole-last "s/^- \[x\] §INV1 .*/- [x] §INV1 hops: $hops; whole: 43 s/")" "§INV1: no whole"
+expect_investigation_verdict pass "§INV1: a whole counted, not timed, passes" "$(write_variant whole-count "s/^- \[x\] §INV1 .*/- [x] §INV1 whole: 12 of 340 orders missing; hops: received 340, stored 328 (\`select count(*) from orders\`)/")"
+expect_investigation_verdict pass "§INV1: a decimal whole passes" "$(write_variant whole-decimal "s/^- \[x\] §INV1 .*/- [x] §INV1 **Whole:** report page 2.4 s; hops: $hops/")"
 expect_investigation_verdict fail "§INV9: a cause ruled out citing no box fails" "$(write_variant out-no-box 's/^\| slow enqueue \| .*/| slow enqueue | out: obviously fast |/')" 'cause "slow enqueue" is ruled out without citing a box'
 expect_investigation_verdict fail "§INV9: a cause ruled in citing no box fails" "$(write_variant in-no-box 's/^\| payload size \| .*/| payload size | in: clearly |/')" 'cause "payload size" is ruled in without citing a box'
 expect_investigation_verdict fail "§INV9: an open cause with no probe fails" "$(write_variant open-no-probe 's/^\| worker capacity \| .*/| worker capacity | open |/')" 'cause "worker capacity" is open without naming the probe'

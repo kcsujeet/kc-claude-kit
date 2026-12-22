@@ -99,7 +99,7 @@
 #       The look-back's approval: the `approved` line of the ledger (lookback-feedback.tsv in the branch's ledger
 #       folder), as `check` judges it, and its words must name the look-back ("approve the look-back"), so
 #       the words of a shape or plan approval never open a look-back. Prints the problem and exits 1, or
-#       exits 0. kc-engineer's guard-shape.sh asks this before a look-back branch edits anything.
+#       those words and exits 0. kc-engineer's guard-shape.sh asks this before a look-back branch edits anything.
 #       The ledger is always kept and updated; no check or guard of it blocks a push or a hand-off.
 #
 #   feedback-ledger.sh typed-reply <transcript.jsonl> <words>
@@ -240,7 +240,7 @@ run_approval() {
     grep -Eiq 'look[ -]?back' <<< "$approval_words" \
       || problem="\"$approval_words\" does not name the look-back: a shape or plan approval never opens look-back edits; discuss every lesson, then ask the person to type \"approve the look-back\" and record that as approved<TAB><their words>"
   fi
-  [ -n "$problem" ] || return 0
+  [ -n "$problem" ] || { printf '%s\n' "$approval_words"; return 0; }
   echo "approved: $problem"
   return 1
 }
