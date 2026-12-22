@@ -29,6 +29,12 @@ const STEP_TIMEOUT_MS = 15_000
 const READY_TIMEOUT_MS = 60_000
 const POINTER_MOVE_MS = 450
 const SETTLE_MS = 250
+const SEE_HOLD_MS = 600
+const END_HOLD_MS = 800
+// About 200 words a minute, a slow silent reader, after a moment to find the text.
+const READING_MS_PER_WORD = 300
+const READING_START_MS = 1200
+const MIN_READING_MS = 2000
 const TYPE_DELAY_MS = 45
 const WHEEL_STEP_PX = 60
 const MAX_WHEEL_STEPS = 200
@@ -55,9 +61,9 @@ const isText = (value) => typeof value === 'string' && value.trim() !== ''
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // How long a viewer needs to read a text.
-function readingMs(...texts) {
+function getReadingMs(...texts) {
   const words = texts.flat().filter(Boolean).join(' ').split(/\s+/).length
-  return Math.max(2000, 1200 + words * 300)
+  return Math.max(MIN_READING_MS, READING_START_MS + words * READING_MS_PER_WORD)
 }
 
 function getAction(step) {
@@ -94,7 +100,8 @@ function findStepProblems(step, place) {
 
 function findCardProblems(card, name) {
   if (!isObject(card) || !isText(card.heading)) return [`${name}: needs a heading`]
-  if (card.points !== undefined && !(Array.isArray(card.points) && card.points.every(isText))) return [`${name}: points is a list of texts`]
+  const isTextList = Array.isArray(card.points) && card.points.every(isText)
+  if (card.points !== undefined && !isTextList) return [`${name}: points is a list of texts`]
   return []
 }
 
@@ -111,6 +118,7 @@ function findPlanProblems(plan) {
     if (!Array.isArray(plan[list])) { problems.push(`${list} is not a list`); continue }
     plan[list].forEach((step, i) => problems.push(...findStepProblems(step, `${list}[${i + 1}]`)))
   }
+  if (Array.isArray(plan.before) && plan.before.some((step) => isObject(step) && 'part' in step)) problems.push('before is not recorded, so it has no part')
   return problems
 }
 
@@ -160,8 +168,11 @@ async function launchChrome(chromium) {
   const args = [`--force-device-scale-factor=${PIXEL_RATIO}`, '--hide-scrollbars']
   try {
     return await chromium.launch({ channel: 'chrome', headless: true, args })
-  } catch {
-    return chromium.launch({ headless: true, args })
+  } catch (chromeError) {
+    return chromium.launch({ headless: true, args }).catch((bundledError) => {
+      const [chromeReason, bundledReason] = [chromeError, bundledError].map((error) => error.message.split('\n')[0])
+      throw new Error(`no browser started. Installed Chrome: ${chromeReason}\nPlaywright's own browser: ${bundledReason}`)
+    })
   }
 }
 
@@ -169,7 +180,7 @@ async function launchChrome(chromium) {
 // where neither a pointer nor a selector reaches it.
 function installOverlay() {
   if (window.__recordVideo || window.top !== window) return
-  const COLORS = { ink: '#1f2933', paper: '#ffffff', soft: '#cbd2d9', accent: '#d64545' }
+  const COLORS = { ink: '#1f2933', paper: '#ffffff', soft: '#cbd2d9', accent: '#d64545', dim: 'rgba(31,41,51,.28)', accentSoft: 'rgba(214,69,69,.35)' }
   const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
   const host = document.createElement('div')
   host.setAttribute('aria-hidden', 'true')
@@ -207,7 +218,7 @@ function installOverlay() {
       const layer = add(root, 'position:absolute;inset:0;z-index:1')
       const gap = 6
       const frame = add(layer, `position:absolute;left:${box.x - gap}px;top:${box.y - gap}px;width:${box.width + gap * 2}px;height:${box.height + gap * 2}px;` +
-        `border:3px solid ${COLORS.accent};border-radius:8px;box-shadow:0 0 0 200vmax rgba(31,41,51,.28)`)
+        `border:3px solid ${COLORS.accent};border-radius:8px;box-shadow:0 0 0 200vmax ${COLORS.dim}`)
       if (label) {
         // Beside the box, on the asked side when there is room, so it never covers what it names.
         const tag = add(layer, `position:absolute;width:max-content;max-width:calc(100vw - 16px);padding:5px 10px;border-radius:6px;background:${COLORS.accent};color:${COLORS.paper};font-size:15px;font-weight:600`, label)
@@ -215,8 +226,9 @@ function installOverlay() {
         const outer = frame.getBoundingClientRect()
         const above = outer.top - own.height - 6
         const below = outer.bottom + 6
-        const fitsBelow = below + own.height <= innerHeight - 4
-        const top = above >= 4 && !(at === 'bottom' && fitsBelow) ? above : Math.min(below, innerHeight - own.height - 4)
+        const lowestTop = innerHeight - own.height - 4
+        const isBelowChosen = at === 'bottom' && below <= lowestTop
+        const top = above >= 4 && !isBelowChosen ? above : Math.min(below, lowestTop)
         tag.style.top = `${top}px`
         tag.style.left = `${Math.max(8, Math.min(outer.left, innerWidth - own.width - 8))}px`
       }
@@ -234,11 +246,11 @@ function installOverlay() {
     },
     pointer(from, to, duration) {
       raise(); clear('pointer')
-      const dot = add(root, `position:absolute;left:-13px;top:-13px;width:26px;height:26px;z-index:3;border-radius:50%;background:rgba(214,69,69,.35);border:2px solid ${COLORS.accent}`)
+      const dot = add(root, `position:absolute;left:-13px;top:-13px;width:26px;height:26px;z-index:3;border-radius:50%;background:${COLORS.accentSoft};border:2px solid ${COLORS.accent}`)
       layers.pointer = dot
-      const at = ({ x, y }) => `translate(${x}px, ${y}px)`
-      dot.style.transform = at(to)
-      return dot.animate([{ transform: at(from) }, { transform: at(to) }], { duration, easing: 'ease-in-out' }).finished.then(() => undefined)
+      const toTranslate = ({ x, y }) => `translate(${x}px, ${y}px)`
+      dot.style.transform = toTranslate(to)
+      return dot.animate([{ transform: toTranslate(from) }, { transform: toTranslate(to) }], { duration, easing: 'ease-in-out' }).finished.then(() => undefined)
     },
     press() {
       layers.pointer?.animate([{ scale: 1 }, { scale: 0.6 }, { scale: 1 }], { duration: 220 })
@@ -248,7 +260,7 @@ function installOverlay() {
 
 class Recorder {
   constructor(page, session, size, baseUrl, framesDir) {
-    Object.assign(this, { page, session, size, baseUrl, framesDir })
+    Object.assign(this, { page, session, size, baseUrl })
     this.pointerAt = { x: size.width / 2, y: size.height / 2 }
     this.frames = []
     this.moments = []
@@ -278,7 +290,7 @@ class Recorder {
     await this.session.send('Page.stopScreencast')
   }
 
-  seconds() { return this.frames.length ? Date.now() / 1000 - this.frames[0].at : 0 }
+  getElapsedSeconds() { return this.frames.length ? Date.now() / 1000 - this.frames[0].at : 0 }
 
   draw(method, ...args) {
     return this.page.evaluate(([name, values]) => window.__recordVideo[name](...values), [method, args])
@@ -287,7 +299,7 @@ class Recorder {
   // Holds what is on screen, and keeps its middle as a moment to review.
   async hold(ms, name) {
     if (!this.isRecording) return
-    if (name) this.moments.push({ name, at: this.seconds() + ms / 2000 })
+    if (name) this.moments.push({ name, at: this.getElapsedSeconds() + ms / 2000 })
     await sleep(ms)
   }
 
@@ -297,7 +309,7 @@ class Recorder {
   }
 
   async holdCard(card, name) {
-    await this.hold(readingMs(card.eyebrow, card.heading, card.points), name)
+    await this.hold(getReadingMs(card.eyebrow, card.heading, card.points), name)
   }
 
   async clearNotes() {
@@ -314,13 +326,19 @@ class Recorder {
   // Scrolls with the wheel, as a person does, only as far as needed; an inner scroll area falls back to Playwright.
   async bringIntoView(locator) {
     const { width, height } = this.size
+    const topMargin = height * (1 - CLEAR_SHARE)
     let lastTop
     for (let i = 0; i < MAX_WHEEL_STEPS; i++) {
       const box = await locator.boundingBox()
       if (!box) throw new Error('the element has no box on the page')
-      const isAbove = box.y < 0
-      const isBelow = box.y + box.height > height * CLEAR_SHARE && box.y > height * (1 - CLEAR_SHARE)
-      if ((!isAbove && !isBelow) || box.y === lastTop) break
+      // Once scrolling up, it goes on until the target is clear of a fixed page header, if it fits in between.
+      const isRising = lastTop !== undefined && box.y > lastTop
+      const hasSpare = box.height < height * CLEAR_SHARE - topMargin - WHEEL_STEP_PX
+      const isAbove = box.y < 0 || (isRising && hasSpare && box.y < topMargin)
+      const isUnderCaption = box.y + box.height > height * CLEAR_SHARE
+      // A tall element stops here, with its top still in view.
+      const hasRoomToRise = box.y > topMargin
+      if ((!isAbove && !(isUnderCaption && hasRoomToRise)) || box.y === lastTop) break
       lastTop = box.y
       if (i === 0) await this.page.mouse.move(width / 2, height / 2)
       await this.page.mouse.wheel(0, isAbove ? -WHEEL_STEP_PX : WHEEL_STEP_PX)
@@ -356,6 +374,7 @@ class Recorder {
     const value = step[action]
     switch (action) {
       case 'open':
+        await this.clearNotes()
         return this.open(value)
       case 'click':
         return this.click(value)
@@ -373,24 +392,26 @@ class Recorder {
         return
       }
       case 'press':
+        await this.clearNotes()
         return this.page.keyboard.press(value)
       case 'see':
         await this.find(value)
-        return this.hold(600)
+        return this.hold(SEE_HOLD_MS)
       case 'scrollTo':
         await this.clearNotes()
         await this.bringIntoView(await this.find(value))
         return
       case 'caption':
         await this.draw('caption', value, step.at ?? 'bottom')
-        return this.hold(readingMs(value), 'caption')
+        return this.hold(getReadingMs(value), 'caption')
       case 'highlight':
         await this.draw('clear', 'pointer')
+        await this.draw('clear', 'highlight')
         await this.draw('highlight', await this.bringIntoView(await this.find(value)), step.label, step.at ?? 'top')
-        return this.hold(readingMs(step.label), 'highlight')
+        return this.hold(getReadingMs(step.label), 'highlight')
       case 'part':
         await this.clearNotes()
-        this.parts.push({ name: value, at: this.seconds() })
+        this.parts.push({ name: value, at: this.getElapsedSeconds() })
         await this.showCard({ heading: value, points: step.about ? [step.about] : [] }, 'part')
         return this.draw('clear', 'card')
       case 'hold':
@@ -455,8 +476,10 @@ async function record(options, plan) {
   const framesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'record-video-'))
   const video = path.join(outDir, `${path.basename(outDir)}.mp4`)
   const failureShot = path.join(outDir, 'failure.png')
-  fs.rmSync(failureShot, { force: true })
+  // An earlier recording in this folder goes first, so a failed run never leaves one that looks current.
+  for (const old of [video, failureShot, path.join(outDir, 'review.png'), path.join(outDir, 'moments')]) fs.rmSync(old, { recursive: true, force: true })
   const appErrors = new Set()
+  let nativeDialog
   let browser
   let page
   let place = 'opening the start page'
@@ -467,6 +490,12 @@ async function record(options, plan) {
     page = await context.newPage()
     page.on('pageerror', (error) => appErrors.add(error.message.split('\n')[0]))
     page.on('console', (message) => { if (message.type() === 'error') appErrors.add(message.text().split('\n')[0]) })
+    // The browser draws its own confirm, prompt and alert boxes outside the page, so a video cannot show them.
+    page.on('dialog', (dialog) => {
+      if (dialog.type() === 'beforeunload') return dialog.accept()
+      nativeDialog = `${dialog.type()} "${dialog.message()}"`
+      return dialog.dismiss()
+    })
     const session = await context.newCDPSession(page)
     // The size is set on the page, not the window: a window has a frame, and Chrome refuses one as narrow as a phone.
     // A page ratio of 0 keeps the launch flag's.
@@ -476,6 +505,7 @@ async function record(options, plan) {
       for (const [i, step] of list.entries()) {
         place = `${name}[${i + 1}] ${describeStep(step)}`
         await recorder.run(step)
+        if (nativeDialog) throw new Error(`the browser's own ${nativeDialog} opened, which a video cannot show; record a flow without it`)
       }
     }
 
@@ -492,11 +522,11 @@ async function record(options, plan) {
     await recorder.holdCard(plan.title, 'title')
     await recorder.draw('clear', 'card')
     await runAll(plan.steps, 'steps')
-    await recorder.hold(800)
+    await recorder.hold(END_HOLD_MS)
     if (plan.recap) {
       place = 'the recap card'
       await recorder.clearNotes()
-      recorder.parts.push({ name: plan.recap.heading, at: recorder.seconds() })
+      recorder.parts.push({ name: plan.recap.heading, at: recorder.getElapsedSeconds() })
       await recorder.showCard(plan.recap, 'recap')
     }
     await recorder.stop()
@@ -509,7 +539,6 @@ async function record(options, plan) {
     if (megabytes > LARGE_FILE_MB) console.log(`note: over ${LARGE_FILE_MB} MB, which some hosts refuse; shorten the video`)
     if (recorder.parts.length) console.log(`parts: ${recorder.parts.map(({ name, at }) => `${formatTime(at)} ${name}`).join(' | ')}`)
     console.log(`review: ${path.join(outDir, 'review.png')} and ${recorder.moments.length} frames in ${path.join(outDir, 'moments')}`)
-    for (const error of appErrors) console.log(`app error: ${error}`)
     return 0
   } catch (error) {
     console.error(`record-video: failed at ${place}: ${error.message.split('\n').slice(0, 6).join('\n  ')}`)
@@ -517,6 +546,7 @@ async function record(options, plan) {
     if (hasShot) console.error(`record-video: what the page showed: ${failureShot}`)
     return 1
   } finally {
+    for (const error of appErrors) console.log(`app error: ${error}`)
     await browser?.close()
     fs.rmSync(framesDir, { recursive: true, force: true })
   }
@@ -527,7 +557,10 @@ const plan = readPlan(options.stepsFile)
 if (options.isCheck) {
   console.log(`steps file ok: ${plan.steps.length} steps`)
 } else {
-  if (!options.out || !URL.canParse(options.baseUrl)) die(2, `--base-url (a full URL) and --out are needed\n${USAGE}`)
+  // localhost:3000 parses as a URL whose protocol is localhost.
+  const isWebUrl = URL.canParse(options.baseUrl) && ['http:', 'https:'].includes(new URL(options.baseUrl).protocol)
+  if (!options.out || !isWebUrl) die(2, `--base-url (a full http URL) and --out are needed\n${USAGE}`)
+  if (options.storageState && !fs.existsSync(options.storageState)) die(2, `--storage-state: no file ${options.storageState}`)
   if (spawnSync('ffmpeg', ['-version']).error) die(2, 'ffmpeg not found: install it (macOS: brew install ffmpeg)')
   process.exitCode = await record(options, plan)
 }

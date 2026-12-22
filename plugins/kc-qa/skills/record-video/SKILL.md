@@ -30,7 +30,7 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/record-video/scripts/record-video.mjs" steps.
 
 ## The steps file
 
-- Top level: `start` (path), `ready` (selector visible once the page has its data), `title` (`eyebrow`, `heading`, `points`), `steps`, and optionally `device` (`desktop`, `tablet`, `phone`), `before` (steps run unrecorded, to set the scene) and `recap` (`heading`, `points`).
+- Top level: `start` (path), `ready` (selector visible once the page has its data), `title` (`eyebrow`, `heading`, `points`), `steps`, and optionally `device` (`desktop`, `tablet`, `phone`), `before` (steps run unrecorded, to set the scene; no `part`) and `recap` (`heading`, `points`).
 - Each step has one action:
 
 | Step | Does |
@@ -42,12 +42,12 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/record-video/scripts/record-video.mjs" steps.
 | `{"press": "Escape"}` | Presses a key |
 | `{"see": "<selector>"}` | Waits until it shows |
 | `{"scrollTo": "<selector>"}` | Scrolls to it with the wheel |
-| `{"caption": "...", "at": "top"}` | Shows a sentence, at the bottom unless told otherwise, until the next action |
+| `{"caption": "...", "at": "top"}` | Shows a sentence, at the bottom unless told otherwise, until a step moves on (`see`, `hold` and `highlight` keep it) |
 | `{"highlight": "<selector>", "label": "...", "at": "bottom"}` | Marks one thing and dims the rest; the label sits above it unless told otherwise |
 | `{"part": "...", "about": "..."}` | A card that opens the next flow |
 | `{"hold": 2}` | Waits for the viewer, in seconds; never to wait for the app |
 
-- Selectors are Playwright's, by role and name first: `role=button[name="Save"]`. One that matches two elements stops the recording.
+- Selectors are Playwright's, by role and name first: `role=button[name="Save"]`. One that matches two elements stops the recording. So does the browser's own confirm, prompt or alert box, which no video shows.
 - Cards, captions and highlights stay up for as long as their words take to read.
 
 ## Checklist
