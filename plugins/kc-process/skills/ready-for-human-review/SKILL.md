@@ -21,18 +21,18 @@ Answers one question: is this change ready for a human reviewer? It does not rev
 
 ## Hand-off
 
-1. Load `kc-handbook:write-for-humans`, then write the PR title (first line), a blank line and the body to `kc-pr/<branch>.md` in the git folder (`git rev-parse --git-path kc-pr/<branch>.md`), following its steps. This, the grading, the risk section and CI's commands happen before the person looks (`go-ahead.sh show` asks for them).
+1. Load `kc-handbook:write-for-humans`, then write the PR title (first line), a blank line and the body to `kc-pr/<branch>.md` in the git folder (`git rev-parse --git-path kc-pr/<branch>.md`), following its steps. This, the grading, the risk section and CI's commands come before `ship.sh`, which asks for them.
 2. Grade each box of `.claude/hand-off-checklist.md` against the PR as it will be read (body file, ticket, paired PRs). Save `checklist.md` in the pass folder: the boxes with `[PASS]`, `[FAIL]` or `[N/A: reason]`. No such file: check against the repo's PR template and say so. A FAIL is fixed or goes to the person.
 3. Add a **Risk** section to the description: Impact (from the `risk:` lines), Rollback (two-way or one-way door), Detection (how a failure shows). High impact with a one-way door, or a failure nothing reports, goes to the person with the fix.
 4. Run CI's commands locally, each through `run-once.sh bash -c '<command>'` (`.claude/ci-commands`, else the test command plus lint and typecheck), so a pass on this content is not run again; fix a failure like a finding, through `kc-process:self-correct`.
-5. When the change shows people something (a rendered UI file changed), record a walkthrough video, after the person's yes and before the pull request opens, and attach it, with the screenshots, to the PR description (§H9). Never ask whether to. Skip it only when the person already said no to a video: put their words, word for word, in the receipt (`--no-video`), not in the PR body; with no finished review, their typed "approve no video" and `KC_NO_VIDEO=1` on the command.
+5. When the change shows people something (a rendered UI file changed), record a walkthrough video, on the committed version and before the pull request opens, and attach it, with the screenshots, to the PR description (§H9). Never ask whether to. Skip it only when the person already said no to a video: put their words, word for word, in the receipt (`--no-video`), not in the PR body; with no finished review, their typed "approve no video" and `KC_NO_VIDEO=1` on the command.
 
 ## Receipt
 
-1. Write the receipt, from the repo root. It checks only that the pushed content has a self-correct record and that nothing is open: the round close (`self-correct-record.sh write`) already checked the pass folder.
+1. Write the receipt, from the repo root. It checks only that the pushed content has a self-correct record, that nothing is open and, in a public repo, that the diff names no private client term: the round close (`self-correct-record.sh write`) already checked the pass folder.
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> [--verdicts <pass-folder>/checklist.md] [--task <ticket key>] [--no-video "<their words>"]
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> --verdicts <pass-folder>/checklist.md [--task <ticket key>] [--no-video "<their words>"]
 ```
 
 2. Open the PR from the body file (`--title` its first line, `--body-file` the rest); check `gh pr view --json headRefOid` is the commit. A stuck PR head: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=<base>`. Retry a server-side push error once.
@@ -43,9 +43,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ready-receipt.sh" write <full-sha> [--verdic
 
 ## After the reviewer comments
 
-1. Sort each comment: covered (a rule said it: fix the check that missed it), new (a lesson with a box), disagreement (settled once into `.claude/review-conventions.md`).
-2. Check a requested change like your own before writing it.
-3. Record the round: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-reviewer-script.sh" review-tally.sh add <pr-url> <covered> <new> <disagreement>`; `review-tally.sh report` totals per month; `review-tally.sh reverts <repo-dir> [<since>]` lists reverts.
+1. Queue each comment (`feedback-queue.sh add`) and answer the batch with `feedback-queue.sh settle`.
+2. Sort each comment: covered (a rule said it: fix the check that missed it), new (a lesson with a box), disagreement (settled once into `.claude/review-conventions.md`).
+3. Check a requested change like your own before writing it.
+4. Record the round: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-reviewer-script.sh" review-tally.sh add <pr-url> <covered> <new> <disagreement>`; `review-tally.sh report` totals per month; `review-tally.sh reverts <repo-dir> [<since>]` lists reverts.
 
 ## Report
 

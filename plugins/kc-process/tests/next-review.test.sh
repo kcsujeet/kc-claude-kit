@@ -58,7 +58,7 @@ expect_eq "a small fix needs no round" none "$(due)"
 write_record
 expect_eq "an edit no fixes.txt line names is refused" 1 "$last_status"
 expect_contains "it names the file" "src/cart.ts changed after the review" "$last_output"
-printf 'fixed\tsrc/cart.ts:2 the total ignores the sale\ttests/cart.test.sh\tsrc/cart.ts\n' > "$pass/fixes.txt"
+printf 'fixed\t1.1\ttests/cart.test.sh\tsrc/cart.ts\n' > "$pass/fixes.txt"
 write_record
 expect_eq "with its line the record is written, with no second round" 0 "$last_status"
 expect_contains "and it is clean" "clean=yes" "$last_output"
@@ -67,7 +67,7 @@ expect_contains "and it is clean" "clean=yes" "$last_output"
 cp "$pass/fixes.txt" "$work_dir/fixes.keep"
 mkdir -p "$repo/src/auth"
 printf 'allow all\n' > "$repo/src/auth/session.ts"
-printf 'mechanical\tsession rule\tsrc/auth/session.ts\n' >> "$pass/fixes.txt"
+printf 'mechanical\tnew session rule\tsrc/auth/session.ts\n' >> "$pass/fixes.txt"
 expect_eq "an edit that adds a risk asks for one bug reviewer" bugs "$(due)"
 since_tree=$(get_next | sed -n 's/^since: //p')
 write_record
@@ -83,7 +83,7 @@ pass=$work_dir/pass-later
 mkdir -p "$pass"
 expect_eq "with the pass folder gone, the record still says the content was reviewed" none "$(due)"
 printf 'const b = 2\n' >> "$repo/src/cart.ts"
-printf 'mechanical\tadd b\tsrc/cart.ts\n' > "$pass/fixes.txt"
+printf 'mechanical\tnew add b\tsrc/cart.ts\n' > "$pass/fixes.txt"
 write_record
 expect_eq "a later edit is recorded from the record alone" 0 "$last_status"
 mv "$KC_SELF_CORRECT_DIR" "$work_dir/records.away"
@@ -96,7 +96,7 @@ expect_eq "test lines do not count" none "$(due)"
 seq 1 300 > "$repo/guide.md"
 expect_eq "a document's lines do not count" none "$(due)"
 seq 1 201 > "$repo/src/rows.txt"
-printf 'mechanical\trows\tsrc/rows.txt,tests/many.test.sh,guide.md\n' >> "$pass/fixes.txt"
+printf 'mechanical\tnew rows\tsrc/rows.txt,tests/many.test.sh,guide.md\n' >> "$pass/fixes.txt"
 expect_eq "201 added lines ask for a full review" full "$(due)"
 since_tree=$(get_next | sed -n 's/^since: //p')
 write_record
@@ -137,16 +137,16 @@ finding='- 🔴 src/auth/session.ts:1 (security): anyone is allowed. Check the o
 run_round 1 full
 printf 'allow owner\n' > "$repo/src/auth/session.ts"
 printf 'check owner\n' > "$repo/tests/session.test.sh"
-printf 'fixed\tsrc/auth/session.ts:1 anyone is allowed\ttests/session.test.sh\tsrc/auth/session.ts\n' > "$pass/fixes.txt"
+printf 'fixed\t1.1\ttests/session.test.sh\tsrc/auth/session.ts\n' > "$pass/fixes.txt"
 expect_eq "a risky fix of the round's own finding needs no round" none "$(due)"
-printf 'mechanical\tthe reviewer asked for a log line\tsrc/auth/session.ts\n' >> "$pass/fixes.txt"
+printf 'mechanical\tnew the reviewer asked for a log line\tsrc/auth/session.ts\n' >> "$pass/fixes.txt"
 expect_eq "the same file also named for a later comment does" bugs "$(due)"
 since_tree=$(get_next | sed -n 's/^since: //p')
 finding='- 🔴 src/auth/session.ts:1 (security): admins are refused. Allow them.'
 run_round 2 bugs "$since_tree"
 printf 'allow owner and admin\n' > "$repo/src/auth/session.ts"
 printf 'check admin\n' >> "$repo/tests/session.test.sh"
-printf 'fixed\tsrc/auth/session.ts:1 admins are refused\ttests/session.test.sh\tsrc/auth/session.ts\n' >> "$pass/fixes.txt"
+printf 'fixed\t2.1\ttests/session.test.sh\tsrc/auth/session.ts\n' >> "$pass/fixes.txt"
 expect_eq "the fix of a bug round's finding needs none, the comment it reviewed notwithstanding" none "$(due)"
 write_record
 expect_eq "and is recorded" 0 "$last_status"
@@ -156,7 +156,7 @@ expect_eq "a risky edit no line names asks for one" bugs "$(due)"
 expect_eq "from a subfolder too" bugs "$(cd "$repo/src" && bash "$scripts/next-review.sh" --pass "$pass" | sed -n 's/^REVIEW=//p')"
 mkdir -p "$pass/round-3/verdicts"
 printf 'REVIEW: bugs-1\nFINDINGS:\n- 🔴 src/auth/session.ts:1 (security): everyone gets in. Deny.\n' > "$pass/round-3/verdicts/bugs-1.txt"
-printf 'mechanical\teveryone gets in\tsrc/auth/session.ts\n' > "$pass/fixes.txt"
+printf 'mechanical\t3.1 everyone gets in\tsrc/auth/session.ts\n' > "$pass/fixes.txt"
 expect_eq "a finding of a round that never closed is no reported finding" bugs "$(due)"
 rm -rf "$pass/round-3" "$pass/fixes.txt"
 

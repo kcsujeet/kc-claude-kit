@@ -10,10 +10,11 @@
 #       the change edited since its last review is named in a fixed or mechanical line of fixes.txt.
 #       The review closes (clean=yes, exit 0) only when every finding is settled. An `open` line is not settled, nor
 #       is a finding no line names: the record is then written with clean=no and an `unsettled=<finding>` line
-#       each, they are printed, and it exits 1. A line settles the finding whose words it quotes; one that gives
-#       only the path:line, or other words, settles the finding there when it is the only one.
-#       On a close it prints what was dismissed or moved, to show the person with the diff.
-#       fixes.txt, one tab-separated line per finding, review or QA, and per edit made after the review:
+#       each, they are printed, and it exits 1.
+#       On a close it prints what was dismissed or moved, to name when the merge is asked for.
+#       fixes.txt, one tab-separated line per finding, review or QA, and per edit made after the review. <finding>
+#       starts with the number `findings` prints, or several (`1.7,1.8 what was done`), or with `new` for an edit no
+#       finding asked for (a comment, a QA row, feedback); an unknown number is refused.
 #         fixed<TAB><finding><TAB><test file changed since the first reviewed content>[<TAB><file>,<file>]
 #         mechanical<TAB><finding>[<TAB><file>,<file>]  a rename, deletion, move or comment
 #         dismissed<TAB><finding><TAB><reason>         dropped, not fixed: the reason cites a rule or
@@ -33,6 +34,9 @@
 #       Prints the record and exits 0 when one exists for that tree (with --clean, a clean one);
 #       exits 1 otherwise. Content that differs from a recorded tree only by a release bump (the version line of a
 #       plugin.json, marketplace.json or package.json, and CHANGELOG.md) keeps that record: nothing reviewed changed.
+#   self-correct-record.sh findings --pass <dir>
+#       Prints each finding of the closed rounds, "<round>.<n><TAB><path>:<line> (<topic>) <text>"; with no closed
+#       round, the unsettled findings the branch's record carries.
 #   self-correct-record.sh help
 set -euo pipefail
 
@@ -108,11 +112,27 @@ check_settlement() {
   esac
 }
 
+# Prints pass folder $1's numbered findings: the closed rounds', else the ones the branch's record carries (needs
+# set_reviewed_content).
+list_findings_to_settle() {
+  list_pass_findings "$1"
+  [ -z "$carried_record" ] || list_carried_findings "$carried_record"
+}
+
+# Prints "<number> <finding>" for each number fixes.txt field $2 starts with, from the findings in file $1; the
+# field itself when it starts with none (new).
+describe_findings() {
+  awk -F '\t' -v field="$2" '
+    BEGIN { split(field, words, " "); count = split(words[1], numbers, ","); for (i = 1; i <= count; i++) wanted[numbers[i]] = 1 }
+    $1 in wanted { print $1 " " $2; found = 1 }
+    END { if (!found) print field }' "$1"
+}
+
 # Reads <pass>/fixes.txt, the record of what became of each finding. Adds each open finding to unsettled, a line to
 # problems for each malformed line, and each file a line names to named. $2 is --open, $3 the content recorded, $4
-# the first reviewed content: a fixed line's test changed since then.
+# the first reviewed content: a fixed line's test changed since then. $5 is the file of numbered findings.
 check_fixes_record() {
-  local record=$1/fixes.txt open=$2 tree=$3 first_tree=$4 fix_files="" can_diff=false line_number=0 open_lines=0 status finding detail files
+  local record=$1/fixes.txt open=$2 tree=$3 first_tree=$4 findings_file=$5 fix_files="" can_diff=false line_number=0 open_lines=0 status finding detail files numbers number item
   [ -f "$record" ] || return 0
   if fix_files=$(git -c core.quotePath=false diff --name-only "$first_tree" "$tree" 2>/dev/null); then can_diff=true; fi
   while IFS=$'\t' read -r status finding detail files || [ -n "$status" ]; do
@@ -121,6 +141,15 @@ check_fixes_record() {
     if [ -z "$finding" ]; then
       problems+=("fixes.txt line $line_number: no finding after '$status'")
       continue
+    fi
+    numbers=${finding%% *}
+    if [[ $numbers =~ ^[0-9]+\.[0-9]+(,[0-9]+\.[0-9]+)*$ ]]; then
+      for number in ${numbers//,/ }; do
+        cut -f1 "$findings_file" | grep -qxF -- "$number" \
+          || problems+=("fixes.txt line $line_number: no finding is numbered $number (self-correct-record.sh findings --pass <dir> lists them)")
+      done
+    elif [ "$numbers" != new ]; then
+      problems+=("fixes.txt line $line_number: the second field starts with the finding's number (1.2, or 1.2,1.3), or new for an edit no finding asked for; got '$finding'")
     fi
     case "$status" in
       fixed)
@@ -136,7 +165,7 @@ check_fixes_record() {
       dismissed | moved | asked) check_settlement fixes.txt "$line_number" "$status" "$detail" ;;
       open)
         open_lines=$((open_lines + 1))
-        unsettled+=("$finding ($detail)")
+        while IFS= read -r item; do unsettled+=("$item ($detail)"); done < <(describe_findings "$findings_file" "$finding")
         grep -Eq "$OPEN_REASON" <<< "$detail" \
           || problems+=("fixes.txt line $line_number: an open finding waits for the person, so it says 'checked: <what you read>; pick: <your answer>'. One you can settle is fixed, dismissed or moved instead; got '$detail'") ;;
       *) problems+=("fixes.txt line $line_number: '$status' is not fixed, mechanical, dismissed, moved, asked or open") ;;
@@ -168,15 +197,20 @@ get_widened_footprint() {
   [ -z "$new_risks" ] || awk '{ print "new risk: " $0 }' <<< "$new_risks"
 }
 
-# Prints what was dismissed or moved instead of fixed, so the person sees each reason with the diff.
+# Prints what was dismissed or moved instead of fixed, so the person hears each reason when the merge is asked for.
 list_unfixed_findings() {
-  local unfixed=""
-  [ ! -f "$1/fixes.txt" ] || unfixed=$(awk -F '\t' '$1 ~ /^(dismissed|moved)$/ { printf "  %s: %s (%s)\n", $1, $2, $3 }' "$1/fixes.txt" | sort -u)
-  [ -z "$unfixed" ] || printf 'Not fixed; show the person each with the diff:\n%s\n' "$unfixed"
+  local unfixed="" status finding detail item
+  if [ -f "$1/fixes.txt" ]; then
+    unfixed=$(while IFS=$'\t' read -r status finding detail _ || [ -n "$status" ]; do
+      [ "$status" = dismissed ] || [ "$status" = moved ] || continue
+      while IFS= read -r item; do printf '  %s: %s (%s)\n' "$status" "$item" "$detail"; done < <(describe_findings "$2" "$finding")
+    done < "$1/fixes.txt" | sort -u)
+  fi
+  [ -z "$unfixed" ] || printf 'Not fixed; name each when you ask for the merge:\n%s\n' "$unfixed"
 }
 
 write_record() {
-  local open="" pass_dir="" size="" tree="" widened="" round due problems=() unsettled=() named=() item clean=no own_changed="" changed_file named_files line since_tree since_base since_head branch
+  local open="" pass_dir="" size="" tree="" widened="" findings_file round due problems=() unsettled=() named=() item clean=no own_changed="" changed_file named_files line since_tree since_base since_head branch
   while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || usage
     case "$1" in
@@ -202,8 +236,13 @@ write_record() {
     problems+=("a review of this content is due: $(paste -sd ' ' - <<< "$due")")
   fi
   set_reviewed_content "$pass_dir"
+  findings_file=$(mktemp)
+  # Expanded now: the local is gone when the trap runs.
+  # shellcheck disable=SC2064
+  trap "rm -f $(printf '%q' "$findings_file")" EXIT
+  list_findings_to_settle "$pass_dir" > "$findings_file"
   [ "$open" -eq 0 ] || [ -f "$pass_dir/fixes.txt" ] || problems+=("no fixes.txt: a line per finding (fixed, mechanical, dismissed, moved, asked or open) is the record of what became of it")
-  check_fixes_record "$pass_dir" "$open" "$tree" "${reviewed_first%% *}"
+  check_fixes_record "$pass_dir" "$open" "$tree" "${reviewed_first%% *}" "$findings_file"
   if [ -n "$reviewed_last" ]; then
     read -r since_tree since_base since_head <<< "$named_since"
     own_changed=$(list_own_changed_files "$since_tree" "$tree" "$since_base" "$since_head")
@@ -223,7 +262,7 @@ write_record() {
   # Every finding is named by a line that says what became of it, or it is unsettled.
   while IFS= read -r item; do
     [ -z "$item" ] || unsettled+=("$item")
-  done < <(list_unnamed_items <(list_pass_findings "$pass_dir"; [ -z "$carried_record" ] || sed -n 's/^unsettled=//p' "$carried_record") <(cat "$pass_dir/fixes.txt" 2>/dev/null))
+  done < <(list_unnamed_items "$findings_file" <(cat "$pass_dir/fixes.txt" 2>/dev/null) | tr '\t' ' ')
   [ "${#unsettled[@]}" -gt 0 ] || clean=yes
   branch=$(git symbolic-ref --short -q HEAD || true)
   mkdir -p "$records_dir"
@@ -242,7 +281,7 @@ write_record() {
     printf '  %s\n' "${unsettled[@]}" >&2
     return 1
   fi
-  list_unfixed_findings "$pass_dir"
+  list_unfixed_findings "$pass_dir" "$findings_file"
   [ -z "$widened" ] || printf 'Reached past the reviewed change; name these when you ask for the merge:\n%s\n' "$(awk '{ print "  " $0 }' <<< "$widened")"
 }
 
@@ -274,6 +313,12 @@ find_record() {
   return 1
 }
 
+print_findings() {
+  [ "$#" -eq 2 ] && [ "$1" = --pass ] && [ -d "$2" ] || usage
+  set_reviewed_content "$2"
+  list_findings_to_settle "$2"
+}
+
 check_record() {
   local tree=$1 clean_only=false record_file
   shift
@@ -293,6 +338,7 @@ check_record() {
 case "${1:-}" in
   help | --help | -h) { awk '/^#   self-correct-record.sh/ { show = 1 } show && /^#$/ { exit } show { sub(/^# ?/, ""); print }' "$0"; exit 0; } ;;
   write) shift; write_record "$@" ;;
+  findings) shift; print_findings "$@" ;;
   check) [ "$#" -ge 2 ] || usage; shift; check_record "$@" ;;
   *) usage ;;
 esac

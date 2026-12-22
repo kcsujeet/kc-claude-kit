@@ -262,9 +262,10 @@ check allow "allowed: user said to skip the pass, first push" \
 check allow "allowed: git commit is not a push" \
   "git commit -m 'git push later'" "$work_dir/draft-repo"
 
-# Written from the work dir: a checklist receipt reads the checklist of the repo it runs in.
-(cd "$work_dir" && bash "$scripts/ready-receipt.sh" write "$(git -C "$work_dir/lesson-repo" rev-parse HEAD)" --checklist >/dev/null)
-(cd "$work_dir" && bash "$scripts/ready-receipt.sh" write "$(printf 'd%.0s' {1..40})" --checklist >/dev/null)
+# A receipt an older version wrote for the checklist alone is no pass.
+for old_sha in "$(git -C "$work_dir/lesson-repo" rev-parse HEAD)" "$(printf 'd%.0s' {1..40})"; do
+  printf 'checklist=walked\n' > "$KC_READY_DIR/$old_sha"
+done
 check deny  "blocked: a draft PR whose head has only the checklist's receipt" \
   "gh pr create --draft --fill" "$work_dir/lesson-repo"
 check deny  "blocked: a draft PR from GitHub whose head has only the checklist's receipt" \

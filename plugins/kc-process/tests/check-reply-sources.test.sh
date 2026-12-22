@@ -144,6 +144,17 @@ expect_eq "a turn whose hooks installed nothing needs no reload line" out "$(run
 ask_note="kc-process: this changed the installed plugins, and this session still runs the versions it loaded. Ask the person for /reload-plugins now, as the turn's one question in the host's question box."
 { write_typed_message "merge it"; write_tool_call Bash command "claude plugin update kc-process@shop-kit"; write_tool_result; write_hook_note "$ask_note"; } > "$transcript"
 expect_eq "a host that asks for /reload-plugins instead needs no reload first line" out "$(run_hook "Merged the PR.")"
+# A turn that a notice or another session started is its own turn.
+write_notice() { jq -cn '{type: "user", message: {role: "user", content: "<task-notification>\n<status>completed</status>\n</task-notification>"}}'; }
+write_text_entry() { jq -cn --arg text "$1" '{type: "user", message: {role: "user", content: $text}}'; }
+for start in write_notice "relayed_entry done" "write_text_entry [SYSTEM_NOTIFICATION" "write_text_entry [Cross-session_delivery_notice]"; do
+  { write_typed_message "merge it"; write_hook_note "$installed_note"; case "$start" in write_text*) entry=${start#* }; write_text_entry "${entry//_/ }" ;; *) $start ;; esac; } > "$transcript"
+  expect_eq "an install a turn before ${start%% *} needs no reload line" out "$(run_hook "The tests passed.")"
+done
+{ write_typed_message "merge it"; write_notice; write_hook_note "$installed_note"; } > "$transcript"
+expect_eq "an install in a notice's own turn is noted" noted "$(run_hook "Merged the PR.")"
+{ write_typed_message "why does the total round down?"; write_notice; write_tool_call Edit file_path "/repo/src/total.ts"; write_tool_result; } > "$transcript"
+expect_eq "an edit in a notice's turn after an answered question goes out" out "$(run_hook "Fixed the label.")"
 { write_typed_message "update"; write_hook_note "$installed_note"; write_typed_message "and now?"; } > "$transcript"
 expect_eq "an install in an earlier turn doesn't count" out "$(run_hook "Merged the PR.")"
 
@@ -225,15 +236,6 @@ expect_eq "a reply with no such claim goes out" out "$(run_hook "The CLI exports
 expect_eq "'can't confirm' is the uncertainty note, not a capability claim" noted "$(run_hook "I can't confirm whether the API returns the total.")"
 expect_reason "the uncertainty note is the one made" "couldn't confirm or didn't know"
 if tr '\n' ' ' < "$misses_file" | grep -q "can't do something with no lookup"; then record "'can't confirm' is not also a capability note" fail "$(cat "$misses_file")"; else record "'can't confirm' is not also a capability note" ok; fi
-
-# A yes is asked for only once nothing would stop the commit.
-{ write_typed_message "add a sale badge"; write_tool_call Bash command "npm test"; write_tool_result; } > "$transcript"
-expect_eq "§DT15 asking for a yes to commit with no check run is noted" noted "$(run_hook "The badge is done. Shall I commit and push it?")"
-expect_reason "§DT15 it names the check" "go-ahead.sh show"
-{ write_typed_message "add a sale badge"; write_tool_call Bash command 'bash "/kit/scripts/go-ahead.sh" show --transcript t.jsonl'; write_tool_result; } > "$transcript"
-expect_eq "§DT15 after the check it goes out" out "$(run_hook "The badge is done. Shall I commit and push it?")"
-{ write_typed_message "add a sale badge"; } > "$transcript"
-expect_eq "§DT15 saying what was pushed is not asking" out "$(run_hook "I pushed the badge and opened the pull request.")"
 
 # After a block, another route comes before a command for the person.
 write_block() { jq -cn --arg text "$1" '{type: "user", message: {role: "user", content: [{type: "tool_result", tool_use_id: "t", is_error: true, content: $text}]}}'; }

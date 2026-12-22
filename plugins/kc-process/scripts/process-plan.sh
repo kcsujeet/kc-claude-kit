@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The person's plan for one branch's process steps (kc-process:do-a-task step 2), kept in the branch's shape file
+# The person's plan for one branch's process steps (kc-process:do-a-task), kept in the branch's shape file
 # (kc-engineer:shape-the-change) so design and steps are proposed together and one reply approves both. There is
 # no second plan file. The guards read the plan from here: a skip the person agreed to is not asked for again
 # step by step.
@@ -15,6 +15,7 @@
 # weaker than the followed plan's.
 # The approval stands for the plan the person saw: the first time it is confirmed, the plan's path and step lines are
 # stamped (<shape file>.stamp), and a later change to them voids the approval until the person types it again.
+# The stamp's later lines keep the words of each approval confirmed, oldest first, for feedback-queue.sh.
 # Steps and values:
 #   review   0 | 1       the self-correct review; 0 skips the pass, its receipt and its commit record (an older 2 reads as 1)
 #   qa       do | skip   the QA pass (an older plan names it walk; it still counts)
@@ -37,6 +38,9 @@
 #          Exits 0 when QA pass <k> on one change's content (qa-flag.sh asks) is inside the plan: the qa step is "do" for
 #          1 pass or "skip" for none, plus one for each typed "approve extra QA" (the older "approve extra walk"
 #          and subcommand `walks` still work), or the branch has no plan file; else prints the block message and exits 1.
+#        process-plan.sh approval-words [--dir <dir>]
+#          Prints the words of every approval confirmed for the plan, one per line, oldest first; with none kept, the
+#          words quoted on the approval line, or nothing.
 #        process-plan.sh path [--dir <dir>]
 #          Prints where the shape file of the branch checked out in <dir> goes; exits 1 with no branch.
 #        Exit 2 on a usage error.
@@ -56,7 +60,7 @@ readonly OLDER_QA_STEP_ROW='(s == "qa" && $2 == "walk")'
 readonly STEP_ROW_MATCH='$1 == "step" && ($2 == s || '"$OLDER_QA_STEP_ROW"')'
 
 usage() {
-  echo "usage: $(basename "$0") check <shape file> | value <step> | approved | qa <k> [--dir <dir>] [--transcript <file>] [--target <file>] | path [--dir <dir>]" >&2
+  echo "usage: $(basename "$0") check <shape file> | value <step> | approved | qa <k> [--dir <dir>] [--transcript <file>] [--target <file>] | approval-words [--dir <dir>] | path [--dir <dir>]" >&2
   exit 2
 }
 
@@ -185,7 +189,8 @@ parse_dir_options() {
 # get_plan_edit_problem <plan file> <dir> <transcript>: prints a problem when the plan's path and step lines changed
 # after the person approved them, nothing otherwise. The approval stands for the plan the person saw, so the first
 # time an approval is confirmed here the plan is stamped (<shape file>.stamp: a hash of the approval words, how many
-# typed messages hold them, and a hash of the plan lines); later the same approval with other plan lines is void.
+# typed messages hold them, and a hash of the plan lines; then each approval's words, a line each); later the same
+# approval with other plan lines is void.
 # A new typed message holding the words (or other words) is a new approval and is stamped afresh.
 get_plan_edit_problem() {
   local plan_file=$1 dir=$2 transcript=$3 stamp words typed approval_key plan_hash stamped_key="" stamped_plan=""
@@ -202,7 +207,9 @@ get_plan_edit_problem() {
       return 0
     fi
   fi
-  { printf '%s %s\n' "$approval_key" "$plan_hash" > "$stamp"; } 2>/dev/null \
+  local kept_words
+  kept_words=$({ [ ! -f "$stamp" ] || tail -n +2 "$stamp"; printf '%s\n' "$words"; } | awk 'NF && !seen[$0]++')
+  { printf '%s %s\n%s\n' "$approval_key" "$plan_hash" "$kept_words" > "$stamp"; } 2>/dev/null \
     || echo "process-plan: could not write the approval stamp $stamp, so a later edit of the approved plan will not be caught" >&2
 }
 
@@ -308,6 +315,15 @@ print_qa() {
   return 1
 }
 
+print_approval_words() {
+  local dir=. transcript="" target="" plan_file stamp kept_words=""
+  parse_dir_options "$@"
+  plan_file=$(get_plan_file "$dir") || return 0
+  stamp=${plan_file%.md}.stamp
+  [ ! -f "$stamp" ] || kept_words=$(tail -n +2 "$stamp")
+  if [ -n "$kept_words" ]; then printf '%s\n' "$kept_words"; else get_approval_words "$plan_file"; fi
+}
+
 print_path() {
   local dir=. transcript="" target=""
   parse_dir_options "$@"
@@ -320,6 +336,7 @@ case "$1" in
   value) [ "$#" -ge 2 ] || usage; shift; print_value "$@" ;;
   approved) shift; print_approved "$@" ;;
   qa | walks) [ "$#" -ge 2 ] || usage; shift; print_qa "$@" ;;
+  approval-words) shift; print_approval_words "$@" ;;
   path) shift; print_path "$@" ;;
   *) usage ;;
 esac

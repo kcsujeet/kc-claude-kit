@@ -6,6 +6,9 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 1.5.11: what arrives after the plan's yes waits in a queue (`feedback-queue.sh`) that a pull request, a merge and a ticket move wait for; `ship.sh` replaces the yes before a commit; findings are settled by number; one receipt call; `ready-receipt.sh write --checklist` is gone; a turn a notice started is no longer noted for an earlier install or question
+- `kc-qa` 2.0.4: a QA pass no longer waits for a yes before its findings are fixed
+- `kc-reviewer` 1.2.8: the app's own notices and "Tool loaded." are no message the person typed; a turn can be read from any prompt, a notice's included
 - `kc-instructions` 3.4.2: kc-audit no longer names the removed guard on shell reads
 - `kc-process` 1.5.10: the guards on printing code in the shell, on a commit's review record and on fixing an earlier fix are gone, with the plan's rework step and "approve rework"; the first push now holds changes with no approved plan; a plan line `- follows:` carries one approval to each branch of a task; a change gets one review, and later edits are listed in fixes.txt unless the new next-review.sh finds a new risk or over 200 added lines
 - `kc-engineer` 1.3.5: the shape guard no longer holds a write whose path it cannot read (a variable, a substitution, a flag)

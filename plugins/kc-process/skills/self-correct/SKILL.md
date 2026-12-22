@@ -20,7 +20,7 @@ Reviews your own change once with `kc-reviewer:code-review` (skeptic, reviewers,
 3. Write the fixes yourself. Sort first: fix only what lets something wrong through.
 4. Prove dead code dead (every input state: null, undefined, empty, zero) before removing it. Fix a duplication finding by consolidating to one copy.
 5. Before each fix run `trace-uses.sh --symbols <names>` and judge every use. Add a test per behaviour-changing fix; see it fail with the old line back.
-6. Record every finding and every file edited after the review in `<pass>/fixes.txt`, one line each: `fixed`, `mechanical`, `dismissed`, `moved`, `asked` or `open` (§SC3).
+6. Record every finding and every file edited after the review in `<pass>/fixes.txt`, one line each: `fixed`, `mechanical`, `dismissed`, `moved`, `asked` or `open`. A finding is named by the number `self-correct-record.sh findings --pass <pass>` prints; an edit no finding asked for starts with `new` (§SC3).
 7. Ask about a finding, never to skip a step. Only a product, scope or irreversible call is the person's.
 8. Run typecheck, lint, each fix's test and its uses' tests; the full suite once, at the end, through `run-once.sh`.
 
@@ -28,7 +28,7 @@ Reviews your own change once with `kc-reviewer:code-review` (skeptic, reviewers,
 
 1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/self-correct-record.sh" write --open <n> --size <small|full> --pass <pass>`. It refuses an unsettled finding, an unnamed edit and a review that is due.
 2. With a clean record, run `kc-reviewer:code-review` Step 5 (QA), each changed behaviour with `kc-qa:test-the-change`. A QA finding is fixed, added to `fixes.txt`, and the record written again.
-3. Show the person, with the diff, each finding the close prints as dropped or moved.
+3. Name each finding the close prints as dropped or moved when asking for the merge.
 
 ## Later changes
 

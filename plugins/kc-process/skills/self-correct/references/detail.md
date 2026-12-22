@@ -18,7 +18,7 @@ The wording behind `SKILL.md`. Read the section a step or box points to.
 
 ## The record
 
-- `fixes.txt`, one tab-separated line per finding and per edit made after the review:
+- `fixes.txt`, one tab-separated line per finding and per edit made after the review. `finding` is its number from `self-correct-record.sh findings --pass <pass>` (`1.7`, or `1.7,1.8 what was done`), or `new` and what asked for the edit:
   - `fixed<TAB>finding<TAB>test file[<TAB>file,file]`: the test changed since the first reviewed content; the fourth field names the other files edited.
   - `mechanical<TAB>finding[<TAB>file,file]`: a rename, deletion, move or comment.
   - `dismissed<TAB>finding<TAB>reason`: a rule or convention, `fails safe: <why>`, `pre-existing: <the check on the base>` or `not so: <what you read>`, never the plan.

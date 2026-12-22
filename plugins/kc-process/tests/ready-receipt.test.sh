@@ -109,6 +109,13 @@ expect_write written "§H9: a pass records the person's no to a video word for w
 expect_contains "§H9: the receipt holds the words" "no-video=no video for this one" "$(bash "$scripts/ready-receipt.sh" check "$pass_head")"
 expect_write written "§H9: an --after receipt keeps the pass's recorded no" "$picked_fix" --after "$pass_head"
 expect_contains "§H9: the --after receipt holds the words too" "no-video=no video for this one" "$(bash "$scripts/ready-receipt.sh" check "$picked_fix")"
+printf -- '- [PASS] X1\n' > "$work_dir/graded.md"
+(cd "$repo" && bash "$scripts/ready-receipt.sh" write "$pass_head" --verdicts "$work_dir/graded.md" > /dev/null 2>&1) || true
+expect_contains "§H9: a --verdicts write on the same record keeps the recorded no" "no-video=no video for this one" "$(bash "$scripts/ready-receipt.sh" check "$pass_head")"
+unreviewed=$(printf 'echo unreviewed\n' >> "$repo/shop/total.sh"; commit_all "unreviewed")
+rm -f "$KC_SELF_CORRECT_DIR/$(git -C "$repo" rev-parse "$unreviewed^{tree}")"
+expect_contains "a --verdicts write with no clean record says no receipt was written" "no receipt written: this content has no clean self-correct record" "$(cd "$repo" && bash "$scripts/ready-receipt.sh" write "$unreviewed" --verdicts "$work_dir/graded.md" 2>&1)"
+git -C "$repo" reset -q --hard "$picked_fix"
 expect_write refused "--body-changed grades the checklist again: refused without --verdicts" "$picked_fix" --after "$pass_head" --body-changed
 expect_said "it asks for fresh verdicts" "graded again: pass --verdicts"
 expect_write refused "--body-changed goes with --after" "$picked_fix" --body-changed
@@ -117,8 +124,6 @@ expect_said "it says why" "does not descend from $pass_head"
 expect_write refused "an unknown size is refused" "$fixed_head" --open 0 --size tiny --pass "$pass_dir"
 expect_write refused "an --open that is no count is refused" "$fixed_head" --open some --pass "$pass_dir"
 expect_said "it asks for a count" "--open is a count"
-expect_write written "--checklist needs no pass folder" "$(make_fake_sha e)" --checklist
-expect_contains "--checklist records the walk" "checklist=walked" "$(bash "$scripts/ready-receipt.sh" check "$(make_fake_sha e)")"
 # The look-back's ledger blocks nothing: a checklist with `ledger: true` gets its receipt with no ledger folder, and the
 # option is gone.
 build_repo
@@ -128,36 +133,39 @@ printf -- '- [ ] §X2 Totals print cents.\n' > "$repo/RULES.md"
 lesson_head=$(commit_all "lesson")
 run_git update-ref refs/remotes/origin/main "$base"
 run_git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
-expect_write written "a checklist with ledger: true needs no ledger: it blocks nothing" "$lesson_head" --checklist
-expect_write refused "--ledger is no longer an option" "$lesson_head" --checklist --ledger "$work_dir"
+expect_write written "a checklist with ledger: true needs no ledger: it blocks nothing" "$lesson_head"
+expect_write refused "--ledger is no longer an option" "$lesson_head" --ledger "$work_dir"
 # `public: true` scans the PR's own diff (guard-client-terms.sh scan): it must name no client term.
 terms_file=$work_dir/terms.txt
 printf 'cents\n' > "$terms_file"
 printf -- '---\npublic: true\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
 public_head=$(commit_all "public checklist")
-expect_write written "public: true with no terms file asks for no client-term check" "$public_head" --checklist
-last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$public_head" --checklist 2>&1) && actual=written || actual=refused
+expect_write written "public: true with no terms file asks for no client-term check" "$public_head"
+last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$public_head" 2>&1) && actual=written || actual=refused
 expect_eq "public: true refuses a PR diff that names a client term" refused "$actual"
 expect_said "it names the term" "names client term \"cents\""
 printf -- '---\nname: kit\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
 private_head=$(commit_all "private checklist")
-last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$private_head" --checklist 2>&1) && actual=written || actual=refused
+seed_record "$private_head"
+last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$private_head" 2>&1) && actual=written || actual=refused
 expect_eq "without public: true the same diff is not checked for client terms" written "$actual"
 printf -- '---\npublic: true\n---\n# Hand-off checklist\n' > "$repo/.claude/hand-off-checklist.md"
 public_head=$(commit_all "public again")
 orphan=$(run_git commit-tree "$(run_git write-tree)" -m orphan)
-last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$orphan" --checklist 2>&1) && actual=written || actual=refused
+last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$orphan" 2>&1) && actual=written || actual=refused
 expect_eq "a public repo's commit with no history in common with the default branch is refused" refused "$actual"
 expect_said "it says so" "shares no commit with origin/main"
 run_git symbolic-ref --delete refs/remotes/origin/HEAD
 run_git checkout -q --detach
 run_git branch -q -f main "$base"
-last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$public_head" --checklist 2>&1) && actual=written || actual=refused
+last_output=$(cd "$repo" && KC_CLIENT_TERMS=$terms_file bash "$scripts/ready-receipt.sh" write "$public_head" 2>&1) && actual=written || actual=refused
 expect_eq "with no origin/HEAD, the default branch is main, and the term is still found" refused "$actual"
 rm "$repo/.claude/hand-off-checklist.md"
-expect_write written "a repo with no checklist asks for no client-term check" "$lesson_head" --checklist
-expect_eq "and prints nothing else" "receipt written: $KC_READY_DIR/$lesson_head" "$last_output"
+expect_write written "a repo with no checklist asks for no client-term check" "$lesson_head"
+expect_eq "and prints nothing else" "receipt written: $KC_READY_DIR/$lesson_head" "$(grep -v '^unanswered-pr-comments:' <<< "$last_output")"
 
+# A receipt an older version wrote for the checklist alone is no pass.
+printf 'sha=%s\nchecklist=walked\n' "$(make_fake_sha e)" > "$KC_READY_DIR/$(make_fake_sha e)"
 expect_write refused "--after refuses a commit with only the checklist's receipt" "$(make_fake_sha 9)" --after "$(make_fake_sha e)"
 if bash "$scripts/ready-receipt.sh" check "$(make_fake_sha e)" --pass >/dev/null; then
   record "check --pass refuses a checklist receipt" fail "it passed"
@@ -263,9 +271,9 @@ printf -- '- [PASS] The shop total is documented in the README for readers.\n- [
 expect_write written "--after --body-changed with fresh verdicts" "$fix5_head" --after "$changed_checklist" --body-changed --verdicts "$work_dir/graded-fresh.md"
 verdict_check "$fix5_head"
 expect_eq "the fresh verdicts are the ones recorded" 0 "$verdict_status"
-# --checklist with --verdicts writes both.
-expect_write written "--checklist with --verdicts" "$with_checklist" --checklist --verdicts "$graded"
-expect_contains "the receipt records the walk" "checklist=walked" "$(bash "$scripts/ready-receipt.sh" check "$with_checklist")"
+# With a clean record, --verdicts alone writes everything a push, a pull request and a merge ask for.
+expect_write written "one call writes the whole receipt" "$with_checklist" --verdicts "$graded"
+expect_contains "a clean pass receipt" "clean=yes" "$(bash "$scripts/ready-receipt.sh" check "$with_checklist" --pass)"
 verdict_check "$with_checklist"
 expect_eq "and the verdicts" 0 "$verdict_status"
 expect_write refused "a graded file that does not exist is refused" "$with_checklist" --verdicts "$work_dir/nope.md"

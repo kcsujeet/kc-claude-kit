@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lists every piece of feedback a session received, and checks the look-back's ledger of them, so
-# the look-back (kc-process:do-a-task step 6) starts from a list
+# the look-back (kc-process:look-back) starts from a list
 # instead of from what the agent remembers. A look-back written from memory keeps the corrections
 # that were memorable and drops the rest, the same miss as a review that never lists its units.
 #
@@ -102,12 +102,11 @@
 #       exits 0. kc-engineer's guard-shape.sh asks this before a look-back branch edits anything.
 #       The ledger is always kept and updated; no check or guard of it blocks a push or a hand-off.
 #
-#   feedback-ledger.sh typed-reply <transcript.jsonl> <words> [--since <epoch seconds>]
+#   feedback-ledger.sh typed-reply <transcript.jsonl> <words>
 #       Exits 0 when <words> are the whole of a message the person typed after the task (or an answer they
 #       chose to a question tool call) in the transcript, as `list` reads it; 1 otherwise. A message another
 #       session relayed, the agent's own text and a piece of a longer message never count. The plan guard
-#       (process-plan.sh) asks this of its approval line. With --since only a message typed at or after that
-#       time counts, the first one too, and no chosen answer (go-ahead.sh: a yes to what was shown then).
+#       (process-plan.sh) asks this of its approval line.
 #
 # Needs jq for `list`. Exits 0 when the ledger is complete, 1 with one line per problem, 2 on
 # usage errors.
@@ -138,15 +137,13 @@ read_transcript() {
 }
 
 # Turns a JSONL transcript into "<source>\t<text>" lines, in order. An answer is the result of a
-# question tool (AskUserQuestion) call, never a tool result that only reads like one. With <since> (epoch
-# seconds), only entries written from then on.
+# question tool (AskUserQuestion) call, never a tool result that only reads like one.
 list_transcript() {
-  read_transcript "$1" | jq -L "$reviewer_lib" -rs --argjson since "${2:-0}" '
+  read_transcript "$1" | jq -L "$reviewer_lib" -rs '
     include "typed-message";
     def oneline: gsub("[\t\r\n]+"; " ") | sub("^ +"; "") | sub(" +$"; "");
     '"$question_ids_jq"'
     | .[]
-    | select(get_entry_time >= $since)
     | select(.isSidechain | not)  # a subagent'"'"'s entries: its prompt is another agent'"'"'s words
     | if .type == "user" and (.isCompactSummary | not) then
       if (.isMeta == true) then
@@ -184,15 +181,15 @@ list_choices() {
 # True when <words> are a reply of the person in <transcript>: the whole of a message they typed after
 # the first (the first is the task), or the whole of an answer they chose to a question tool call.
 # Case and outer spaces are ignored. A piece of a message is never enough: any message holds a piece
-# that reads like a yes. With <since> (epoch seconds) only messages typed from then on count, and no choice.
+# that reads like a yes.
 is_person_reply() {
-  local since=${3:-} entries
+  local entries
   # A worker's person types in another session (get_typed_texts in lib/hook-input.sh says why).
   set -- "${CLAUDE_PERSON_TRANSCRIPT:-$1}" "$2"
   # shellcheck source=/dev/null
   entries=$(. "$reviewer_lib/person-entries.sh" && print_person_entries "$1")
-  { list_transcript /dev/stdin "${since:-0}" <<< "$entries" | grep '^typed'$'\t'; [ -n "$since" ] || list_choices /dev/stdin <<< "$entries" | sed 's/^/choice\t/'; } \
-    | approval_words=$2 awk -F'\t' -v skipped_message_count="$([ -n "$since" ] && echo 0 || echo 1)" '
+  { list_transcript /dev/stdin <<< "$entries" | grep '^typed'$'\t'; list_choices /dev/stdin <<< "$entries" | sed 's/^/choice\t/'; } \
+    | approval_words=$2 awk -F'\t' -v skipped_message_count=1 '
     BEGIN { words = tolower(ENVIRON["approval_words"]); gsub(/^[[:space:]]+|[[:space:]]+$/, "", words) }
     words == "" { exit }
     {
@@ -227,9 +224,9 @@ get_approval_problem() {
 
 # True when <words> are a reply of the person in <transcript>: exit 2 on usage, handled by the caller.
 run_typed_reply() {
-  [ "$#" -eq 2 ] || { [ "$#" -eq 4 ] && [ "$3" = --since ] && grep -Eqx '[0-9]+' <<< "$4"; } || usage
+  [ "$#" -eq 2 ] || usage
   [ -r "$1" ] || { echo "$script_name: cannot read $1" >&2; exit 2; }
-  is_person_reply "$1" "$2" "${4:-}"
+  is_person_reply "$1" "$2"
 }
 
 run_approval() {

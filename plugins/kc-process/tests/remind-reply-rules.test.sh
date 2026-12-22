@@ -88,4 +88,25 @@ done
 expect_eq "a payload with no prompt gets no load line" "" "$(printf '{}' | bash "$hook" | grep 'load kc-handbook:write-for-humans' || true)"
 expect_eq "the load line is one line" "1" "$(run_prompt jq "draft a reply" | grep -c 'load kc-handbook:write-for-humans')"
 
+# --- work under way: a new request is queued, a stop interrupts -------------------------------------
+repo="$work_dir/repo"
+git init -q -b sale-badge "$repo"
+run_git_in "$repo" commit -q --allow-empty -m base
+transcript="$work_dir/session.jsonl"
+{ typed_entry "add a sale badge"; typed_entry "yes, build it"; } > "$transcript"
+queue_line() { jq -cn --arg p "$1" --arg cwd "$repo" --arg t "$transcript" '{session_id: "w", prompt: $p, cwd: $cwd, transcript_path: $t}' | bash "$hook" | grep 'queue new work' || true; }
+expect_eq "no work under way gets no queue line" "" "$(queue_line "make the badge green")"
+plan=$(git -C "$repo" rev-parse --path-format=absolute --git-path kc-shape/sale-badge.md)
+mkdir -p "$(dirname "$plan")"
+printf '%s\n' '- [x] §SH17 approval: "yes, build it"' '- path: cart.sh' '- step review: 1 | reason: one script' '- step qa: skip | reason: no screen' '- step video: skip | reason: no screen' > "$plan"
+expect_contains "with an approved plan a new request is queued" "A stop, an approval or an answer to your question counts now." "$(queue_line "make the badge green")"
+for machine in "[SYSTEM NOTIFICATION - NOT USER INPUT]
+<task-notification>done</task-notification>" "<task-notification>done</task-notification>" "Another Claude session sent a message: rename it" "[Cross-session delivery notice] delivered"; do
+  expect_eq "a machine's prompt is not queued: ${machine%% *}" "" "$(queue_line "$machine")"
+done
+expect_eq "a question is answered at once, not queued" "" "$(queue_line "why is the badge red?")"
+for stop in "stop" "Stop, wrong file" "wait" "hold on"; do
+  expect_contains "a stop gets the line, which says it counts now: $stop" "queue new work" "$(queue_line "$stop")"
+done
+
 finish

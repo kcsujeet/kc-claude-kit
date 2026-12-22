@@ -6,7 +6,7 @@ plugins/(kc-engineer/skills/investigate/)	Walk the boxes
 plugins/(kc-engineer/skills/staff-rails-engineer/)	walk its checklist
 plugins/(kc-engineer/tests/check-shape.test.sh)	are walked by the person reviewing
 plugins/(kc-process/scripts/process-plan.sh)	older|OLD_EXTRA|"walk"|!= walk|qa \| walks|still work
-plugins/(kc-process/scripts/ready-receipt.sh|kc-process/tests/ready-receipt.test.sh)	hand-off checklist|checklist=walked|records the walk|re-recorded walk
+plugins/(kc-process/scripts/ready-receipt.sh|kc-process/tests/ready-receipt.test.sh|kc-process/tests/guard-hand-off.test.sh)	hand-off checklist|checklist=walked|records the walk|re-recorded walk
 plugins/(kc-process/skills/delegate/)	walks everything|walk these habits
 plugins/(kc-process/tests/process-plan.test.sh)	older|\(qa\|walk\)|extra walk|set_qa_step walk|get_value walk|step walk
 plugins/(kc-qa/hooks/guard-headed-browser.sh)	visible browser for a walk|A walk runs in the built-in|Walk there

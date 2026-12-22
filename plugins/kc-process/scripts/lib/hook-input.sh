@@ -180,10 +180,19 @@ get_guard_denial() {
     | jq -r '.hookSpecificOutput | select(.permissionDecision == "deny") | .permissionDecisionReason' 2>/dev/null
 }
 
-# print_pretooluse_deny <reason>: the PreToolUse deny JSON for a reason in plain text.
+# get_queue_refusal <transcript> <dir> [--merge]: the items still waiting in the session's queue (feedback-queue.sh check),
+# or nothing when there are none or it cannot be read.
+get_queue_refusal() {
+  local output status=0
+  [ -n "$1" ] || return 0
+  output=$(bash "$(dirname "${BASH_SOURCE[0]}")/../feedback-queue.sh" check --transcript "$1" --dir "$2" ${3:+"$3"} 2>/dev/null) || status=$?
+  [ "$status" != 1 ] || printf '%s' "$output"
+}
+
+# print_pretooluse_deny <reason>: the PreToolUse deny JSON for a reason in plain text; line breaks are kept.
 print_pretooluse_deny() {
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
-    "$(printf '%s' "$1" | LC_ALL=C tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
+    "$(printf '%s' "$1" | LC_ALL=C tr -d '\000-\011\013-\037' | LC_ALL=C sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | LC_ALL=C awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }')"
 }
 
 # is_commit_staging_all <word>...: true when the words after `git commit` add every tracked change to the

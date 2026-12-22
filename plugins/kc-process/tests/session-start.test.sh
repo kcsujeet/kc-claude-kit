@@ -27,8 +27,8 @@ lines_for() {
 printf '{"shop-kit":{"source":{"source":"git","url":"https://github.com/shop-owner/kit.git"}}}' \
   > "$config/plugins/known_marketplaces.json"
 expect_eq "cached copy, maintainer: reminder, checks-first line and lessons line" 3 "$(lines_for "$cached" routes-owner.tsv)"
-expect_contains "the lessons line points to step 6 and the look-back skill" \
-  "step 6, skill kc-process:look-back" \
+expect_contains "the lessons line points to the look-back skill" \
+  "unasked: kc-process:look-back" \
   "$(KC_GH_ROUTES="$fixtures/routes-owner.tsv" CLAUDE_CONFIG_DIR="$config" CLAUDE_PLUGIN_ROOT="$cached" bash "$script")"
 expect_eq "cached copy, another user: reminder and checks-first line" 2 "$(lines_for "$cached" routes-other.tsv)"
 expect_contains "every session is told lessons are checks first" "Lessons are checks first: a lint rule, test, script or hook; prose only when no check can hold it (feedback-ledger.sh check enforces it)" \
