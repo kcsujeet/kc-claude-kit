@@ -48,6 +48,11 @@
 # right after the subcommand (`gh pr edit 12 --add-reviewer ana`); with no
 # number there, gh's own default, the current branch's PR, is checked.
 #
+# The first push of a branch is also blocked, whatever the record and receipt say, when it holds changes and the
+# branch has no approved plan (kc-engineer's guard-shape.sh unapproved: no shape and plan with the person's typed
+# approval, or no look-back approval): only a script's write can have produced them past the edit guards. The
+# files are listed. Judged when the pushed commit is the one checked out; KC_READY_SKIP passes it too.
+#
 # Before any such push (a branch the remote has or doesn't), the repo's lint runs on the files the
 # push adds (lint-changed-files.sh: `.claude/lint-command`, else `npx biome check` when biome.json
 # is at the repo root, else nothing) and a failure blocks the push with the lint output.
@@ -246,6 +251,20 @@ check_self_correct_record() {
   return 1
 }
 
+# Denies the first push of branch $3 when the commit $1 checked out in directory $2 changes files on a branch with
+# no approved plan. Prints the deny JSON and returns 1 when it blocks.
+check_plan_approved() {
+  local sha=$1 dir=$2 dst=$3 head_sha base_ref base_tree=""
+  head_sha=$(git -C "$dir" rev-parse -q --verify HEAD 2>/dev/null) || return 0
+  [ "$sha" = "$head_sha" ] || return 0
+  base_ref=$(get_default_branch_ref "$dir")
+  [ -z "$base_ref" ] || base_tree=$(git -C "$dir" merge-base "$base_ref" "$sha" 2>/dev/null) || base_tree=""
+  [ -n "$base_tree" ] || base_tree=$(git -C "$dir" hash-object -t tree /dev/null)
+  get_unapproved_files "$dir" "$session_transcript" "$base_tree" "$sha^{tree}" || return 0
+  print_deny_reason "this first push holds changes ($unapproved_files) on branch '$dst', whose plan is not approved ($unapproved_reason). The edit guards refuse such edits, so these files came by another route, such as a script. Tell the person how each file changed and why, before going on; then write the shape and plan, propose them and wait for their typed approval. Don't work around this. Any other route is caught."
+  return 1
+}
+
 # Denies a `git push` that publishes a branch the remote doesn't have yet, from
 # a commit with no pass or --after receipt. $1 is the directory, the rest the
 # words after `git`. Prints the deny JSON and returns 1 when it blocks.
@@ -350,6 +369,7 @@ check_push() {
         continue
         ;;
     esac
+    check_plan_approved "$sha" "$dir" "$dst" || return 1
     change_class=$(read_change_class "$dir" --head "$sha")
     if ! is_small_class "$change_class" && ! (cd "$dir" 2>/dev/null && bash "$scripts_dir/ready-receipt.sh" check "$sha" --pass) >/dev/null 2>&1; then
       print_deny_reason "this is the first push of branch '$dst', and its commit $sha has no kc-process:ready-for-human-review receipt. $(describe_next_step "$sha" "$dir")"

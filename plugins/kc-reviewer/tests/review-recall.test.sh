@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/review-recall.sh: the recall benchmark. validate checks the cases, score counts the expected
-# findings a review's verdict blocks name (path within the window), record writes the committed score file, and
+# findings a review's reports name (path within the window), record writes the committed score file, and
 # check-record is what CI runs with no model and no key: it fails on changed cases, a hand-edited score, a
 # dropped score or a deleted record.
 set -euo pipefail
@@ -59,7 +59,7 @@ make_verdicts() {
     case_name=$(basename "$case_dir")
     mkdir -p "$folder/$case_name"
     location=$(cut -f1 "$shipped_cases/$case_name/expected.tsv" | head -n 1)
-    printf 'TOPIC: correctness\nSTATUS: FAIL\nBOXES:\n- [FAIL] §B1: %s a finding here\nFINDINGS:\n- %s a finding here\n' "$location" "$location" > "$folder/$case_name/correctness.txt"
+    printf 'REVIEW: bugs-1\nFINDINGS:\n- 🔴 %s (correctness): a finding here\n' "$location" > "$folder/$case_name/correctness.txt"
   done
 }
 verdicts="$work_dir/verdicts"
@@ -72,7 +72,7 @@ expect_contains "score: a line per case" "cast-silences-type	1	1" "$last_output"
 
 # A miss: a case with no verdict folder, and one whose findings name another path.
 rm -rf "$verdicts/cast-silences-type"
-printf 'TOPIC: correctness\nSTATUS: FAIL\nBOXES:\n- [FAIL] §B1: src/other.ts:5 a finding elsewhere\nFINDINGS:\n- src/other.ts:5 a finding elsewhere\n' > "$verdicts/filter-drops-operator/correctness.txt"
+printf 'REVIEW: bugs-1\nFINDINGS:\n- 🔴 src/other.ts:5 (correctness): a finding elsewhere\n' > "$verdicts/filter-drops-operator/correctness.txt"
 run score "$shipped_cases" "$verdicts"
 expect_contains "score: two misses, recall 3/5" "recall: 3/5 (60.0%)" "$last_output"
 expect_contains "score: a case with no verdict folder misses its finding, with its class" "miss	cast-silences-type	src/api.ts:5	a cast silencing a type instead of typing the boundary" "$last_output"
@@ -84,26 +84,23 @@ expect_eq "score: --min passes at the percent" 0 "$last_status"
 
 # The window: within 3 lines matches, 5 away does not, and --window widens it.
 make_verdicts "$verdicts"
-printf 'TOPIC: correctness\nSTATUS: FAIL\nBOXES:\n- [FAIL] §B1: x\nFINDINGS:\n- src/report.ts:8 a finding three lines below\n' > "$verdicts/filter-drops-operator/correctness.txt"
+printf 'REVIEW: bugs-1\nFINDINGS:\n- 🔴 src/report.ts:8 (correctness): a finding three lines below\n' > "$verdicts/filter-drops-operator/correctness.txt"
 run score "$shipped_cases" "$verdicts"
 expect_contains "score: a finding 3 lines away matches" "filter-drops-operator	1	1" "$last_output"
-printf 'TOPIC: correctness\nSTATUS: FAIL\nBOXES:\n- [FAIL] §B1: x\nFINDINGS:\n- src/report.ts:10 a finding five lines below\n' > "$verdicts/filter-drops-operator/correctness.txt"
+printf 'REVIEW: bugs-1\nFINDINGS:\n- 🔴 src/report.ts:10 (correctness): a finding five lines below\n' > "$verdicts/filter-drops-operator/correctness.txt"
 run score "$shipped_cases" "$verdicts"
 expect_contains "score: a finding 5 lines away is a miss" "filter-drops-operator	1	0" "$last_output"
 run score "$shipped_cases" "$verdicts" --window 5
 expect_contains "score: --window 5 matches it" "filter-drops-operator	1	1" "$last_output"
 
-# What counts as a finding: not a PASS box, not 'none', but a FAIL box and an L-prefixed location.
-printf 'TOPIC: correctness\nSTATUS: PASS\nBOXES:\n- [PASS] §B1: read src/report.ts:5 and found nothing\nFINDINGS:\n- none\n' > "$verdicts/filter-drops-operator/correctness.txt"
+# What counts as a finding: a bullet under FINDINGS:, its line L-prefixed or not; nothing else in the report.
+printf 'REVIEW: bugs-1\nread src/report.ts:5\nFINDINGS:\n- none\n' > "$verdicts/filter-drops-operator/correctness.txt"
 run score "$shipped_cases" "$verdicts"
-expect_contains "score: a PASS box citing the line is not a finding" "filter-drops-operator	1	0" "$last_output"
-printf 'TOPIC: correctness\nSTATUS: FAIL\nBOXES:\n- [FAIL] §B1: src/report.ts:L5 drops pending\nFINDINGS:\n- none\n' > "$verdicts/filter-drops-operator/correctness.txt"
+expect_contains "score: a line cited outside FINDINGS: is not a finding" "filter-drops-operator	1	0" "$last_output"
+printf 'REVIEW: bugs-1\nFINDINGS:\n- 🟠 src/report.ts:L5 (correctness): drops pending\n' > "$verdicts/filter-drops-operator/a.txt"
+printf 'REVIEW: rules\nFINDINGS:\n- none\n' > "$verdicts/filter-drops-operator/b.txt"
 run score "$shipped_cases" "$verdicts"
-expect_contains "score: a FAIL box with an L-prefixed line is a finding" "filter-drops-operator	1	1" "$last_output"
-printf 'TOPIC: a\nSTATUS: FAIL\nBOXES:\n- [FAIL] §B1: x\nFINDINGS:\n- src/report.ts:5 one\n' > "$verdicts/filter-drops-operator/a.txt"
-printf 'TOPIC: b\nSTATUS: PASS\nBOXES:\n- [PASS] §B1: read src/report.ts:5\nFINDINGS:\n- none\n' > "$verdicts/filter-drops-operator/b.txt"
-run score "$shipped_cases" "$verdicts"
-expect_contains "score: findings from several topic files count, once" "filter-drops-operator	1	1" "$last_output"
+expect_contains "score: findings from several reports count, once" "filter-drops-operator	1	1" "$last_output"
 run score "$shipped_cases" "$verdicts" --window x
 expect_eq "score: a bad --window is a usage error" 2 "$last_status"
 run score "$shipped_cases"

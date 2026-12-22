@@ -36,7 +36,7 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state the receipt with its count, `0 hits` included.
+- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin. Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state its count, `0 hits` included.
 
 - `added-lines.sh` (citation map): every added line as `path:line: text`, with the source line number at the head SHA. Cite every finding's line from this output or from a sweep hit, never from a position in the diff file.
 
@@ -44,37 +44,37 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
   ```
 
-- `and-or-chains.sh` (§N2): added lines holding `&&` or `||`, or a field compared with a constant as a ternary's test or as a call argument (`tab !== 'home'` passed on). Receipt: `grepped &&/||: N hits`.
+- `and-or-chains.sh` (§N2): added lines holding `&&` or `||`, or a field compared with a constant as a ternary's test or as a call argument (`tab !== 'home'` passed on).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/naming/scripts/and-or-chains.sh" <diff-file>
   ```
 
-- `bare-word-declarations.sh` (§N5): added declarations whose name starts lowercase, with a shell script's assignments, `local`s, functions and loop variables; the bare-word ones are then grepped across the repo. Receipt: `grepped bare-word declarations: N hits`.
+- `bare-word-declarations.sh` (§N5): added declarations whose name starts lowercase, with a shell script's assignments, `local`s, functions and loop variables; the bare-word ones are then grepped across the repo.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/naming/scripts/bare-word-declarations.sh" <diff-file>
   ```
 
-- `name-collisions.sh` (§N5, a lookup rather than a diff sweep): takes one name, not a diff, and prints every whole-word hit in the repo's tracked files as `path:line: text`. Run it once per bare-word hit from the sweep above; the collision count in the receipt comes from it.
+- `name-collisions.sh` (§N5, a lookup rather than a diff sweep): takes one name, not a diff, and prints every whole-word hit in the repo's tracked files as `path:line: text`. Run it once per bare-word hit from the sweep above; the collision count you state comes from it.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/naming/scripts/name-collisions.sh" <name> [<repo-root>]
   ```
 
-- `unverbed-functions.sh` (§N6): added function declarations whose name does not start with a known verb, a shell script's snake_case functions included. Receipt: `grepped unverbed functions: N hits`.
+- `unverbed-functions.sh` (§N6): added function declarations whose name does not start with a known verb, a shell script's snake_case functions included.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/naming/scripts/unverbed-functions.sh" <diff-file>
   ```
 
-- `near-synonym-names.sh` (§N14): added boolean-shaped names in one file that share a content word; one verdict per group (each name says what it tests, or rename). Receipt: `grepped near-synonym names: N hits`.
+- `near-synonym-names.sh` (§N14): added boolean-shaped names in one file that share a content word; one verdict per group (each name says what it tests, or rename).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/naming/scripts/near-synonym-names.sh" <diff-file>
   ```
 
-- `file-name-collisions.sh` (§N7): new and untracked files whose basename another file in the repo already has. It reads repository state, so run it from the repo root, or pass the root as a second argument. Receipt: `checked new file names: N files, M collisions`.
+- `file-name-collisions.sh` (§N7): new and untracked files whose basename another file in the repo already has. It reads repository state, so run it from the repo root, or pass the root as a second argument.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/naming/scripts/file-name-collisions.sh" <diff-file>

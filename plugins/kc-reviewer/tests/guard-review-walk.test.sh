@@ -96,7 +96,7 @@ expect_eq "QA flag: reading the flag file is not held" allow "$(run_bash_command
 expect_eq "another file in the round is not held" allow "$(run_write "$round_dir/notes.txt")"
 expect_eq "a command that only reads the receipt is not held" allow "$(run_bash_command "cat $round_dir/walk-receipt.tsv")"
 expect_eq "a reviewer dispatch is no longer held by QA" allow "$(run_payload "$(jq -cn '{hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: {subagent_type: "kc-reviewer:reviewer", prompt: "grade naming"}}')")"
-expect_eq "verify-topic-blocks.sh is no longer held by QA" allow "$(run_bash_command "bash scripts/verify-topic-blocks.sh $round_dir .")"
+expect_eq "check-review-round.sh is not held by QA" allow "$(run_bash_command "bash scripts/check-review-round.sh $round_dir .")"
 expect_eq "a Stop payload prints nothing" "" "$(jq -cn '{hook_event_name: "Stop"}' | bash "$guard")"
 expect_eq "the kc-process record script the guard calls exists" yes "$([ -f "$record_script" ] && echo yes || echo no)"
 
@@ -108,7 +108,7 @@ expect_eq "§G13 no lock: a redirect into the repo passes" allow "$(run_bash_com
 bash "$lock_script" start "$round_dir" "$repo_dir" > /dev/null
 expect_eq "§G13 the lock file is written in the round folder" yes "$([ -f "$round_dir/review.lock" ] && echo yes || echo no)"
 expect_eq "§G13 locked: the Write tool in the repo is denied" deny "$(run_write "$repo_dir/shop.rb")"
-expect_contains "§G13 the denial says reviewers are grading and what lifts the lock" "verify-topic-blocks.sh passes" "$(cat "$work_dir/last-output")"
+expect_contains "§G13 the denial says reviewers are grading and what lifts the lock" "check-review-round.sh passes" "$(cat "$work_dir/last-output")"
 expect_eq "§G13 locked: a new file in the repo is denied" deny "$(run_write "$repo_dir/src/new.rb")"
 expect_eq "§G13 locked: a path with .. back into the repo is denied" deny "$(run_write "$repo_dir/src/../shop.rb")"
 expect_eq "§G13 locked: the Edit tool in the repo is denied" deny "$(run_payload "$(jq -cn --arg path "$repo_dir/shop.rb" --arg cwd "$repo_dir" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "Edit", tool_input: {file_path: $path, old_string: "a", new_string: "b"}}')")"
@@ -167,36 +167,5 @@ for other_folder in "$work_dir/kc-review-abc" "$work_dir/my notes/cart review"; 
   expect_eq "§G13 and lets go once it closed" allow "$(run_write "$repo_dir/shop.rb")"
 done
 
-# --- the round hold: review-lock.sh start for round k is refused past the approved plan's count ----------
-plan_repo=$work_dir/plan-repo
-git init -q -b main "$plan_repo"
-run_git_in "$plan_repo" commit -q --allow-empty -m base
-run_git_in "$plan_repo" switch -q -c feature
-plan_words="yes, one round"
-plan_file=$plan_repo/.git/kc-shape/feature.md
-mkdir -p "$(dirname "$plan_file")"
-printf -- '- [x] §SH17 approval: "%s"\n\n## Plan\n\n- path: src/\n- step review: 1 | reason: small\n- step qa: skip | reason: x\n- step video: skip | reason: x\n- step rework: skip | reason: x\n' "$plan_words" > "$plan_file"
-plan_transcript=$work_dir/plan-transcript.jsonl
-{ typed_entry "do the task"; typed_entry "$plan_words"; } > "$plan_transcript"
-run_round_start() {
-  run_payload "$(jq -cn --arg command "bash \"$lock_script\" start $work_dir/kc-pass-z/round-$1 $plan_repo" --arg cwd "$plan_repo" --arg transcript "${2:-$plan_transcript}" '{hook_event_name: "PreToolUse", cwd: $cwd, transcript_path: $transcript, tool_name: "Bash", tool_input: {command: $command}}')"
-}
-expect_eq "round hold: round 1 of a one-round plan starts" allow "$(run_round_start 1)"
-expect_eq "round hold: round 2 of a one-round plan is refused" deny "$(run_round_start 2)"
-expect_contains "round hold: the block names the plan's count and the round" "the plan you approved sets 1 review round, and this would start round 2" "$(cat "$work_dir/last-output")"
-expect_contains "round hold: the block names the phrase that allows it" 'typing \"approve extra round\"' "$(cat "$work_dir/last-output")"
-{ typed_entry "do the task"; typed_entry "$plan_words"; typed_entry "approve extra round"; } > "$work_dir/extra-transcript.jsonl"
-expect_eq "round hold: a typed approve extra round lets round 2 start" allow "$(run_round_start 2 "$work_dir/extra-transcript.jsonl")"
-expect_eq "round hold: one typed phrase is one extra round" deny "$(run_round_start 3 "$work_dir/extra-transcript.jsonl")"
-{ typed_entry "do the task"; assistant_entry "$plan_words"; } > "$work_dir/self-transcript.jsonl"
-expect_eq "round hold: a plan the agent approved itself holds every round" deny "$(run_round_start 1 "$work_dir/self-transcript.jsonl")"
-sed -i.bak 's/step review: 1/step review: 2/' "$plan_file"
-{ typed_entry "do the task"; typed_entry "$plan_words"; typed_entry "$plan_words"; } > "$work_dir/retyped-transcript.jsonl"
-expect_eq "round hold: a plan edited after its approval holds every round" deny "$(run_round_start 2)"
-expect_eq "round hold: a two-round plan, approved again, lets round 2 start" allow "$(run_round_start 2 "$work_dir/retyped-transcript.jsonl")"
-expect_eq "round hold: a two-round plan refuses round 3" deny "$(run_round_start 3 "$work_dir/retyped-transcript.jsonl")"
-rm -f "$plan_file" "$plan_file.bak"
-expect_eq "round hold: a branch with no plan file is not held here" allow "$(run_round_start 5)"
-expect_eq "round hold: a standalone review folder is not a pass round" allow "$(run_payload "$(jq -cn --arg command "bash \"$lock_script\" start $work_dir/kc-review-q $plan_repo" --arg cwd "$plan_repo" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "Bash", tool_input: {command: $command}}')")"
 
 finish

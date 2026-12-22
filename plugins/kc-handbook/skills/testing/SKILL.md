@@ -44,7 +44,7 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin for the three test sweeps. Those three scan only added lines in test files (`KC_TEST_PATHS` in `scripts/lib/diff-lines.sh`: `*.test.*`, `*.spec.*`, `*_test.*`, `*_spec.*`, `test_*.py`, and anything under `test/`, `tests/`, `spec/`, `__tests__/`, `__mocks__/` or `e2e/`). Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each receipt with its count, `0 hits` included.
+- [ ] Save the diff under review to a file (`gh pr diff <num> > /tmp/review.diff`, or `git diff <default-branch>...HEAD > /tmp/review.diff`) and run each script over it; `-` reads the diff from stdin for the three test sweeps. Those three scan only added lines in test files (`KC_TEST_PATHS` in `scripts/lib/diff-lines.sh`: `*.test.*`, `*.spec.*`, `*_test.*`, `*_spec.*`, `test_*.py`, and anything under `test/`, `tests/`, `spec/`, `__tests__/`, `__mocks__/` or `e2e/`). Each prints one `path:line: text` hit per line, where `line` is the new-side line number, and nothing else. Give every hit its own verdict, and state each count, `0 hits` included.
 
 - `added-lines.sh` (citation map): every added line as `path:line: text`, with the source line number at the head SHA. Cite every finding's line from this output or from a sweep hit, never from a position in the diff file.
 
@@ -52,31 +52,31 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/added-lines.sh" <diff-file>
   ```
 
-- `in-repo-mocks.sh` (§T21): added test lines mocking the project's own modules (a relative or alias path, any-instance stubs, a patch of a package in the repo). Receipt: `grepped in-repo mocks: N hits`.
+- `in-repo-mocks.sh` (§T21): added test lines mocking the project's own modules (a relative or alias path, any-instance stubs, a patch of a package in the repo).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/in-repo-mocks.sh" <diff-file> [repo-root]
   ```
 
-- `class-assertions.sh` (§T2): added test lines referencing `toHaveClass`, `className` or `classList`. Receipt: `grepped class assertions: N hits`.
+- `class-assertions.sh` (§T2): added test lines referencing `toHaveClass`, `className` or `classList`.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/class-assertions.sh" <diff-file>
   ```
 
-- `loose-assertions.sh` (§T6): added test lines holding a bound or truthiness matcher. Receipt: `grepped loose assertions: N hits`.
+- `loose-assertions.sh` (§T6): added test lines holding a bound or truthiness matcher.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/loose-assertions.sh" <diff-file>
   ```
 
-- `repeated-render.sh` (§T4): inline `render(<X …/>)` or `mount(<X …/>)` lines of a component that appears on 2+ added lines of one test file, a helper's own render left out. Receipt: `grepped repeated renders: N hits`.
+- `repeated-render.sh` (§T4): inline `render(<X …/>)` or `mount(<X …/>)` lines of a component that appears on 2+ added lines of one test file, a helper's own render left out.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/repeated-render.sh" <diff-file>
   ```
 
-- `surviving-mutants.sh` (§T3), run by the review's caller, never by the reviewer: the dispatch gives its output, and the reviewer grades it. In a throwaway checkout of HEAD, it breaks each condition and early exit on the diff's added code lines one at a time (and swaps the two sides of a value fallback, `a?.b || c.d` or `??`, which a fixture that leaves one side empty never tells apart), runs the tests, and prints each break no test noticed, after a summary line. The caller runs it from the repo root, with the install command as `--setup` when a fresh checkout needs one, once per area with `--paths` set to its paths, before dispatching the topics. In a fix check it runs on the whole diff, so a test added for an earlier survivor is shown to catch it. It takes minutes, inside its `--max-minutes` budget (default 8), and lists every line the budget did not reach. Receipt: its summary line, then a verdict per survivor and per line not reached; `not run: <reason>` is stated as the receipt, and §T3 is then walked by hand.
+- `surviving-mutants.sh` (§T3), run by the review's caller, never by the reviewer: the dispatch gives its output, and the reviewer grades it. In a throwaway checkout of HEAD, it breaks each condition and early exit on the diff's added code lines one at a time (and swaps the two sides of a value fallback, `a?.b || c.d` or `??`, which a fixture that leaves one side empty never tells apart), runs the tests, and prints each break no test noticed, after a summary line. The caller runs it from the repo root, with the install command as `--setup` when a fresh checkout needs one, once per area with `--paths` set to its paths, before dispatching the topics. In a fix check it runs on the whole diff, so a test added for an earlier survivor is shown to catch it. It takes minutes, inside its `--max-minutes` budget (default 8), and lists every line the budget did not reach. Give its summary line, then a verdict per survivor and per line not reached; say `not run: <reason>` when it did not run, and §T3 is then walked by hand.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/surviving-mutants.sh" <diff-file> --test '<command>' [--setup '<command>'] [--paths '<regex>']

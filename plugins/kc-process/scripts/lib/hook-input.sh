@@ -210,6 +210,21 @@ is_default_branch_merge() {
   git -C "$dir" merge-base --is-ancestor "$merge_head" "$default_branch_ref" 2>/dev/null
 }
 
+# get_unapproved_files <dir> <transcript> <old tree> <new tree>: when the branch checked out in <dir> has no approved plan
+# (kc-engineer's guard-shape.sh unapproved: no shape and plan with the person's typed approval, or no look-back
+# approval), sets unapproved_reason and unapproved_files to why and to the files that differ between the trees (not
+# the commit step's own version bump) and succeeds; fails when the plan is approved or cannot be judged. The edit
+# guards read command text, so a script's write gets past them: this is the last net, asked at a first push.
+get_unapproved_files() {
+  local dir=$1 transcript=$2 old_tree=$3 new_tree=$4 engineer_root reviewer_root
+  engineer_root=$(kit_plugin_root kc-engineer 2>/dev/null) || return 1
+  reviewer_root=$(kit_plugin_root kc-reviewer 2>/dev/null) || return 1
+  [ -f "$engineer_root/hooks/guard-shape.sh" ] || return 1
+  unapproved_reason=$(bash "$engineer_root/hooks/guard-shape.sh" unapproved "$dir" "$transcript") && return 1
+  unapproved_files=$(cd "$dir" && bash "$reviewer_root/scripts/tree-changes.sh" "$old_tree" "$new_tree" 2>/dev/null | head -n 20 | paste -sd ' ' -)
+  [ -n "$unapproved_files" ]
+}
+
 # State a command's earlier segments leave for the guard of a later one. A guard runs before the whole
 # command, so it sees the index, HEAD and the working tree as they are now, not as the command's own
 # `git add`, `git commit` or other steps leave them. note_chain_segment records those steps for the

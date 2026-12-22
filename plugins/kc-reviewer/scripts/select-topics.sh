@@ -3,20 +3,7 @@
 # changed files and added lines, so no topic runs on a diff it has nothing to
 # grade (a React topic on a Ruby-only change) and none is left out by judgment.
 #
-# Usage: select-topics.sh [--later-round] <diff-file> <changed-files> [<repo-root>]
-#
-#   --later-round    The diff is a later round's delta (the fixes since the round before), not the
-#                    whole change. The always-run topics then run when the delta touches their topic,
-#                    since the lines an earlier round passed are not read again: a delta whose
-#                    changed files are all tests runs only the testing topic (the code under test is
-#                    unchanged, so correctness has nothing new to grade; testing owns whether an
-#                    assertion is exact); a delta whose every added line is a rename (see
-#                    rename-only-lines.sh) and whose removed lines are the same count runs only the
-#                    naming topic; any other delta runs the topics round 1 runs. The trigger topics
-#                    (datetime, react, rails, i18n, security, performance, type-safety, error-handling,
-#                    dependencies, project-conventions) pick themselves
-#                    by their own triggers in every round. A `round:` line says which case applied.
-#                    Without the flag (round 1) nothing changes.
+# Usage: select-topics.sh <diff-file> <changed-files> [<repo-root>]
 #
 #   <diff-file>      The unified diff (gather-review.sh's review.diff).
 #   <changed-files>  One path per line (gather-review.sh's changed-files.txt).
@@ -25,8 +12,10 @@
 #
 # Prints `TOPICS=<topic>,<topic>,...` (the ones to dispatch, in table order), then
 # one line per topic: `<topic>: run (<why>)` or `<topic>: N/A (<why>)`. naming,
-# clarity, structure, simplicity, testing and correctness always run (round 1); the
-# verification record is phase 2 and always runs, so it is not listed.
+# clarity, structure, simplicity, testing and correctness always run. Then one
+# `reviewer: <name>: <topic>,<topic>,...` line per agent to dispatch: bugs-1 and bugs-2 (the same topics) for
+# correctness, security, performance, error-handling, type-safety, datetime, react, rails and dependencies, and
+# rules for the other topics. A reviewer with no topic is left out.
 #
 # Then `QA=required` or `QA=not-required` and a `qa: <why>` line. Required when the diff
 # changes any non-test source file (KC_RISK_TEST_PATHS and KC_RISK_SOURCE_PATHS from
@@ -48,14 +37,9 @@ set -euo pipefail
 
 script_name=$(basename "$0")
 usage() {
-  echo "usage: $script_name [--later-round] <diff-file> <changed-files> [<repo-root>]" >&2
+  echo "usage: $script_name <diff-file> <changed-files> [<repo-root>]" >&2
   exit 2
 }
-is_later_round=false
-if [ "${1:-}" = --later-round ]; then
-  is_later_round=true
-  shift
-fi
 [ "$#" -ge 2 ] && [ "$#" -le 3 ] || usage
 diff_file=$1
 changed_files=$2
@@ -231,38 +215,10 @@ skip_topic() {
   topic_lines+=("$1: N/A ($2)")
 }
 
-# Which always-run topics a later round's delta needs: every one (full), only testing (tests), or only
-# naming (renames). Round 1 is always full.
-delta_kind=full
-delta_reason=""
-if $is_later_round && [ -s "$changed_files" ]; then
-  added_count=$(grep -E '^\+' "$diff_file" | grep -cvE '^\+\+\+ ' || true)
-  removed_count=$(grep -E '^-' "$diff_file" | grep -cvE '^--- ' || true)
-  renamed_count=$(bash "$plugin_root/scripts/rename-only-lines.sh" "$diff_file" | grep -c . || true)
-  if [ "$added_count" -gt 0 ] && [ "$added_count" -eq "$removed_count" ] && [ "$added_count" -eq "$renamed_count" ]; then
-    delta_kind=renames
-    delta_reason="later round: every changed line is a rename"
-  elif ! grep -qvE "$KC_RISK_TEST_PATHS" "$changed_files"; then
-    delta_kind=tests
-    delta_reason="later round: every changed file is a test"
-  fi
-fi
-
-# run_always_topic <topic> <delta kind it runs for>: round 1 and a full delta run it; a delta of another kind skips it.
-run_always_topic() {
-  if [ "$delta_kind" = full ]; then
-    run_topic "$1" "always"
-  elif [ "$delta_kind" = "$2" ]; then
-    run_topic "$1" "$delta_reason"
-  else
-    skip_topic "$1" "$delta_reason, nothing for $1 to grade"
-  fi
-}
-
-run_always_topic naming renames
-run_always_topic clarity none
-run_always_topic structure none
-run_always_topic simplicity none
+run_topic naming always
+run_topic clarity always
+run_topic structure always
+run_topic simplicity always
 
 date_pattern='\b(Date|DateTime|Time|Temporal|Timecop|moment|dayjs|luxon|strftime|strptime|iso8601|timezone|time_zone|getTime|toISOString|toLocaleDateString|toLocaleTimeString|toLocaleString|DateTimeFormat)\b|date-fns|\.(ago|from_now|since|until)\b|\b[0-9]+\.(seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b'
 date_hit=$(first_added_line "$date_pattern")
@@ -301,8 +257,8 @@ else
   fi
 fi
 
-run_always_topic testing tests
-run_always_topic correctness none
+run_topic testing always
+run_topic correctness always
 
 # A request handler, or the code around one: request_surface_pattern is the pattern the security
 # sweep (kc-handbook's request-surface.sh) matches request input with.
@@ -316,8 +272,6 @@ else
   security_hit=$(first_added_line "$request_surface_pattern" "$added_source")
   if [ -n "$security_hit" ]; then
     run_topic security "an added line reads request input or declares a handler: $security_hit"
-  elif [ "$delta_kind" = renames ] && [ -n "$first_code_path" ]; then
-    skip_topic security "$delta_reason, no behaviour changed"
   elif [ -n "$first_code_path" ]; then
     run_topic security "$first_code_path adds code (any input it handles may be untrusted)"
   else
@@ -325,9 +279,7 @@ else
   fi
 fi
 
-if [ "$delta_kind" = renames ] && [ -n "$first_code_path" ]; then
-  skip_topic performance "$delta_reason, no behaviour changed"
-elif [ -n "$first_code_path" ]; then
+if [ -n "$first_code_path" ]; then
   run_topic performance "$first_code_path adds code"
 else
   skip_topic performance "no non-test file adds code (prose, data, lockfiles, locale files and fixtures skip it)"
@@ -377,11 +329,13 @@ fi
 topics_csv=$(IFS=,; printf '%s' "${selected_topics[*]}")
 printf 'TOPICS=%s\n' "$topics_csv"
 printf '%s\n' "${topic_lines[@]}"
-case "$delta_kind" in
-  renames) echo "round: later, renames only (naming runs; the other always-run topics are N/A)" ;;
-  tests) echo "round: later, tests only (testing runs; the other always-run topics are N/A)" ;;
-esac
-
+readonly BUG_TOPICS=' correctness security performance error-handling type-safety datetime react rails dependencies '
+bug_topics="" rule_topics=""
+for topic in "${selected_topics[@]}"; do
+  case "$BUG_TOPICS" in *" $topic "*) bug_topics+=",$topic" ;; *) rule_topics+=",$topic" ;; esac
+done
+[ -z "$bug_topics" ] || printf 'reviewer: %s: %s\n' bugs-1 "${bug_topics#,}" bugs-2 "${bug_topics#,}"
+[ -z "$rule_topics" ] || printf 'reviewer: rules: %s\n' "${rule_topics#,}"
 public_hit=$(kc_public_path_hit "$changed_files" "$repo_root")
 [ -n "$public_hit" ] || public_hit=$(kc_public_inheritor_hit "$changed_files" "$repo_root")
 qa_items=$(grep -vE "$KC_RISK_TEST_PATHS" "$changed_files" | grep -E "$KC_RISK_SOURCE_PATHS" || true)

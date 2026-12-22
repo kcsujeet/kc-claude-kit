@@ -73,7 +73,7 @@
 | [`code-review`](plugins/kc-reviewer/skills/code-review/SKILL.md) | Review a PR, branch or local change; one PASSED or FAILED |
 | [`post-review`](plugins/kc-reviewer/skills/post-review/SKILL.md) | Draft PR comments and replies; post only on your word |
 
-- The [`skeptic`](plugins/kc-reviewer/agents/skeptic.md) agent runs first and asks of every unit the diff adds or grows whether it is needed, belongs there and already exists; then the [`reviewer`](plugins/kc-reviewer/agents/reviewer.md) agent grades each topic, one dispatch per topic at once.
+- The [`skeptic`](plugins/kc-reviewer/agents/skeptic.md) agent runs first and asks of every unit the diff adds or grows whether it is needed, belongs there and already exists; then three [`reviewer`](plugins/kc-reviewer/agents/reviewer.md) agents run at once, two for bugs and one for the rules.
 
 ### kc-qa: tries it out
 
@@ -118,7 +118,7 @@ flowchart TD
   T["Task and review sessions<br/>Opus · medium<br/>assess, judge, decide"]
   X["Mechanical sessions<br/>Opus · medium<br/>exact steps, e.g. cleanup"]
   H["Hands-on agents<br/>Opus (inherited)<br/>code, tests, QA"]
-  G["Reviewer agents<br/>Opus (inherited) · medium<br/>grades topics box by box"]
+  G["Reviewer agents<br/>Opus (inherited) · medium<br/>two for bugs, one for rules"]
   U["Unnamed agents<br/>Opus (default)<br/>no model named"]
   M --> T
   M --> X

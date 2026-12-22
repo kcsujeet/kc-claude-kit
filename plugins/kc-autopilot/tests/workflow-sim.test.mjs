@@ -16,12 +16,14 @@ const deliver = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log
 
 const unitOf = label => label.split(' ')[0]
 
-const SCOPE_PASS = 'SCOPE:\n- [N/A] §G1: local diff\n- [PASS] §G2: diff matches the unit scope\n- [N/A] §G3: no linked issue\n- [PASS] §G4: diff read whole'
-// A kc-reviewer:code-review verdict block; boxes and findings are lines without the "- ".
-function topicBlock(topic, status, boxes = [`[${status === 'FAIL' ? 'FAIL' : 'PASS'}] §X1: a.ts:3 checked`], findings = []) {
-  return [`TOPIC: ${topic}`, `STATUS: ${status}`, 'BOXES:', ...boxes.map(b => `- ${b}`), 'FINDINGS:', ...findings.map(f => `- ${f}`)].join('\n')
+// A kc-reviewer:reviewer report; findings are lines without the "- ".
+function report(name, findings = []) {
+  return [`REVIEW: ${name}`, 'FINDINGS:', ...(findings.length ? findings : ['none']).map(f => `- ${f}`)].join('\n')
 }
-const REVIEW_TOPICS = ['naming', 'clarity', 'structure', 'simplicity', 'datetime', 'react', 'rails', 'i18n', 'testing', 'correctness', 'project-conventions']
+
+// What select-topics.sh prints for a diff that needs every topic.
+const BUG_LINE = 'datetime,react,rails,correctness,security,performance,type-safety,error-handling,dependencies'
+const REVIEWER_LINES = [`reviewer: bugs-1: ${BUG_LINE}`, `reviewer: bugs-2: ${BUG_LINE}`, 'reviewer: rules: naming,clarity,structure,simplicity,i18n,testing,project-conventions']
 
 // Answers every agent with a clean, passing result; a scenario overrides by
 // returning something other than undefined.
@@ -47,8 +49,8 @@ function defaultAnswer(prompt, { agentType, label }) {
   if (agentType === 'kc-autopilot:qa-persona') return { bugs: [], covered: ['AC1'], not_covered: [], ran: ['qa/0/probe.sh'] }
   if (agentType === 'kc-autopilot:verifier') return { criteria: [{ id: 'AC1', passes: true, evidence: 'test ok' }], confirmed: [], dropped: [] }
   if (agentType === 'kc-autopilot:shipper') return { pr_url: `https://github.com/o/r/pull/${unit}`, body: `/s/${unit}/pr-body.md`, stack: 'none', ci: 'pass', failures: '', notes: '' }
-  if (agentType === 'kc-reviewer:reviewer') return topicBlock(prompt.match(/^Topics: (\S+)/m)[1], 'PASS')
-  if (agentType === 'kc-autopilot:review-prep') return { exit_code: 0, output: 'HEAD_SHA=abc', head_sha: 'abc', diff_file: '/s/review.diff', changed_files: '/s/changed-files.txt', files: ['counter.js', 'a.ts'], scope: SCOPE_PASS }
+  if (agentType === 'kc-reviewer:reviewer') return report(prompt.match(/^Reviewer: (\S+)/m)[1])
+  if (agentType === 'kc-autopilot:review-prep') return { exit_code: 0, output: 'HEAD_SHA=abc', head_sha: 'abc', diff_file: '/s/review.diff', changed_files: '/s/changed-files.txt', files: ['counter.js', 'a.ts'], scope_fails: [], reviewer_lines: REVIEWER_LINES }
   if (agentType === 'kc-autopilot:skeptic') return { verdicts: [] }
   throw new Error(`no scripted answer for ${label}`)
 }
@@ -73,7 +75,7 @@ function firstCalls(match, value, times = 1) {
 }
 const isType = type => opts => opts.agentType === `kc-autopilot:${type}`
 const hasLabel = text => opts => opts.label.includes(text)
-const isTopic = topic => (opts, prompt) => opts.agentType === 'kc-reviewer:reviewer' && prompt.startsWith(`Topics: ${topic}\n`)
+const isReviewer = name => (opts, prompt) => opts.agentType === 'kc-reviewer:reviewer' && prompt.startsWith(`Reviewer: ${name}\n`)
 
 async function simulate({ units = [unit('U1', 0)], limits = {}, answer = () => undefined, dryRun = false, base = {}, config = {} } = {}) {
   const calls = []
@@ -302,141 +304,137 @@ const tests = {
     assert.equal(labelled(calls, 'U1 stop app').length, 1)
   },
 
-  // ---- kc-reviewer topics ----
-  'review dispatches one kc-reviewer:reviewer per topic, then runs the verification script on their blocks': async () => {
+  // ---- kc-reviewer ----
+  'review dispatches two bug reviewers and one rules reviewer, then checks their reports': async () => {
     const { byId, calls } = await simulate()
     assert.equal(byId.U1.status, 'done')
     const prep = labelled(calls, 'U1 review prep')[0]
     assert.match(prep.prompt, /cd \/wt\/U1 && bash \/cr\/scripts\/gather-review\.sh --branch main --out-dir \/repo\/\.autopilot\/runs\/r1\/U1\/review\/r1$/m)
     const reviewerCalls = calls.filter(c => c.agentType && c.agentType.startsWith('kc-reviewer:'))
     assert.ok(reviewerCalls.every(c => c.agentType === 'kc-reviewer:reviewer'), 'one agent type, and no verification agent')
-    // react and rails have no .jsx/.tsx or Ruby file in the diff, so they get their N/A block without an agent.
-    const graded = REVIEW_TOPICS.filter(t => t !== 'react' && t !== 'rails')
-    assert.deepEqual(reviewerCalls.map(c => c.prompt.match(/^Topics: (\S+)/m)[1]), graded)
+    assert.deepEqual(reviewerCalls.map(c => c.label), ['U1 reviewer bugs-1', 'U1 reviewer bugs-2', 'U1 reviewer rules'])
+    // react and rails have no .jsx/.tsx or Ruby file in the diff, so no reviewer is given them.
+    assert.deepEqual(reviewerCalls.map(c => c.prompt.match(/^Topics: (\S+)/m)[1]), [
+      'datetime,correctness', 'datetime,correctness', 'naming,clarity,structure,simplicity,i18n,testing,project-conventions'])
+    assert.equal(reviewerCalls[0].prompt.replace('bugs-1', 'bugs-2'), reviewerCalls[1].prompt, 'neither bug reviewer is told of the other')
     for (const c of reviewerCalls) {
       for (const input of ['Head SHA: abc', 'Diff file: /s/review.diff', 'Changed files: /s/changed-files.txt', 'Repo root: /wt/U1']) assert.ok(c.prompt.includes(input), `${c.label} lacks ${input}`)
     }
     const verify = labelled(calls, 'U1 verify')[0]
     assert.equal(verify.agentType, 'kc-autopilot:ops')
-    assert.ok(calls.indexOf(verify) > Math.max(...reviewerCalls.map(c => calls.indexOf(c))), 'verification runs after every topic returned')
-    assert.match(verify.prompt, new RegExp(`bash /cr/scripts/verify-topic-blocks\\.sh --topics ${graded.join(',')} /repo/\\.autopilot/runs/r1/U1/review/r1 /wt/U1$`, 'm'))
-    for (const t of graded) assert.ok(verify.prompt.includes(`cat > /repo/.autopilot/runs/r1/U1/review/r1/verdicts/${t}.txt <<'KC_BLOCK_`) && verify.prompt.includes(`TOPIC: ${t}\nSTATUS: PASS`), `the verification run lacks ${t}'s block`)
-    assert.ok(verify.prompt.includes(SCOPE_PASS))
+    assert.ok(calls.indexOf(verify) > Math.max(...reviewerCalls.map(c => calls.indexOf(c))), 'the check runs after every report is in')
+    assert.match(verify.prompt, /bash \/cr\/scripts\/check-review-round\.sh \/repo\/\.autopilot\/runs\/r1\/U1\/review\/r1 \/wt\/U1$/m)
+    for (const name of ['bugs-1', 'bugs-2', 'rules']) assert.ok(verify.prompt.includes(`cat > /repo/.autopilot/runs/r1/U1/review/r1/verdicts/${name}.txt <<'KC_REPORT_`) && verify.prompt.includes(`REVIEW: ${name}\nFINDINGS:`), `the check lacks ${name}'s report`)
     assert.equal(labelled(calls, 'U1 verify recheck').length, 0)
   },
 
-  'a FAIL box becomes a topic finding for triage': async () => {
-    let failed = false
+  'a finding reaches triage under its topic, once when both bug reviewers report it': async () => {
+    const done = new Set()
+    const line = '🔴 counter.js:4 (correctness): reset writes 1. Write 0'
     const { byId, calls } = await simulate({
       answer: (p, o) => {
-        if (!isTopic('naming')(o, p) || failed) return undefined
-        failed = true
-        return topicBlock('naming', 'FAIL', ['[FAIL] §N2: counter.js:4 `x` is opaque'], ['🟠 counter.js:4: `x` is opaque. Rename `nextCount`'])
+        const name = ['bugs-1', 'bugs-2'].find(n => isReviewer(n)(o, p))
+        if (!name || done.has(name)) return undefined
+        done.add(name)
+        return report(name, [line])
       },
     })
     assert.equal(byId.U1.status, 'done')
-    const triage = labelled(calls, 'U1 triage')[0].prompt
-    const fails = JSON.parse(triage.match(/^Topic FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails, [{ location: 'counter.js:4', scenario: 'naming: 🟠 counter.js:4: `x` is opaque. Rename `nextCount`', severity: 'major', lens: 'naming' }])
+    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Topic FAILs: (.*)$/m)[1])
+    assert.deepEqual(fails, [{ location: 'counter.js:4', scenario: `correctness: ${line}`, severity: 'blocker', lens: 'correctness' }])
   },
 
-  'a verification problem about one topic re-runs only that topic, then the script once more': async () => {
-    const { byId, calls } = await simulate({
-      answer: firstCalls(hasLabel('verify'), { exit_code: 1, output: 'verdicts/naming.txt: §N1 has no evidence: say what was checked and what was found' }),
-    })
-    assert.equal(byId.U1.status, 'done')
-    assert.equal(byId.U1.rounds, 0, 'receipt-only items never cost an engineer round')
-    assert.equal(labelled(calls, 'U1 triage').length, 0)
-    const rechecks = calls.filter(c => c.label.endsWith(' recheck'))
-    assert.deepEqual(rechecks.map(c => c.label), ['U1 topic naming recheck', 'U1 verify recheck'])
-    assert.match(rechecks[0].prompt, /failed your last block's receipts:\n- verdicts\/naming\.txt: §N1 has no evidence/)
-    assert.deepEqual(byId.U1.result.review_receipts_incomplete, [])
-  },
-
-  'problems left after the recheck are recorded and do not block the unit': async () => {
-    const stillFailing = { exit_code: 1, output: 'verdicts/testing.txt: §T6 gives a count, not per-hit verdicts' }
-    const { byId, calls } = await simulate({ answer: firstCalls(hasLabel('verify'), stillFailing, 2) })
-    assert.equal(byId.U1.status, 'done')
-    assert.equal(byId.U1.rounds, 0)
-    assert.equal(labelled(calls, 'U1 topic testing recheck').length, 1)
-    assert.deepEqual(byId.U1.result.review_receipts_incomplete, ['verification: verdicts/testing.txt: §T6 gives a count, not per-hit verdicts'])
-  },
-
-  'a problem that names no topic has nothing to re-run and is recorded': async () => {
-    const aboutScope = { exit_code: 1, output: 'verdicts/: no SCOPE: block marking §G1 to §G5 once each' }
-    const { byId, calls } = await simulate({ answer: firstCalls(hasLabel('verify'), aboutScope, 2) })
-    assert.equal(byId.U1.status, 'done')
-    assert.equal(byId.U1.rounds, 0, 'review write-up items never cost an engineer round')
-    assert.equal(labelled(calls, 'U1 triage').length, 0)
-    assert.equal(calls.filter(c => c.label.endsWith(' recheck') && c.agentType === 'kc-reviewer:reviewer').length, 0)
-    assert.deepEqual(byId.U1.result.review_receipts_incomplete, ['verification: verdicts/: no SCOPE: block marking §G1 to §G5 once each'])
-  },
-
-  'a verification script that cannot run fails the unit': async () => {
-    const { byId } = await simulate({ answer: firstCalls(hasLabel('verify'), { exit_code: 2, output: 'verify-topic-blocks.sh: no review.diff' }) })
-    assert.equal(byId.U1.status, 'failed')
-    assert.match(byId.U1.reason, /verify-topic-blocks\.sh failed: verify-topic-blocks\.sh: no review\.diff/)
-  },
-
-  'a topic that returns nothing once is retried': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(isTopic('clarity'), null) })
-    assert.equal(byId.U1.status, 'done')
-    assert.equal(labelled(calls, 'U1 topic clarity retry').length, 1)
-    assert.ok(byId.U1.decisions.some(d => d.step === 'topic clarity' && d.outcome === 'null'))
-  },
-
-  'a topic that returns nothing twice fails the unit closed': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(isTopic('clarity'), null, 2) })
-    assert.equal(byId.U1.status, 'failed')
-    assert.equal(byId.U1.reason, 'kc-reviewer clarity topic did not return a block')
-    assert.equal(labelled(calls, 'U1 triage').length, 0)
-  },
-
-  'a topic block without STATUS or BOXES is rejected like a null': async () => {
-    const { byId } = await simulate({ answer: firstCalls(isTopic('naming'), 'naming looks fine', 2) })
-    assert.equal(byId.U1.status, 'failed')
-  },
-
-  'a PASS that lists a finding fails the review': async () => {
-    let done = false
+  'two problems both bug reviewers put on one line both reach triage, as one finding': async () => {
+    const done = new Set()
+    const lines = { 'bugs-1': '🟠 counter.js:4 (correctness): reset writes 1. Write 0', 'bugs-2': '🔴 counter.js:4 (security): anyone can reset. Check the owner' }
     const { calls } = await simulate({
       answer: (p, o) => {
-        if (!isTopic('testing')(o, p) || done) return undefined
-        done = true
-        return topicBlock('testing', 'PASS', ['[PASS] §T1: ok'], ['🟠 a.test.js:9: loose toBeTruthy. Use toBe(1)'])
+        const name = ['bugs-1', 'bugs-2'].find(n => isReviewer(n)(o, p))
+        if (!name || done.has(name)) return undefined
+        done.add(name)
+        return report(name, [lines[name]])
       },
     })
     const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Topic FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails.map(f => [f.location, f.severity]), [['a.test.js:9', 'major']])
+    assert.deepEqual(fails, [{ location: 'counter.js:4', scenario: `correctness: ${lines['bugs-1']} Also: anyone can reset. Check the owner`, severity: 'blocker', lens: 'correctness' }])
   },
 
-  'a FAIL in the SCOPE block fails the review': async () => {
+  'a finding in the wrong shape sends the report back to its reviewer': async () => {
+    for (const line of ['* 🔴 counter.js:4 starred', '1. 🟠 counter.js:4 numbered']) {
+      const { calls } = await simulate({ answer: firstCalls(isReviewer('rules'), `REVIEW: rules\nFINDINGS:\n${line}`) })
+      assert.equal(labelled(calls, 'U1 reviewer rules retry').length, 1, line)
+    }
+  },
+
+  'a review prep with no reviewer lines fails the unit': async () => {
+    const { byId } = await simulate({ answer: (p, o) => (o.agentType === 'kc-autopilot:review-prep' ? { ...defaultAnswer(p, o), reviewer_lines: [] } : undefined) })
+    assert.equal(byId.U1.status, 'failed')
+    assert.match(byId.U1.reason, /no reviewer: lines/)
+  },
+
+  'each reviewer gets the topics select-topics.sh gives it, out of those picked': async () => {
+    const { calls } = await simulate({ answer: (p, o) => (o.agentType === 'kc-autopilot:review-prep' ? { ...defaultAnswer(p, o), reviewer_lines: ['reviewer: bugs-1: i18n,rails', 'reviewer: rules: naming'] } : undefined) })
+    assert.match(labelled(calls, 'U1 review prep')[0].prompt, /bash \/cr\/scripts\/select-topics\.sh \S+\/r1\/review\.diff \S+\/r1\/changed-files\.txt \/wt\/U1$/m)
+    const given = calls.filter(c => c.agentType === 'kc-reviewer:reviewer').map(c => [c.label, c.prompt.match(/^Topics: (\S+)/m)[1]])
+    assert.deepEqual(given.slice(0, 2), [['U1 reviewer bugs-1', 'i18n'], ['U1 reviewer rules', 'naming']])
+  },
+
+  'a refused report goes back to its reviewer alone, then is checked once more': async () => {
     const { byId, calls } = await simulate({
-      answer: firstCalls(hasLabel('review prep'), { exit_code: 0, output: '', head_sha: 'abc', diff_file: '/d', changed_files: '/c', scope: 'SCOPE:\n- [FAIL] §G2: adds an unrelated refactor of load()' }),
+      answer: firstCalls(hasLabel('verify'), { exit_code: 1, output: 'rules: counter.js:99 is not in the reviewed content' }),
+    })
+    assert.equal(byId.U1.status, 'done')
+    assert.equal(byId.U1.rounds, 0, 'report problems never cost an engineer round')
+    assert.equal(labelled(calls, 'U1 triage').length, 0)
+    const rechecks = calls.filter(c => c.label.endsWith(' recheck'))
+    assert.deepEqual(rechecks.map(c => c.label), ['U1 reviewer rules recheck', 'U1 verify recheck'])
+    assert.match(rechecks[0].prompt, /refused your last report:\n- rules: counter\.js:99 is not/)
+    assert.deepEqual(byId.U1.result.review_problems, [])
+  },
+
+  'problems left after the recheck are recorded and do not block the unit': async () => {
+    const stillFailing = { exit_code: 1, output: 'bugs-2: not a finding line: - somewhere' }
+    const { byId, calls } = await simulate({ answer: firstCalls(hasLabel('verify'), stillFailing, 2) })
+    assert.equal(byId.U1.status, 'done')
+    assert.equal(byId.U1.rounds, 0)
+    assert.equal(labelled(calls, 'U1 reviewer bugs-2 recheck').length, 1)
+    assert.deepEqual(byId.U1.result.review_problems, ['verification: bugs-2: not a finding line: - somewhere'])
+  },
+
+  'a check that cannot run fails the unit': async () => {
+    const { byId } = await simulate({ answer: firstCalls(hasLabel('verify'), { exit_code: 2, output: 'no review.diff' }) })
+    assert.equal(byId.U1.status, 'failed')
+    assert.match(byId.U1.reason, /check-review-round\.sh failed: no review\.diff/)
+  },
+
+  'a reviewer that returns nothing once is retried': async () => {
+    const { byId, calls } = await simulate({ answer: firstCalls(isReviewer('rules'), null) })
+    assert.equal(byId.U1.status, 'done')
+    assert.equal(labelled(calls, 'U1 reviewer rules retry').length, 1)
+    assert.ok(byId.U1.decisions.some(d => d.step === 'reviewer rules' && d.outcome === 'null'))
+  },
+
+  'a reviewer with no report twice fails the unit closed': async () => {
+    for (const answer of [null, 'the rules look fine']) {
+      const { byId, calls } = await simulate({ answer: firstCalls(isReviewer('rules'), answer, 2) })
+      assert.equal(byId.U1.status, 'failed')
+      assert.equal(byId.U1.reason, 'kc-reviewer rules did not return a report')
+      assert.equal(labelled(calls, 'U1 triage').length, 0)
+    }
+  },
+
+  'a failing scope box fails the review': async () => {
+    const { byId, calls } = await simulate({
+      answer: firstCalls(hasLabel('review prep'), { exit_code: 0, output: '', head_sha: 'abc', diff_file: '/d', changed_files: '/c', reviewer_lines: REVIEWER_LINES, scope_fails: ['§G2: adds an unrelated refactor of load()'] }),
     })
     assert.equal(byId.U1.status, 'done')
     assert.ok(labelled(calls, 'U1 triage')[0].prompt.includes('§G2: adds an unrelated refactor of load()'))
   },
 
   'a failed gather fails the unit': async () => {
-    const { byId } = await simulate({ answer: firstCalls(hasLabel('review prep'), { exit_code: 2, output: 'base not found', head_sha: '', diff_file: '', changed_files: '', scope: '' }) })
+    const { byId } = await simulate({ answer: firstCalls(hasLabel('review prep'), { exit_code: 2, output: 'base not found', head_sha: '', diff_file: '', changed_files: '', scope_fails: [] }) })
     assert.equal(byId.U1.status, 'failed')
     assert.match(byId.U1.reason, /kc-reviewer gather failed: base not found/)
-  },
-
-  'a FAILED topic without FAIL boxes or findings is retried once like a malformed block': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(isTopic('naming'), topicBlock('naming', 'FAIL', ['PASS §N1: ok, not in [FAIL] form'])) })
-    assert.equal(byId.U1.status, 'done')
-    assert.equal(labelled(calls, 'U1 topic naming retry').length, 1)
-    assert.ok(byId.U1.decisions.some(d => d.step === 'topic naming' && d.outcome === 'malformed'))
-    assert.equal(labelled(calls, 'U1 triage').length, 0, 'the retry passed, so nothing reaches triage')
-  },
-
-  'a FAILED topic without FAIL boxes or findings twice still reaches triage': async () => {
-    const { byId, calls } = await simulate({ answer: firstCalls(isTopic('naming'), topicBlock('naming', 'FAIL', ['PASS §N1: ok, not in [FAIL] form']), 2) })
-    assert.equal(byId.U1.status, 'done')
-    const fails = JSON.parse(labelled(calls, 'U1 triage')[0].prompt.match(/^Topic FAILs: (.*)$/m)[1])
-    assert.deepEqual(fails.map(f => f.scenario), ['naming: FAILED without box details'])
   },
 
   'triage sees what the plan and dependent units specify, and dismisses a rename of it': async () => {
@@ -450,9 +448,9 @@ const tests = {
       answer: (p, o) => {
         const { agentType } = o
         if (agentType === 'kc-autopilot:verifier') return passing(['AC1', 'AC2'])
-        if (isTopic('naming')(o, p) && !failed) {
+        if (isReviewer('rules')(o, p) && !failed) {
           failed = true
-          return topicBlock('naming', 'FAIL', ['[FAIL] §N5: counter.js:3 bare verb'], ['🟠 counter.js:3: `reset` is a bare verb. Rename `resetCount`'])
+          return report('rules', ['🟠 counter.js:3 (naming): `reset` is a bare verb. Rename `resetCount`'])
         }
         if (agentType === 'kc-autopilot:triage') {
           assert.match(p, /^Plan specifies .*"specified by plan"/m)
@@ -470,11 +468,11 @@ const tests = {
   },
 
   'a review with only minor findings lists them in the PR and costs no round': async () => {
-    const nit = topicBlock('clarity', 'FAIL', ['[FAIL] §C3: counter.js:3 comment restates code'], ['🟡 counter.js:3: the comment restates the code. Delete it'])
+    const nit = report('rules', ['🟡 counter.js:3 (clarity): the comment restates the code. Delete it'])
     const { byId, calls } = await simulate({
       limits: { max_fix_rounds: 4 },
       answer: (p, o) => {
-        if (isTopic('clarity')(o, p)) return nit
+        if (isReviewer('rules')(o, p)) return nit
         if (o.agentType === 'kc-autopilot:triage') return { fix: [{ finding: 'counter.js:3 comment restates code', reason: 'topic FAIL in this diff' }], dismiss: [] }
         return undefined
       },
@@ -482,15 +480,15 @@ const tests = {
     assert.equal(byId.U1.status, 'done')
     assert.equal(byId.U1.rounds, 0, 'minor findings never start a round on their own')
     assert.equal(labelled(calls, 'U1 triage').length, 0)
-    assert.deepEqual(byId.U1.result.review.deferred_minor, ['counter.js:3 clarity: 🟡 counter.js:3: the comment restates the code. Delete it'])
+    assert.deepEqual(byId.U1.result.review.deferred_minor, ['counter.js:3 clarity: 🟡 counter.js:3 (clarity): the comment restates the code. Delete it'])
   },
 
   'a major topic finding still costs a fix round after two rounds': async () => {
-    const bug = topicBlock('correctness', 'FAIL', ['[FAIL] §K1: counter.js:4 off by one'], ['🟠 counter.js:4: reset writes 1 instead of 0. Write 0'])
+    const bug = report('bugs-1', ['🟠 counter.js:4 (correctness): reset writes 1 instead of 0. Write 0'])
     const { byId } = await simulate({
       limits: { max_fix_rounds: 3 },
       answer: (p, o) => {
-        if (isTopic('correctness')(o, p)) return bug
+        if (isReviewer('bugs-1')(o, p)) return bug
         if (o.agentType === 'kc-autopilot:triage') return { fix: [{ finding: 'counter.js:4 off by one', reason: 'real bug' }], dismiss: [] }
         return undefined
       },
@@ -630,7 +628,7 @@ const tests = {
 
   'after review fixes only the fix is re-reviewed, by the checks that found something, then once in full': async () => {
     const lens = firstCalls(hasLabel('lens data r1'), { findings: [{ location: 'a.ts:1', scenario: 's', severity: 'major' }] })
-    const naming = firstCalls(isTopic('naming'), topicBlock('naming', 'FAIL', ['[FAIL] §N2: a.ts:1 opaque'], ['🟠 a.ts:1: opaque name']))
+    const naming = firstCalls(isReviewer('rules'), report('rules', ['🟠 a.ts:1 (naming): opaque name']))
     let triaged = false
     const { byId, calls } = await simulate({
       limits: { max_fix_rounds: 4 },
@@ -645,7 +643,7 @@ const tests = {
     const prepIndex = labelled(calls, 'U1 review prep').map(c => calls.indexOf(c))
     const between = calls.slice(prepIndex[1], prepIndex[2])
     const topics = between.filter(c => c.agentType === 'kc-reviewer:reviewer').map(c => c.prompt.match(/^Topics: (\S+)/m)[1])
-    assert.deepEqual(topics.sort(), ['correctness', 'naming', 'testing'])
+    assert.deepEqual(topics, ['correctness', 'correctness', 'naming,testing'])
     const lenses = between.filter(c => c.agentType === 'kc-autopilot:lens-reviewer').map(c => c.label)
     assert.deepEqual(lenses.sort(), ['U1 lens data r1', 'U1 lens security r1'], 'each lens asked once on the fix')
   },
@@ -657,11 +655,9 @@ const tests = {
       assert.equal(calls.filter(c => c.label.startsWith(`U1 lens ${lens} `)).length, 0, lens)
       assert.ok(byId.U1.decisions.some(d => d.step === `lens ${lens}` && d.outcome === 'skipped'), lens)
     }
-    const reviewed = topic => calls.filter(c => c.agentType === 'kc-reviewer:reviewer' && c.prompt.startsWith(`Topics: ${topic}\n`)).length
-    assert.equal(reviewed('react'), 0)
-    assert.equal(reviewed('rails'), 1, 'a Ruby diff gets the rails topic')
-    const verify = labelled(calls, 'U1 verify')[0].prompt
-    assert.ok(!verify.includes('verdicts/react.txt') && /--topics [a-z,-]*rails/.test(verify) && !/--topics [a-z,-]*react/.test(verify), 'the N/A block is not sent to the verification script')
+    const given = calls.filter(c => c.agentType === 'kc-reviewer:reviewer').flatMap(c => c.prompt.match(/^Topics: (\S+)/m)[1].split(','))
+    assert.ok(!given.includes('react'))
+    assert.ok(given.includes('rails'), 'a Ruby diff gets the rails topic')
   },
 
   'launch.unit_env prefixes the checks and reaches every agent with its port and index': async () => {
@@ -687,8 +683,8 @@ const tests = {
 
   // ---- app cleanup ----
   'a spent budget still stops the app': async () => {
-    // 30 calls reach boot: worktree, propose, design, build, checks, review prep, 9 topics, verify, 13 lenses, boot.
-    const { byId, calls } = await simulate({ limits: { max_agents_per_unit: 30 } })
+    // 24 calls reach boot: worktree, propose, design, build, checks, review prep, 3 reviewers, verify, 13 lenses, boot.
+    const { byId, calls } = await simulate({ limits: { max_agents_per_unit: 24 } })
     assert.equal(byId.U1.status, 'blocked:budget')
     assert.equal(labelled(calls, 'U1 stop app').length, 1)
   },

@@ -48,6 +48,9 @@ expect_eq "tee writes each file, not its options" "a.md b.md" "$(targets 'cat x 
 expect_eq "sed -i writes its file" "notes.md" "$(targets 'sed -i s/a/b/ notes.md')"
 expect_eq "sed without -i writes nothing" "" "$(targets 'sed s/a/b/ notes.md')"
 expect_eq "perl -pi writes its file" "notes.md" "$(targets 'perl -pi -e s/a/b/ notes.md')"
+# A substitution stays part of the word it is in, so half a path is never read as a whole one.
+expect_eq "a path holding a substitution keeps it" 'logs/$__substitution__.txt' "$(targets 'echo x > logs/$(date +%F).txt')"
+expect_eq "a path holding backticks keeps them" 'logs/$__substitution__.txt' "$(targets 'echo x > logs/`date`.txt')"
 expect_eq "sed -i with an empty suffix writes only its file" "/tmp/x.md" "$(targets "sed -i '' 's/a b/c d/' /tmp/x.md")"
 expect_eq "sed -i with a double-quoted empty suffix too" "/tmp/x.md" "$(targets 'sed -i "" "s/a/b/" /tmp/x.md')"
 expect_eq "sed -i with -e scripts writes every file after them" "a.rb b.rb" "$(targets "sed -i '' -e 's/a/b/' -ne 's/c/d/' a.rb b.rb")"

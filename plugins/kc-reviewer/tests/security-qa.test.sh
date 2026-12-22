@@ -1,24 +1,19 @@
 #!/usr/bin/env bash
-# Checks the text that makes a public path get tested: kc-reviewer:code-review's hard rule and QA receipt,
-# the security row in its topic table and status template, the security topic's contract, and the
-# verification record's §V10 box. select-topics.test.sh checks the QA= line these depend on.
+# Checks the text that makes a public path get tested: kc-reviewer:code-review's hard rule, its report's QA line
+# and the §V10 and §V11 boxes. select-topics.test.sh checks the QA= line these depend on.
 # shellcheck disable=SC2016 # the patterns hold literal backticks from the Markdown they check
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$tests_dir")
-# Wording moved to references/detail.md (the review skill) and verification-detail.md (the topic) is
-# checked where it now lives: each pair is read as one text.
+# A skill and its detail are read as one text.
 review_dir="$plugin_dir/skills/code-review"
 review_text=$(mktemp)
-verification_text=$(mktemp)
-trap 'rm -f "$review_text" "$verification_text"' EXIT
+trap 'rm -f "$review_text"' EXIT
 cat "$review_dir/SKILL.md" "$review_dir/references/detail.md" > "$review_text"
-cat "$review_dir/references/verification-detail.md" > "$verification_text"
 review="$review_text"
-verification="$verification_text"
+verification="$review_dir/references/detail.md"
 review_skill="$review_dir/SKILL.md"
-reviewer="$plugin_dir/agents/reviewer.md"
 
 max_skill_lines=500
 failures=0
@@ -28,23 +23,17 @@ grep -q 'When `select-topics.sh` prints `QA=required`' "$review" || fail "kc-rev
 grep -q 'the reviewer has seen each changed behaviour themselves' "$review" || fail "kc-reviewer:code-review: every changed behaviour is tested by the reviewer"
 grep -q 'skipped a change made for someone else' "$review" || fail "kc-reviewer:code-review: a re-review tests the delta, not only its own findings"
 grep -q 'gives the public-path reason (`qa: public or guest path`), a signed-out visitor can reach the change, and only then the review also runs it as every audience' "$review" || fail "kc-reviewer:code-review: only the public-path reason tests every audience"
-grep -q 'with the public-path reason, also the audiences tested (signed out included)' "$review" || fail "kc-reviewer:code-review: the Test line asks for audiences only with the public-path reason"
-grep -qE '^- \[ \] §V11 .*qa-item.*QA:.*no receipt FAILS' "$verification" || fail "verification-topic §V11 box: a qa-item with no receipt FAILS"
+grep -q 'with the public-path reason, also signed out and each replayed write' "$review" || fail "kc-reviewer:code-review: the Test line asks for audiences only with the public-path reason"
+grep -qE '^- \[ \] §V11 .*qa-item.*receipt' "$verification" || fail "§V11 box: a qa-item needs a receipt"
 grep -q 'signed out in a fresh browser profile included' "$review" || fail "kc-reviewer:code-review: the test includes signed out"
 ! grep -q 'kc-qa:' "$review" || fail "kc-reviewer:code-review: a role never names another role's skill, so the test names no kc-qa skill"
 grep -q 'kc-qa:test-the-change' "$plugin_dir/../kc-process/skills/self-correct/SKILL.md" || fail "kc-process:self-correct: the test names kc-qa:test-the-change"
-grep -q '^- QA: ' "$review" || fail "kc-reviewer:code-review: the Checklist template has a QA line"
-grep -qE '^\| security \| a non-test file adds code' "$review" || fail "kc-reviewer:code-review: security row in the topic table"
-grep -qE '^\| security \| \.\.\. \|' "$review" || fail "kc-reviewer:code-review: security row in the topic-status template"
-grep -qE '^- \[ \] §V10 .*public-path QA reason.*QA:.*no receipt FAILS' "$verification" || fail "verification-topic §V10 box: a public-path reason with no receipt FAILS"
+grep -qF '**QA:** <'  "$review" || fail "kc-reviewer:code-review: the report template has a QA line"
+grep -qE '^- \[ \] §V10 .*public-path reason.*QA.*both replays' "$verification" || fail "§V10 box: a public-path reason names each audience and replay"
 grep -q 'N/A: no public-path reason)' "$verification" || fail "verification-topic §V10 box: its N/A condition"
-grep -q 'other qa-items are §V11' "$verification" || fail "verification-topic §V10: every other qa-item is §V11's"
-grep -q 'grepped request surface: N hits' "$verification" || fail "verification-topic §V2: the security receipt"
-grep -qE '^\| security, performance \| no non-test code' "$reviewer" || fail "the reviewer's N/A table has the security row"
 [ "$(wc -l < "$review_skill")" -lt "$max_skill_lines" ] || fail "kc-reviewer:code-review SKILL.md must stay under $max_skill_lines lines"
 grep -q 'replayed with another record' "$plugin_dir/../kc-qa/skills/test-the-change/references/e2e.md" || fail "kc-qa:test-the-change: the e2e replay box"
 ! grep -q 'it is not a security review' "$review" || fail "kc-reviewer:code-review: 'What this skill is not' must not deny the security topic it runs"
-grep -q 'correctness, security, project-conventions) was walked' "$verification" || fail "verification self-review: the topic list includes security"
 
 [ "$failures" -eq 0 ] && echo "ok   security QA text"
 exit "$failures"

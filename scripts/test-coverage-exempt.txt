@@ -6,7 +6,7 @@ plugins/kc-handbook/scripts/lib/request-surface-pattern.sh sourced by request-su
 plugins/kc-reviewer/scripts/lib/capture-paths.sh sourced by check-walk-receipt.sh and check-draft-format.sh; their tests run it
 plugins/kc-engineer/scripts/lib/kit-path.sh sourced by the sweeps that read kc-handbook's diff-lines.sh; scripts/tests/kit-path.test.sh runs every copy
 plugins/kc-process/scripts/lib/kit-path.sh sourced by the scripts that run reviewer files; scripts/tests/kit-path.test.sh runs every copy
-plugins/kc-reviewer/scripts/lib/kit-path.sh sourced by select-topics.sh and verify-topic-blocks.sh; scripts/tests/kit-path.test.sh runs every copy
-plugins/kc-qa/scripts/lib/kit-path.sh sourced by guard-qa-hosts.sh to read kc-handbook's default-branch.sh; scripts/tests/kit-path.test.sh runs every copy
-plugins/kc-reviewer/scripts/lib/work-dir.sh sourced by trace-uses.sh and verify-topic-blocks.sh; their tests run both with the system temp folder denied
+plugins/kc-reviewer/scripts/lib/kit-path.sh sourced by select-topics.sh and check-review-round.sh; scripts/tests/kit-path.test.sh runs every copy
+plugins/kc-reviewer/scripts/lib/work-dir.sh sourced by trace-uses.sh; its test runs it with the system temp folder denied
+plugins/kc-process/scripts/lib/reviewed-content.sh sourced by next-review.sh and self-correct-record.sh; tests/next-review.test.sh and self-correct-record.test.sh run both
 plugins/kc-process/scripts/lib/repo-paths.sh sourced by remind-session-folder.sh; its test runs it

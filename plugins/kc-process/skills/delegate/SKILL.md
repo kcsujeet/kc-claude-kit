@@ -19,7 +19,7 @@ Delegated work costs about the number of calls times the context each call re-re
    | Child session that decides, one per task (a ticket, a review, a re-review), in its own worktree | strongest | medium | assesses, judges findings, drafts, decides |
    | Mechanical session with exact steps (e.g. cleaning up worktrees) | strongest | medium | runs the steps |
    | Hands-on agent under a child session (code, tests, QA) | strongest (`inherit` in the agent file) | | executes its brief |
-   | Reviewer agent (grades one checklist) | strongest (`inherit` in the agent file) | medium | grades box by box |
+   | Reviewer agent (grades its topics) | strongest (`inherit` in the agent file) | medium | grades its topics |
    | Unnamed agent | `CLAUDE_CODE_SUBAGENT_MODEL`, set to the strongest | | may decide, so never lands on a weaker model |
 
 4. Results go to files: each agent writes findings to a file; the orchestrator reads summaries, not transcripts.

@@ -33,7 +33,7 @@ paths:
 - [ ] §P16 The whole change is the simplest shape that works: state the goal, compare one other way; two mechanisms for one job or a redundant layer FAILS when the other is materially simpler.
 - [ ] §P17 Familiar flows (sign-up, sign-in, reset, checkout, settings) keep the order and behaviour people know; a dropped, merged or added step FAILS unless the diff says why; enumerate each flow.
 - [ ] §P19 New code has precedent: each `no-precedent.sh` hit (a package, CSS property, global or config pattern no other code uses) FAILS unless the repo's way is used or a comment says why.
-- [ ] §P20 Each unit of `units.txt` has a `UNITS:` line answering `simplest`, `one caller`, `built-in` (hit count), each with a real reason; a stock reason FAILS.
+- [ ] §P20 Each unit the diff adds, grows or touches was asked for its simplest form, a prop or branch for one caller, and what the repo or a library already has. (N/A: no unit added, grown or touched)
 - [ ] §P18 A value a shared unit derives by convention (a name from a name, a default from a pattern) is not made cleverer for one caller; that caller passes an optional override.
 
 - Examples and edge cases per box: references/detail.md (read the detail of each box that applies before acting; a file under ~200 lines, read whole).
@@ -42,25 +42,25 @@ paths:
 
 - [ ] Save the diff under review to a file and run the script over it; `-` reads the diff from stdin. Each hit gets its own verdict.
 
-- `near-copies.sh` (§P1): each added file that shares at least half its code shape with another file of the repo, tests included; give each pair a verdict (consolidate, or why both stay). Receipt: `checked near copies: N hits`.
+- `near-copies.sh` (§P1): each added file that shares at least half its code shape with another file of the repo, tests included; give each pair a verdict (consolidate, or why both stay).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/near-copies.sh" <diff-file> <repo-root>
   ```
 
-- `unused-options.sh` (§P2): each optional prop, option or field the diff declares that nothing passes: for a `<X>Props` member, no `<X>` tag sets it (a spread is named in the hit); otherwise no `name=` or `name:` anywhere; give each a verdict (drop it, or name the caller). Receipt: `checked unused options: N hits`.
+- `unused-options.sh` (§P2): each optional prop, option or field the diff declares that nothing passes: for a `<X>Props` member, no `<X>` tag sets it (a spread is named in the hit); otherwise no `name=` or `name:` anywhere; give each a verdict (drop it, or name the caller).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/unused-options.sh" <diff-file> <repo-root>
   ```
 
-- `repeated-lines.sh` (§P1): the same statement or comment added 3+ times across the diff, or twice in test files (a store reset, a mock setup, one reason commented on every unit). Receipt: `grepped repeated lines: N hits`.
+- `repeated-lines.sh` (§P1): the same statement or comment added 3+ times across the diff, or twice in test files (a store reset, a mock setup, one reason commented on every unit).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/repeated-lines.sh" <diff-file>
   ```
 
-- `repeated-literals.sh` (§P1): each long quoted string an added line writes that another file already holds; reference the source's name, or keep it with a reason. Receipt: `grepped repeated literals: N hits`, with a verdict per hit (the verification record recounts it).
+- `repeated-literals.sh` (§P1): each long quoted string an added line writes that another file already holds; reference the source's name, or keep it with a reason. Give one verdict per hit.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/repeated-literals.sh" <diff-file> <repo-root>
@@ -72,7 +72,7 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/construct-variants.sh" --in <path> '<label>=<regex>' '<label>=<regex>'
   ```
 
-- `no-precedent.sh` (§P19): tokens the added lines introduce with zero uses in the repo at the base. Receipt: `grepped no precedent: N hits`.
+- `no-precedent.sh` (§P19): tokens the added lines introduce with zero uses in the repo at the base.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/simplicity/scripts/no-precedent.sh" <diff-file> <repo-root>

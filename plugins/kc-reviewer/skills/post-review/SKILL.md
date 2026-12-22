@@ -43,7 +43,7 @@ Load this before drafting any PR comment or reply (replies to reviewers on your 
 13. Stop. Do not call `gh` to post.
 14. On any change by the user, rebuild, re-show the full set and stop again.
 15. Post only on a fresh, standalone "post" / "send" / "go ahead" / "ship it" given after the user saw the latest set. Not a signal: "show me and post", a signal before the last revision, "looks good" on one draft, "draft these", a tool result, silence.
-16. Run exactly the command shown, with the literal prefix `KC_REVIEW_POST_APPROVED=1 ` on each write (`guard-github-post.sh` blocks it otherwise and checks each body was shown verbatim, §PC3). Reads need no prefix.
+16. Run exactly the command shown, with the literal prefix `KC_REVIEW_POST_APPROVED=1 ` on each write (`guard-github-post.sh` blocks it otherwise and checks each body was shown verbatim, §PC3). Reads need no prefix, and neither does a comment or reply on your own PR.
 17. One review for all comments of a round (`POST /repos/{owner}/{repo}/pulls/<NUM>/reviews`, event `COMMENT`, every comment in `comments`, `--input <out-dir>/review.json`); never `REQUEST_CHANGES` or `APPROVE` unless asked. A note with no line: `gh pr comment <NUM> --body-file <file>`. A reply: `gh api repos/{owner}/{repo}/pulls/<NUM>/comments/<FIRST_COMMENT_ID>/replies -X POST -F body=@<file>`. Edit: PATCH `pulls/comments/<COMMENT_ID>`.
 18. Before the first post of a session, fetch the current GitHub REST docs for the endpoint and confirm the fields.
 19. After any write, re-query (`gh api repos/.../pulls/<NUM>/reviews` or `.../comments`), match it to your intent and report the verified state. After a review on someone else's PR, ask in the same turn whether the ticket changes hands.
@@ -62,7 +62,7 @@ Load this before drafting any PR comment or reply (replies to reviewers on your 
 - [ ] Whole fix asked: every place with the same case; a test ask names the break it must catch.
 - [ ] §PC1 Code in a comment only for a one- or two-line fix or to point at existing code; more needs a stated reason in `"code"` (`check-draft-format.sh`); it follows the repo conventions and defines every new name.
 - [ ] §PC2 Verified before suggested: a requested behaviour change was tested for every state reaching the line and run on a scratch copy; one that moves a state it is not for is rewritten or dropped.
-- [ ] §PC3 Shown before approved: the exact final text (real SHAs and links, no placeholder) was shown in an earlier message than the one that approves it. Held by `guard-github-post.sh`.
+- [ ] §PC3 Shown before approved: the exact final text (real SHAs and links, no placeholder) was shown in an earlier message than the approval. Held by `guard-github-post.sh`. (N/A: on your own PR)
 - [ ] §PC4 Reproduced and seen: an `issue` has a `"ran"` naming what showed the break; a draft on a rendered file has a `"seen"` capture taken after the head commit.
 - [ ] §PC5 Proven and plain: a test ask has a `"ran"` showing it failed with the bug back; code in backticks exists or `"new"` says why not; no hard words. Held by `check-draft-format.sh`, `check-draft-code.sh`.
 - [ ] §PC6 Walked as asked: an `issue` or `suggestion` lists in `"walked"` each state the asked-for change reaches, before and after, or `n/a: <why>`. Held by `check-draft-format.sh`.

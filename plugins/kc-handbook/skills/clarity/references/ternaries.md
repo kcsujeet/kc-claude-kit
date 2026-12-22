@@ -90,11 +90,11 @@ const next = isOn ? withItem : withoutItem
 
 - The ternary pattern matches the `?` itself rather than dropping lines, so a line that holds both an optional property and a real ternary is still a hit, and a `?` left at the end of a line by the formatter is caught too.
 
-- The scripts match TypeScript and JavaScript syntax. For another language (`and`/`or` chains, `a if c else b` conditional expressions, `x.(T)` / `cast()` type assertions, etc.), run the language-appropriate pattern by hand as well; `0 hits` is only a valid receipt after the language-appropriate pattern was run, and the receipt states which script or pattern was used.
+- The scripts match TypeScript and JavaScript syntax. For another language (`and`/`or` chains, `a if c else b` conditional expressions, `x.(T)` / `cast()` type assertions, etc.), run the language-appropriate pattern by hand as well; `0 hits` counts only after the language-appropriate pattern was run; say which script or pattern was used.
 
 - Both greps over-match, and that is fine — the point is that every candidate gets named and dismissed in writing rather than never being looked at. Expect to discard a `?` inside a string or a regex from the ternary grep, and import/export aliases (`import { x as y }`) and the word "as" in comments or strings from the cast grep; say so per hit. `as const` is a hit too: it is usually fine, and the verdict says so.
 
-- **Label every ternary hit single-line or MULTI-LINE.** Multi-line is itself a failure, so the receipt forces the classification instead of leaving it to a reading. A hit whose `?` has no `:` after it on the same line is `MULTI-LINE`: read the lines that follow before giving the verdict.
+- **Label every ternary hit single-line or MULTI-LINE.** Multi-line is itself a failure, so the label forces the classification instead of leaving it to a reading. A hit whose `?` has no `:` after it on the same line is `MULTI-LINE`: read the lines that follow before giving the verdict.
 
 - Emit one line per hit with its label, a verdict and the count:
 
@@ -108,4 +108,4 @@ grepped as-casts: 3 hits
 - [PASS] useSelectionActions.ts:115: `as ApiQueryParams` matches useMenuCategoryActions.ts:73
 ```
 
-- **Silence is not a pass:** a topic that found none must print `grepped ternaries: 0 hits` / `grepped as-casts: 0 hits`, so a missing receipt can never be mistaken for a clean sweep.
+- **Silence is not a pass:** a topic that found none must print `grepped ternaries: 0 hits` / `grepped as-casts: 0 hits`, so a missing line can never be mistaken for a clean sweep.

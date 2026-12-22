@@ -25,7 +25,7 @@ expect_eq "each screen is listed once" 2 "$(grep -c '^screen: ' <<< "$whole")"
 
 # A recheck reads the fix's own lines.
 write_items src/orders/Row.tsx > "$work_dir/fix.txt"
-expect_eq "§SC9 a recheck asks only for the changed screen" "screen: Order history | open: /orders | data: two pages of orders | for: src/orders/Row.tsx" "$(list_screens "$work_dir/fix.txt")"
+expect_eq "a recheck asks only for the changed screen" "screen: Order history | open: /orders | data: two pages of orders | for: src/orders/Row.tsx" "$(list_screens "$work_dir/fix.txt")"
 
 # A shared component is seen where it is used.
 write_items src/ui/Badge.tsx > "$work_dir/shared.txt"

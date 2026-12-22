@@ -117,7 +117,7 @@ getItemClassName?: (item: Item) => string | undefined // new: optional return, f
 - An incomplete refactor leaves debris the diff no longer needs:
 
 - Markup or a block duplicated because the new version was added and the old one never removed.
-- An import nothing in the file uses any more. If the target repo's linter reports unused imports, its output is the receipt; cite it.
+- An import nothing in the file uses any more. If the target repo's linter reports unused imports, its output is the evidence; cite it.
 - A prop or parameter still threaded through a component or function that no longer reads it.
 - Commented-out code. Version control keeps the old version; the comment only adds noise.
 
@@ -219,13 +219,13 @@ render(<OwnerBadge order={{ ...mockOrder, owner: undefined }} />) // this case i
 
 - A way of doing a job that nothing else in the repo does (a package no file imports, a unit or property no stylesheet uses, a browser API where a hook already wraps it, a mocking style the other tests don't use, a config key or file-name pattern that stands alone) is a decision the repo never made. Before accepting it, find how the codebase does that kind of job (grep the siblings) and use that; keep the new way only with the reason it can't be done the existing way. A hit is a prompt to look, not proof of a fault: a first use that is the point of the change (the dependency a feature is about) states so. Examples: `navigator.clipboard` called in a component when a copy hook exists; `@container` units in a repo that sizes in `%`; `jest.spyOn` in a repo that mocks with `vi.mock`; a `*.spec.tsx` file beside `*.test.tsx` files.
 
-- **Checklist wording (moved from SKILL.md):** New code has precedent in the codebase: every hit of the `no-precedent.sh` sweep (a package, CSS unit or property, browser global, test-mocking call, config key or file-name pattern the diff introduces that nothing else in the repo uses at the base) FAILS unless the author uses the way the repo already does that job (name the file that does it) or a comment or the description says why it can't. Receipt: `grepped no precedent: N hits`, one verdict per hit. (N/A: `grepped no precedent: 0 hits`)
+- **Checklist wording (moved from SKILL.md):** New code has precedent in the codebase: every hit of the `no-precedent.sh` sweep (a package, CSS unit or property, browser global, test-mocking call, config key or file-name pattern the diff introduces that nothing else in the repo uses at the base) FAILS unless the author uses the way the repo already does that job (name the file that does it) or a comment or the description says why it can't. Give one verdict per hit. (N/A: `grepped no precedent: 0 hits`)
 
-### §P20. One line per unit, three answers
+### §P20. Each unit, three questions
 
-- The dispatch gives `units.txt`, the list of every unit the diff adds, grows or touches. The block opens `UNITS:` and writes one line per unit, the unit copied exactly, then `: simplest: <answer>; one caller: <answer>; built-in: <answer>`.
-- **simplest:** the form the unit takes and why nothing shorter does the job. **one caller:** who calls it; a prop, parameter or branch that one caller passes is a finding (the caller owns it, or composes the shared piece). **built-in:** what you searched for the language, library or UI kit already doing it, with the hit count (`searched the UI library and the repo: 0 hits`).
-- A reason is three or more real words. "Used by several callers" and "holds shared knowledge" are stock reasons and count as none: they are what a unit kept without a question sounds like. `skeptic-units.sh check-simplicity` (run by `verify-topic-blocks.sh`) refuses a missing unit, a missing answer and a stock reason.
+- `skeptic-units.sh list` names every unit the diff adds, grows or touches.
+- **simplest:** why does nothing shorter do the job? **one caller:** a prop, parameter or branch that one caller passes is a finding (the caller owns it, or composes the shared piece). **built-in:** search the language, library or UI kit for it already.
+- "Used by several callers" and "holds shared knowledge" are no answer: they are what a unit kept without a question sounds like.
 - Examples: a field height constant beside a theme that already holds field sizes; a card style object copied from another card; a column width constant a table component already exposes as a prop; a prop only one caller passes.
 
 ### §P2

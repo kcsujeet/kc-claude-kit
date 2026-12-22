@@ -21,7 +21,7 @@
     {
       "name": "kc-reviewer",
       "source": "./plugins/kc-reviewer",
-      "description": "Judges a diff: one reviewer agent grades the handbook topics box by box; code-review and post-review skills, receipts and the post guard"
+      "description": "Judges a diff: a skeptic first, then two bug reviewers and one rules reviewer; code-review and post-review skills and the post guard"
     },
     {
       "name": "kc-qa",

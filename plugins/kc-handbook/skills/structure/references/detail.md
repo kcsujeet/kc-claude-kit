@@ -418,11 +418,11 @@ app/widgets/
 - `crowded-folders.sh` lists each folder the diff adds 3 or more code files to that holds more than 12 files after the change. Each hit gets a verdict: move the new unit's files into a folder named after it, or say why they stay flat (every file is an independent entry, like the pages of a router or the steps of a migration).
 - The rule applies again inside a unit's folder: a big unit's sections get subfolders of their own. A piece two sections use stays at the level they share.
 - Examples: a checkout page that adds `GiftNote`, `useGiftNote` and their tests beside forty other order files; a billing service folder gaining an invoice exporter, its formatter and its spec; a jobs folder gaining a sync job, its query object and its retry policy.
-- Receipt: `grepped crowded folders: N hits`, each hit named `path:line` with its verdict.
+- Name each hit `path:line` with its verdict.
 
 ### §S24
 
 - New code uses named exports: a default export is renamed freely on import, so the same thing has three names across a repo, and "find all references" and rename tools lose it. A framework that loads a file by name (a page, a layout, a route, a config file, a story) needs the default; nothing else does.
 - `default-exports.sh` lists every default export on an added line **and** every default export already in a file the diff touches, since a file being edited is the cheap moment to ask. Each hit gets a verdict: change it to a named export (and its importers), or name what requires the default.
 - Examples: a new shared component file ending `export default` plus an `index` re-export of it; `export { Tag as default }`; an old default left in a file the change edits.
-- Receipt: `grepped default exports: N hits`, each hit named `path:line` with its verdict.
+- Name each hit `path:line` with its verdict.

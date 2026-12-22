@@ -57,7 +57,7 @@ grepped mutateAsync: 2 hits
 - [PASS] useCheckoutFlow.ts:52: awaited because the caller's own contract returns a promise after settlement
 ```
 
-- **Silence is not a pass:** a sweep that finds none must print `grepped mutateAsync: 0 hits` explicitly, so "no receipt" is never mistaken for "nothing there."
+- **Silence is not a pass:** a sweep that finds none must print `grepped mutateAsync: 0 hits` explicitly, so "no line" is never mistaken for "nothing there."
 
 ## §R21. A request's method matches its effect
 

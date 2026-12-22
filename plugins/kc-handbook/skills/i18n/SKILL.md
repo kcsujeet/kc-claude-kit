@@ -35,9 +35,9 @@ paths:
 
 ## Sweeps
 
-- [ ] Save the diff under review to a file and run `added-lines.sh` over it; `-` reads the diff from stdin. Three diff sweeps and two lookups (§I3, §I10). The diff sweeps print one `path:line: text` hit per line; give every hit its own verdict and state each receipt with its count, `0 hits` included.
+- [ ] Save the diff under review to a file and run `added-lines.sh` over it; `-` reads the diff from stdin. Three diff sweeps and two lookups (§I3, §I10). The diff sweeps print one `path:line: text` hit per line; give every hit its own verdict and state each count, `0 hits` included.
 
-- `similar-locale-values.sh` (§I3): each message the diff adds to a locale file whose text the same locale tree already holds, the same after case, punctuation and placeholder names are set aside, or sharing most of its words; give each a verdict (reuse the key, or why the meaning differs). Receipt: `checked similar locale values: N hits`.
+- `similar-locale-values.sh` (§I3): each message the diff adds to a locale file whose text the same locale tree already holds, the same after case, punctuation and placeholder names are set aside, or sharing most of its words; give each a verdict (reuse the key, or why the meaning differs).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/similar-locale-values.sh" <diff-file> <repo-root>
@@ -49,19 +49,19 @@ paths:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/locale-duplicates.sh" <locale-dir> <value> <leaf-key>
   ```
 
-- `term-spellings.sh` (§I10, a lookup over the whole tree, not a diff sweep): takes the source-locale directory and prints `<word>: <most used spelling> x<count> (first <path>:<line>); <other spelling> (<path>:<line>, ...)` for each word with more than one spelling. Run it once whenever the diff adds or changes a message value. Receipt: `term spellings: N words`.
+- `term-spellings.sh` (§I10, a lookup over the whole tree, not a diff sweep): takes the source-locale directory and prints `<word>: <most used spelling> x<count> (first <path>:<line>); <other spelling> (<path>:<line>, ...)` for each word with more than one spelling. Run it once whenever the diff adds or changes a message value.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/term-spellings.sh" <locale-dir>
   ```
 
-- `literal-plural-count.sh` (§I6): added lines in code files that pass a numeric literal as `count` to a translation call (`t('addOn', { count: 1 })`, `formatMessage(message, { count: 0 })`), across a call's lines. The fix is a plain label key. Receipt: `grepped literal plural counts: N hits`.
+- `literal-plural-count.sh` (§I6): added lines in code files that pass a numeric literal as `count` to a translation call (`t('addOn', { count: 1 })`, `formatMessage(message, { count: 0 })`), across a call's lines. The fix is a plain label key.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/literal-plural-count.sh" <diff-file>
   ```
 
-- `placeholder-grammar.sh` (§I9): added lines in locale JSON files with a possessive or ordinal suffix on a placeholder (`{name}'s`, `{count}th`). Receipt: `grepped placeholder grammar: N hits`.
+- `placeholder-grammar.sh` (§I9): added lines in locale JSON files with a possessive or ordinal suffix on a placeholder (`{name}'s`, `{count}th`).
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/placeholder-grammar.sh" <diff-file>
