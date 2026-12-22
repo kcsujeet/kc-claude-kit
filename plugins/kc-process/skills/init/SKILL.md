@@ -1,11 +1,11 @@
 ---
 name: init
-description: "Install the portable convention rules into this project, copying them into .claude/rules/ (the home copy installs itself). Trigger on \"install the conventions\", \"set up my rules here\", \"add my coding rules to this project\", \"/kc-process:init\", or when a session reports the conventions are not installed."
+description: "Copies the kit's coding rules into this project's .claude/rules/. Use on \"install the conventions\", \"set up my rules here\", or when a session reports they are not installed."
 ---
 
 # Installing the conventions into a project
 
-Each convention lives in one topic skill (`skills/<topic>/SKILL.md`), and the plugin's `rules/` holds two hand-written files: `kc-process.md`, a pointer list naming the skill to load for each kind of work, and `kc-always.md`, a short always-loaded rule of reply habits with pointers to the process skills (`kc-process:do-a-task`, `kc-engineer:check-claims`, `kc-process:delegate`, `kc-process:look-back`).
+Each convention lives in one topic skill (`skills/<topic>/SKILL.md`), and the plugin's `rules/` holds one hand-written file, `kc-process.md`: a pointer list naming the skill to load for each kind of code.
 
 - The skills alone are not enough, because rules and skills load differently. A rule in `.claude/rules/` loads when a file matching its `paths:` is read; a skill loads only when the model invokes it, even with `paths:` set (measured on Claude Code 2.1.280, see the kit's `docs/architecture.md`). And plugins cannot ship rules: a plugin contributes context "through skills, agents, and hooks", and a `CLAUDE.md` at the plugin root "is not loaded as project context". So the rule files sit on disk, read by nobody, until something copies them where Claude Code looks.
 
@@ -27,13 +27,13 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/install-rules.sh"
 
 ## Report
 
-- Which files were installed, the version stamped, and the always-loaded cost: `kc-always.md` is unscoped and loads every session; the rest carry `paths:` and stay out of context until a matching file is read.
-- That `/context` in a **new** session is how to verify it, since rules load at session start.
+- Which files were installed and the version stamped. Nothing loads in every session: the file carries `paths:` and stays out of context until a matching file is read.
+- How to verify it: in a **new** session, read a code file, then run `/context`; the rule file is listed once a matching file has been read.
 - Whether `.claude/rules/` should be committed. It usually should, so the project carries its own conventions and anyone else cloning it gets them. Ask rather than deciding: a repo shared with people who have their own conventions is a different call from a personal project.
 
 ## Updating later
 
-- Re-run this skill after the plugin updates; the plugin's hook says, on a session's first prompt, when the project copy's stamp and the plugin disagree. The installer overwrites, so a rule edited upstream propagates on the next run, and it rewrites the stamp. When rules are already installed, run it with `--dry-run` first: every `would replace:` line is a file whose installed copy differs from the plugin's, which is either an upstream change or a local edit. Name those files to the user before the real run rather than silently discarding local changes.
+- Re-run this skill after the plugin updates; the plugin's hook says, on a session's first prompt, when the project copy's stamp and the plugin disagree. The installer overwrites, so a rule edited upstream propagates on the next run, and it rewrites the stamp. When rules are already installed, run it with `--dry-run` first: every `would replace:` line is a file whose installed copy differs from the plugin's, which is either an upstream change or a local edit, and every `would remove:` line is a file that will be deleted, a retired one whatever it holds. Name both kinds to the user before the real run rather than silently discarding local changes.
 
 ## What this does not do
 

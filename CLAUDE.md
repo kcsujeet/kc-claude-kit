@@ -51,7 +51,7 @@ This repo is public. Anyone can install and read these plugins.
 
 1. Write the class of mistake in one sentence, then two or three other cases it would catch, from other areas. The case that taught it is one example among those.
 2. Treat wording the request suggests (from the user or another session) as a starting point. It was written about the case.
-3. Place it by layer before writing prose. Can a lint rule, type, test or script hold it, with an error that says what to do? Then that is the lesson. Otherwise a guard, a path-scoped rule or a skill. Always-on text (`kc-always.md`, hook-printed text) is only for a short must or trigger naming its skill.
+3. Place it by layer before writing prose. Can a lint rule, type, test or script hold it, with an error that says what to do? Then that is the lesson. Otherwise a guard, a path-scoped rule or a skill. Always-on text (what a hook prints) is only for a short must, and names no skill that starts a task: a skill's description says when to use it, and a hook that names one of its steps gets the step loaded instead.
    - Run `bash scripts/check-always-on.sh` before and after; put both numbers in the description.
    - No kit change may add a token cost CI does not measure. If it adds a kind of cost the script cannot see, extend the script in the same PR.
    - Raising or removing a budget flag in `ci.yml` needs a `budget-raised: <why>` line in the description (`scripts/check-budget-change.sh`).
@@ -62,9 +62,9 @@ This repo is public. Anyone can install and read these plugins.
    - When the change also edits a rule in a plugin the case loads, the case runs a third time with those edits taken out and must fail there. A case that only holds existing behaviour is tagged `guard`, skips that run, and cannot prove a box.
    - Commit the case's `proof.json`. CI runs no model and holds no key. Its `changed-evals` job fails a PR whose changed case has no `proof.json`, a failed run, or a run made from other files, so an edit after the run means running it again.
    - When a grader misses, rerun with `--keep-temp` (`claude plugin eval . --eval-dir plugins/kc-reviewer/evals --case <topic>-boxes --runs 1 --ablation none --trust-plugin --scaffold --allow-tools Bash Agent --keep-temp`) and read the review in `out/trace.jsonl` before touching either.
-   - A wording-only change adds no case. `scripts/check-lesson-proof.sh` fails a PR that edits a skill, a skill reference, an agent or `kc-always.md` with no eval case or script test changed beside it, or that adds or rewrites a box (`§X1`) whose id no changed eval or test names, unless the description has a line `wording-only: <why>`.
+   - A wording-only change adds no case. `scripts/check-lesson-proof.sh` fails a PR that edits a skill, a skill reference, or an agent with no eval case or script test changed beside it, or that adds or rewrites a box (`§X1`) whose id no changed eval or test names, unless the description has a line `wording-only: <why>`.
    - That line alone covers a reword or a removal. When the rule files gain more lines than they lose, the description also names `held-by: <path>`, a test script or eval file the change adds lines to.
-   - Name each box's id in the case or test that proves it. A rule file that gains lines with no box added or rewritten gained prose no topic walks, and needs the `held-by:` line too. An agent or `kc-always.md` has no boxes, so a change that adds to one always does.
+   - Name each box's id in the case or test that proves it. A rule file that gains lines with no box added or rewritten gained prose no topic walks, and needs the `held-by:` line too. An agent has no boxes, so a change that adds to one always does.
    - Before calling a lesson wording-only, look for the check a script could make (a draft check, a sweep, a mutant, a hook) and make it.
 
 - The checklist applies to draft PRs too (`drafts: true` in its front matter). The hand-off guard will not open even a draft PR here until its head commit has a receipt (`ready-receipt.sh write <sha> --verdicts <graded checklist>`).

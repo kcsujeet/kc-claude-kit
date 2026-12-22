@@ -1,6 +1,6 @@
 ---
 name: assess
-description: Use at the start of a task, before building a fix: claims check, trace a "reverted" or "stopped" report, list every reader of the broken value, compare a changed look with its reference.
+description: "Finds what is behind a task before anything is built: whose it is, the cause, what the code already does, and every reader of the broken value. The first step of a bug or ticket."
 ---
 
 # Assess a task

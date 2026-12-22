@@ -7,7 +7,7 @@
 # method (-X/--method POST, PATCH, PUT or DELETE, or any -f/-F/--field/
 # --raw-field/--input without an explicit GET). Such a command passes only
 # when it contains the literal KC_REVIEW_POST_APPROVED=1, which the
-# kc-reviewer:post-review skill adds after the user's explicit post signal.
+# kc-reviewer:comment-on-pr skill adds after the user's explicit post signal.
 #
 # A comment or a reply (`gh pr comment`, a `gh api` post on a pull request's comments) needs neither the
 # token nor the shown text when the signed-in GitHub user (`gh api user`) wrote that pull request; every
@@ -561,7 +561,7 @@ EOF
 }
 
 # Prints the deny JSON when a body the command posts carries an emoji or a stock softener ("if
-# that's okay", "hope this helps"): kc-reviewer:post-review's tone rules, which prose alone did not hold.
+# that's okay", "hope this helps"): kc-reviewer:comment-on-pr's tone rules, which prose alone did not hold.
 get_tone_verdict() {
   local command=$1 found reason
   command -v perl >/dev/null 2>&1 || return 0
@@ -578,7 +578,7 @@ get_tone_verdict() {
   ' 2>/dev/null)
   [ -n "$found" ] || return 0
   found=$(printf '%s' "$found" | sed 's/["\\]//g')
-  reason="Blocked by the kc-reviewer plugin: a body this posts carries $found (kc-reviewer:post-review §PC13). Give the reason plainly and stop: no emoji, no softener close, whatever a repo's own example shows. Rewrite it, show the user the new text, then post."
+  reason="Blocked by the kc-reviewer plugin: a body this posts carries $found (kc-reviewer:comment-on-pr §PC13). Give the reason plainly and stop: no emoji, no softener close, whatever a repo's own example shows. Rewrite it, show the user the new text, then post."
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}' "$reason"
 }
 
@@ -670,7 +670,7 @@ EOF
 
 print_deny() {
   cat <<'EOF'
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-reviewer plugin: this command writes a PR or issue comment or review to GitHub without the approval token. Do not retry and do not add the token yourself. Show the user the full draft, the head SHA it anchors to and the posting shape, then stop and wait for an explicit, fresh post signal in their latest message. Only after that signal, prefix each write command with KC_REVIEW_POST_APPROVED=1 in the same command (see /kc-reviewer:post-review)."}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by the kc-reviewer plugin: this command writes a PR or issue comment or review to GitHub without the approval token. Do not retry and do not add the token yourself. Show the user the full draft, the head SHA it anchors to and the posting shape, then stop and wait for an explicit, fresh post signal in their latest message. Only after that signal, prefix each write command with KC_REVIEW_POST_APPROVED=1 in the same command (see /kc-reviewer:comment-on-pr)."}}
 EOF
 }
 

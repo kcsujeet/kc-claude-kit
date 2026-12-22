@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Use before delegating work to subagents, parallel agents or a workflow, before a sweep, audit or migration across many files, and before starting parallel or long-running sessions. Keeps work cheap: script first, small agents and sessions, the strongest model throughout, capped context, results in files.
+description: "Plans work handed to subagents, workflows or other sessions so it stays cheap. Use before a sweep, audit or migration across many files, or before starting parallel or long-running agents or sessions."
 ---
 
 # Delegating work

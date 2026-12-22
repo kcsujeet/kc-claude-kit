@@ -1,6 +1,6 @@
 ---
 name: self-correct
-description: "Review and QA your own change, committed or not, and fix every finding until clean; records the content reviewed. Use on \"self-review\", \"fix what the review finds\"."
+description: "Reviews and tests your own change and fixes every finding. Use on \"self-review\", \"fix what the review finds\", or when a change you built is finished."
 ---
 
 # Self-correct

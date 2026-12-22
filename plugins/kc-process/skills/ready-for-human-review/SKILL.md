@@ -1,6 +1,6 @@
 ---
 name: ready-for-human-review
-description: "Is this change ready for a human reviewer? Confirms the self-correct record matches the content, grades the hand-off and PR body, writes the receipt. Use on \"ready for review\", a guard block, or \"is it ready?\" / \"can I mark it ready?\" (reads the checks, reports what is missing, runs nothing)."
+description: "Checks whether a finished, already reviewed change can go to a human reviewer: its review record, pull request text and checks. Use on \"is it ready?\", \"can I mark it ready?\", or when a guard asks for it."
 ---
 
 # Ready for human review

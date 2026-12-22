@@ -20,7 +20,7 @@
 ```
 
 - `kc-process` pulls in `kc-engineer`, `kc-reviewer`, `kc-qa` and `kc-handbook`. Install any other plugin the same way: `/plugin install <name>@kc-claude-kit`.
-- On your first prompt, `kc-process` copies two short rule files into `~/.claude/rules/` so they load everywhere. Set `KC_PROCESS_AUTO_INSTALL=0` to opt out, or run `/kc-process:init` to put a copy in one project.
+- On your first prompt, `kc-process` copies one short rule file into `~/.claude/rules/`, so it works in every project. Set `KC_PROCESS_AUTO_INSTALL=0` to opt out, or run `/kc-process:init` to put a copy in one project.
 - Stay current: `/plugin` → Marketplaces → `kc-claude-kit` → **Enable auto-update**.
 
 ## Start here
@@ -31,16 +31,16 @@
 | Review and fix your own change | `/kc-process:self-correct` |
 | Get a PR ready for a human reviewer | `/kc-process:ready-for-human-review` |
 | Review someone's PR | "review this PR" (`kc-reviewer:code-review`) |
-| Turn findings into PR comments | `/kc-reviewer:post-review` (posts only after you say so) |
+| Turn findings into PR comments | `/kc-reviewer:comment-on-pr` (on someone else's, posts only after you say so) |
 
 ## The plugins
 
 | Plugin | What it does | Needs |
 |---|---|---|
 | [`kc-handbook`](plugins/kc-handbook) | The standards: one checklist per topic | nothing |
-| [`kc-engineer`](plugins/kc-engineer) | Builds: plans the change, finds the cause, checks claims | kc-handbook |
+| [`kc-engineer`](plugins/kc-engineer) | Builds: plans the change, finds the cause | kc-handbook |
 | [`kc-reviewer`](plugins/kc-reviewer) | Reviews a diff topic by topic, drafts PR comments | kc-handbook |
-| [`kc-qa`](plugins/kc-qa) | Tries the change like a user would | nothing |
+| [`kc-qa`](plugins/kc-qa) | Tries the change like a user would | kc-handbook |
 | [`kc-process`](plugins/kc-process) | When each step happens, and the guards that hold it | the four above |
 | [`kc-instructions`](plugins/kc-instructions) | Audits a repo's `CLAUDE.md`, rules, skills and hooks | nothing |
 | [`kc-usage-band`](plugins/kc-usage-band) | A status row: model, branch, context, limits, cost (terminal) | nothing |
@@ -63,7 +63,6 @@
 | [`reproduce-the-issue`](plugins/kc-engineer/skills/reproduce-the-issue/SKILL.md) | See a problem the way its reporter met it before fixing it |
 | [`shape-the-change`](plugins/kc-engineer/skills/shape-the-change/SKILL.md) | Write and compare the design before code (a hook blocks edits until it passes) |
 | [`investigate`](plugins/kc-engineer/skills/investigate/SKILL.md) | Find the cause of a production problem from existing records |
-| [`check-claims`](plugins/kc-engineer/skills/check-claims/SKILL.md) | Check something is true before saying it |
 | [`staff-frontend-engineer`](plugins/kc-engineer/skills/staff-frontend-engineer/SKILL.md), [`staff-rails-engineer`](plugins/kc-engineer/skills/staff-rails-engineer/SKILL.md) | Build like a staff engineer in that stack |
 
 ### kc-reviewer: reviews
@@ -71,7 +70,7 @@
 | Skill | Use it to |
 |---|---|
 | [`code-review`](plugins/kc-reviewer/skills/code-review/SKILL.md) | Review a PR, branch or local change; one PASSED or FAILED |
-| [`post-review`](plugins/kc-reviewer/skills/post-review/SKILL.md) | Draft PR comments and replies; post only on your word |
+| [`comment-on-pr`](plugins/kc-reviewer/skills/comment-on-pr/SKILL.md) | Write PR comments and replies; on someone else's, post only on your word |
 
 - The [`skeptic`](plugins/kc-reviewer/agents/skeptic.md) agent runs first and asks of every unit the diff adds or grows whether it is needed, belongs there and already exists; then three [`reviewer`](plugins/kc-reviewer/agents/reviewer.md) agents run at once, two for bugs and one for the rules.
 
@@ -79,14 +78,14 @@
 
 | Skill | Checks |
 |---|---|
-| [`qa`](plugins/kc-qa/skills/test-the-change/SKILL.md) | The finished change works on every surface it has: it looks right (`ui`), a person can use it (`ux`), it works front to back (`e2e`), and an API, job, email or export behaves |
+| [`test-the-change`](plugins/kc-qa/skills/test-the-change/SKILL.md) | The finished change works on every surface it has: it looks right (`ui`), a person can use it (`ux`), it works front to back (`e2e`), and an API, job, email or export behaves |
 
 ### kc-process: when each step happens
 
 | Skill | Use it to |
 |---|---|
 | [`do-a-task`](plugins/kc-process/skills/do-a-task/SKILL.md) | See the steps of a task and which skill does each |
-| [`self-correct`](plugins/kc-process/skills/self-correct/SKILL.md) | Review and QA your own change, fix until clean |
+| [`self-correct`](plugins/kc-process/skills/self-correct/SKILL.md) | Review and test your own change, fix until clean |
 | [`ready-for-human-review`](plugins/kc-process/skills/ready-for-human-review/SKILL.md) | Confirm a PR is ready and write its receipt |
 | [`look-back`](plugins/kc-process/skills/look-back/SKILL.md) | Turn feedback into lessons |
 | [`clean-up`](plugins/kc-process/skills/clean-up/SKILL.md) | Stop and remove what a finished task left behind |

@@ -30,7 +30,7 @@
 2. **A guard:** a hook or script that runs at the moment of action. It holds only where every way in passes it: a CI check the default branch requires before merge, and a local hook for commits made straight to that branch. Examples: a size budget in CI on a branch that merges with red checks; a clone that commits to the main branch and never runs CI.
 3. **A path-scoped rule:** loads only when the files it covers are opened.
 4. **A skill:** a procedure or recipe, loaded when its description matches.
-5. **An always-on line:** only a short must or trigger that names its skill. Always-on text is paid for by every session.
+5. **An always-on line:** only a short must, naming no skill that starts a task: the skill's own description says when to use it. Always-on text is paid for by every session.
 
 #### Placing a lesson by purpose
 

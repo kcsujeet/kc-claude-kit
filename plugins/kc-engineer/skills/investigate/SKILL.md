@@ -1,6 +1,6 @@
 ---
 name: investigate
-description: Use before building a probe, timing hook or fix for a production problem (slow, failing, wrong data, missing, flaky): time every hop from records that already exist, slice by input size, read the infrastructure, errors, side effects, library source, history and vendor limits, then rule each cause in or out.
+description: "Finds the cause of a production problem (slow, failing, wrong or missing data, flaky) from records that already exist, before any probe or fix. Use on \"why is this slow\", \"find out why it fails\"."
 ---
 
 # Investigate a production problem

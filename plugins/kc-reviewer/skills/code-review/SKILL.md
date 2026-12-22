@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Topic-based code review of a PR, branch, ticket or changes in any repo: the reviewer agent grades each topic, one PASSED/FAILED result in chat. Use on \"review this PR\", \"review my branch\", \"review ABC-123\" or a ticket link, \"is this clean\", \"good to merge\", a bare PR URL or branch."
+description: "Finds the problems in a change and gives one PASSED or FAILED in chat; fixes and posts nothing. Use on \"review this PR\", \"review my branch\", \"review ABC-123\", \"is this clean\", \"good to merge\", a bare PR URL or branch."
 ---
 
 

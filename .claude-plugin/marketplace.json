@@ -16,12 +16,12 @@
     {
       "name": "kc-engineer",
       "source": "./plugins/kc-engineer",
-      "description": "Builds: staff frontend and Rails engineer roles, assess, shape the change, investigate, check claims"
+      "description": "Builds: staff frontend and Rails engineer roles, assess, shape the change, investigate"
     },
     {
       "name": "kc-reviewer",
       "source": "./plugins/kc-reviewer",
-      "description": "Judges a diff: a skeptic first, then two bug reviewers and one rules reviewer; code-review and post-review skills and the post guard"
+      "description": "Judges a diff: a skeptic first, then two bug reviewers and one rules reviewer; code-review and comment-on-pr skills and the post guard"
     },
     {
       "name": "kc-qa",
@@ -31,7 +31,7 @@
     {
       "name": "kc-process",
       "source": "./plugins/kc-process",
-      "description": "Decides who acts when: the order of work, self-correct and hand-off, look-back, the records, receipts and guards, and the always-on rules"
+      "description": "Decides who acts when: the order of work, self-correct and hand-off, look-back, the records, receipts and guards"
     },
     {
       "name": "kc-instructions",

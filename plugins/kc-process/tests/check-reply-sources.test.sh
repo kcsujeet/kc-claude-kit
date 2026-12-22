@@ -50,7 +50,7 @@ heroku_reply=$(printf 'Run this:\n\n```bash\nheroku config:set PRICE=15 --app sh
 expect_eq "a claim about the kit with nothing read is noted" noted "$(run_hook "$kit_claim")"
 expect_reason "it says nothing was read" "without reading them first"
 
-{ write_typed_message "will these hold?"; write_tool_call Read file_path "/home/me/kit/plugins/kc-process/rules/kc-always.md"; write_tool_result; } > "$transcript"
+{ write_typed_message "will these hold?"; write_tool_call Read file_path "/home/me/kit/plugins/kc-process/rules/kc-process.md"; write_tool_result; } > "$transcript"
 expect_eq "a claim about the kit after reading a rule file goes out" out "$(run_hook "$kit_claim")"
 
 { write_typed_message "will these hold?"; write_tool_call Bash command "git grep -n lesson origin/main -- CLAUDE.md"; write_tool_result; } > "$transcript"
@@ -241,15 +241,15 @@ if tr '\n' ' ' < "$misses_file" | grep -q "can't do something with no lookup"; t
 write_block() { jq -cn --arg text "$1" '{type: "user", message: {role: "user", content: [{type: "tool_result", tool_use_id: "t", is_error: true, content: $text}]}}'; }
 hand_over='I could not post it from here. Please run it in your terminal.'
 { write_typed_message "post the note"; write_tool_call Bash command "post-note.sh"; write_block "PreToolUse:Bash hook error: Blocked: no token"; } > "$transcript"
-expect_eq "§CL7 a command handed over right after a block is noted" noted "$(run_hook "$hand_over")"
-expect_reason "§CL7 it says to try another route" "no other route tried"
-expect_eq "§CL7 asking for the person's typed approval is not a command" out "$(run_hook 'It needs your approval: type "approve merge".')"
-expect_eq "§CL7 saying it was blocked is not one either" out "$(run_hook "The post was blocked. I am checking why.")"
+expect_eq "a command handed over right after a block is noted" noted "$(run_hook "$hand_over")"
+expect_reason "it says to try another route" "no other route tried"
+expect_eq "asking for the person's typed approval is not a command" out "$(run_hook 'It needs your approval: type "approve merge".')"
+expect_eq "saying it was blocked is not one either" out "$(run_hook "The post was blocked. I am checking why.")"
 { write_typed_message "post the note"; write_tool_call Bash command "post-note.sh"; write_block "permission denied"; } > "$transcript"
-expect_eq "§CL7 a refused command counts as a block" noted "$(run_hook "$hand_over")"
+expect_eq "a refused command counts as a block" noted "$(run_hook "$hand_over")"
 { write_typed_message "post the note"; write_tool_call Bash command "post-note.sh"; write_block "permission denied"; write_tool_call Bash command "post-note.sh --draft"; write_tool_result; } > "$transcript"
-expect_eq "§CL7 after a second attempt it goes out" out "$(run_hook "$hand_over")"
+expect_eq "after a second attempt it goes out" out "$(run_hook "$hand_over")"
 { write_typed_message "post the note"; write_tool_call Bash command "post-note.sh"; write_tool_result; } > "$transcript"
-expect_eq "§CL7 with no block it goes out" out "$(run_hook "$hand_over")"
+expect_eq "with no block it goes out" out "$(run_hook "$hand_over")"
 
 finish

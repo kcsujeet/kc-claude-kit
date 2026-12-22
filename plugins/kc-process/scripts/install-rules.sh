@@ -12,7 +12,7 @@
 #
 # Also removes stale generated copies: a `kc-*.md` in the destination that no longer exists in
 # rules/ and carries the old "Generated from skills/" header (the per-topic rules this plugin
-# used to ship), and the retired kc-working-agreement.md, whatever its header. Other files are never touched.
+# used to ship), and the retired kc-working-agreement.md and kc-always.md, whatever their header. Other files are never touched.
 #
 # Output: one line per rule, `new: <file>`, `unchanged: <file>` or
 # `replaced: <file>` (the installed copy differed and is overwritten; with
@@ -22,6 +22,9 @@
 # Exits 0 on success, 1 when the rules or the plugin version cannot be found,
 # 2 on a usage error.
 set -euo pipefail
+
+# The "Generated from skills/" line sits just under a rule's frontmatter, within its first lines.
+readonly GENERATED_HEADER_LINES=8
 
 script_name=$(basename "$0")
 usage() {
@@ -77,8 +80,11 @@ remove_stale() {
     [ -f "$stale_file" ] || continue
     stale_name=$(basename "$stale_file")
     [ -e "$rules_dir/$stale_name" ] && continue
-    # kc-working-agreement.md was split into skills and has no generated header.
-    [ "$stale_name" = kc-working-agreement.md ] || head -n 8 "$stale_file" | grep -q 'Generated from skills/' || continue
+    case "$stale_name" in
+      # Hand-written, so they have no generated header to tell them by.
+      kc-working-agreement.md | kc-always.md) ;;
+      *) head -n "$GENERATED_HEADER_LINES" "$stale_file" | grep -q 'Generated from skills/' || continue ;;
+    esac
     if [ "$dry_run" = true ]; then
       echo "would remove: $stale_name"
     else
