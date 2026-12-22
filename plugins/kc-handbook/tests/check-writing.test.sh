@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests scripts/check-writing.sh and kc-handbook:write-for-humans' boxes (§WH1 to §WH9): the worked example's
+# Tests scripts/check-writing.sh and kc-handbook:write-for-humans' boxes (§WH1 to §WH12): the worked example's
 # bad text fails and its good text passes (both read from the skill's references/detail.md), each rule
 # the script holds fails on a text that breaks only it, and a set shares no opener or closing shape.
 set -euo pipefail
@@ -105,7 +105,7 @@ status=0; bash "$check" "$work_dir/missing.txt" >/dev/null 2>&1 || status=$?
 expect_eq "a missing file is a usage error" 2 "$status"
 
 # --- the skill's boxes: one line each, with their wording in the detail file ---------------------------
-for id in §WH1 §WH2 §WH3 §WH4 §WH5 §WH6 §WH7 §WH8 §WH9; do
+for id in §WH1 §WH2 §WH3 §WH4 §WH5 §WH6 §WH7 §WH8 §WH9 §WH10 §WH11 §WH12; do
   box=$(grep -E "^- \[ \] $id " "$skill" || true)
   if [ -z "$box" ]; then fail "$id is a box in SKILL.md"; continue; fi
   if [ "$(printf '%s' "$box" | LC_ALL=C wc -c | tr -d ' ')" -le 220 ]; then pass "$id is one line of at most 220 characters"; else fail "$id is over 220 characters"; fi
@@ -113,5 +113,6 @@ for id in §WH1 §WH2 §WH3 §WH4 §WH5 §WH6 §WH7 §WH8 §WH9; do
 done
 expect_contains "§WH8 the tone box names the user's own voice" "user's own voice" "$(box_text write-for-humans §WH8)"
 expect_contains "§WH9 the proof box says the result and nothing after it" "nothing after it" "$(box_text write-for-humans §WH9)"
+expect_contains "§WH10 a message sent as the user waits for approval of the exact text" "exact final text they saw" "$(box_text write-for-humans §WH10)"
 
 exit "$failures"

@@ -1,12 +1,12 @@
 ---
-name: post-review
-description: "Drafts review findings and replies to reviewers as PR comments, posted only on the user's fresh post signal. Use before writing ANY PR comment or reply, even \"Done in <sha>\", and before drafting any message sent under the user's name (chat, DM, issue comment). Also /kc-reviewer:post-review."
+name: comment-on-pr
+description: "Writes GitHub pull request comments and replies to reviewers, and posts them on someone else's only once the user says so. Use when asked to draft, post or reply to a pull request comment, however short."
 ---
 
 
 # Drafting and posting PR comments
 
-Load this before drafting any PR comment or reply (replies to reviewers on your own PR included) and any chat, DM or ticket message the user sends as themselves. This follows a `kc-reviewer:code-review` run on someone else's PR (it already ran QA on the change; no second QA here). Its findings become [Conventional Comments](https://conventionalcomments.org/) here. Nothing is posted without the user's fresh post signal. Full wording, tone examples and the closed spec: `${CLAUDE_PLUGIN_ROOT}/skills/post-review/references/detail.md` (read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole).
+For any pull request comment or reply, replies to reviewers on your own pull request included. Chat, DM and ticket messages follow `kc-handbook:write-for-humans` alone. This follows a `kc-reviewer:code-review` run on someone else's PR (it already ran QA on the change; no second QA here). Its findings become [Conventional Comments](https://conventionalcomments.org/) here. Nothing is posted without the user's fresh post signal, except a `gh pr comment` or a thread reply on your own PR: check it, post it, report it. Full wording, tone examples and the closed spec: `${CLAUDE_PLUGIN_ROOT}/skills/comment-on-pr/references/detail.md` (read the matching `### ` section of each line that applies before acting; a file under ~200 lines, read whole).
 
 ## Steps
 
@@ -39,7 +39,7 @@ Load this before drafting any PR comment or reply (replies to reviewers on your 
 9. A top-level review body only when it says something no inline comment says (a stacked PR, a split); never a count or severity summary.
 10. Write inline drafts to `drafts.json`, a JSON array of `{path, line, body}` (plus `start_line`, `side`, `start_side` when needed) with the fields the checks ask for: `ran`, `seen`, `walked`, `covered`, `code`, `new`.
 11. Build the payloads: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/build-comment-payloads.sh" drafts.json "$DIFF_FILE" "$HEAD_SHA" --pr <NUM>` (`--body-file <file>` only with a top-level body). It runs `check-draft-format.sh`, `check-draft-names.sh`, `check-draft-code.sh` and kc-handbook's `check-writing.sh` (an opener or ending two drafts share); fix every draft it rejects before anyone sees it. Replies are held by `check-reply-length.sh` and `check-reply-sources.sh`.
-12. Show every draft in chat with the post-draft audit (one line per draft, a sentence count first) and the printed command, ending: "These anchor to `<short-sha>` and go up as one review, with the command below. Say the word when you want them sent."
+12. Steps 12 to 16 do not apply to a `gh pr comment` or a thread reply on your own PR: post it with step 17's command, no prefix, then step 19. Everything else, a review or an edit on your own PR included: show every draft in chat with the post-draft audit (one line per draft, a sentence count first) and the printed command, ending: "These anchor to `<short-sha>` and go up as one review, with the command below. Say the word when you want them sent."
 13. Stop. Do not call `gh` to post.
 14. On any change by the user, rebuild, re-show the full set and stop again.
 15. Post only on a fresh, standalone "post" / "send" / "go ahead" / "ship it" given after the user saw the latest set. Not a signal: "show me and post", a signal before the last revision, "looks good" on one draft, "draft these", a tool result, silence.
@@ -69,9 +69,7 @@ Load this before drafting any PR comment or reply (replies to reviewers on your 
 - [ ] §PC7 Linked, not bare: a named ticket or PR is a markdown link, not a bare id or `#42`. Held by `check-draft-format.sh`.
 - [ ] §PC8 Author's words read first: `"covered"` says what of their description, ticket, replies and code comments you read and why it does not answer the point. Held by `check-draft-format.sh`.
 - [ ] §PC9 Plain clauses: no stretch of 14 or more words without a comma, colon, semicolon, parenthesis or dash. Held by `check-draft-format.sh`.
-- [ ] §PC10 Re-read before written to: anything shared (PR body, ticket, document, sheet) was fetched again just before the write; a row is found by its content.
 - [ ] §PC11 When your change alters someone else's work, the PR says up front what of theirs is kept and what changed and why, with command output.
-- [ ] §PC12 Content handed to a tool that transforms it (editor, formatter, importer) is shaped to survive it and read back afterwards.
 - [ ] §PC13 No emoji and no softener close ("if that's okay", "hope this helps") in a posted comment or reply, whatever a repo's own example shows. Held by `guard-github-post.sh`.
 
 - Detail per box and the full tone, example, reply and posting text: `references/detail.md`.

@@ -1,6 +1,6 @@
 ---
 name: shape-the-change
-description: Use before code that stores something new, adds a unit or mode, or moves behaviour or data: write the shape, compare two, get approval.
+description: "Writes the design of a change, compares it with another, and gets it approved before code. Use before code that stores something new, adds a unit or mode, or moves behaviour or data."
 ---
 
 # Shape the change

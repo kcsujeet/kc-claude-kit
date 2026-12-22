@@ -1,6 +1,6 @@
 ---
 name: clean-up
-description: Use when a task is handed off or merged, or on "clean up": stop what the session started, remove merged worktrees and branches, drop its stashes, delete hand-on files, prune, and report what went and what stayed.
+description: "Removes what a finished task left behind: running servers, merged worktrees and branches, stashes and hand-over files; reports what stayed. Use on \"clean up\", or as the last step of a task."
 ---
 
 # Clean up

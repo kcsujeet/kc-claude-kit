@@ -1,14 +1,14 @@
 {
   "name": "kc-reviewer",
-  "description": "Judges a diff: a skeptic first, then two bug reviewers and one rules reviewer, with the review scripts and the guard on GitHub posts; code-review and post-review skills",
-  "version": "1.2.8",
+  "description": "Judges a diff: a skeptic first, then two bug reviewers and one rules reviewer, with the review scripts and the guard on GitHub posts; code-review and comment-on-pr skills",
+  "version": "2.0.0",
   "author": {
     "name": "Sujeet Kc"
   },
   "dependencies": [
     {
       "name": "kc-handbook",
-      "version": "^1.2.1"
+      "version": "^1.2.8"
     }
   ]
 }

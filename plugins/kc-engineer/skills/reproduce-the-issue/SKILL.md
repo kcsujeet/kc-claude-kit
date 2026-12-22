@@ -1,6 +1,6 @@
 ---
 name: reproduce-the-issue
-description: Use before fixing a reported problem, or a review finding about behaviour: reproduce it the way the reporter met it (entry point, runtime and version, environment, real-shaped data), read what the failing run records before the code, write a Reproduced: line per problem.
+description: "Makes a reported problem happen again the way its reporter met it, and records the evidence. Use before fixing a bug or confirming a review finding about behaviour, or on \"reproduce this\"."
 ---
 
 # Reproduce the issue
