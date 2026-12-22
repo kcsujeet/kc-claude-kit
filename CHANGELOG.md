@@ -12,6 +12,8 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 - `kc-handbook` 1.2.8: `write-for-humans` covers chat, ticket and pull request text, and a message sent as the user waits for their yes on the exact text (§WH10), shared text is read again before a write (§WH11) and read back after a tool changes it (§WH12), all three moved from `post-review`
 - `kc-qa` 2.0.5: the `test-the-change` description puts the requests it answers first
 - `kc-autopilot` 1.0.6: depends on kc-process ^2.0.0 and kc-reviewer ^2.0.0
+- `kc-process` 1.5.12: `ship.sh` takes the pull request text's path (`--text`), for a session that may not write the git folder
+- `kc-reviewer` 1.2.9: a shell script with "session" in its name is no sign-in risk (`pass-size.sh`); a report citing full paths inside the repo is cut to repo paths instead of refused (`check-review-round.sh`)
 - `kc-process` 1.5.11: what arrives after the plan's yes waits in a queue (`feedback-queue.sh`) that a pull request, a merge and a ticket move wait for; `ship.sh` replaces the yes before a commit; findings are settled by number; one receipt call; `ready-receipt.sh write --checklist` is gone; a turn a notice started is no longer noted for an earlier install or question
 - `kc-qa` 2.0.4: a QA pass no longer waits for a yes before its findings are fixed
 - `kc-reviewer` 1.2.8: the app's own notices and "Tool loaded." are no message the person typed; a turn can be read from any prompt, a notice's included
