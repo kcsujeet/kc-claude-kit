@@ -2,7 +2,8 @@
 # investigate §INV1 to §INV9: checks an investigation write-up before its findings are shared or
 # a probe or fix is opened. Each box is ticked (`- [x] §INVn`) and carries evidence: a query or
 # command in backticks, a link, or a number (a count, a timing, a `path:line`). Any box but §INV1
-# and §INV9 may say `n/a: <why>` instead, the why at least min_reason_words long. §INV9 is
+# and §INV9 may say `n/a: <why>` instead, the why at least min_reason_words long. §INV1 opens with
+# `whole: <what was reported>, <its figure>;`, so no cause is named from one part of it. §INV9 is
 # followed by a Markdown table with a `cause` column whose rows each end in a verdict cell: `in`
 # or `out` citing at least one of §INV1 to §INV8, or `open` naming the probe that would settle it.
 #
@@ -35,6 +36,11 @@ awk -v box_count="$box_count" -v hops_box="$hops_box" -v cause_table_box="$cause
     if (text ~ /[0-9]/) return 1
     return 0
   }
+  # Everything that was reported, with a figure, closed before the hops: no hop lends the whole its number.
+  function opens_with_whole(text) {
+    if (!sub(/;.*$/, "", text)) return 0
+    return text ~ /^[[:space:]*]*whole:.*[0-9]/ && text !~ /hops:/
+  }
   /^[[:space:]]*- \[[ xX]\] §INV[0-9]+([^0-9]|$)/ {
     id = $0
     sub(/^[[:space:]]*- \[[ xX]\] §INV/, "", id)
@@ -56,6 +62,7 @@ awk -v box_count="$box_count" -v hops_box="$hops_box" -v cause_table_box="$cause
       next
     }
     if (is_cause_table) { in_causes = 1; next }
+    if (id == hops_box && !opens_with_whole(lowered)) report_problem("§INV" id ": no whole; open with everything that was reported and its figure (whole: the order import, 43 s;), then the hops")
     if (!has_evidence(evidence)) report_problem("§INV" id ": no evidence; give a query in backticks, a path:line, a link or a count")
     next
   }

@@ -17,7 +17,7 @@ A problem in production has already been recorded: traces, job timestamps, slow 
 
 ## Investigation checklist
 
-- [ ] §INV1 Hops: the symptom is split into the hops it passes and each is timed from an existing record (trace, job created/started times, log timestamp), with the query that read it.
+- [ ] §INV1 Hops: all that was reported is measured first (`whole: <what>, <figure>;`), then split into the hops it passes, each timed from an existing record (trace, job times, log) with the query that read it.
 - [ ] §INV2 Dimensions: timings are bucketed by input size, time window, tenant and host or version; the bucket that moves with the symptom is named with its numbers.
 - [ ] §INV3 Infrastructure: the datastore's slow log, network or byte metrics, clients' health warnings and host CPU or throttling were read for the window. (N/A: names which the system has none of)
 - [ ] §INV4 Failures nearby: the error tracker's stacks and the status codes on the same path in the same window.
@@ -32,7 +32,7 @@ A problem in production has already been recorded: traces, job timestamps, slow 
 ```markdown
 # Slow order import
 
-- [x] §INV1 hops: request 1.1 s (`select duration from traces where name = 'orders#create'`), queue wait median 41 s (`select started_at - created_at from jobs`)
+- [x] §INV1 whole: order import, median 43 s end to end; hops: request 1.1 s (`select duration from traces where name = 'orders#create'`), queue wait median 41 s (`select started_at - created_at from jobs`)
 - [x] §INV2 dimensions: wait 1.2 s under 5 MB, 176 s at 15-25 MB (same query grouped by request size)
 - [x] §INV3 infrastructure: queue store slow log lists 17 MB writes; workers log slow-connection warnings
 - [x] §INV4 failures nearby: 12 request timeouts, stacks end in argument logging (https://errors.example/issues/ABC-1)

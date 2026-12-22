@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The queue of everything asked for while work is under way (kc-process:do-a-task): each item waits until it has a
-# verdict, and the whole queue is answered as one batch. An item is a line of feedback-ledger.sh list after the plan's
-# approval (with none found, after the task), or one added from outside the transcript.
+# verdict, and the whole queue is answered as one batch. An item is a line of feedback-ledger.sh list after the
+# approval of the branch's plan, or of its look-back when it has no plan (with none found, after the task), or one added
+# from outside the transcript.
 #
 #   feedback-queue.sh list                  one line per item with no verdict: id, source, text
 #   feedback-queue.sh add <source> <text>   an item from outside (a review comment with its URL, a QA row), kept once
@@ -82,19 +83,27 @@ list_unsettled() {
       for (i = 1; i <= count; i++) if (words[i] != "") { if (!(words[i] in allowed)) return 0; found = 1 }
       return found
     }
+    # The approval a reply gives, or "": the whole of it, or the answer chosen, which its line quotes after the question.
+    function get_approval(row_number,   words) {
+      if (!is_reply[row_number]) return ""
+      if (text[row_number] in approval) return text[row_number]
+      if (is_answer[row_number]) for (words in approval) if (index(text[row_number], "\"=\"" words "\"")) return words
+      return ""
+    }
     BEGIN {
       split(yes_words, list, " "); for (i in list) allowed[list[i]] = 1
       approval_count = split(ENVIRON["approval_words"], approvals, "\n")
       for (i = 1; i <= approval_count; i++) approval[to_plain(approvals[i])] = 1
     }
-    { row[NR] = $0; text[NR] = to_plain($3); is_reply[NR] = ($2 == "typed" || $2 == "answer") }
+    { row[NR] = $0; text[NR] = to_plain($3); is_answer[NR] = ($2 == "answer"); is_reply[NR] = ($2 == "typed" || is_answer[NR]) }
     $2 == "typed" { newest_typed_row = NR; if (!task_row) task_row = NR }
     # Any approval of the branch starts the queue: its first may be of an earlier session.
-    !approval_row && is_reply[NR] && text[NR] in approval { approval_row = NR; delete approval[text[NR]] }
+    !approval_row && (given = get_approval(NR)) != "" { approval_row = NR; delete approval[given] }
     END {
       if (is_merge && newest_typed_row && is_yes(text[newest_typed_row])) merge_yes_row = newest_typed_row
       for (i = (approval_row ? approval_row : task_row) + 1; i <= NR; i++) {
-        if (is_reply[i] && text[i] in approval) { delete approval[text[i]]; continue }
+        given = get_approval(i)
+        if (given != "") { delete approval[given]; continue }
         split(row[i], field, "\t")
         if (i != merge_yes_row && field[4] == "") print field[1], field[2], field[3]
       }

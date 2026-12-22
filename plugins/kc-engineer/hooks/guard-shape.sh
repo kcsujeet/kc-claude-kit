@@ -32,6 +32,8 @@ readonly WORKER_APPROVAL="In a worker session another session types into, the pe
 hook_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../scripts/lib/kit-path.sh
 . "$hook_dir/../scripts/lib/kit-path.sh"
+# shellcheck source=../scripts/lib/ledger-dir.sh
+. "$hook_dir/../scripts/lib/ledger-dir.sh"
 
 # Prints the value of a jq path in the hook payload, empty when absent.
 get_field() {
@@ -69,12 +71,6 @@ get_held_checkout() {
   top_real=$(cd -P "$edit_repo" 2>/dev/null && pwd -P)
   case "$physical" in "$top_real"/.git | "$top_real"/.git/*) return 1 ;; esac
   return 0
-}
-
-# get_ledger_dir <repo> <branch>: the branch's ledger folder.
-get_ledger_dir() {
-  [ -z "${KC_LEDGER_DIR:-}" ] || { printf '%s\n' "$KC_LEDGER_DIR"; return 0; }
-  printf '%s/kc-ledger/%s\n' "$(git -C "$1" rev-parse --absolute-git-dir)" "${2//\//-}"
 }
 
 # Succeeds when the shape file holds a ticked approval line with quoted words (the fallback with no kc-process).

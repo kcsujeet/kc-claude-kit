@@ -279,6 +279,7 @@ write_transcript "$approval_words" "approve the look-back"
 expect_hook_verdict allow "a look-back approved in the person's typed words: a prose edit passes" "$(build_tool_payload Edit "$readme")"
 expect_hook_verdict allow "a look-back approved: a source edit passes" "$(build_tool_payload Edit "$source_file")"
 expect_hook_verdict allow "a look-back approved: a shell write passes" "$(build_bash_payload 'echo x > README.md')"
+KC_LEDGER_DIR="$work_dir/no-ledger" expect_hook_verdict deny "the ledger is read where KC_LEDGER_DIR says (scripts/lib/ledger-dir.sh)" "$(build_tool_payload Edit "$readme")"
 { build_typed_entry "start"; build_typed_entry "keep going"; build_relayed_entry "approve the look-back"; } > "$transcript"
 expect_hook_verdict deny "a look-back approval a peer session relayed is denied" "$(build_tool_payload Edit "$readme")"
 # Look-back words never open a task: on a task branch the ledger file does not matter.
