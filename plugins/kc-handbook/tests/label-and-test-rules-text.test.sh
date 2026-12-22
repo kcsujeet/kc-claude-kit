@@ -45,13 +45,17 @@ box_has testing §T4 'A render or mount of the same component .* in 2\+ tests is
 grep -qE '^- \[ \] §T4 .*repeated-render\.sh' "$testing" || fail "§T4 box must name the repeated-render.sh sweep"
 grep -q 'bash "${CLAUDE_PLUGIN_ROOT}/skills/testing/scripts/repeated-render.sh"' "$testing" || fail "repeated-render.sh not wired into the testing Sweeps"
 
-post_review="$plugin_dir/../kc-reviewer/skills/post-review/references/detail.md"
-grep -q 'a fixed label is a plain key' "$post_review" || fail "kc-reviewer:post-review translation example must carry the plain-label why"
-grep -q 'countable nouns are ICU plurals' "$post_review" && fail "kc-reviewer:post-review must not say countable nouns are ICU plurals"
+comment_on_pr="$plugin_dir/../kc-reviewer/skills/comment-on-pr/references/detail.md"
+grep -q 'a fixed label is a plain key' "$comment_on_pr" || fail "kc-reviewer:comment-on-pr translation example must carry the plain-label why"
+grep -q 'countable nouns are ICU plurals' "$comment_on_pr" && fail "kc-reviewer:comment-on-pr must not say countable nouns are ICU plurals"
 
 # §T10 freezes time at the precision the store keeps, or compares with a tolerance.
 box_has testing §T10 'frozen at the precision the store keeps' || fail "§T10 box must freeze time at the store's precision"
 box_has testing §T10 'compared with a tolerance' || fail "§T10 box must allow a tolerance instead"
+
+# testing: checks after a mechanical edit, and the full suites of a shared unit's users.
+grep -q 'run lint and the formatter on every file it touched before committing' "$testing" || fail "kc-handbook:testing: lint every file a mechanical edit touched"
+grep -q "run the full suites of every package that uses it" "$testing" || fail "kc-handbook:testing: full suites of a shared unit's users"
 
 [ "$failures" -eq 0 ] && echo "ok   label and test rules text"
 exit "$failures"

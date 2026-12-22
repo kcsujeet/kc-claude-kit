@@ -21,29 +21,28 @@ kc-claude-kit/
     │   ├── tests/                          # sweep and lookup fixtures, their runners, the rule-text tests
     │   └── evals/
     ├── kc-engineer/                        # builds; depends on kc-handbook
-    │   ├── skills/                         # staff-frontend-engineer, staff-rails-engineer, assess, shape-the-change, investigate, check-claims
+    │   ├── skills/                         # staff-frontend-engineer, staff-rails-engineer, assess, shape-the-change, investigate, reproduce-the-issue
     │   ├── hooks/                          # PreToolUse guards: source writes with no shape file, investigation write-ups
     │   ├── scripts/lib/kit-path.sh         # finds kc-handbook
     │   └── tests/
     ├── kc-reviewer/                        # judges a diff; depends on kc-handbook
     │   ├── skills/code-review/             # orchestrator as numbered steps and a checklist; references/ hold the long wording
-    │   ├── skills/post-review/             # drafting and posting comments, posted only on the user's signal
+    │   ├── skills/comment-on-pr/           # drafting and posting comments; on someone else's pull request, only on the user's signal
     │   ├── agents/reviewer.md              # how a reviewer works: loads its topics' checklists, reports problems only
 │   ├── agents/skeptic.md               # runs first: what to delete, reuse, move or untangle
     │   ├── hooks/hooks.json                # the guard on GitHub posts, and the QA guard that holds the verification record
     │   ├── scripts/                        # gather-review, select-topics, trace-uses, orphan-units, wheel-leads, check-review-round, save-review-reports, build-review-report, review-lock, report-locked-change, check-review-report, check-report-findings, check-walk-receipt, skeptic-units, touched-units, unit-surface-growth, review-threads, scope-facts, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, qa-flag, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
     │   ├── tests/
     │   └── evals/                          # one fixture per topic group, run with and without the plugin
-    ├── kc-qa/                              # sees it work; depends on nothing
+    ├── kc-qa/                              # sees it work; depends on kc-handbook
     │   ├── hooks/                          # guard-headed-browser, guard-qa-hosts
     │   ├── skills/                         # test-the-change (ui, ux and e2e checklists), record-video (its recorder in scripts/)
     │   └── evals/
     ├── kc-process/                         # decides who acts when; depends on kc-engineer, kc-reviewer, kc-qa
     │   ├── skills/                         # do-a-task, self-correct, ready-for-human-review, look-back, clean-up, delegate, init
     │   ├── rules/                          # hand-written, installed by install-rules.sh
-    │   │   ├── kc-process.md               # pointer rule: "doing X -> load skill Y", scoped by paths to code and manifests
-    │   │   └── kc-always.md                # always loaded: reply rules and pointers to the skills that hold the order of work
-    │   ├── hooks/hooks.json                # session-start reminder; first-prompt rules install; guards for hand-offs, merges, prose rules, lessons and unchecked claims; look-back and reload reminders; per-turn reply rules
+    │   │   └── kc-process.md               # pointer rule: "doing X -> load skill Y", scoped by paths to code and manifests
+    │   ├── hooks/hooks.json                # session-start line; first-prompt rules install; guards for hand-offs, merges, prose rules, lessons and unchecked claims; look-back and reload reminders; per-turn reply rules
     │   ├── scripts/                        # self-correct-record, ready-receipt, change-class, approvals-needed, feedback-ledger, feedback-queue, ship, branch-skip, task-claims, the guard-* and remind-* scripts, install-rules, update-marketplace, check-loaded-version, cost scripts, lib/ (hook-input, reply-misses, kit-path.sh)
     │   └── tests/
     ├── kc-autopilot/
@@ -131,7 +130,7 @@ kc-claude-kit/
 
 - "Prefer scripts for deterministic operations", and for a script that is executed "only the script's output consumes tokens" ([skill best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)). Sweeps are scripts with fixture tests, so a broken regex fails CI instead of passing a review. The same goes for line numbers: `kc-handbook`'s `scripts/added-lines.sh` prints every added line with its source line number, and topics cite from it. Measured before it existed, topics read positions out of the saved diff file and cited lines that did not exist in the source.
 
-- Orchestration steps are scripts too, tested against a stub `gh`: `kc-process:init` runs `kc-process`'s `scripts/install-rules.sh`, `kc-reviewer:code-review` gathers its diff, scope facts and reply threads with `kc-reviewer/scripts/`, and `kc-reviewer:post-review` validates comment anchors and builds payloads with `build-comment-payloads.sh`.
+- Orchestration steps are scripts too, tested against a stub `gh`: `kc-process:init` runs `kc-process`'s `scripts/install-rules.sh`, `kc-reviewer:code-review` gathers its diff, scope facts and reply threads with `kc-reviewer/scripts/`, and `kc-reviewer:comment-on-pr` validates comment anchors and builds payloads with `build-comment-payloads.sh`.
 
 ### Checks sit on the action, never at the end of the turn
 
@@ -139,7 +138,7 @@ kc-claude-kit/
 
 ### Posting is user-invoked and enforced
 
-- Posting is task content, the kind a skill's `disable-model-invocation: true` could keep to user invocation ([skills](https://code.claude.com/docs/en/skills)), but `kc-reviewer:post-review` carries no such flag: Claude loads it before drafting any comment, and what stops a post is the `guard-github-post.sh` hook. Instructions are "context, not enforced configuration"; a PreToolUse hook is what blocks an action ([memory](https://code.claude.com/docs/en/memory), [hooks](https://code.claude.com/docs/en/hooks)).
+- Posting is task content, the kind a skill's `disable-model-invocation: true` could keep to user invocation ([skills](https://code.claude.com/docs/en/skills)), but `kc-reviewer:comment-on-pr` carries no such flag: Claude loads it before drafting any comment, and what stops a post is the `guard-github-post.sh` hook. Instructions are "context, not enforced configuration"; a PreToolUse hook is what blocks an action ([memory](https://code.claude.com/docs/en/memory), [hooks](https://code.claude.com/docs/en/hooks)).
 
 ### kc-autopilot: orchestration is a workflow, judgment is the staff model
 

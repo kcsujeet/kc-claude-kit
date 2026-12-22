@@ -1,6 +1,6 @@
 ---
 name: look-back
-description: Use when a task is handed off (your pull request merged or with its reviewer, or a review you did closed): list all feedback from the record, give each a verdict, write the lessons as one batch. Also for where a lesson belongs.
+description: "Turns the feedback a finished task got into lessons, and decides where each lesson belongs. Use when a pull request is merged, approved or with its reviewer, a review you did is closed, or on \"look back\"."
 ---
 
 # Look back, then write the lessons
@@ -17,7 +17,7 @@ Full wording, layers and examples: `references/detail.md`.
 6. Give each item one verdict in the look-back ledger (`lookback-feedback.tsv` in the branch's ledger folder; always kept and updated, it blocks nothing): a lesson (and the rule id it became; a check, never prose only), covered (why it was still missed, what catches it now), a one-off call, or not feedback.
 7. Give each lesson line tab-separated fields: `class:<one sentence>`, `examples:<a>; <b>` (two or more unlike), `must-not-fire:<a case the rule must leave alone>` (or `none, applies to all <reason>`), `mechanism:<check|guard|path-rule|skill|always-on>`, `why-not-higher:<why>` (unless `check`), `proof:<test, eval, script or box id>`, `held-by:<test file>[::<case>]`, `home:<skill or file>`, `purpose:<words quoted from its description>`.
 8. Run `feedback-ledger.sh check --repo <checkout> --base <ref>` on every lesson PR. It fails on an item with no verdict, a lesson whose rule the PR does not add, a PR that changes no check file, and a test that still passes with the lesson's non-test changes reverted. A `git push` from a public repo (`public: true`) is held while the branch names a private client term from `~/.claude/kc-client-terms.txt` (`guard-client-terms.sh`).
-9. Place each lesson at the first layer that holds it: check, guard, path-scoped rule, skill, always-on line (last, short, names its skill).
+9. Place each lesson at the first layer that holds it: check, guard, path-scoped rule, skill, always-on line (last, short, names no skill that starts a task).
 10. Then place it by purpose: read each candidate skill's description and put the lesson where it already fits, never in the nearest box; when none fits, propose a new skill. Questions and what not to do: `references/detail.md`, "Placing a lesson by purpose".
 11. Apply the bar: it came from the person, a human reviewer or real harm; twice, or once at real cost; smaller than the problem; no rule already says it (widen that one).
 12. When the thing to fix came from your last fix, or findings stop shrinking, stop and say so.

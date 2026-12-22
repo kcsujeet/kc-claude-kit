@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests scripts/session-start.sh: every session gets the hand-off reminder, and only the kit's
+# Tests scripts/session-start.sh: every session gets the checks-first line, and only the kit's
 # maintainer (gh's signed-in user owns the repo the copy came from) gets the lessons line. Uses
 # the stub gh in lib/ with fixtures/session-start/ and a throwaway Claude config.
 set -euo pipefail
@@ -26,29 +26,29 @@ lines_for() {
 
 printf '{"shop-kit":{"source":{"source":"git","url":"https://github.com/shop-owner/kit.git"}}}' \
   > "$config/plugins/known_marketplaces.json"
-expect_eq "cached copy, maintainer: reminder, checks-first line and lessons line" 3 "$(lines_for "$cached" routes-owner.tsv)"
-expect_contains "the lessons line points to the look-back skill" \
-  "unasked: kc-process:look-back" \
+expect_eq "cached copy, maintainer: checks-first line and lessons line" 2 "$(lines_for "$cached" routes-owner.tsv)"
+expect_contains "the lessons line says feedback becomes a kit lesson" \
+  "becomes a kit lesson, unasked" \
   "$(KC_GH_ROUTES="$fixtures/routes-owner.tsv" CLAUDE_CONFIG_DIR="$config" CLAUDE_PLUGIN_ROOT="$cached" bash "$script")"
-expect_eq "cached copy, another user: reminder and checks-first line" 2 "$(lines_for "$cached" routes-other.tsv)"
+expect_eq "cached copy, another user: checks-first line" 1 "$(lines_for "$cached" routes-other.tsv)"
 expect_contains "every session is told lessons are checks first" "Lessons are checks first: a lint rule, test, script or hook; prose only when no check can hold it (feedback-ledger.sh check enforces it)" \
   "$(KC_GH_ROUTES="$fixtures/routes-other.tsv" CLAUDE_CONFIG_DIR="$config" CLAUDE_PLUGIN_ROOT="$cached" bash "$script")"
-expect_contains "the reminder names self-correct and the hand-off topic" "/kc-process:self-correct; /kc-process:ready-for-human-review topics the first push" \
-  "$(KC_GH_ROUTES="$fixtures/routes-other.tsv" CLAUDE_CONFIG_DIR="$config" CLAUDE_PLUGIN_ROOT="$cached" bash "$script")"
+expect_eq "no line names a skill: descriptions say when to use one" "" \
+  "$(KC_GH_ROUTES="$fixtures/routes-owner.tsv" CLAUDE_CONFIG_DIR="$config" CLAUDE_PLUGIN_ROOT="$cached" bash "$script" | grep -oE 'kc-[a-z]+:[a-z-]+' || true)"
 
 printf '{"shop-kit":{"source":{"source":"github","repo":"shop-owner/kit"}}}' \
   > "$config/plugins/known_marketplaces.json"
-expect_eq "github-source marketplace, maintainer: lessons line" 3 "$(lines_for "$cached" routes-owner.tsv)"
+expect_eq "github-source marketplace, maintainer: checks-first line and lessons line" 2 "$(lines_for "$cached" routes-owner.tsv)"
 
 clone="$work_dir/clone/plugins/kc-process"
 mkdir -p "$clone"
 git init -q "$work_dir/clone"
 git -C "$work_dir/clone" remote add origin git@github.com:shop-owner/kit.git
-expect_eq "copy loaded from a clone, maintainer: lessons line" 3 "$(lines_for "$clone" routes-owner.tsv)"
-expect_eq "copy loaded from a clone, another user: reminder and checks-first line" 2 "$(lines_for "$clone" routes-other.tsv)"
+expect_eq "copy loaded from a clone, maintainer: checks-first line and lessons line" 2 "$(lines_for "$clone" routes-owner.tsv)"
+expect_eq "copy loaded from a clone, another user: checks-first line" 1 "$(lines_for "$clone" routes-other.tsv)"
 
 printf 'unrelated\tnone.txt\n' > "$work_dir/routes-none.tsv"
-expect_eq "gh signed out: reminder and checks-first line" 2 \
+expect_eq "gh signed out: checks-first line" 1 \
   "$(KC_GH_ROUTES="$work_dir/routes-none.tsv" CLAUDE_CONFIG_DIR="$config" CLAUDE_PLUGIN_ROOT="$cached" bash "$script" 2>/dev/null | wc -l | tr -d ' ')"
 
 finish

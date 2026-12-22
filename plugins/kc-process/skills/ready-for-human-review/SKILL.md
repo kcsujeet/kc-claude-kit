@@ -1,6 +1,6 @@
 ---
 name: ready-for-human-review
-description: "Is this change ready for a human reviewer? Confirms the self-correct record matches the content, grades the hand-off and PR body, writes the receipt. Use on \"ready for review\", a guard block, or \"is it ready?\" / \"can I mark it ready?\" (reads the checks, reports what is missing, runs nothing)."
+description: "Checks whether a finished, already reviewed change can go to a human reviewer: its review record, pull request text and checks. Use on \"is it ready?\", \"can I mark it ready?\", or when a guard asks for it."
 ---
 
 # Ready for human review
@@ -25,7 +25,7 @@ Answers one question: is this change ready for a human reviewer? It does not rev
 2. Grade each box of `.claude/hand-off-checklist.md` against the PR as it will be read (body file, ticket, paired PRs). Save `checklist.md` in the pass folder: the boxes with `[PASS]`, `[FAIL]` or `[N/A: reason]`. No such file: check against the repo's PR template and say so. A FAIL is fixed or goes to the person.
 3. Add a **Risk** section to the description: Impact (from the `risk:` lines), Rollback (two-way or one-way door), Detection (how a failure shows). High impact with a one-way door, or a failure nothing reports, goes to the person with the fix.
 4. Run CI's commands locally, each through `run-once.sh bash -c '<command>'` (`.claude/ci-commands`, else the test command plus lint and typecheck), so a pass on this content is not run again; fix a failure like a finding, through `kc-process:self-correct`.
-5. When the change shows people something (a rendered UI file changed), record a walkthrough video, on the committed version and before the pull request opens, and attach it, with the screenshots, to the PR description (§H9). Never ask whether to. Skip it only when the person already said no to a video: put their words, word for word, in the receipt (`--no-video`), not in the PR body; with no finished review, their typed "approve no video" and `KC_NO_VIDEO=1` on the command.
+5. When the change shows people something (a rendered UI file changed), record a walkthrough video (`kc-qa:record-video`), on the committed version and before the pull request opens, and attach it, with the screenshots, to the PR description (§H9). Never ask whether to. Skip it only when the person already said no to a video: put their words, word for word, in the receipt (`--no-video`), not in the PR body; with no finished review, their typed "approve no video" and `KC_NO_VIDEO=1` on the command.
 
 ## Receipt
 

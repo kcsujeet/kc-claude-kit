@@ -6,7 +6,14 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 2.0.1: `ready-for-human-review` names `kc-qa:record-video` for the walkthrough; depends on kc-qa ^2.1.0
 - `kc-qa` 2.1.0: new skill `record-video`: a script plays a list of steps in headless Chrome and writes one MP4 at twice the page's pixels, with a title card, captions, highlights and a recap; the ui checklist hands the walkthrough to it
+- `kc-process` 2.0.0: `rules/kc-always.md` is gone and the installer removes the installed copy, two reply rules dropped with it (one screen at a time, a remark about one detail changes only that detail: keep them in your own CLAUDE.md if you want them); `init` names each file it would remove before the real run; the session-start text and the fix-request reminder name no skill, since a skill's description says when to use it; `do-a-task` sends reviews to `kc-reviewer:code-review`; every skill's description says its one job and when to use it; depends on kc-engineer ^2.0.0 and kc-reviewer ^2.0.0
+- `kc-reviewer` 2.0.0: `post-review` is renamed `comment-on-pr` and covers pull request comments only, not chat or ticket messages (§PC10 and §PC12 moved to `kc-handbook:write-for-humans`, so it needs kc-handbook ^1.2.8); the `code-review` description says it fixes and posts nothing
+- `kc-engineer` 2.0.0: `check-claims` is removed (`kc-process`'s reply reminder and guards hold §CL1 and §CL7; §CL2 to §CL6, on reporting your own results honestly, are dropped on purpose); shorter descriptions
+- `kc-handbook` 1.2.8: `write-for-humans` covers chat, ticket and pull request text, and a message sent as the user waits for their yes on the exact text (§WH10), shared text is read again before a write (§WH11) and read back after a tool changes it (§WH12), all three moved from `post-review`
+- `kc-qa` 2.0.5: the `test-the-change` description puts the requests it answers first
+- `kc-autopilot` 1.0.6: depends on kc-process ^2.0.0 and kc-reviewer ^2.0.0
 - `kc-process` 1.5.13: the queue on a look-back's branch starts at the yes to that look-back, not at the start of the session (`feedback-queue.sh`)
 - `kc-engineer` 1.3.6: an investigation states the size of everything that was reported before it splits it into parts (`check-investigation.sh`, §INV1)
 - `kc-process` 1.5.12: `ship.sh` takes the pull request text's path (`--text`), for a session that may not write the git folder

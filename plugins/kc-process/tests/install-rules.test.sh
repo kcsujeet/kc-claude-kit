@@ -90,11 +90,13 @@ if [ ! -e "$project/.claude/rules/kc-old.md" ]; then record "stale copy is gone"
 if [ -f "$project/.claude/rules/kc-mine.md" ] && [ -f "$project/.claude/rules/team.md" ]; then record "files without the generated header stay" ok; else record "files without the generated header stay" fail "a hand-made file was removed"; fi
 rm -f "$project/.claude/rules/kc-mine.md" "$project/.claude/rules/team.md"
 
-# The retired working agreement has no generated header and is removed by name.
-echo "# Working agreement" > "$project/.claude/rules/kc-working-agreement.md"
-retired_run=$(cd "$project" && bash "$installer")
-expect_eq "rerun: removes the retired working agreement" "removed: kc-working-agreement.md" "$(printf '%s\n' "$retired_run" | grep '^removed: ')"
-if [ ! -e "$project/.claude/rules/kc-working-agreement.md" ]; then record "retired working agreement is gone" ok; else record "retired working agreement is gone" fail "kc-working-agreement.md still present"; fi
+# The retired hand-written rules have no generated header and are removed by name.
+for retired in kc-always.md kc-working-agreement.md; do
+  echo "# Retired" > "$project/.claude/rules/$retired"
+  retired_run=$(cd "$project" && bash "$installer")
+  expect_eq "rerun: removes the retired $retired" "removed: $retired" "$(printf '%s\n' "$retired_run" | grep '^removed: ')"
+  if [ ! -e "$project/.claude/rules/$retired" ]; then record "retired $retired is gone" ok; else record "retired $retired is gone" fail "$retired still present"; fi
+done
 
 custom_dest="$work_dir/custom/rules"
 bash "$installer" --dest "$custom_dest" >/dev/null

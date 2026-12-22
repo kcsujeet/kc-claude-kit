@@ -165,3 +165,17 @@ I think we need this lock here. Without it, a customer could start paying for an
 ```
 
 - The same test steps stayed in the reply to QA, because QA checks them.
+
+### §WH10. Shown before sent
+
+- Show the full final draft, real links and names in place, then ask. Send it only after their next answer.
+- A comment or reply on the user's own pull request needs no yes.
+- Showing the draft and sending it in the same message, or changing even one word after they approve, means they approved something they never saw. Show it again.
+
+### §WH11. Read again before written to
+
+- Someone else may have changed it since you last read it. Fetch it, then write. Find a row by its content, not by its old number.
+
+### §WH12. Read back what a tool transformed
+
+- An editor, a formatter or an importer can drop links, lists or line breaks. Read the saved text back and fix what it lost.

@@ -1,6 +1,6 @@
 ---
 name: do-a-task
-description: Use when starting a task (a ticket, a bug, a feature, a review): the order of work from assess to look-back, and the skill that holds each step.
+description: "Runs a task from start to merged pull request, calling the skill for each step, debugging and review included. Use first, before any other skill, on \"fix this bug\", \"build this\", \"add this\", \"change this\", or a ticket link."
 ---
 
 # Do a task
@@ -11,14 +11,15 @@ An expensive check whose result later work will throw away runs once, on the fin
 
 1. **Plan:** assess (`kc-engineer:assess`: is it someone else's, the cause from the failing run) and reproduce each reported problem (`kc-engineer:reproduce-the-issue`; a review finding about behaviour too). Then on the task's branch shape it (`kc-engineer:shape-the-change`: a short plan, a quick sketch for a screen, what is skipped and why, the paths) and ask for one yes. The typed reply goes on the plan's approval line; edits wait for it.
 2. **Build** with tests, as the role for the layer (`kc-engineer:staff-frontend-engineer`, `kc-engineer:staff-rails-engineer`). Showing the work is no step: the person looks when they want, nobody waits.
-3. **Review once** (`kc-process:self-correct`): default branch merged in and versions bumped, then skeptic, three reviewers, fixes, QA in the running app, fixes, all tests.
+3. **Review once** (`kc-process:self-correct`, which calls `kc-reviewer:code-review` for the review and `kc-qa:test-the-change` for QA): default branch merged in and versions bumped, then skeptic, three reviewers, fixes, QA in the running app, fixes, all tests.
 4. **Queue:** what arrives while work is under way is queued: say so in one line, carry on, and do the whole queue as one batch after the review. A question is answered at once, and only "stop" (or words to that effect) interrupts. When an item makes the current work pointless, say so in one line. What arrives during a batch is the next batch.
 5. **Ship** with review and QA clean and the queue empty, with no question: write the pull request's text and grade the hand-off (`kc-process:ready-for-human-review`), run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/ship.sh" --transcript <session transcript>`, then commit, record the video, open the pull request and hand it to the reviewer.
 6. **Later comments** (bots, reviewers, QA, the person) go through the same queue (`feedback-queue.sh add` for one from outside). Check each first, the person's too: right, do it; wrong or harmful, leave it, show why and carry on; the person has the last word. Reproduce a QA item in the app first. Test what changed, push once per batch, reply in one line per comment without asking.
 7. **Merge** on the person's yes, naming what was dropped or moved; then **look back** (`kc-process:look-back`) and **clean up** (`kc-process:clean-up`).
 
 - The person is asked twice: the plan and the merge. In between only for a product decision or a disagreement with something they sent.
-- Delegating any of it: `kc-process:delegate`. Stating what code or a tool does: `kc-engineer:check-claims`.
+- Delegating any of it: `kc-process:delegate`.
+- The task is to review someone else's change: `kc-reviewer:code-review` finds the problems, `kc-reviewer:comment-on-pr` writes the comments; the steps above are for changes you make.
 
 ## Checklist
 
