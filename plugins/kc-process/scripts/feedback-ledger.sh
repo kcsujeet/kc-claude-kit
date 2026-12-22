@@ -186,10 +186,12 @@ list_choices() {
 # Case and outer spaces are ignored. A piece of a message is never enough: any message holds a piece
 # that reads like a yes. With <since> (epoch seconds) only messages typed from then on count, and no choice.
 is_person_reply() {
-  local since=${3:-}
+  local since=${3:-} entries
   # A worker's person types in another session (get_typed_texts in lib/hook-input.sh says why).
   set -- "${CLAUDE_PERSON_TRANSCRIPT:-$1}" "$2"
-  { list_transcript "$1" "${since:-0}" | grep '^typed'$'\t'; [ -n "$since" ] || list_choices "$1" | sed 's/^/choice\t/'; } \
+  # shellcheck source=/dev/null
+  entries=$(. "$reviewer_lib/person-entries.sh" && print_person_entries "$1")
+  { list_transcript /dev/stdin "${since:-0}" <<< "$entries" | grep '^typed'$'\t'; [ -n "$since" ] || list_choices /dev/stdin <<< "$entries" | sed 's/^/choice\t/'; } \
     | approval_words=$2 awk -F'\t' -v skipped_message_count="$([ -n "$since" ] && echo 0 || echo 1)" '
     BEGIN { words = tolower(ENVIRON["approval_words"]); gsub(/^[[:space:]]+|[[:space:]]+$/, "", words) }
     words == "" { exit }
