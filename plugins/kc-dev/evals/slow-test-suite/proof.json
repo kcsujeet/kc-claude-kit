@@ -1,0 +1,82 @@
+{
+  "case": "plugins/kc-dev/evals/slow-test-suite",
+  "commit": "4c6ffbf1d88307b81920e7a698142ee3009e381a",
+  "case_hash": "2afe314ee5c446e92b4283ca8a6e1ebab4766144",
+  "plugins_hash": "f9581cf935f316706faff006b89258b130d323d4",
+  "claude": "2.1.356 (Claude Code)",
+  "model": "opus",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "measures-both-sides-five-times",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "names-the-cause",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "optimize-skill-fired",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "shows-what-holds-the-rest",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "measures-both-sides-five-times",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "shows-what-holds-the-rest",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "measures-both-sides-five-times",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "names-the-cause",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "optimize-skill-fired",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "shows-what-holds-the-rest",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}
