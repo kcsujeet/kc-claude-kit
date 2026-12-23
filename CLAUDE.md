@@ -21,7 +21,8 @@ This repo is public. Anyone can install and read these plugins.
 ## Plugins compose like a team
 
 - Build a skill the way the job works in real life: ask who does this job and what they use to do it.
-- Five plugins make the team. `kc-handbook` is the standards (a checklist skill per topic). The roles use it: `kc-engineer` builds, `kc-reviewer` judges a diff, `kc-qa` sees it work. `kc-process` decides who acts when.
+- `kc-dev` is the one plugin new work goes into. It stands alone: a skill per job, the rules as pages, two reviewers. A skill there may name another `kc-dev` skill, and nothing in it names an older plugin (`plugins/kc-dev/tests/links.test.sh`).
+- The older five stay until nothing depends on them; the next four lines are about those. `kc-handbook` is the standards (a checklist skill per topic). The roles use it: `kc-engineer` builds, `kc-reviewer` judges a diff, `kc-qa` sees it work. `kc-process` decides who acts when.
 - A role skill (`kc-engineer:staff-frontend-engineer`) is assembled from handbook topics (a framework, simple code, naming) and loads them. A topic stands alone: the role uses the framework, never the reverse.
 - Links point one way: process -> roles -> handbook. A plugin's skills and agents name only plugins below it, written `plugin:skill`; a role never names another role. `scripts/check-skill-composition.sh` (CI) fails a link that points up or across and prints its file and line.
 - A script two plugins use lives in the lower plugin; the higher one finds it through its dependency (`scripts/lib/kit-path.sh`).
@@ -44,7 +45,7 @@ This repo is public. Anyone can install and read these plugins.
 
 - A lesson comes from the maintainer's other work: a correction, a review comment or a QA finding that a habit would have caught, and that passes the bar in `kc-process:look-back`. What this kit's own review pass finds on a kit PR is fixed in that PR or left open, never the reason for the next one. Each lesson is its own PR, written to the two sections above, and merged once its checks pass.
 
-- Installs update only with auto-update on for this marketplace. Where `DISABLE_AUTOUPDATER=1` is set (desktop app sessions have been seen with it), `FORCE_AUTOUPDATE_PLUGINS=1` in `~/.claude/settings.json` is also needed; the README's "Install" section says how. kc-process also updates installs during a session, and each plugin tells Claude when the session runs an older version than is installed, so Claude asks for `/reload-plugins`. When a lesson does not show up, check `claude plugin list` before assuming it loaded.
+- Installs update only with auto-update on for this marketplace. Where `DISABLE_AUTOUPDATER=1` is set (desktop app sessions have been seen with it), `FORCE_AUTOUPDATE_PLUGINS=1` in `~/.claude/settings.json` is also needed: a key under `env`, set to the text `"1"`. kc-process also updates installs during a session, and each plugin tells Claude when the session runs an older version than is installed, so Claude asks for `/reload-plugins`. When a lesson does not show up, check `claude plugin list` before assuming it loaded.
 
 - Future rules are a check that blocks the mistake. A lint rule, test, script or hook is the lesson; prose alone is not accepted. `plugins/kc-process/scripts/feedback-ledger.sh check` fails a lesson whose PR adds or changes no script, hook, test, eval, CI workflow or lint-rule file. Existing prose rules stay as they are.
 
@@ -86,4 +87,4 @@ This repo is public. Anyone can install and read these plugins.
 
 ## Developing
 
-- Layout, conventions and release steps are in `docs/architecture.md`. The README stays short: what each plugin and skill is for and how they connect. Detail goes in `docs/architecture.md`.
+- Layout, conventions and release steps are in `docs/architecture.md`. The README stays short and is for someone who has never seen the kit: what to install, what to say, what happens. A new `kc-dev` skill gets its line there. Detail goes in `docs/architecture.md`.

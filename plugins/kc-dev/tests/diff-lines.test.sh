@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests lib/diff-lines.sh's kc_added_lines: a removed line and an added line that differ only by a trailing
+# Tests lib/diff-lines.sh. kc_changed_lines prints both sides, a deleted file's too. kc_added_lines: a removed line and an added line that differ only by a trailing
 # comma or trailing whitespace are the old line unchanged, so no scan re-flags it; a line whose text changed too,
 # and a truly new line, still print.
 set -euo pipefail
@@ -76,5 +76,30 @@ diff --git a/src/options.ts b/src/options.ts
 KC_EOF
 expect "an added line after a context line is a new line, not the removed one" "src/options.ts	2	  size: 1,
 src/options.ts	4	  limit: 10," "$(kc_added_lines "$work_dir/apart.diff")"
+
+cat > "$work_dir/both.diff" <<'KC_EOF'
+diff --git a/src/old.ts b/src/old.ts
+deleted file mode 100644
+--- a/src/old.ts
++++ /dev/null
+@@ -1 +0,0 @@
+--- a comment that looks like a header
+diff --git a/src/new.ts b/src/new.ts
+new file mode 100644
+--- /dev/null
++++ b/src/new.ts
+@@ -0,0 +1,2 @@
++first
++second
+KC_EOF
+printf '%s\n' 'diff --git a/notes.txt b/notes.txt' '--- a/notes.txt' '+++ b/notes.txt' '@@ -1 +1,2 @@' \
+  '-old' '\ No newline at end of file' '+new' '+last' '\ No newline at end of file' > "$work_dir/no-newline.diff"
+expect "the no-newline marker is not counted as a line" "notes.txt	-	old
+notes.txt	+	new
+notes.txt	+	last" "$(kc_changed_lines "$work_dir/no-newline.diff")"
+
+expect "both sides print, a deleted file under its old path" "src/old.ts	-	-- a comment that looks like a header
+src/new.ts	+	first
+src/new.ts	+	second" "$(kc_changed_lines "$work_dir/both.diff")"
 
 [ "$failures" -eq 0 ]

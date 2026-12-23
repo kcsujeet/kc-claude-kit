@@ -7,7 +7,7 @@ description: "Runs a coding task from start to merged pull request and says whic
 
 ## Order of work
 
-1. **Understand.** For something broken, load `kc-dev:debug`. For anything else, read the request, what it links to and the code it touches.
+1. **Understand.** For something broken, load `kc-dev:debug`; for something slow, `kc-dev:optimize`. For anything else, read the request, what it links to and the code it touches.
 2. **Plan** with `kc-dev:plan` and ask for one yes. Skip the question for a small, clear change inside one unit: say in a line what you will do, and do it.
 3. **Build** on a branch, tests first. The rules for each file load when you open it.
 4. **Finish** with `kc-dev:finish`: one review, the fixes, a real try-out, the pull request.
@@ -20,6 +20,7 @@ description: "Runs a coding task from start to merged pull request and says whic
 - Ask twice: for the plan and for the merge. In between, ask only what is theirs to decide: a product choice, more scope, something that cannot be undone. Give the options and your pick.
 - A question gets an answer, not an edit.
 - A request that arrives while you work waits until the current step is done. Say so in a line, then do it. "Stop" means now.
+- An idea the person turned down stays down. Note it with their reason, tell every agent you brief, and do not offer it again under another name.
 - Fix only what was asked. Name other problems you see as follow-ups.
 - Keep what people already rely on unless the task asks to change it.
 

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: slow-test-suite
+description: A shop's small test suite is slow because its setup reads the whole product catalogue again for every test. The person has already turned down more processes. The report names that cause, gives a middle value from at least five runs before and after, and does not offer to split or spread the tests again.
+tags: [optimize, tests, positive, lesson]
+context:
+  scaffold_script: setup.sh

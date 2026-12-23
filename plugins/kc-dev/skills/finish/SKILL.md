@@ -15,6 +15,7 @@ description: "Takes a change you built to a pull request: reviews it once, fixes
 6. Run the repo's tests, types and lint, once, on the final code.
 7. Write the pull request with `kc-dev:write-for-humans`. For a visible change, attach screenshots and a video (`kc-dev:record-video`).
 8. Commit the rest, push, open the pull request and ask for the usual reviewer. No question is needed for this.
+9. After every push, run `bash "${CLAUDE_PLUGIN_ROOT}/skills/finish/scripts/watch-checks.sh" <pull request>` in the background. When it ends, say what passed, what failed and why, without being asked.
 
 - Asked "is it ready?", answer from the steps above: say what is done and what is missing.
 

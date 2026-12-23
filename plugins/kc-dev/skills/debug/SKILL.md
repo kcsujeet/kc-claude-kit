@@ -1,11 +1,11 @@
 ---
 name: debug
-description: "Finds out why something is broken, slow, wrong or flaky, by seeing it happen and reading what was recorded, before any fix. Use on \"why does this fail?\", \"why is this slow?\", \"reproduce this\", a bug report or an error link."
+description: "Finds out why something is broken, wrong or flaky, by seeing it happen and reading what was recorded, before any fix. Use on \"why does this fail?\", \"reproduce this\", a bug report or an error link."
 ---
 
 # Debug a problem
 
-A cause worked out from code alone is a guess. See the problem first.
+A cause worked out from code alone is a guess. See the problem first. For something that works but is slow, load `kc-dev:optimize` instead.
 
 ## Steps
 
@@ -20,7 +20,6 @@ A cause worked out from code alone is a guess. See the problem first.
 ## A problem in production
 
 - Use the records that exist (traces, job times, slow query log, error tracker) before adding any probe.
-- Measure the whole first, then split it into its steps and time each.
 - Compare the numbers by size, time, customer and version to see what moves with the problem.
 - Check retries, duplicates and half-finished writes near the failure.
 - Keep a table of every suspected cause: in, out or open, with the evidence. Build a probe only for an open one.

@@ -17,6 +17,7 @@ kc-claude-kit/
     │   ├── rules/<page>.md                 # coding rules, a page per kind of file; the frontmatter says which files
     │   ├── skills/<job>/                   # one skill per job, with its own scripts and references beside it
     │   ├── skills/review/scans/<topic>/    # scripts that list lines worth a look; gather.sh runs them all for a review
+    │   ├── skills/optimize/references/     # one worked example per kind of slow thing, read only for that kind
     │   ├── agents/                         # reviewer (bugs, rules) and skeptic (should this exist?)
     │   ├── hooks/load-rules.sh             # gives Claude a page when it opens or changes a matching file
     │   ├── hooks/guard-commands.sh         # the only blocks: a merge, a post on someone else's pull request, a private name in a public repo
@@ -39,7 +40,7 @@ kc-claude-kit/
     │   ├── skills/code-review/             # orchestrator as numbered steps and a checklist; references/ hold the long wording
     │   ├── skills/comment-on-pr/           # drafting and posting comments; on someone else's pull request, only on the user's signal
     │   ├── agents/reviewer.md              # how a reviewer works: loads its topics' checklists, reports problems only
-│   ├── agents/skeptic.md               # runs first: what to delete, reuse, move or untangle
+    │   ├── agents/skeptic.md               # runs first: what to delete, reuse, move or untangle
     │   ├── hooks/hooks.json                # the guard on GitHub posts, and the QA guard that holds the verification record
     │   ├── scripts/                        # gather-review, select-topics, trace-uses, orphan-units, wheel-leads, check-review-round, save-review-reports, build-review-report, review-lock, report-locked-change, check-review-report, check-report-findings, check-walk-receipt, skeptic-units, touched-units, unit-surface-growth, review-threads, scope-facts, review-recall, pass-size, build-comment-payloads, check-draft-*, guard-github-post, guard-review-walk, qa-flag, review-tally, unanswered-pr-comments, tree-hash, lib/ (hook-payload, risk-paths, typed-message.jq, kit-path.sh, ...)
     │   ├── tests/
@@ -68,7 +69,8 @@ kc-claude-kit/
 
 ## Names (the contract every part follows)
 
-- Skills are written `plugin:skill`, with no `kc-` prefix on the skill: `kc-handbook:naming`, `kc-engineer:assess`, `kc-reviewer:code-review`, `kc-qa:test-the-change`, `kc-process:do-a-task`.
+- `kc-dev` has a skill per job, named after it, and stands alone. What follows about topics, boxes and layers describes the older plugins (`kc-handbook`, `kc-engineer`, `kc-reviewer`, `kc-qa`, `kc-process`), which stay until nothing depends on them.
+- Skills are written `plugin:skill`, with no `kc-` prefix on the skill: `kc-dev:review`, `kc-handbook:naming`, `kc-engineer:assess`, `kc-reviewer:code-review`, `kc-qa:test-the-change`, `kc-process:do-a-task`.
 - Links point one way: process -> roles (engineer, reviewer, qa) -> handbook. A plugin's skills and agents name only plugins below it; a role never names another role. A script two plugins use lives in the lower plugin and the higher one finds it through `scripts/lib/kit-path.sh`, which each plugin that needs it carries (`scripts/tests/kit-path.test.sh` holds the copies equal). `scripts/check-skill-composition.sh` (CI) enforces the direction and fails a cycle.
 - The kit has one word for what a review grades: a topic (`TOPICS=` from `select-topics.sh`). `scripts/check-retired-words.sh` (CI) fails the retired word in any tracked file or file name.
 - Handbook topics, each a skill at `plugins/kc-handbook/skills/<topic>/SKILL.md`:
@@ -175,6 +177,39 @@ kc-claude-kit/
 - **Stacks use GitHub's native API, with a fallback.** Units that depend on each other are linked as stacked pull requests through the REST API ([stacks](https://docs.github.com/en/rest/pulls/stacks)), pinned to an API version, not through a `gh` subcommand whose behaviour varies with the installed version. Any failure leaves a plain base-branch chain and says so in the report; nothing is merged to make a stack linear.
 
 - **Cost is real and measured, not estimated.** A 2-unit dry run on the fixture in `plugins/kc-autopilot/tests/e2e/` cost about $6 to $8 and 8 to 12 minutes, with roughly 75 to 110 agents. That path is manual, not in CI, for the reason evals are on demand: it spends model calls.
+
+### Files a repo can add
+
+- All optional. `kc-dev` reads only the hand-off checklist; the older plugins read all four.
+
+| File | What it does |
+|---|---|
+| `.claude/hand-off-checklist.md` | Lists what a pull request must have before review |
+| `.claude/review-conventions.md` | Adds the repo's own review rules, which win over the built-in ones |
+| `.claude/sensitive-paths.txt` | Marks extra paths as risky |
+| `.claude/public-paths.txt` | Marks pages a signed-out visitor reaches, so reviews check them signed out |
+
+### Which model does what
+
+- Everything runs on Opus. Agents inherit the main session's model, and reviewer agents run at medium effort. See [`kc-process:delegate`](../plugins/kc-process/skills/delegate/SKILL.md).
+- We used to give the smaller work to Sonnet, but the results were not good enough, so it now all runs on Opus.
+
+```mermaid
+flowchart TD
+  M["Main session<br/>Opus · high<br/>plans and routes work"]
+  T["Task and review sessions<br/>Opus · medium<br/>assess, judge, decide"]
+  X["Mechanical sessions<br/>Opus · medium<br/>exact steps, e.g. cleanup"]
+  H["Hands-on agents<br/>Opus (inherited)<br/>code, tests, QA"]
+  G["Reviewer agents<br/>Opus (inherited) · medium<br/>two for bugs, one for rules"]
+  U["Unnamed agents<br/>Opus (default)<br/>no model named"]
+  M --> T
+  M --> X
+  T --> H
+  T --> G
+  T --> U
+  classDef decide fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  class M,T,U,X,H,G decide
+```
 
 ### Versioning
 

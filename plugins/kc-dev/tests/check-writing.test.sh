@@ -8,16 +8,12 @@ plugin_dir=$(dirname "$tests_dir")
 check=$plugin_dir/skills/write-for-humans/scripts/check-writing.sh
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
-failures=0
+# shellcheck source=lib/assertions.sh
+. "$tests_dir/lib/assertions.sh"
 
-pass() { echo "ok   $1"; }
-fail() { echo "FAIL $1"; shift; [ "$#" -eq 0 ] || printf '%s\n' "$@" | sed 's/^/     /'; failures=$((failures + 1)); }
-expect_contains() { case "$3" in *"$2"*) pass "$1" ;; *) fail "$1" "missing: $2" "in: $3" ;; esac; }
 # Runs the check; prints its output, or "clean" when it passes.
 run_check() { local output status=0; output=$(bash "$check" "$@" 2>&1) || status=$?; if [ "$status" -eq 0 ]; then echo clean; else printf '%s\n' "$output"; fi; }
 write_text() { printf '%s\n' "$2" > "$work_dir/$1.txt"; echo "$work_dir/$1.txt"; }
-
-expect_eq() { if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "expected: $2" "actual:   $3"; fi; }
 
 # --- each rule on its own ----------------------------------------------------------------------------
 make_sentence() { seq 1 "$1" | sed 's/^/w/' | tr '\n' ' ' | sed 's/ $/./'; }
@@ -47,6 +43,26 @@ for word in "enqueued" "enqueue" "dequeues" "instantiates" "invoked" "invoking";
   expect_contains "the step word \"$word\" fails" "uses the step word" "$(run_check "$(write_text "step-$word" "The report is $word after the payment.")")"
 done
 expect_eq "plain words for the same step pass" clean "$(run_check "$(write_text plain "The report starts after the payment finishes.")")"
+
+# --- a sweeping claim needs something to back it --------------------------------------------------------
+for claim in "Nothing else changed." "No tests were dropped." "The export works everywhere." "No customer data was lost." "The form is fully tested."; do
+  expect_contains "the claim \"$claim\" alone fails" "with nothing to back it" "$(run_check "$(write_text claim "$claim")")"
+done
+expect_eq "a claim with a number beside it passes" clean "$(run_check "$(write_text counted "No tests were dropped. The suite had 412 checks and has 415 now.")")"
+expect_eq "a claim with a link beside it passes" clean "$(run_check "$(write_text linked "Nothing was lost, as [the comparison](https://example.com/run) shows.")")"
+expect_contains "a number in another paragraph does not back the claim" "with nothing to back it" "$(run_check "$(write_text apart "The page loads in 2 seconds.
+
+Nothing else changed.")")"
+expect_eq "a number in inline code backs a claim" clean "$(run_check "$(write_text coded "No tests were dropped: the runner prints \`415 passed\`.")")"
+for sentence in "The import form is not fully tested yet." "It does not work everywhere." "It doesn't work everywhere."; do
+  expect_eq "saying what is missing passes: $sentence" clean "$(run_check "$(write_text partly-done "$sentence")")"
+done
+expect_eq "a quoted claim is only an example" clean "$(run_check "$(write_text quoted 'The check flags "nothing was lost" and claims like it.')")"
+expect_eq "a bare address beside a claim backs it" clean "$(run_check "$(write_text bare "Nothing was lost, see https://example.com/run for the comparison.")")"
+linked_problem=$(run_check "$(write_text long-link "[$(make_sentence 26)](https://example.com/run)")")
+expect_eq "a problem is printed without the hidden mark" "$linked_problem" "$(printf '%s' "$linked_problem" | tr -d '\001')"
+expect_contains "a linked sentence still ends its sentence" "has a paragraph of 3 sentences" "$(run_check "$(write_text linked-sentence "[The job failed.](https://example.com/run) It ran out of memory. The retry passed.")")"
+expect_eq "a plain statement of what changed passes" clean "$(run_check "$(write_text modest "The export form changed. The import form was not checked.")")"
 
 # --- a set of texts --------------------------------------------------------------------------------------
 count_text=$(write_text one "Could we name this total? It reads like a count.")
