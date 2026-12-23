@@ -57,6 +57,10 @@ if grep -qE '^branch *$' <<< "$out"; then bad "a nameless branch is listed"; els
 has "a repo with no local default branch is still listed" "## stashes"
 has "a failed fetch is said" "note: could not fetch"
 
+git init -q -b work "$work_dir/fresh"
+git -C "$work_dir/fresh" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m base
+out=$(bash "$script" --repo "$work_dir/fresh" 2>&1); status=$?
+if [ "$status" -eq 1 ]; then has "a repo with no default branch says so" "no default branch found"; else bad "no default branch exit $status"; fi
 bash "$script" --bogus >/dev/null 2>&1; status=$?
 if [ "$status" -eq 2 ]; then ok "bad flag exits 2"; else bad "bad flag exit $status"; fi
 bash "$script" >/dev/null 2>&1; status=$?
