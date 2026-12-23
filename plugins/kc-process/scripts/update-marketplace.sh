@@ -109,10 +109,16 @@ if [ "$is_clone_current" = true ] && [ "$has_pending_failure" = false ]; then ex
 command -v claude >/dev/null 2>&1 || record_update_failure "the claude command isn't on the hook's PATH"
 claude plugin marketplace update "$marketplace" >/dev/null 2>&1 \
   || record_update_failure "claude plugin marketplace update $marketplace failed"
+# A plugin the marketplace dropped stays in installed_plugins.json until the person uninstalls it, and
+# its update can only fail, so it is skipped. A list that can't be read skips nothing.
+listed_plugin_ids=$(jq -r --arg m "$marketplace" '.plugins[].name + "@" + $m' \
+  "$clone_dir/.claude-plugin/marketplace.json" 2>/dev/null)
+is_dropped() { [ -n "$listed_plugin_ids" ] && ! grep -qxF -- "$1" <<< "$listed_plugin_ids"; }
 failed_plugin_ids=""
 for id in $(jq -r --arg m "$marketplace" \
   '.plugins | to_entries[] | select((.key | endswith("@" + $m)) and any(.value[]; .scope == "user")) | .key' \
   "$installed_plugins_file"); do
+  is_dropped "$id" && continue
   claude plugin update "$id" --scope user >/dev/null 2>&1 || failed_plugin_ids="$failed_plugin_ids $id"
 done
 [ -z "$failed_plugin_ids" ] || record_update_failure "claude plugin update failed for$failed_plugin_ids"

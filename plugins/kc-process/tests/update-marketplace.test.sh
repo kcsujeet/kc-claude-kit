@@ -155,6 +155,22 @@ expect_eq "the retry succeeds: the failure is cleared" "$full_update
 none" "$(run_update; [ -f "$data/update-marketplace.failure" ] && echo kept || echo none)"
 expect_eq "and with the clone current and nothing failed, the next look updates nothing" "" "$(run_update)"
 
+# The marketplace dropped a plugin that is still installed: its update can only fail.
+mkdir "$clone/.claude-plugin"
+marketplace_file="$clone/.claude-plugin/marketplace.json"
+echo '{"plugins":[{"name":"kc-process"}],"renames":{"kc-reviewer":null}}' > "$marketplace_file"
+commit_to "$source_repo" plugin-removed
+expect_eq "an installed plugin the marketplace no longer lists: skipped, and no failure is told or kept" \
+  "plugin marketplace update shop-kit
+plugin update kc-process@shop-kit --scope user
+none" "$(run_update never CLAUDE_STUB_FAILS="plugin update kc-reviewer@shop-kit"
+    [ -f "$data/update-marketplace.failure" ] && echo kept || echo none)"
+echo '{"plugins":[{"name":"kc-process"},{"name":"kc-reviewer"}]}' > "$marketplace_file"
+expect_eq "every installed plugin is listed: updates each" "$full_update" "$(run_update)"
+echo 'not json' > "$marketplace_file"
+expect_eq "a marketplace list that can't be read: updates each" "$full_update" "$(run_update)"
+rm -r "$clone/.claude-plugin"
+
 commit_to "$source_repo" four
 expect_eq "the marketplace update fails: tells Claude, and stops there" \
   "$(failure_context "claude plugin marketplace update shop-kit failed")

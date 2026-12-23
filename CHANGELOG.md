@@ -6,6 +6,8 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process` 2.0.2: the update during a session skips an installed plugin the marketplace no longer lists, instead of reporting a failure (`update-marketplace.sh`)
+- `kc-image-preview` is removed: it only drew in a terminal. An existing install is switched off when Claude Code next loads plugins after a marketplace update; `claude plugin uninstall kc-image-preview@kc-claude-kit` clears it
 - `kc-status-bar` 3.0.1: shows only the model, the branch and the 5-hour and 7-day limits; the context, token and cost pills are gone; the pills are slim round outlines in the desktop app and grey in a terminal
 - `kc-dev` 0.3.0: one hook with three blocks: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo
 - `kc-status-bar` 3.0.0: the new name of `kc-usage-band`; an install moves to it by itself
