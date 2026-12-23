@@ -89,6 +89,12 @@ echo 'export const accent = 1' > src/é.ts
 expect_has "a name with an accent gets its pages" "rules/types.md" "$(run_gather accent --branch main)"
 expect "and is written as it is" "src/é.ts" "$(cat "$work_dir/accent/files.txt")"
 rm src/é.ts
+# A scan that breaks is named, so its silence is not read as a clean change.
+cp -R "$(dirname "$gather")/../../.." "$work_dir/plugin"
+printf 'echo "cannot read it" >&2\nexit 3\n' > "$work_dir/plugin/skills/review/scans/clarity/broken.sh"
+echo 'export const badge = 2' > src/badge.ts
+bash "$work_dir/plugin/skills/review/scripts/gather.sh" --branch main --out "$work_dir/broken" > /dev/null
+expect "a scan that breaks is named" "cannot read it this scan failed" "$(sed -n '/^## clarity-broken/,/^## /p' "$work_dir/broken/scans.txt" | grep -v '^##' | paste -sd' ' -)"
 status=0; bash "$gather" --branch main --out out > /dev/null 2>&1 || status=$?
 expect "a relative folder is refused" 1 "$status"
 status=0; run_gather none 7 --branch main > /dev/null || status=$?

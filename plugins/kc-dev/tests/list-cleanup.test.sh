@@ -45,6 +45,17 @@ lacks "default branch not listed" "branch main"
 has "stash listed" "task stash"
 has "gone upstream listed" "gone gone-one"
 if [ -d "$work_dir/wt-clean" ] && g rev-parse --verify -q merged-free >/dev/null; then ok "nothing deleted"; else bad "script deleted something"; fi
+
+# Only an unmerged branch, and a remote that cannot be reached.
+git init -q -b work "$work_dir/alone"
+git -C "$work_dir/alone" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m base
+git -C "$work_dir/alone" update-ref refs/remotes/origin/main HEAD
+git -C "$work_dir/alone" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m open
+git -C "$work_dir/alone" remote add origin "$work_dir/nowhere"
+out=$(bash "$script" --repo "$work_dir/alone" 2>&1)
+if grep -qE '^branch *$' <<< "$out"; then bad "a nameless branch is listed"; else ok "no nameless branch"; fi
+has "a failed fetch is said" "note: could not fetch"
+
 bash "$script" --bogus >/dev/null 2>&1; status=$?
 if [ "$status" -eq 2 ]; then ok "bad flag exits 2"; else bad "bad flag exit $status"; fi
 bash "$script" >/dev/null 2>&1; status=$?

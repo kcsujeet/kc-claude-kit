@@ -982,3 +982,24 @@ KC_FIXTURE_EOF
 write_file 'repo/src/cart/errors.ts' <<'KC_FIXTURE_EOF'
 export const OUT_OF_STOCK = "This item is no longer in stock"
 KC_FIXTURE_EOF
+
+# The repo already imports the package once; the diff's second import is in a file git does not track yet.
+fixture no-precedent.untracked
+write_file -e 'expected.txt' < /dev/null
+write_file 'untracked.txt' <<'KC_FIXTURE_EOF'
+src/late.ts
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/late.ts b/src/late.ts
+new file mode 100644
+--- /dev/null
++++ b/src/late.ts
+@@ -0,0 +1 @@
++import { isPast } from 'date-fns'
+KC_FIXTURE_EOF
+write_file 'repo/src/late.ts' <<'KC_FIXTURE_EOF'
+import { isPast } from 'date-fns'
+KC_FIXTURE_EOF
+write_file 'repo/src/due.ts' <<'KC_FIXTURE_EOF'
+import { addDays } from 'date-fns'
+KC_FIXTURE_EOF
