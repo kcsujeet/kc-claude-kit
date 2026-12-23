@@ -72,8 +72,10 @@ KC_COMMENTS=$comments perl -CSA -e '
       push @all, @sentences;
       for my $sentence ($paragraph =~ /\d|$proof_mark/ ? () : @sentences) {
         # "It does not work everywhere" says what is missing, so it claims nothing.
-        next if $sentence !~ $sweeping_claim || substr($sentence, 0, $-[0]) =~ /\b(?:not|never|cannot)\b|n\x27t\b/i;
-        $sentence =~ $sweeping_claim;
+        # A quoted claim is an example, not one the text makes.
+        (my $own_words = $sentence) =~ s/"[^"]*"//g;
+        next if $own_words !~ $sweeping_claim || substr($own_words, 0, $-[0]) =~ /\b(?:not|never|cannot)\b|n\x27t\b/i;
+        $own_words =~ $sweeping_claim;
         report($where, "claims \"$1\" with nothing to back it; say how it was checked, with a number or a link, or what was not checked");
       }
       if (!$ENV{KC_COMMENTS} && @sentences > $max_sentences) {

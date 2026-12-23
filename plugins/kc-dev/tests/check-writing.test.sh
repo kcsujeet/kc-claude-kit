@@ -57,6 +57,7 @@ expect_eq "a number in inline code backs a claim" clean "$(run_check "$(write_te
 for sentence in "The import form is not fully tested yet." "It does not work everywhere." "It doesn't work everywhere."; do
   expect_eq "saying what is missing passes: $sentence" clean "$(run_check "$(write_text partly-done "$sentence")")"
 done
+expect_eq "a quoted claim is only an example" clean "$(run_check "$(write_text quoted 'The check flags "nothing was lost" and claims like it.')")"
 expect_eq "a bare address beside a claim backs it" clean "$(run_check "$(write_text bare "Nothing was lost, see https://example.com/run for the comparison.")")"
 linked_problem=$(run_check "$(write_text long-link "[$(make_sentence 26)](https://example.com/run)")")
 expect_eq "a problem is printed without the hidden mark" "$linked_problem" "$(printf '%s' "$linked_problem" | tr -d '\001')"
