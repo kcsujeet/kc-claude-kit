@@ -71,6 +71,14 @@ echo "- notes" >> "$repo/CHANGELOG.md"
 commit_change "changelog only"
 expect_verdict pass "a change to no rule"
 
+create_branch rules_page
+write_repo_file plugins/kc-dev/rules/code.md 'Name things well.\n'
+commit_change "a rules page alone"
+expect_verdict fail "a kc-dev rules page alone"
+write_repo_file plugins/kc-dev/tests/code.test.sh 'grep name\n'
+commit_change "and its test"
+expect_verdict pass "a kc-dev rules page and the test that holds it" "held-by: plugins/kc-dev/tests/code.test.sh"
+
 create_branch generated
 echo "Generated again." > "$repo/plugins/shop/rules/kc-checkout.md"
 commit_change "generated rule only"

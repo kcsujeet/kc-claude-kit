@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails when a change since <base> edits a rule (a skill, a skill reference or an agent)
+# Fails when a change since <base> edits a rule (a skill, a skill reference, an agent or a rules page)
 # without proof that the rule catches something: an eval case or a script test changed in
 # the same change. A lesson is a checklist box (`- [ ] §X1`): every box the change adds or rewrites
 # is named, by its id, in one of those eval or test files, so the proof is tied to that rule, and a
@@ -42,7 +42,7 @@ merge_base=$(git merge-base "$base" HEAD) || {
 # Paths as they are, not quoted, so a non-ASCII name still matches the patterns.
 changed_files=$(git -c core.quotePath=false diff --name-only "$merge_base" HEAD)
 
-changed_rule_files=$(printf '%s\n' "$changed_files" | grep -E '^plugins/[^/]+/(skills/.+\.md|agents/[^/]+\.md)$' || true)
+changed_rule_files=$(printf '%s\n' "$changed_files" | grep -E '^plugins/([^/]+/(skills/.+\.md|agents/[^/]+\.md)|kc-dev/rules/[^/]+\.md)$' || true)
 if [ -z "$changed_rule_files" ]; then
   echo "ok   no rule changed"
   exit 0
@@ -113,6 +113,8 @@ reason=""
 reason=$(printf '%s' "$reason" | sed -E 's/[[:space:]]+$//')
 # The placeholder from the checklist and this script's own hint (`<why>`) is no reason.
 case "$reason" in "<"*">") reason="" ;; esac
+# The pages of kc-dev have no checklist boxes, so growing one needs only the held-by line.
+if [ -z "$reason" ] && ! grep -qv '^plugins/kc-dev/' <<< "$changed_rule_files"; then reason="kc-dev has no boxes"; fi
 if [ -n "$reason" ]; then
   # Lines each rule file gains and loses, blank ones aside: a file that gains more than it loses
   # holds new text, whatever another file in the change lost. The files read are the ones with
@@ -130,7 +132,7 @@ if [ -n "$reason" ]; then
     exit 0
   fi
   # shellcheck disable=SC2016 # the backticks are literal: a path may be written in them.
-  holders=$(sed -nE 's/^[[:space:]]*held-by:[[:space:]]*(.*)$/\1/Ip' "$body_file" | sed -E 's/[[:space:]]+$//; s/^`(.*)`$/\1/' | grep -v '^$' || true)
+  holders=$([ -z "$body_file" ] || sed -nE 's/^[[:space:]]*held-by:[[:space:]]*(.*)$/\1/Ip' "$body_file" | sed -E 's/[[:space:]]+$//; s/^`(.*)`$/\1/' | grep -v '^$' || true)
   missing_holders=""
   while IFS= read -r holder; do
     [ -n "$holder" ] || continue

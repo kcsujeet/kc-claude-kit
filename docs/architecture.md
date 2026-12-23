@@ -13,6 +13,10 @@ kc-claude-kit/
 ├── docs/architecture.md                 # this file
 ├── CHANGELOG.md
 └── plugins/
+    ├── kc-dev/                             # one plugin for software development; replaces the six plugins below once its skills are in
+    │   ├── rules/<page>.md                 # coding rules, a page per kind of file; the frontmatter says which files
+    │   ├── hooks/load-rules.sh             # gives Claude a page when it opens or changes a matching file
+    │   └── tests/
     ├── kc-handbook/                        # standards; depends on nothing
     │   ├── skills/<topic>/SKILL.md         # one topic = one file: Review checklist + Sweeps (used when writing and when reviewing)
     │   ├── skills/<topic>/scripts/*.sh     # that topic's deterministic sweeps
@@ -116,11 +120,18 @@ kc-claude-kit/
 
 - The reviewer loads each topic with the Skill tool, since one agent grades many topics and a subagent's `skills:` field is static frontmatter that cannot take the topic as a parameter ([subagents](https://code.claude.com/docs/en/sub-agents)). `${CLAUDE_PLUGIN_ROOT}` inside a loaded skill expands to the owning plugin's directory, which is how the reviewer finds the sweep scripts of kc-handbook.
 
+### Coding rules load from a hook, not from a skill (kc-dev)
+
+- A rule helps only when it is read before the code is written. In 28 days of sessions the topic skills of `kc-handbook` were loaded 1,595 times by reviewers and 74 times by main sessions, so most rules arrived at the review.
+- `kc-dev` keeps rules as pages, and a PostToolUse hook adds the matching pages to Claude's context when it opens or changes a file. Measured on 2.1.356: the text of a skill with `paths:` was not in context after reading a matching file (0 of 2 runs); text added by a plugin's hook was (2 of 2).
+- Until the old plugins are removed, a page and its `kc-handbook` topic say some of the same things. New rules go into the pages only.
+- Nothing is copied to the user's machine and nothing loads at session start. Each page is given once per session and agent, and again after a compaction. One call's text stays under the 10,000 characters Claude Code passes on ([hooks](https://code.claude.com/docs/en/hooks)); `load-rules.test.sh` holds that and the size of the page every code file gets.
+
 ### A pointer rule stays, because `paths:` skills do not auto-load
 
 - Skills accept `paths:` ([skills](https://code.claude.com/docs/en/skills)), which suggested the rule copies could go. Measured on 2.1.280: after reading a matching file, a `paths:`-scoped plugin skill's content was not in context; it loads only when the model invokes it. Rules load when a matching file is read ([memory](https://code.claude.com/docs/en/memory)), and plugins cannot ship rules, so `/kc-process:init` still copies them into `.claude/rules/`.
 
-- What changed is that the rules shrank to one pointer file, `rules/kc-process.md` ("doing X -> load skill Y"), so the conventions have one copy, in the skills. Earlier versions generated a copy of each skill's rules into `rules/kc-<topic>.md`; `install-rules.sh` removes those stale copies. `init` writes a version stamp that the plugin's hook compares with the installed plugin on a session's first prompt, so stale copies are reported instead of silently kept. The hook also installs the home copy (`~/.claude/rules`) when none exists and refreshes it when stale, since the kit does not work without the copy and asking is a step nobody needs to decide; it never writes a project's files, and `KC_PROCESS_AUTO_INSTALL=0` turns it back to report-only.
+- In the plugins `kc-dev` will replace, the rules shrank to one pointer file, `rules/kc-process.md` ("doing X -> load skill Y"), so the conventions have one copy, in the skills. Earlier versions generated a copy of each skill's rules into `rules/kc-<topic>.md`; `install-rules.sh` removes those stale copies. `init` writes a version stamp that the plugin's hook compares with the installed plugin on a session's first prompt, so stale copies are reported instead of silently kept. The hook also installs the home copy (`~/.claude/rules`) when none exists and refreshes it when stale, since the kit does not work without the copy and asking is a step nobody needs to decide; it never writes a project's files, and `KC_PROCESS_AUTO_INSTALL=0` turns it back to report-only.
 
 ### One reviewer agent grades every topic
 
