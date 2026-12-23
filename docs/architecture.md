@@ -64,8 +64,7 @@ kc-claude-kit/
     │   ├── scripts/*.sh                    # guard, read-config, validate-plan, worktree, boot-app, run-checks, qa-browser, ...
     │   └── tests/                          # script runners, workflow syntax and simulation; e2e/ is manual and costs money
     ├── kc-instructions/                    # kc-audit skill; the claude- prefix is reserved
-    ├── kc-status-bar/                      # mod
-    └── kc-image-preview/                   # mod
+    └── kc-status-bar/                      # mod
 ```
 
 ## Names (the contract every part follows)
