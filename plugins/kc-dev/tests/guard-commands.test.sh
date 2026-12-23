@@ -75,6 +75,16 @@ expect_blocked "a merge handed to another shell" "$merge" 'bash -lc "cd /tmp && 
 for prefix in 'until' 'while !' 'if !' '!' 'if true; then time' 'command' 'env A=b' 'timeout 60' 'sudo -E'; do
   expect_blocked "a merge after: $prefix" "$merge" "$prefix gh pr merge 5"
 done
+# shellcheck disable=SC2016 # the command is text here
+expect_blocked "a merge in backticks" "$merge" 'out=`gh pr merge 5`'
+expect_blocked "a merge in a process substitution" "$merge" 'cat <(gh pr merge 5)'
+expect_blocked "a merge in an eval" "$merge" 'eval "gh pr merge 5"'
+expect_blocked "a merge cut over two lines" "$merge" $'gh pr \\\n  merge 5'
+expect_blocked "a merge after a lone dollar sign" "$merge" 'echo "costs 5$" && gh pr merge 5'
+expect_blocked "a merge through an API path with a slash in front" "$merge" 'gh api /repos/a/b/pulls/5/merge -X PUT'
+echo 'mutation { mergePullRequest(input: {}) { clientMutationId } }' > "$repo/merge.graphql"
+expect_blocked "a merge through a GraphQL file" "$merge" 'gh api graphql -F query=@merge.graphql'
+rm "$repo/merge.graphql"
 expect_blocked "a merge by the program's full path" "$merge" '/opt/bin/gh pr merge 5'
 # shellcheck disable=SC2016 # the command is text here
 expect_allowed "a yes beside another variable" 'KC_MERGE_APPROVED=1 GH_TOKEN=$(gh auth token) gh pr merge 5'
@@ -100,11 +110,18 @@ expect_blocked "a comment whose text ends in one of my numbers" "$post" 'gh pr c
 expect_blocked "a comment on someone's branch" "$post" 'gh pr comment their-branch -b hi'
 # shellcheck disable=SC2016 # the command is text here
 expect_blocked "a comment on a number held in a variable" "$post" 'for n in 5 6; do gh pr comment $n -b hi; done'
+# shellcheck disable=SC2016 # the command is text here
+expect_blocked "a number that changes in a loop" "$post" 'n=7; for n in 5 6; do gh pr comment $n -b hi; done'
+# shellcheck disable=SC2016 # the command is text here
+expect_blocked "a comment from a folder that cannot be told" "$post" 'cd "$(mktemp -d)" && gh pr comment my-branch -b hi'
 expect_blocked "an edit of a comment by its id" "$post" 'gh api -X PATCH repos/a/b/issues/comments/99 -f body=hi'
 expect_blocked "a comment through the issues path" "$post" 'gh api repos/a/b/issues/5/comments -f body=hi'
 expect_blocked "a review through GraphQL" "$post" "gh api graphql -f query='mutation { addPullRequestReview(input: {}) { clientMutationId } }'"
 expect_allowed "a comment on a plain issue" 'gh api repos/a/b/issues/8/comments -f body=hi'
 expect_allowed "a comment on my own through the issues path" 'gh api repos/a/b/issues/7/comments -f body=hi'
+expect_allowed "a comment on my own with its output kept" 'gh pr comment > out.txt 7 -b hi 2> error.txt'
+expect_allowed "a comment on my own after --" 'gh pr comment -b hi -- 7'
+expect_allowed "a GraphQL question" "gh api graphql -f query='{ viewer { login } }'"
 expect_allowed "a comment on my own branch" 'gh pr comment my-branch -b hi'
 # shellcheck disable=SC2016 # the command is text here
 expect_allowed "a comment on my own that names a commit" 'gh pr comment 7 -b "fixed 5 places in $(git rev-parse HEAD)"'
@@ -141,6 +158,18 @@ expect_blocked "a push from a folder with a space in its name" "$names" "cd \"$w
 expect_blocked "a push from a folder held in a variable" "$names" "place=$repo; "'cd "$place" && git push' /
 # shellcheck disable=SC2016 # the command is text here
 expect_blocked "a push from a folder that cannot be told" "cannot tell which folder" 'cd "$(mktemp -d)" && git push'
+HOME=$work_dir expect_blocked "a push from a folder in the home folder" "$names" 'cd ~/shop && git push' /
+expect_blocked "a push from a folder named from here" "$names" 'cd shop && git push' "$work_dir"
+expect_blocked "a push from an escaped folder name" "$names" 'git -C my\ shop push' "$work_dir"
+# shellcheck disable=SC2016 # the command is text here
+expect_blocked "a push from an exported folder" "$names" "export place=$repo; "'cd "$place" && git push' /
+# shellcheck disable=SC2016 # the command is text here
+expect_blocked "a push from below a folder that cannot be told" "cannot tell which folder" 'cd "$(mktemp -d)" && cd shop && git push' "$work_dir"
+expect_blocked "a push after a cd in a substitution" "$names" "head=\$(cd $work_dir/clean && git rev-parse HEAD); git push"
+expect_allowed "a fetch" 'git fetch'
+expect_allowed "a push that only pretends" 'git push --dry-run'
+expect_allowed "deleting a remote branch from a named one" 'git push origin :old'
+expect_allowed "a push to a private remote named by a flag" 'git push --repo=secret'
 expect_blocked "a push with git's own flags" "$names" 'git --no-pager -c a.b=c push'
 expect_blocked "a push after one for another folder" "$names" "git -C $work_dir/clean push && git push"
 expect_blocked "a push after a cd in a shell of its own" "$names" "(cd $work_dir/clean && git push); git push"
@@ -173,6 +202,10 @@ expect_blocked "a review file sent through the API" "$names" 'KC_POST_APPROVED=1
 expect_blocked "a comment file sent through the API" "$names" 'gh api repos/a/b/pulls/7/comments -F body=@body.md'
 # shellcheck disable=SC2016 # the command is text here
 expect_blocked "a text file read into the command" "$names" 'gh pr edit 7 --body "$(cat body.md)"'
+expect_blocked "a GraphQL comment that names a customer" "$names" "KC_POST_APPROVED=1 gh api graphql -f query='mutation { addComment(input: {body: \"Acme Hotels\"}) { clientMutationId } }'"
+expect_allowed "a search for a customer" 'gh search prs "Acme Hotels"'
+expect_allowed "a text for a private repo named by its short flag" 'gh pr edit 7 -R=a/secret --body-file body.md'
+expect_allowed "a text for a private repo named by its link" 'gh pr edit https://github.com/a/secret/pull/7 --body-file body.md'
 expect_blocked "an issue that names a customer" "$names" 'gh issue create --title x --body-file body.md'
 expect_allowed "a text for a named private repo" 'gh pr edit 7 --repo a/secret --body-file body.md'
 expect_allowed "a longer word that holds a name" 'gh pr edit 7 --body "acme hotelsy"'

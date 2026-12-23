@@ -102,7 +102,7 @@ sub read_gh_api {
   $repo = '' if $repo =~ /\{/;
   return emit('merge', $approved->{merge}) if $kind eq 'pulls' && $rest =~ m{^[^/]+/merge\b};
   my $kind_word = $kind eq 'pulls' ? 'pull' : 'issue';
-  if ($rest =~ m{^([^/]+)/(?:comments|reviews)\b}) { emit('post', $approved->{post}, $folder, $repo, $kind_word, $1 =~ /\$/ ? '?' : $1) }
+  if ($rest =~ m{^([^/]+)/(?:comments|reviews)\b}) { emit('post', $approved->{post}, $folder, $repo, $kind_word, $1) }
   elsif ($rest =~ m{^comments/}) { emit('post', $approved->{post}, $folder, $repo, $kind_word, '?') }
   emit('text', $folder, $repo, @files);
 }
@@ -119,7 +119,6 @@ sub read_gh {
   my ($repo) = (values_of($flags, qw(R repo)), $approved->{repo});
   my $target = $plain->[2] // '';
   ($repo) = $target =~ m{^https?://[^/]+/([^/]+/[^/]+)/} if !$repo && $target =~ m{^https?://};
-  $target = '?' if $target =~ /\$/;
   emit('post', $approved->{post}, $folder, $repo, 'pull', $target) if $name =~ /^pr (?:comment|review)$/;
   emit('text', $folder, $repo, @$files, values_of($flags, qw(F body-file)));
 }
@@ -155,7 +154,6 @@ sub read_command {
     if ($words[0] =~ /^(\w+)=(.*)$/s) { $assigned{$1} = $2; shift @words }
     elsif ($IS_KEYWORD{ $words[0] }) { shift @words }
     elsif ($IS_WRAPPER{ program_of($words[0]) }) {
-      shift @words;
       shift @words while @words && $words[0] !~ /^\w+=/ && program_of($words[0]) !~ /^(?:gh|git|cd|bash|sh|zsh)$/;
     } else { last }
   }
