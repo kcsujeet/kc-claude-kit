@@ -21,9 +21,8 @@ description: "Writes pull request comments and replies to reviewers, and posts t
 
 1. Show every comment in chat exactly as it will be posted, with its file and line.
 2. Stop and wait for a clear "post" given after they saw this text. "Looks good" about one comment, or a yes given before the last edit, does not count.
-3. Post all comments as one review with the event `COMMENT`. Never approve or request changes unless asked.
-4. Put `KC_POST_APPROVED=1` in front of the command. Without it a hook refuses the post.
-5. Read the review back and report the link.
+3. Post all comments as one review with the event `COMMENT`, with `KC_POST_APPROVED=1` in front of the command; a hook refuses the post without it. Never approve or request changes unless asked.
+4. Read the review back and report the link.
 
 ## Your own pull request
 

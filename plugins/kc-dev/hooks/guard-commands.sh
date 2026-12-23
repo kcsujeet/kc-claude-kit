@@ -4,11 +4,13 @@
 #   post    on someone else's pull request, without KC_POST_APPROVED=1 in front of the command
 #   names   a push, or a pull request's text, that names a private term in a public repo. The terms are one per
 #           line in $KC_CLIENT_TERMS or ~/.claude/kc-client-terms.txt; without that file nothing is checked
-# The two words in front are Claude saying "the person told me to"; they are there to make it stop and check.
+# The two words in front are Claude saying "the person told me to"; they make it stop and check, and prove nothing.
+# They are not a permission prompt, because a yes given in chat has to hold after the person has walked away.
 # What a command only mentions (a quoted text, a heredoc) is no command, so it is not blocked.
 set -u
 
 command -v jq > /dev/null || exit 0
+plugin_dir=$(cd "$(dirname "$0")/.." && pwd)
 payload=$(cat)
 command_text=$(jq -r '.tool_input.command // empty' <<< "$payload")
 # Most commands are none of these, so they leave here.
@@ -103,9 +105,7 @@ is_api_write() {
 
 check_push() {
   local base
-  base=$(git -C "$folder" rev-parse -q --verify origin/HEAD 2> /dev/null ||
-    git -C "$folder" rev-parse -q --verify origin/main 2> /dev/null ||
-    git -C "$folder" rev-parse -q --verify origin/master 2> /dev/null) || return 0
+  base=$(bash "$plugin_dir/scripts/default-branch.sh" "$folder") || return 0
   { git -C "$folder" diff --no-color --no-ext-diff "$base...HEAD" 2> /dev/null | grep -E '^\+'
     git -C "$folder" log --format=%B "$base..HEAD" 2> /dev/null; } > "$scratch/text"
   check_names "what this branch adds" "$scratch/text"

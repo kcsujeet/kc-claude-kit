@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Tests hooks/ask-first.sh: each of the three blocks holds, the person's yes lets it through, and a command that
+# Tests hooks/guard-commands.sh: each of the three blocks holds, the person's yes lets it through, and a command that
 # only mentions one is left alone.
 set -euo pipefail
 
-hook=${KC_HOOK:-$(cd "$(dirname "$0")/.." && pwd)/hooks/ask-first.sh}
+hook=${KC_HOOK:-$(cd "$(dirname "$0")/.." && pwd)/hooks/guard-commands.sh}
 work_dir=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work_dir"' EXIT
 failures=0

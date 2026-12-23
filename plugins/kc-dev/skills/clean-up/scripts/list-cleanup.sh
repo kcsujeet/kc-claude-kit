@@ -12,18 +12,13 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$repo" ] || { echo "usage: list-cleanup.sh --repo <dir>" >&2; exit 2; }
+plugin_dir=$(cd "$(dirname "$0")/../../.." && pwd)
 cd "$repo"
 
 # --prune drops the remote branches deleted on the host, which is how a squash-merged branch shows as gone.
 git fetch --quiet --prune 2>/dev/null || echo "note: could not fetch, so this list may be out of date"
 
-default=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)
-if [ -z "$default" ]; then
-  for candidate in origin/main origin/master main master; do
-    if git rev-parse --verify --quiet "$candidate" >/dev/null; then default=$candidate; break; fi
-  done
-fi
-[ -n "$default" ] || { echo "no default branch found" >&2; exit 1; }
+default=$(bash "$plugin_dir/scripts/default-branch.sh") || { echo "no default branch found" >&2; exit 1; }
 default_local=${default#origin/}
 main_worktree=$(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10); exit}')
 

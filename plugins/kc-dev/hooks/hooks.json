@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/ask-first.sh\"",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard-commands.sh\"",
             "shell": "bash",
             "timeout": 20
           }
