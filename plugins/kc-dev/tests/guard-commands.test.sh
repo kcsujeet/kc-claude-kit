@@ -286,7 +286,12 @@ expect_blocked "a heredoc text" "$names" $'gh pr edit 7 --body-file - <<\'EOF\'\
 expect_blocked "a GraphQL edit that names a customer" "$names" "gh api graphql -f query='mutation { updatePullRequest(input: {body: \"Acme Hotels\"}) { clientMutationId } }'"
 expect_blocked "a file that is not there" "cannot read" 'gh pr edit 7 --body-file missing.md'
 expect_allowed "a neutral text the same command writes" 'f=$(mktemp); echo hi > "$f"; gh pr edit 7 --body-file "$f"'
+expect_allowed "a neutral text written with tee" 'echo hi | tee new.md; gh pr edit 7 --body-file new.md'
+expect_blocked "a name split over two lines" "$names" $'gh pr edit 7 --body "For Acme Ho\\\ntels"'
+expect_allowed "a text after another command read a file with a name" 'cat body.md; gh pr edit 7 --body "$(echo hi)"'
 mkdir "$repo/acme hotels"
+echo "A neutral text" > "$repo/acme hotels/neutral.md"
+expect_allowed "a neutral file in a folder with a customer's name" 'gh pr edit 7 --body-file "acme hotels/neutral.md"'
 expect_allowed "a text sent from a folder with a customer's name" 'cd "acme hotels" && gh pr create --title "Fix rounding" --body x'
 expect_allowed "a text sent after a search for the name" 'grep -i "acme hotels" notes.md; gh pr create --title "Fix rounding" --body x'
 expect_blocked "an issue that names a customer" "$names" 'gh issue create --title x --body-file body.md'
@@ -294,18 +299,28 @@ expect_allowed "a text for a named private repo" 'gh pr edit 7 --repo a/secret -
 expect_allowed "a longer word that holds a name" 'gh pr edit 7 --body "acme hotelsy"'
 expect_allowed "a commit, which stays here" 'git commit -m "Acme Hotels"'
 
-# expect_warning <name> <PATH>: the command runs, and the person is told that nothing was checked.
-expect_warning() {
+# expect_output <name> <pattern> <command> [<PATH>]: the hook's whole answer matches, so one answer and not two.
+expect_output() {
   local answer
-  answer=$(jq -n '{tool_input: {command: "gh pr merge 5"}, cwd: "/"}' | PATH=$2 "$BASH" "$hook")
-  case "$answer" in *systemMessage*"not checked"*) echo "ok   warned: $1" ;; *) echo "FAIL not warned: $1 ($answer)"; failures=$((failures + 1)) ;; esac
+  answer=$(jq -n --arg command "$3" '{tool_input: {command: $command}, cwd: "/"}' | PATH=${4:-$PATH} "$BASH" "$hook" 2>&1 | jq -c .) || true
+  if [[ "$answer" =~ ^$2$ ]]; then echo "ok   answered: $1"; else echo "FAIL answered: $1 ($answer)"; failures=$((failures + 1)); fi
 }
+warning='\{"systemMessage":"[^"]*not checked[^"]*"\}'
+expect_output "one block for two merges" '\{"hookSpecificOutput":[^}]*\}\}' 'gh pr merge 5; gh pr merge 6'
 mkdir "$work_dir/few" "$work_dir/broken"
 for tool in cat dirname grep mktemp rm; do ln -s "$(command -v "$tool")" "$work_dir/few/$tool"; done
-expect_warning "a missing tool" "$work_dir/few"
+expect_output "a warning when jq and perl are missing" "$warning" 'gh pr merge 5' "$work_dir/few"
+ln -s "$(command -v perl)" "$work_dir/few/perl"
+expect_output "a warning when only jq is missing" "$warning" 'gh pr merge 5' "$work_dir/few"
+expect_output "nothing for another command when jq is missing" '' 'ls -la' "$work_dir/few"
 printf '#!/bin/sh\nexit 1\n' > "$work_dir/broken/perl"
 chmod +x "$work_dir/broken/perl"
-expect_warning "a reader that fails" "$work_dir/broken:$PATH"
+expect_output "a warning when the reader fails" "$warning" 'gh pr merge 5' "$work_dir/broken:$PATH"
+mkdir "$work_dir/stand-in" "$work_dir/temporary"
+printf '#!/bin/sh\nmkdir "%s/one" && echo "%s/one"\n' "$work_dir/temporary" "$work_dir/temporary" > "$work_dir/stand-in/mktemp"
+chmod +x "$work_dir/stand-in/mktemp"
+PATH=$work_dir/stand-in:$PATH run_hook 'gh pr view 5' > /dev/null
+if [ -z "$(ls -A "$work_dir/temporary")" ]; then echo "ok   no temporary files stay"; else echo "FAIL temporary files stay"; failures=$((failures + 1)); fi
 
 : > "$GH_LOG"
 expect_allowed "any other command" 'npm test'
