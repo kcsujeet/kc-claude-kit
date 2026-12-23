@@ -6,12 +6,23 @@
 #           are one per line in $KC_CLIENT_TERMS or ~/.claude/kc-client-terms.txt; without that file nothing is checked
 # The two words in front are Claude saying "the person told me to"; they make it stop and check, and prove nothing.
 # They are not a permission prompt, because a yes given in chat has to hold after the person has left.
-# It stops a mistake, not someone hiding a command on purpose: a script file that merges is not read.
+# It stops a mistake, not someone hiding a command on purpose: a script file that merges is not read, and a file the
+# same command writes is checked only through the words that write it.
 set -u
 
-command -v jq > /dev/null && command -v perl > /dev/null || exit 0
 hooks_dir=$(cd "$(dirname "$0")" && pwd)
 payload=$(cat)
+
+# warn_unchecked <why>: lets the command run and tells the person that nothing was checked.
+warn_unchecked() {
+  printf '{"systemMessage": "kc-dev: %s, so merges, posts and private names were not checked on this command."}\n' "$1"
+  exit 0
+}
+
+if ! command -v jq > /dev/null || ! command -v perl > /dev/null; then
+  grep -qE '(gh|git)[[:space:]]' <<< "$payload" || exit 0
+  warn_unchecked "jq or perl is not installed"
+fi
 command_text=$(jq -r '.tool_input.command // empty' <<< "$payload")
 # Most commands are none of these, so they leave here.
 grep -qE '(^|[^[:alnum:]_-])(gh|git)[[:space:]]' <<< "$command_text" || exit 0
@@ -58,15 +69,16 @@ list_private_terms_in() {
   grep -aoiwF -f <(printf '%s\n' "$terms") "$1" | sort -fu | paste -sd, -
 }
 
-# check_names <what> <file> <folder> <repo>: blocks when the file names a private term, unless GitHub says the repo is
-# private. A failed lookup is still blocked. <repo> is owner/name or a remote's address; empty is the folder's own.
-check_names() {
-  local found visibility
+# check_private_terms <what> <file> <folder> <repo>: blocks when the file names a private term, unless GitHub says the repo is
+# private. A failed lookup is blocked too, and says so. <repo> is owner/name or a remote's address; empty is the folder's own.
+check_private_terms() {
+  local found visibility reason="this repo is public"
   found=$(list_private_terms_in "$2")
   [ -n "$found" ] || return 0
   visibility=$(cd "${3:-/}" && gh repo view ${4:+"$4"} --json visibility --jq .visibility 2> /dev/null)
   case "$visibility" in PRIVATE | INTERNAL) return 0 ;; esac
-  deny "$1 names a private term, and this repo is public: $found. Write it without the name, then run it again."
+  [ -n "$visibility" ] || reason="GitHub could not be asked whether this repo is private (check gh auth status)"
+  deny "$1 names a private term, and $reason: $found. Write it without the name, then run it again."
 }
 
 # print_new_commits <folder> <remote> <revision>...: the lines and messages of the commits the remote does not have.
@@ -79,47 +91,50 @@ print_new_commits() {
 
 # print_uncommitted <folder>: what a commit in this same command could still add.
 print_uncommitted() {
-  printf '%s\n' "$command_text"
   git -C "$1" diff HEAD --no-color --no-ext-diff 2> /dev/null | grep -aE '^\+'
-  (cd "$(git -C "$1" rev-parse --show-toplevel)" && git ls-files -z --others --exclude-standard | xargs -0 cat 2> /dev/null)
+  (cd "$(git -C "$1" rev-parse --show-toplevel)" && git ls-files --others --exclude-standard &&
+    git ls-files -z --others --exclude-standard | xargs -0 cat 2> /dev/null)
 }
 
-# check_push <folder> <remote> <ref> <commits first>
+# check_push <folder> <remote> <ref> <words> <commits first>
 check_push() {
-  local folder=$1 remote=$2 ref=$3 commits_first=$4 branch address revision
+  local folder=$1 remote=$2 ref=$3 words=$4 commits_first=$5 branch address revisions
   [ -n "$folder" ] ||
     deny "cannot tell which folder this pushes from, so private names are not checked. Run the push as its own command from the repo's folder."
-  if [ -z "$remote" ]; then
-    branch=$(git -C "$folder" symbolic-ref --quiet --short HEAD 2> /dev/null)
+  branch=$(git -C "$folder" symbolic-ref --quiet --short HEAD 2> /dev/null)
+  [ -n "$remote" ] ||
     remote=$(git -C "$folder" config "branch.$branch.pushRemote" || git -C "$folder" config remote.pushDefault ||
       git -C "$folder" config "branch.$branch.remote" || echo origin)
-  fi
   address=$(git -C "$folder" remote get-url --push "$remote" 2> /dev/null) || address=$remote
   # A remote that does not exist, or is a folder on this computer, publishes nothing.
   case "$address" in *:*) ;; *) return ;; esac
   # A branch the same command is still to create is made from what is checked out.
-  if [ "$ref" = "*" ]; then revision=--branches
-  else revision=$(git -C "$folder" rev-parse -q --verify "${ref:-HEAD}^{commit}" 2> /dev/null) || revision=HEAD; fi
-  { print_new_commits "$folder" "$remote" "$revision"
+  revisions=(HEAD)
+  if [ "$ref" = "*" ]; then revisions=(HEAD --branches)
+  elif git -C "$folder" rev-parse -q --verify "${ref:-HEAD}^{commit}" > /dev/null 2>&1; then revisions=("${ref:-HEAD}"); fi
+  { printf '%s\n' "$words" "$branch"
+    print_new_commits "$folder" "$remote" "${revisions[@]}"
     [ -z "$commits_first" ] || print_uncommitted "$folder"; } > "$scratch/text"
-  check_names "what this push adds" "$scratch/text" "$folder" "$address"
+  check_private_terms "what this push adds" "$scratch/text" "$folder" "$address"
 }
 
-# check_text <folder> <repo> [<file>...]
+# check_text <folder> <repo> <words> [<file>...]
 check_text() {
-  local folder=$1 repo=$2 file
-  shift 2
-  { printf '%s\n' "$command_text"
-    for file in "$@"; do
-      # What comes through "-" is a heredoc or an earlier command, which the command text holds.
-      [ "$file" = "-" ] || (cd "${folder:-/}" && cat -- "$file" 2> /dev/null)
-    done; } > "$scratch/text"
-  check_names "this text" "$scratch/text" "$folder" "$repo"
+  local folder=$1 repo=$2 words=$3 file
+  shift 3
+  printf '%s\n' "$words" > "$scratch/text"
+  for file in "$@"; do
+    (cd "${folder:-/}" && cat -- "$file" 2> /dev/null) >> "$scratch/text" ||
+      deny "cannot read $file, so private names are not checked. Write the file first, then send it in a command of its own, by its full path."
+  done
+  check_private_terms "this text" "$scratch/text" "$folder" "$repo"
 }
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-while IFS= read -r line <&3; do
+perl "$hooks_dir/lib/read-commands.pl" "${session_folder:-$PWD}" <<< "$command_text" > "$scratch/actions" 2> /dev/null ||
+  warn_unchecked "the command reader failed"
+while IFS= read -r line; do
   # The mark at the end keeps the last field when it is empty.
   IFS=$'\x1f' read -ra fields <<< "$line"$'\x1f.'
   unset 'fields[${#fields[@]}-1]'
@@ -130,5 +145,5 @@ while IFS= read -r line <&3; do
     text) [ ! -r "$terms_file" ] || check_text "${fields[@]:1}" ;;
     push) [ ! -r "$terms_file" ] || check_push "${fields[@]:1}" ;;
   esac
-done 3< <(perl "$hooks_dir/lib/read-commands.pl" "${session_folder:-$PWD}" <<< "$command_text")
+done < "$scratch/actions"
 exit 0
