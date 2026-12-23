@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Checks kc-process:delegate's delegation tree: every role runs on the strongest model and none names a
-# weaker one (the kit uses no mid tier), sessions and reviewer agents keep their effort, and the README's
-# graph of the tree agrees.
+# weaker one (the kit uses no mid tier), sessions and reviewer agents keep their effort, and the
+# graph of the tree in docs/architecture.md agrees.
 set -euo pipefail
 
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_dir=$(dirname "$tests_dir")
 repo_root=$(dirname "$(dirname "$plugin_dir")")
 skill="$plugin_dir/skills/delegate/SKILL.md"
-readme="$repo_root/README.md"
+architecture="$repo_root/docs/architecture.md"
 
 failures=0
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
@@ -38,12 +38,12 @@ done
 
 grep -q 'Whatever decides .* runs on the strongest model' "$skill" || fail "kc-process:delegate: the decide-on-strongest rule is missing"
 
-# The README graph: every node on the strongest model, styled alike, and no weaker model named in it.
+# The architecture graph: every node on the strongest model, styled alike, and no weaker model named in it.
 for node in M T U X H G; do
-  grep -qE "^ *class [A-Z,]*${node}[A-Z,]* decide$" "$readme" || fail "README graph: node $node is not styled as the strongest model"
+  grep -qE "^ *class [A-Z,]*${node}[A-Z,]* decide$" "$architecture" || fail "architecture graph: node $node is not styled as the strongest model"
 done
-if awk '/^```mermaid/,/^```$/' "$readme" | grep -Eiq 'sonnet|haiku|execute'; then fail "README graph: names a weaker model or an executing style"; fi
-grep -q 'skills/delegate/SKILL.md' "$readme" || fail "README graph: no link to kc-process:delegate"
+if awk '/^```mermaid/,/^```$/' "$architecture" | grep -Eiq 'sonnet|haiku|execute'; then fail "architecture graph: names a weaker model or an executing style"; fi
+grep -q 'skills/delegate/SKILL.md' "$architecture" || fail "architecture graph: no link to kc-process:delegate"
 
 [ "$failures" -eq 0 ] && echo "ok   delegation tree"
 exit "$failures"

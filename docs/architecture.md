@@ -178,6 +178,28 @@ kc-claude-kit/
 
 - **Cost is real and measured, not estimated.** A 2-unit dry run on the fixture in `plugins/kc-autopilot/tests/e2e/` cost about $6 to $8 and 8 to 12 minutes, with roughly 75 to 110 agents. That path is manual, not in CI, for the reason evals are on demand: it spends model calls.
 
+### Which model does what
+
+- Everything runs on Opus. Agents inherit the main session's model, and reviewer agents run at medium effort. See [`kc-process:delegate`](../plugins/kc-process/skills/delegate/SKILL.md).
+- We used to give the smaller work to Sonnet, but the results were not good enough, so it now all runs on Opus.
+
+```mermaid
+flowchart TD
+  M["Main session<br/>Opus · high<br/>plans and routes work"]
+  T["Task and review sessions<br/>Opus · medium<br/>assess, judge, decide"]
+  X["Mechanical sessions<br/>Opus · medium<br/>exact steps, e.g. cleanup"]
+  H["Hands-on agents<br/>Opus (inherited)<br/>code, tests, QA"]
+  G["Reviewer agents<br/>Opus (inherited) · medium<br/>two for bugs, one for rules"]
+  U["Unnamed agents<br/>Opus (default)<br/>no model named"]
+  M --> T
+  M --> X
+  T --> H
+  T --> G
+  T --> U
+  classDef decide fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  class M,T,U,X,H,G decide
+```
+
 ### Versioning
 
 - `version` lives in each `plugin.json` only; setting it in the marketplace entry too is masked by `plugin.json` without warning ([marketplaces](https://code.claude.com/docs/en/plugin-marketplaces)). Each plugin declares the plugins it uses in `dependencies` with a semver range (kc-engineer and kc-reviewer: kc-handbook; kc-process: kc-engineer, kc-reviewer, kc-qa; kc-autopilot: kc-process, kc-reviewer, kc-handbook, kc-qa), and `scripts/check-dependency-ranges.sh` holds the ranges to the versions in the repo. Releases are tagged `{plugin}--v{version}` with `claude plugin tag`, which dependency resolution reads ([plugin dependencies](https://code.claude.com/docs/en/plugin-dependencies)).
