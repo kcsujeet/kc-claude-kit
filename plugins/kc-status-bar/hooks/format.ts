@@ -2,16 +2,6 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-export function formatTokens(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}k`
-  return String(count)
-}
-
-export function formatCost(usd: number): string {
-  return `$${usd.toFixed(2)}`
-}
-
 /** Time left until `resetsAt`, as "2h 40m", "1d 7h" or "12m". */
 export function formatRemaining(resetsAtMs: number, nowMs: number): string {
   const remaining = Math.max(0, resetsAtMs - nowMs)
@@ -35,19 +25,4 @@ export function formatModel(modelId: string): string {
   const familyName = family.charAt(0).toUpperCase() + family.slice(1)
   const contextSuffix = longContext === undefined ? '' : ' 1M'
   return `${familyName} ${major}.${minor}${contextSuffix}`
-}
-
-export const INK = '#2b2b2b'
-// Dark amber and red rather than bright yellow and red, so the bold figure keeps
-// at least 5.6:1 contrast on every pastel pill (WCAG AA asks 4.5:1).
-const WARNING = '#7a4a00'
-const CRITICAL = '#a3141c'
-const WARNING_PERCENT = 70
-const CRITICAL_PERCENT = 90
-
-/** The color of a usage figure: ink below 70%, amber from 70%, red from 90%. */
-export function usageColor(percent: number): string {
-  if (percent >= CRITICAL_PERCENT) return CRITICAL
-  if (percent >= WARNING_PERCENT) return WARNING
-  return INK
 }

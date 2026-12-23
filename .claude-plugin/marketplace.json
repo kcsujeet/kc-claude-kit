@@ -46,7 +46,7 @@
     {
       "name": "kc-status-bar",
       "source": "./plugins/kc-status-bar",
-      "description": "A row of pills above the prompt: model, git branch, context fill, rate limits with reset times, token totals and session cost"
+      "description": "Slim pills above the prompt: the model, the git branch and the 5-hour and 7-day limits"
     },
     {
       "name": "kc-image-preview",

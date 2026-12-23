@@ -1,15 +1,8 @@
-export type Limit = { percentUsed: number; resetsAt?: string }
-export type Context = { tokens: number | null; window: number; percent: number | null }
-export type Usage = {
-  context: Context | null
-  fiveHour: Limit | null
-  sevenDay: Limit | null
-  costUsd: number | null
-}
-export type Tokens = { input: number; output: number; cacheRead: number }
+// The engine's own SessionRateLimit, written out: a contract may import nothing.
+export type Limit = { kind: string; percentUsed: number; resetsAt?: string }
 
 declare module 'claude-code' {
   interface PluginState {
-    'kc-status-bar': { usage: Usage; tokens: Tokens; now: number; model: string | null; branch: string | null }
+    'kc-status-bar': { limits: readonly Limit[]; now: number; model: string | null; branch: string | null }
   }
 }
