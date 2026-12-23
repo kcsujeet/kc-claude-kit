@@ -42,6 +42,12 @@ git -C "$repo" remote set-url --push origin https://github.com/a/shop.git
 git -C "$repo" config user.name t
 git -C "$repo" config user.email t@example.test
 
+# The reader ends itself: this one waits for input that never comes, and is looked at when the rest is done.
+mkfifo "$work_dir/endless"
+perl "$(dirname "$hook")/lib/read-commands.pl" / <> "$work_dir/endless" > /dev/null 2>&1 &
+endless_reader=$!
+started=$SECONDS
+
 run_hook() {
   jq -n --arg command "$1" --arg folder "${2:-$repo}" '{tool_input: {command: $command}, cwd: $folder}' |
     bash "$hook" | jq -r '.hookSpecificOutput | select(.permissionDecision == "deny") | .permissionDecisionReason'
@@ -304,6 +310,9 @@ expect_warning "a reader that fails" "$work_dir/broken:$PATH"
 : > "$GH_LOG"
 expect_allowed "any other command" 'npm test'
 [ ! -s "$GH_LOG" ] || { echo "FAIL another command asks GitHub"; failures=$((failures + 1)); }
+
+while kill -0 "$endless_reader" 2> /dev/null && [ $((SECONDS - started)) -lt 12 ]; do sleep 1; done
+if kill -KILL "$endless_reader" 2> /dev/null; then echo "FAIL the reader runs on for ever"; failures=$((failures + 1)); else echo "ok   the reader ends itself"; fi
 
 [ "$failures" -eq 0 ] || { echo "$failures failed"; exit 1; }
 echo "all passed"

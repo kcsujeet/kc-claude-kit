@@ -317,5 +317,7 @@ sub read_text {
   $end_command->('');
 }
 
+# A command that makes it loop ends it here, so it cannot run on after the hook is gone.
+alarm 5;
 local $/;
 read_text(<STDIN> // '');
