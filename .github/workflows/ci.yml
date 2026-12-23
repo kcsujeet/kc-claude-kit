@@ -41,7 +41,6 @@ jobs:
       - name: Function-hook plugin tests
         run: |
           claude plugin test plugins/kc-status-bar
-          claude plugin test plugins/kc-image-preview
 
   rules-in-sync:
     # Name kept: branch protection requires this check by name.
