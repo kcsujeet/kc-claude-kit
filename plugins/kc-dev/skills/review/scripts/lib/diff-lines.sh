@@ -103,6 +103,26 @@ kc_added_lines() {
   ' "$1"
 }
 
+# Prints every line the diff removes or adds, a deleted file's too, as `path<TAB><- or +><TAB>text`, for a scan
+# that weighs what went against what came. Hunk bodies are read by their line counts, as in kc_added_lines.
+kc_changed_lines() {
+  awk '
+    function get_count(range, parts) { return split(range, parts, ",") > 1 ? parts[2] + 0 : 1 }
+    function get_path(header) { sub(/^(---|\+\+\+) /, "", header); sub(/\t.*$/, "", header); sub(/^[ab]\//, "", header); return header }
+    old_left > 0 || new_left > 0 {
+      marker = substr($0, 1, 1)
+      if (marker == "\\") next
+      if (marker != "+") old_left--
+      if (marker != "-") new_left--
+      if (marker == "+" || marker == "-") print path "\t" marker "\t" substr($0, 2)
+      next
+    }
+    /^--- / { path = get_path($0); next }
+    /^\+\+\+ / { if (get_path($0) != "/dev/null") path = get_path($0); next }
+    /^@@ / { old_left = get_count($2); new_left = get_count($3) }
+  ' "$1"
+}
+
 # Prints the new-side path of every file the diff creates (old side /dev/null).
 kc_added_files() {
   awk '

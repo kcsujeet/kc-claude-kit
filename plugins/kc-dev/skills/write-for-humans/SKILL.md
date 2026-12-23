@@ -10,7 +10,9 @@ description: "How to write text a person reads: chat messages, ticket notes, pul
 - Start with what the reader sees or needs: what is wrong, or the answer. Then the cause, then the fix.
 - One idea per sentence, under 25 words, in everyday words. The reader should not have to open the code.
 - Put the verb early: "A background job uploads the files", not "Uploading the files is done by a background job".
-- Give a number its own short sentence, with what was measured.
+- Give a number its own short sentence, with what was measured and how often. One run is an example, not a result.
+- Back a big claim ("nothing was lost", "it works everywhere") with how it was checked, or say what was not checked.
+- Tell a result the way it went: what was tried, what failed, what worked. A first answer that turned out wrong is part of it.
 - Two sentences to a paragraph at most.
 - Be humble and plain: no ruling tone, no praise opener, no softener at the end, no emoji, no em dash.
 - Do not start or end a set of messages alike.

@@ -165,3 +165,185 @@ KC_FIXTURE_EOF
 write_file 'repo/shop/refunds.py' <<'KC_FIXTURE_EOF'
 def notify_customer(order): ...
 KC_FIXTURE_EOF
+
+fixture dropped-checks
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/cart.test.ts: 2 checks removed, 1 added
+spec/models/order_spec.rb: 1 checks removed, 0 added
+all test files: 4 checks removed, 3 added
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/cart.test.ts b/src/cart.test.ts
+index 1111111..2222222 100644
+--- a/src/cart.test.ts
++++ b/src/cart.test.ts
+@@ -1,4 +1,3 @@
+ it('adds up the cart', () => {
+-  expect(total(cart)).toBe(12)
+-  expect(count(cart)).toBe(3)
++  expect(total(cart)).toBe(12.5)
+ })
+diff --git a/src/price.test.ts b/src/price.test.ts
+index 1111111..2222222 100644
+--- a/src/price.test.ts
++++ b/src/price.test.ts
+@@ -1,3 +1,4 @@
+ it('formats a price', () => {
+-  expect(format(1)).toBe('1')
++  expect(format(1)).toBe('1.00')
++  expect(format(0)).toBe('0.00')
+ })
+diff --git a/spec/models/order_spec.rb b/spec/models/order_spec.rb
+deleted file mode 100644
+index 1111111..0000000
+--- a/spec/models/order_spec.rb
++++ /dev/null
+@@ -1,3 +0,0 @@
+-it "ships" do
+-  expect(order).to be_shipped
+-end
+diff --git a/src/cart.ts b/src/cart.ts
+index 1111111..2222222 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -1 +0,0 @@
+-assert(cart)
+KC_FIXTURE_EOF
+
+fixture early-absence
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/order-page.test.tsx:3:   expect(screen.queryByText('Refund')).not.toBeInTheDocument()
+src/order-page.test.tsx:12:   expect(screen.queryByRole('alert')).toBeNull()
+src/order-page.test.tsx:16:   expect(sendReceipt).not.toHaveBeenCalled()
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/order-page.test.tsx b/src/order-page.test.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/order-page.test.tsx
+@@ -0,0 +1,31 @@
++it('hides the refund once it is paid out', async () => {
++  await act(async () => orders.refresh())
++  expect(screen.queryByText('Refund')).not.toBeInTheDocument()
++})
++it('waits for the new page first', async () => {
++  await act(async () => orders.refresh())
++  await screen.findByText('Paid out')
++  expect(screen.queryByText('Refund')).not.toBeInTheDocument()
++})
++it('clears the alert', async () => {
++  await reload()
++  expect(screen.queryByRole('alert')).toBeNull()
++})
++it('sends no receipt', async () => {
++  await save(order)
++  expect(sendReceipt).not.toHaveBeenCalled()
++})
++it('hides the menu after a click', async () => {
++  await user.click(screen.getByRole('button'))
++  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
++})
++it('sees the new page first', async () => {
++  await reload()
++  expect(screen.getByText('Paid out')).toBeInTheDocument()
++  expect(screen.queryByText('Refund')).not.toBeInTheDocument()
++})
++it('starts without a refund', () => {
++  renderOrder()
++  expect(screen.queryByText('Refund')).not.toBeInTheDocument()
++  await expect(page.getByText('Refund')).not.toBeVisible()
++})
+diff --git a/src/order-page.tsx b/src/order-page.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/order-page.tsx
+@@ -0,0 +1,2 @@
++await reload()
++expect(screen.queryByText('Refund')).not.toBeInTheDocument()
+KC_FIXTURE_EOF
+
+fixture real-waits
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+e2e/checkout.spec.ts:1: await page.waitForTimeout(3000)
+spec/jobs/export_spec.rb:1: sleep 0.5
+src/search.test.ts:1: await new Promise((resolve) => setTimeout(resolve, 1_100))
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/e2e/checkout.spec.ts b/e2e/checkout.spec.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/e2e/checkout.spec.ts
+@@ -0,0 +1,2 @@
++await page.waitForTimeout(3000)
++await page.getByText('Paid').waitFor()
+diff --git a/spec/jobs/export_spec.rb b/spec/jobs/export_spec.rb
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/spec/jobs/export_spec.rb
+@@ -0,0 +1,2 @@
++sleep 0.5
++travel 5.minutes
+diff --git a/src/search.test.ts b/src/search.test.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/search.test.ts
+@@ -0,0 +1,4 @@
++await new Promise((resolve) => setTimeout(resolve, 1_100))
++await new Promise((resolve) => setTimeout(resolve, 0))
++jest.advanceTimersByTime(1_100)
++await waitFor(() => expect(search).toHaveBeenCalledWith('mug'))
+diff --git a/src/search.ts b/src/search.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/search.ts
+@@ -0,0 +1 @@
++setTimeout(runSearch, 300)
+KC_FIXTURE_EOF
+
+fixture repeated-setup
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/cart-page.test.tsx:2:   renderCart()
+src/cart-page.test.tsx:6:   renderCart()
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/cart-page.test.tsx b/src/cart-page.test.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/cart-page.test.tsx
+@@ -0,0 +1,16 @@
++it('shows the total', () => {
++  renderCart()
++  expect(screen.getByText('12.00')).toBeInTheDocument()
++})
++it('shows the items', () => {
++  renderCart()
++  expect(screen.getAllByRole('listitem')).toHaveLength(3)
++})
++it('shows an empty cart', () => {
++  renderCart({ items: [] })
++  expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
++})
++it('adds up two carts', () => {
++  const total = addUp(carts)
++  expect(total).toBe(24)
++})
+diff --git a/e2e/cart.spec.ts b/e2e/cart.spec.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/e2e/cart.spec.ts
+@@ -0,0 +1,6 @@
++test('opens the cart', async ({ page }) => {
++  await page.goto('/cart')
++})
++test('opens the shop', async ({ page }) => {
++  await page.goto('/shop')
++})
+KC_FIXTURE_EOF

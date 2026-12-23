@@ -21,7 +21,8 @@ This repo is public. Anyone can install and read these plugins.
 ## Plugins compose like a team
 
 - Build a skill the way the job works in real life: ask who does this job and what they use to do it.
-- Five plugins make the team. `kc-handbook` is the standards (a checklist skill per topic). The roles use it: `kc-engineer` builds, `kc-reviewer` judges a diff, `kc-qa` sees it work. `kc-process` decides who acts when.
+- `kc-dev` is the one plugin new work goes into. It stands alone: a skill per job, the rules as pages, two reviewers. A skill there may name another `kc-dev` skill, and nothing in it names an older plugin (`plugins/kc-dev/tests/links.test.sh`).
+- The older five stay until nothing depends on them; the next four lines are about those. `kc-handbook` is the standards (a checklist skill per topic). The roles use it: `kc-engineer` builds, `kc-reviewer` judges a diff, `kc-qa` sees it work. `kc-process` decides who acts when.
 - A role skill (`kc-engineer:staff-frontend-engineer`) is assembled from handbook topics (a framework, simple code, naming) and loads them. A topic stands alone: the role uses the framework, never the reverse.
 - Links point one way: process -> roles -> handbook. A plugin's skills and agents name only plugins below it, written `plugin:skill`; a role never names another role. `scripts/check-skill-composition.sh` (CI) fails a link that points up or across and prints its file and line.
 - A script two plugins use lives in the lower plugin; the higher one finds it through its dependency (`scripts/lib/kit-path.sh`).
@@ -86,4 +87,4 @@ This repo is public. Anyone can install and read these plugins.
 
 ## Developing
 
-- Layout, conventions and release steps are in `docs/architecture.md`. The README stays short: what each plugin and skill is for and how they connect. Detail goes in `docs/architecture.md`.
+- Layout, conventions and release steps are in `docs/architecture.md`. The README stays short and is for someone who has never seen the kit: what to install, what to say, what happens. A new `kc-dev` skill gets its line there. Detail goes in `docs/architecture.md`.

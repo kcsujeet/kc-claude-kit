@@ -18,8 +18,11 @@ paths:
 - Test both sides of a condition that shows, allows or routes something.
 - Cover the unhappy cases on purpose: empty, expired, refused, sent twice.
 - Mock only what the project does not own: network, clock, browser, vendor code.
-- Freeze time when the behaviour depends on it.
+- Never wait out real time. Freeze the clock when the behaviour depends on it, use fake timers for a delay, and wait for the page with `findBy` or `waitFor`.
+- Build a screen once per starting state and check everything about it in that test. A new test is for a new state or action, not for one more check.
+- Enter text in one go (paste it or set the value), unless what happens at each key matters.
+- Check that something is gone, or was never called, only after the page has updated: wait first for something the change adds.
 - Set every attribute the code branches on; build old or foreign data in its real shape.
 - Do not pick a record with `first` or `[0]` from an order that can tie.
-- Wait with the testing library (`findBy`, `waitFor`), never with a bare delay.
+- When you merge or rewrite tests, break the code on purpose and see the new tests catch what the old ones caught.
 - Never skip, disable or loosen a test to get to green; say so when a test itself is wrong.

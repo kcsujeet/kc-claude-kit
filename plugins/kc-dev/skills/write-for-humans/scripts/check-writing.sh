@@ -12,7 +12,9 @@
 #   - at most 2 sentences in a paragraph, so the problem, the cause and the fix each stand alone; a
 #     bullet is its own paragraph;
 #   - none of the step words that say how the code does a thing, not what happens: enqueue, dequeue,
-#     instantiate, invoke.
+#     instantiate, invoke;
+#   - no sweeping claim ("nothing was lost", "no tests were dropped", "works everywhere") in a paragraph with
+#     neither a number nor a link that backs it.
 # A set of texts (two or more, each of two or more sentences) must not have two that open with the same
 # two words, or two whose last sentence starts with the same two words (a run of "Could we ...?"); the
 # later one is named. A one-sentence text ("Fixed in <sha>.") is left out of that.
@@ -35,13 +37,15 @@ KC_COMMENTS=$comments perl -CSA -e '
   my $max_words = 25;
   my $max_sentences = 2;
   my $step_words = qr/\b(enqueue[ds]?|enqueuing|dequeue[ds]?|dequeuing|instantiat(?:e|es|ed|ing)|invok(?:e|es|ed|ing))\b/i;
+  my $sweeping_claim = qr/\b(nothing (?:else )?(?:(?:was|is|has been|got) )?(?:lost|changed|broken|broke|dropped|removed|missed)|no (?:\w+ )?(?:checks?|tests?|data|behaviou?r|features?) (?:(?:was|were|is|are|has been|have been|got) )?(?:lost|changed|broken|dropped|removed)|works? everywhere|(?:fully|completely) (?:safe|tested|covered))\b/i;
+  my $link_mark = "\x{1}";
   my @texts;
   for my $path (@ARGV) {
     local $/; open(my $fh, "<:encoding(UTF-8)", $path) or exit 2;
     push @texts, [$path, scalar <$fh>];
   }
   my $problems = 0;
-  sub report { my ($where, $what) = @_; print "$where: $what\n"; $problems++ }
+  sub report { my ($where, $what) = @_; $what =~ s/$link_mark//g; print "$where: $what\n"; $problems++ }
   sub sentences_of { my ($paragraph) = @_; return grep { /\w/ } split /(?<=[.!?])\s+/, $paragraph }
   sub two_words { my ($sentence) = @_; my @words = map { lc } $sentence =~ /[[:alnum:]\x27]+/g; return join " ", grep { defined } @words[0 .. 1] }
   my (%opener, %closing);
@@ -49,8 +53,8 @@ KC_COMMENTS=$comments perl -CSA -e '
     my ($where, $text) = @$entry;
     $text =~ s/```.*?```//gs;
     $text =~ s/`[^`\n]*`/code/g;
-    $text =~ s/\[([^\]\n]*)\]\([^)\s]*\)/$1/g;
-    $text =~ s{https?://\S+}{link}g;
+    $text =~ s/\[([^\]\n]*)\]\([^)\s]*\)/$1$link_mark/g;
+    $text =~ s{https?://\S+}{link$link_mark}g;
     $text =~ s/\b(e)\.(g)\./$1$2/gi;
     $text =~ s/\b(i)\.(e)\./$1$2/gi;
     $text =~ s/^\s*\*\*(?:issue|suggestion|question|nitpick|praise)\*\*:?[ \t]*\n// if $ENV{KC_COMMENTS};
@@ -66,6 +70,9 @@ KC_COMMENTS=$comments perl -CSA -e '
     for my $paragraph (@paragraphs) {
       my @sentences = sentences_of($paragraph);
       push @all, @sentences;
+      if ($paragraph =~ $sweeping_claim && $paragraph !~ /\d|$link_mark/) {
+        report($where, "claims \"$1\" with nothing to back it; say how it was checked, with a number or a link, or what was not checked");
+      }
       if (!$ENV{KC_COMMENTS} && @sentences > $max_sentences) {
         report($where, sprintf("has a paragraph of %d sentences (\"%s...\"); keep to %d, with the problem, the cause and the fix each in its own paragraph", scalar @sentences, join(" ", (split " ", $paragraph)[0 .. 3]), $max_sentences));
       }

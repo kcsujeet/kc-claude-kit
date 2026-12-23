@@ -6,6 +6,7 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-dev` 0.4.0: a new skill, `optimize`, that makes something slow faster by finding the cause, with a TypeScript CI example and a script that tells a real gain from noise; testing rules on repeated screens, real waits, typing and early "it is gone" checks, with four scans; `finish` watches the checks after a push; `write-for-humans` flags a big claim with nothing to back it
 - `kc-status-bar` 3.0.1: shows only the model, the branch and the 5-hour and 7-day limits; the context, token and cost pills are gone; the pills are slim round outlines in the desktop app and grey in a terminal
 - `kc-dev` 0.3.0: one hook with three blocks: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo
 - `kc-status-bar` 3.0.0: the new name of `kc-usage-band`; an install moves to it by itself
