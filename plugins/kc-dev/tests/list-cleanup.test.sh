@@ -54,6 +54,7 @@ git -C "$work_dir/alone" -c user.name=t -c user.email=t@example.test commit -q -
 git -C "$work_dir/alone" remote add origin "$work_dir/nowhere"
 out=$(bash "$script" --repo "$work_dir/alone" 2>&1)
 if grep -qE '^branch *$' <<< "$out"; then bad "a nameless branch is listed"; else ok "no nameless branch"; fi
+has "a repo with no local default branch is still listed" "## stashes"
 has "a failed fetch is said" "note: could not fetch"
 
 bash "$script" --bogus >/dev/null 2>&1; status=$?
