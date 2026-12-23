@@ -28,7 +28,9 @@ expect "origin's main before its master" "origin/main 0" "$(print_default "$work
 g update-ref refs/remotes/origin/trunk HEAD
 g symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
 expect "the branch origin names comes first" "origin/trunk 0" "$(print_default "$work_dir/repo")"
-expect "without a folder it reads the current one" "origin/trunk" "$(cd "$work_dir/repo" && bash "$script")"
+g update-ref -d refs/remotes/origin/trunk
+expect "a named branch that is gone is passed over" "origin/main 0" "$(print_default "$work_dir/repo")"
+expect "without a folder it reads the current one" "origin/main" "$(cd "$work_dir/repo" && bash "$script")"
 expect "a missing folder exits 1" " 1" "$(print_default "$work_dir/none")"
 
 [ "$failures" -eq 0 ] && echo "all passed"
