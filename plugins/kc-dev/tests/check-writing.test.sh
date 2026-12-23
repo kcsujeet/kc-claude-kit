@@ -53,6 +53,14 @@ expect_eq "a claim with a link beside it passes" clean "$(run_check "$(write_tex
 expect_contains "a number in another paragraph does not back the claim" "with nothing to back it" "$(run_check "$(write_text apart "The page loads in 2 seconds.
 
 Nothing else changed.")")"
+expect_eq "a number in inline code backs a claim" clean "$(run_check "$(write_text coded "No tests were dropped: the runner prints \`415 passed\`.")")"
+for sentence in "The import form is not fully tested yet." "It does not work everywhere." "It doesn't work everywhere."; do
+  expect_eq "saying what is missing passes: $sentence" clean "$(run_check "$(write_text partly-done "$sentence")")"
+done
+expect_eq "a bare address beside a claim backs it" clean "$(run_check "$(write_text bare "Nothing was lost, see https://example.com/run for the comparison.")")"
+linked_problem=$(run_check "$(write_text long-link "[$(make_sentence 26)](https://example.com/run)")")
+expect_eq "a problem is printed without the hidden mark" "$linked_problem" "$(printf '%s' "$linked_problem" | tr -d '\001')"
+expect_contains "a linked sentence still ends its sentence" "has a paragraph of 3 sentences" "$(run_check "$(write_text linked-sentence "[The job failed.](https://example.com/run) It ran out of memory. The retry passed.")")"
 expect_eq "a plain statement of what changed passes" clean "$(run_check "$(write_text modest "The export form changed. The import form was not checked.")")"
 
 # --- a set of texts --------------------------------------------------------------------------------------

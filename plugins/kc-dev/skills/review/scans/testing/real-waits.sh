@@ -16,5 +16,5 @@ if [ "$#" -ne 1 ]; then kc_require_diff_arg "$(basename "$0")" ""; fi
 kc_require_diff_arg "$(basename "$0")" "$1"
 
 word_start='(^|[^A-Za-z0-9_$])'
-include_pattern="(${word_start}setTimeout\\(.*, *[1-9][0-9_]*\\)|${word_start}sleep[ (]+[0-9.]*[1-9]|waitForTimeout\\( *[1-9]|cy\\.wait\\( *[1-9])"
+include_pattern="(${word_start}setTimeout\\(.*, *[1-9][0-9_]*\\)[;)}, ]*(//.*)?\$|${word_start}sleep[ (]+[0-9.]*[1-9]|waitForTimeout\\( *[1-9]|cy\\.wait\\( *[1-9])"
 kc_scan "$1" "$include_pattern" "" "$KC_TEST_PATHS"

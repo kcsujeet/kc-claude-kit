@@ -92,6 +92,12 @@ new file mode 100644
 +first
 +second
 KC_EOF
+printf '%s\n' 'diff --git a/notes.txt b/notes.txt' '--- a/notes.txt' '+++ b/notes.txt' '@@ -1 +1,2 @@' \
+  '-old' '\ No newline at end of file' '+new' '+last' '\ No newline at end of file' > "$work_dir/no-newline.diff"
+expect "the no-newline marker is not counted as a line" "notes.txt	-	old
+notes.txt	+	new
+notes.txt	+	last" "$(kc_changed_lines "$work_dir/no-newline.diff")"
+
 expect "both sides print, a deleted file under its old path" "src/old.ts	-	-- a comment that looks like a header
 src/new.ts	+	first
 src/new.ts	+	second" "$(kc_changed_lines "$work_dir/both.diff")"

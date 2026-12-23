@@ -21,12 +21,18 @@ kc_added_lines "$1" | KC_PATHS=$KC_TEST_PATHS awk -F '\t' '
   {
     text = $0
     sub(/^[^\t]*\t[^\t]*\t/, "", text)
-    if ($1 != path || text ~ /^[ \t]*(it|test|describe|beforeEach|afterEach)[.(]/) is_unsettled = 0
+    # A line left unchanged in between may hold the wait, so only lines that follow each other are judged together.
+    if ($1 != path || $2 != line + 1 || text ~ /^[ \t]*(it|test|describe|beforeEach|afterEach)[.(]/) is_unsettled = 0
     path = $1
+    line = $2
+    if (text ~ /(waitFor|findBy|findAllBy)/) { is_unsettled = 0; next }
     is_absence = text ~ /expect\(.*(\.not\.(toBeInTheDocument|toBeVisible|toHaveBeenCalled)|query(All)?By.*\.(toBeNull|toHaveLength\(0\))|toBeEmptyDOMElement)/
-    if (is_unsettled && is_absence && text !~ /await expect/) print $1 ":" $2 ": " text
-    if (is_absence) next
-    if (text ~ /(waitFor|findBy|findAllBy|expect\()/) is_unsettled = 0
+    if (text ~ /\.not\.(toBeNull|toHaveLength\(0\)|toBeEmptyDOMElement)/) is_absence = 0
+    if (is_absence) {
+      if (is_unsettled && text !~ /await expect/) print $1 ":" $2 ": " text
+      next
+    }
+    if (text ~ /expect\(/) is_unsettled = 0
     else if (text ~ /^[ \t]*await / && text !~ /await (user|userEvent|fireEvent)\./) is_unsettled = 1
   }
 '

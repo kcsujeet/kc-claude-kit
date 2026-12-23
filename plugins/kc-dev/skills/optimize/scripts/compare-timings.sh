@@ -39,15 +39,14 @@ after=$(read_times "$2") || exit 2
 
 awk '
   # The value a given part of the way through sorted times: 0.5 is the median.
-  function value_at(times, count, part,    place, low) {
+  function get_value_at(times, count, part,    place, low) {
     place = 1 + (count - 1) * part
     low = int(place)
-    if (low >= count) return times[count]
     return times[low] + (place - low) * (times[low + 1] - times[low])
   }
-  function spread_of(times, count) { return value_at(times, count, 0.75) - value_at(times, count, 0.25) }
+  function get_spread(times, count) { return get_value_at(times, count, 0.75) - get_value_at(times, count, 0.25) }
   function describe(name, times, count) {
-    printf "%s: median %.2f, from %.2f to %.2f, %d times\n", name, value_at(times, count, 0.5), times[1], times[count], count
+    printf "%s: median %.2f, from %.2f to %.2f, %d times\n", name, get_value_at(times, count, 0.5), times[1], times[count], count
   }
   $0 == "--" { is_after = 1; next }
   is_after { after[++after_count] = $1 + 0; next }
@@ -55,11 +54,11 @@ awk '
   END {
     describe("before", before, before_count)
     describe("after", after, after_count)
-    old_median = value_at(before, before_count, 0.5)
-    difference = old_median - value_at(after, after_count, 0.5)
+    old_median = get_value_at(before, before_count, 0.5)
+    difference = old_median - get_value_at(after, after_count, 0.5)
     size = difference < 0 ? -difference : difference
-    noise = spread_of(before, before_count)
-    if (spread_of(after, after_count) > noise) noise = spread_of(after, after_count)
+    noise = get_spread(before, before_count)
+    if (get_spread(after, after_count) > noise) noise = get_spread(after, after_count)
     percent = old_median > 0 ? 100 * difference / old_median : 0
     printf "difference: %.2f (%.0f%%), noise: %.2f\n", difference, percent, noise
     if (size <= noise) print "no clear change"

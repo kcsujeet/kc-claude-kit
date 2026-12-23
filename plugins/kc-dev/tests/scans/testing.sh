@@ -169,8 +169,8 @@ KC_FIXTURE_EOF
 fixture dropped-checks
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/cart.test.ts: 2 checks removed, 1 added
-spec/models/order_spec.rb: 1 checks removed, 0 added
-all test files: 4 checks removed, 3 added
+spec/models/order_spec.rb: 3 checks removed, 0 added
+all test files: 6 checks removed, 3 added
 KC_FIXTURE_EOF
 write_file 'input.diff' <<'KC_FIXTURE_EOF'
 diff --git a/src/cart.test.ts b/src/cart.test.ts
@@ -198,10 +198,12 @@ deleted file mode 100644
 index 1111111..0000000
 --- a/spec/models/order_spec.rb
 +++ /dev/null
-@@ -1,3 +0,0 @@
+@@ -1,5 +0,0 @@
 -it "ships" do
 -  expect(order).to be_shipped
+-  refute order.late?
 -end
+-it { is_expected.to be_paid }
 diff --git a/src/cart.ts b/src/cart.ts
 index 1111111..2222222 100644
 --- a/src/cart.ts
@@ -267,6 +269,7 @@ KC_FIXTURE_EOF
 fixture real-waits
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 e2e/checkout.spec.ts:1: await page.waitForTimeout(3000)
+e2e/checkout.spec.ts:3: cy.wait(500)
 spec/jobs/export_spec.rb:1: sleep 0.5
 src/search.test.ts:1: await new Promise((resolve) => setTimeout(resolve, 1_100))
 KC_FIXTURE_EOF
@@ -276,9 +279,10 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/e2e/checkout.spec.ts
-@@ -0,0 +1,2 @@
+@@ -0,0 +1,3 @@
 +await page.waitForTimeout(3000)
 +await page.getByText('Paid').waitFor()
++cy.wait(500)
 diff --git a/spec/jobs/export_spec.rb b/spec/jobs/export_spec.rb
 new file mode 100644
 index 0000000..1111111
@@ -292,8 +296,9 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/src/search.test.ts
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,5 @@
 +await new Promise((resolve) => setTimeout(resolve, 1_100))
++setTimeout(() => add(1, 2), 0)
 +await new Promise((resolve) => setTimeout(resolve, 0))
 +jest.advanceTimersByTime(1_100)
 +await waitFor(() => expect(search).toHaveBeenCalledWith('mug'))
@@ -346,4 +351,199 @@ index 0000000..1111111
 +test('opens the shop', async ({ page }) => {
 +  await page.goto('/shop')
 +})
+KC_FIXTURE_EOF
+
+fixture early-absence.waited
+write_file -e 'expected.txt'
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/order-page.test.tsx b/src/order-page.test.tsx
+index 0000000..1111111 100644
+--- a/src/order-page.test.tsx
++++ b/src/order-page.test.tsx
+@@ -1,3 +1,4 @@
+ it('shows the new page', async () => {
++  await reload()
+   await screen.findByText('Paid out')
+ })
+@@ -10,3 +11,12 @@
+ it('starts without a refund', () => {
+   renderOrder()
++  expect(screen.queryByText('Refund')).not.toBeInTheDocument()
+ })
++it('waits for it to go', async () => {
++  await reload()
++  await waitFor(() => expect(screen.queryByText('Refund')).not.toBeInTheDocument())
++  expect(screen.queryByText('Fee')).not.toBeInTheDocument()
++  await reload()
++  expect(screen.queryByText('Paid out')).not.toBeNull()
++  expect(screen.queryByText('Refund')).not.toBeInTheDocument()
++})
+KC_FIXTURE_EOF
+
+fixture repeated-setup.other-state
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/cart-page.test.tsx:12:   renderCart({
+src/cart-page.test.tsx:18:   renderCart({
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/cart-page.test.tsx b/src/cart-page.test.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/cart-page.test.tsx
+@@ -0,0 +1,32 @@
++it('shows an empty cart', () => {
++  renderCart({
++    items: [],
++  })
++})
++it('shows one item', () => {
++  renderCart({
++    items: [mug],
++  })
++})
++it('shows the total of two', () => {
++  renderCart({
++    items: [mug, bowl],
++  })
++  expect(screen.getByText('24.00')).toBeInTheDocument()
++})
++it('shows the names of two', () => {
++  renderCart({
++    items: [mug, bowl],
++  })
++  expect(screen.getByText('Bowl')).toBeInTheDocument()
++})
++it('shows the card', () => {
++  render(
++    <CartCard total={24} />,
++  )
++})
++it('shows the card again', () => {
++  render(
++    <CartCard total={24} />,
++  )
++})
+KC_FIXTURE_EOF
+
+fixture repeated-setup.renamed-tests
+write_file -e 'expected.txt'
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/order-page.test.tsx b/src/order-page.test.tsx
+index 0000000..1111111 100644
+--- a/src/order-page.test.tsx
++++ b/src/order-page.test.tsx
+@@ -1,4 +1,5 @@
+-it('old name', () => {
++it('new name', () => {
+   const order = buildOrder()
++  renderOrder()
+   expect(order.total).toBe(1)
+ })
+@@ -11,4 +12,5 @@
+-it('other old name', () => {
++it('other new name', () => {
+   const order = buildOrder({ paid: true })
++  renderOrder()
+   expect(order.total).toBe(1)
+ })
+KC_FIXTURE_EOF
+
+fixture early-absence.each-form
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/menu.test.tsx:3:   expect(menu).not.toBeVisible()
+src/menu.test.tsx:4:   expect(screen.queryAllByRole('option')).toHaveLength(0)
+src/menu.test.tsx:5:   expect(list).toBeEmptyDOMElement()
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/menu.test.tsx b/src/menu.test.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/menu.test.tsx
+@@ -0,0 +1,28 @@
++it('empties the menu', async () => {
++  await reload()
++  expect(menu).not.toBeVisible()
++  expect(screen.queryAllByRole('option')).toHaveLength(0)
++  expect(list).toBeEmptyDOMElement()
++})
++it('lets the browser test wait by itself', async () => {
++  await reload()
++  await expect(menu).not.toBeVisible()
++})
++it('waits for the options', async () => {
++  await reload()
++  await screen.findAllByRole('option')
++  expect(menu).not.toBeVisible()
++})
++it('waits for the count', async () => {
++  await reload()
++  await waitFor(() => isReady())
++  expect(menu).not.toBeVisible()
++})
++it('types', async () => {
++  await userEvent.type(field, 'mug')
++  await fireEvent.blur(field)
++  expect(menu).not.toBeVisible()
++})
++it('leaves an open step at the end of the file', async () => {
++  await reload()
++})
+diff --git a/src/other.test.tsx b/src/other.test.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/other.test.tsx
+@@ -0,0 +1 @@
++expect(menu).not.toBeVisible()
+KC_FIXTURE_EOF
+
+fixture repeated-setup.each-form
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+e2e/cart.spec.ts:8:   await page.goto('/cart')
+e2e/cart.spec.ts:11:   await page.goto('/cart')
+spec/features/cart_spec.rb:3:   visit cart_path
+spec/features/cart_spec.rb:7:   visit cart_path
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/e2e/cart.spec.ts b/e2e/cart.spec.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/e2e/cart.spec.ts
+@@ -0,0 +1,18 @@
++test.beforeEach(async ({ page }) => {
++  await page.goto('/shop')
++})
++test('shows the cart', async ({ page }) => {
++  // The cart holds two mugs.
++})
++test('shows the total', async ({ page }) => {
++  await page.goto('/cart')
++})
++test('shows the items', async ({ page }) => {
++  await page.goto('/cart')
++})
++test.describe('as a guest', () => {
++  test.beforeEach(async ({ page }) => {
++    await page.goto('/shop')
++  })
++})
++test('starts at the end of a file', async () => {
+diff --git a/spec/features/cart_spec.rb b/spec/features/cart_spec.rb
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/spec/features/cart_spec.rb
+@@ -0,0 +1,9 @@
++it "shows the total" do
++
++  visit cart_path
++  expect(page).to have_text("12.00")
++end
++scenario "shows the items" do
++  visit cart_path
++  expect(page).to have_text("Mug")
++end
 KC_FIXTURE_EOF

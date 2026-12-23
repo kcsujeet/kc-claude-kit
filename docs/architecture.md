@@ -178,6 +178,17 @@ kc-claude-kit/
 
 - **Cost is real and measured, not estimated.** A 2-unit dry run on the fixture in `plugins/kc-autopilot/tests/e2e/` cost about $6 to $8 and 8 to 12 minutes, with roughly 75 to 110 agents. That path is manual, not in CI, for the reason evals are on demand: it spends model calls.
 
+### Files a repo can add
+
+- All optional. `kc-dev` reads only the hand-off checklist; the older plugins read all four.
+
+| File | What it does |
+|---|---|
+| `.claude/hand-off-checklist.md` | Lists what a pull request must have before review |
+| `.claude/review-conventions.md` | Adds the repo's own review rules, which win over the built-in ones |
+| `.claude/sensitive-paths.txt` | Marks extra paths as risky |
+| `.claude/public-paths.txt` | Marks pages a signed-out visitor reaches, so reviews check them signed out |
+
 ### Which model does what
 
 - Everything runs on Opus. Agents inherit the main session's model, and reviewer agents run at medium effort. See [`kc-process:delegate`](../plugins/kc-process/skills/delegate/SKILL.md).

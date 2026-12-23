@@ -8,8 +8,10 @@
 # before a check that starts late, and does not print how long each one took.
 #
 # Prints one line per check: <result> <seconds> <name>. Exits 0 when none failed, 1 when one did, and 2 on a usage
-# error, when no check ever started, or when some still run after the last look. A skipped check did not fail.
-# KC_CHECKS_WAIT is the pause between two looks in seconds (20), KC_CHECKS_LOOKS the number of looks (180).
+# error, when no check starts, when GitHub refuses three looks in a row (with its message), or when some still run
+# after the last look. A skipped check did not fail.
+# KC_CHECKS_WAIT is the pause between two looks in seconds (20), KC_CHECKS_LOOKS the number of looks (180), and
+# KC_CHECKS_START_LOOKS how many of them may find no check at all (15).
 set -euo pipefail
 
 script_name=$(basename "$0")
@@ -25,30 +27,53 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+readonly MAX_ERRORS=3
 looks=${KC_CHECKS_LOOKS:-180}
+start_looks=${KC_CHECKS_START_LOOKS:-15}
+error_file=$(mktemp)
+trap 'rm -f "$error_file"' EXIT
+
 finished_looks=0
-checks=""
+empty_looks=0
+errors=0
 for ((look = 1; look <= looks; look++)); do
-  # gh exits non-zero while a check runs or has failed, and still prints them; before the first one starts it prints none.
-  checks=$(gh pr checks "$pull_request" ${repo_args[@]+"${repo_args[@]}"} --json bucket,name,startedAt,completedAt 2> /dev/null || true)
-  if jq -e 'length > 0 and all(.[]; .bucket != "pending")' > /dev/null 2>&1 <<< "$checks"; then
-    finished_looks=$((finished_looks + 1))
+  # gh exits non-zero while a check runs or has failed, and still prints them. Printing nothing is the only failure.
+  checks=$(gh pr checks "$pull_request" ${repo_args[@]+"${repo_args[@]}"} --json bucket,name,startedAt,completedAt 2> "$error_file" || true)
+  if jq -e 'length > 0' > /dev/null 2>&1 <<< "$checks"; then
+    errors=0
+    if jq -e 'all(.[]; .bucket != "pending")' > /dev/null <<< "$checks"; then
+      finished_looks=$((finished_looks + 1))
+    else
+      finished_looks=0
+    fi
+    # Checks start at different moments, so two looks in a row have to find nothing running.
+    [ "$finished_looks" -lt 2 ] || break
+  elif [ "$checks" = "[]" ] || grep -q 'no checks reported' "$error_file"; then
+    errors=0
+    empty_looks=$((empty_looks + 1))
+    if [ "$empty_looks" -ge "$start_looks" ]; then
+      echo "$script_name: no check started on $pull_request" >&2
+      exit 2
+    fi
   else
-    finished_looks=0
+    errors=$((errors + 1))
+    if [ "$errors" -ge "$MAX_ERRORS" ]; then
+      echo "$script_name: GitHub could not be read: $(cat "$error_file")" >&2
+      exit 2
+    fi
   fi
-  # Checks start at different moments, so two looks in a row have to find nothing running.
-  [ "$finished_looks" -lt 2 ] || break
   [ "$look" -eq "$looks" ] || sleep "${KC_CHECKS_WAIT:-20}"
 done
-
 if ! jq -e 'length > 0' > /dev/null 2>&1 <<< "$checks"; then
-  echo "$script_name: no check started on $pull_request, or GitHub could not be read (gh auth status)" >&2
+  echo "$script_name: gave up waiting for the checks of $pull_request" >&2
   exit 2
 fi
-# A check that never ran has no times, or ones in the year 1.
+
+# A check that never ran has no times, or ones in the year 1, which some versions of jq read as real.
 jq -r '.[]
-  | (try ((.completedAt | fromdate) - (.startedAt | fromdate)) catch null) as $seconds
-  | [.bucket, (if $seconds == null or $seconds < 0 then "-" else "\($seconds)s" end), .name] | @tsv' <<< "$checks"
+  | (if any(.startedAt, .completedAt; . == null or . == "" or startswith("0001-")) then "-"
+     else "\((.completedAt | fromdate) - (.startedAt | fromdate))s" end) as $time
+  | [.bucket, $time, .name] | @tsv' <<< "$checks"
 if [ "$finished_looks" -lt 2 ]; then
   echo "$script_name: gave up waiting; some checks may still run" >&2
   exit 2

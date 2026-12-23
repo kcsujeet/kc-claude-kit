@@ -38,23 +38,23 @@ KC_COMMENTS=$comments perl -CSA -e '
   my $max_sentences = 2;
   my $step_words = qr/\b(enqueue[ds]?|enqueuing|dequeue[ds]?|dequeuing|instantiat(?:e|es|ed|ing)|invok(?:e|es|ed|ing))\b/i;
   my $sweeping_claim = qr/\b(nothing (?:else )?(?:(?:was|is|has been|got) )?(?:lost|changed|broken|broke|dropped|removed|missed)|no (?:\w+ )?(?:checks?|tests?|data|behaviou?r|features?) (?:(?:was|were|is|are|has been|have been|got) )?(?:lost|changed|broken|dropped|removed)|works? everywhere|(?:fully|completely) (?:safe|tested|covered))\b/i;
-  my $link_mark = "\x{1}";
+  my $proof_mark = "\x{1}";
   my @texts;
   for my $path (@ARGV) {
     local $/; open(my $fh, "<:encoding(UTF-8)", $path) or exit 2;
     push @texts, [$path, scalar <$fh>];
   }
   my $problems = 0;
-  sub report { my ($where, $what) = @_; $what =~ s/$link_mark//g; print "$where: $what\n"; $problems++ }
+  sub report { my ($where, $what) = @_; $what =~ s/$proof_mark//g; print "$where: $what\n"; $problems++ }
   sub sentences_of { my ($paragraph) = @_; return grep { /\w/ } split /(?<=[.!?])\s+/, $paragraph }
   sub two_words { my ($sentence) = @_; my @words = map { lc } $sentence =~ /[[:alnum:]\x27]+/g; return join " ", grep { defined } @words[0 .. 1] }
   my (%opener, %closing);
   for my $entry (@texts) {
     my ($where, $text) = @$entry;
     $text =~ s/```.*?```//gs;
-    $text =~ s/`[^`\n]*`/code/g;
-    $text =~ s/\[([^\]\n]*)\]\([^)\s]*\)/$1$link_mark/g;
-    $text =~ s{https?://\S+}{link$link_mark}g;
+    $text =~ s/`([^`\n]*)`/($1 =~ m{\d} ? $proof_mark : "") . "code"/ge;
+    $text =~ s/\[([^\]\n]*)\]\([^)\s]*\)/$proof_mark$1/g;
+    $text =~ s{https?://\S+}{${proof_mark}link}g;
     $text =~ s/\b(e)\.(g)\./$1$2/gi;
     $text =~ s/\b(i)\.(e)\./$1$2/gi;
     $text =~ s/^\s*\*\*(?:issue|suggestion|question|nitpick|praise)\*\*:?[ \t]*\n// if $ENV{KC_COMMENTS};
@@ -70,7 +70,10 @@ KC_COMMENTS=$comments perl -CSA -e '
     for my $paragraph (@paragraphs) {
       my @sentences = sentences_of($paragraph);
       push @all, @sentences;
-      if ($paragraph =~ $sweeping_claim && $paragraph !~ /\d|$link_mark/) {
+      for my $sentence ($paragraph =~ /\d|$proof_mark/ ? () : @sentences) {
+        # "It does not work everywhere" says what is missing, so it claims nothing.
+        next if $sentence !~ $sweeping_claim || substr($sentence, 0, $-[0]) =~ /\b(?:not|never|cannot)\b|n\x27t\b/i;
+        $sentence =~ $sweeping_claim;
         report($where, "claims \"$1\" with nothing to back it; say how it was checked, with a number or a link, or what was not checked");
       }
       if (!$ENV{KC_COMMENTS} && @sentences > $max_sentences) {

@@ -24,11 +24,18 @@ noisy_before=$(write_times noisy-before 50 70 55 66 60)
 noisy_after=$(write_times noisy-after 47 68 54 63 57)
 expect_eq "a small drop inside the noise is no change" "no clear change" "$(verdict "$noisy_before" "$noisy_after")"
 
+spread_after=$(write_times spread-after 45 48 57 66 70)
+expect_eq "steady times before do not hide noisy ones after" "no clear change" "$(verdict "$slow" "$spread_after")"
+expect_eq "noisy times before do not hide behind steady ones after" "no clear change" "$(verdict "$spread_after" "$slow")"
+
 one_bad_run=$(write_times one-bad-run 41 40 42 40 95)
 expect_eq "one bad run does not hide a real drop" faster "$(verdict "$slow" "$one_bad_run")"
 
 expect_contains "it prints the medians" "before: median 60.00, from 59.00 to 62.00, 5 times" "$(bash "$compare" "$slow" "$fast")"
 expect_contains "it prints the difference in percent" "difference: 19.00 (32%)" "$(bash "$compare" "$slow" "$fast")"
+
+six=$(write_times six 10 20 30 40 50 60)
+expect_contains "the median of an even number of times lies between the middle two" "before: median 35.00" "$(bash "$compare" "$six" "$six")"
 
 commented=$work_dir/commented.txt
 printf '# old version, seconds\n\n 41 \r\n40\n42\n40\n41\n' > "$commented"

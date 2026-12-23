@@ -1,6 +1,6 @@
 # Example: a TypeScript test suite and its CI
 
-A large React repo with about 8,000 tests. The goal was every CI job under a minute, with no more jobs and no more cost. The slowest job went from 217 s to 55 s.
+A large React repo with thousands of tests. The goal was every CI job under a minute, with no more jobs and no more cost. The slowest job went from 217 s to 55 s.
 
 ## The slowest job after each step
 
@@ -19,7 +19,7 @@ A large React repo with about 8,000 tests. The goal was every CI job under a min
 ## The first answer was wrong
 
 - The new test runner started 1.7 times slower than the old one, and the first advice was to stay on the old one.
-- The profile showed why. Every test file loaded all 10,752 icons of a library. The old runner's setup rewrote that import; the trial did not. With that fixed, the two were level.
+- The profile showed why. Every test file loaded all of an icon library, over 10,000 files. The old runner's setup rewrote that import; the trial did not. With that fixed, the two were level.
 - With test files sharing loaded code, the new one was 1.8 times faster. A newer version and a newer simulated browser made it 3.1 times.
 
 ## Where to look
@@ -51,8 +51,7 @@ A large React repo with about 8,000 tests. The goal was every CI job under a min
 ## Proof that no check was lost
 
 - The number of checks stayed within 1 percent. That alone proves little.
-- 8,151 small bugs were put into the code, one at a time, and the old and the new tests ran against each. The old ones caught 3,780, the new ones 3,777.
-- The three misses, all fixed:
+- About 8,000 small bugs were put into the code, one at a time, and the old and the new tests ran against each. The new ones missed three that the old ones caught, all fixed since:
   - text was pasted where the behaviour happens at each key;
   - "the button is hidden" was checked before the page had updated;
   - the old test had caught the bug by luck, through an unrelated warning.
