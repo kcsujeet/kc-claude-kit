@@ -29,7 +29,8 @@ The first explanation is rarely the cause. Keep asking why until a measurement a
 - Every part that is left has a measured reason why it can't go lower. Example: the tool takes that long with nothing to do.
 - You searched for an existing tool, version or setting that does the part faster, and timed the ones that fit.
 - Each idea left was tried and made no clear change, or needs something the person ruled out.
-- Missing the target is fine once all three hold. Say how far you got, what holds the rest and what would have to change.
+- Missing the target is fine once all three hold.
+- Met or missed, end the report with what is left: each part, its measured time, and why it stays or what would have to change.
 
 ## Keep a record
 
