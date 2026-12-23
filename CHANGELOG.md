@@ -6,6 +6,7 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-status-bar` 3.0.1: shows only the model, the branch and the 5-hour and 7-day limits; the context, token and cost pills are gone; the pills are slim round outlines in the desktop app and grey in a terminal
 - `kc-dev` 0.3.0: one hook with three blocks: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo
 - `kc-status-bar` 3.0.0: the new name of `kc-usage-band`; an install moves to it by itself
 - `kc-dev` 0.2.0: eleven skills named after the job (`do-a-task`, `plan`, `debug`, `review`, `finish`, `test`, `record-video`, `comment-on-pr`, `write-lessons`, `clean-up`, `write-for-humans`), two reviewers, and the scans a review runs
