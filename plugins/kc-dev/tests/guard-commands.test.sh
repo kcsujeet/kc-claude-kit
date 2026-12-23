@@ -310,6 +310,9 @@ expect_output "one block for two merges" '\{"hookSpecificOutput":[^}]*\}\}' 'gh 
 mkdir "$work_dir/few" "$work_dir/broken"
 for tool in cat dirname grep mktemp rm; do ln -s "$(command -v "$tool")" "$work_dir/few/$tool"; done
 expect_output "a warning when jq and perl are missing" "$warning" 'gh pr merge 5' "$work_dir/few"
+ln -s "$(command -v jq)" "$work_dir/few/jq"
+expect_output "one warning when only perl is missing" "$warning" 'gh pr merge 5' "$work_dir/few"
+rm "$work_dir/few/jq"
 ln -s "$(command -v perl)" "$work_dir/few/perl"
 expect_output "a warning when only jq is missing" "$warning" 'gh pr merge 5' "$work_dir/few"
 expect_output "nothing for another command when jq is missing" '' 'ls -la' "$work_dir/few"
