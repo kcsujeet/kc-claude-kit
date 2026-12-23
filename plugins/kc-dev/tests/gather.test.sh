@@ -94,6 +94,7 @@ cp -R "$(dirname "$gather")/../../.." "$work_dir/plugin"
 printf 'echo "cannot read it" >&2\nexit 3\n' > "$work_dir/plugin/skills/review/scans/clarity/broken.sh"
 echo 'export const badge = 2' > src/badge.ts
 bash "$work_dir/plugin/skills/review/scripts/gather.sh" --branch main --out "$work_dir/broken" > /dev/null
+rm src/badge.ts
 expect "a scan that breaks is named" "cannot read it this scan failed" "$(sed -n '/^## clarity-broken/,/^## /p' "$work_dir/broken/scans.txt" | grep -v '^##' | paste -sd' ' -)"
 status=0; bash "$gather" --branch main --out out > /dev/null 2>&1 || status=$?
 expect "a relative folder is refused" 1 "$status"
