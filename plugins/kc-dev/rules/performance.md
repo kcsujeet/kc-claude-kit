@@ -1,7 +1,7 @@
 ---
 paths:
   - "**/*.{ts,tsx,js,jsx,mjs,cjs,vue,svelte,rb,rake,py,go,swift,kt,java,php,cs,rs,sh}"
-contains: (\.where\(|\.includes\(:|\.find_each|findMany\(|\.query\(|SELECT |select .* from |useInfiniteQuery|createQueryBuilder)
+contains: (\.where\(|\.includes\(:|\.find_each|findMany\(|\.query\(|SELECT( |$)|select .* from |^ *select( |$)|useInfiniteQuery|createQueryBuilder)
 ---
 # Code that reads data
 

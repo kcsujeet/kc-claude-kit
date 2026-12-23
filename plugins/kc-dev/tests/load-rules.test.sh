@@ -59,7 +59,7 @@ expect "a nested manifest gets dependencies" "Dependencies" "$(titles_for apps/s
 expect "a document beside routes gets nothing" "" "$(titles_for api/README.md)"
 expect "a deep route gets security" "Any code,Code that handles requests,Typed code" "$(titles_for src/api/orders/list.ts 'export const list = 1')"
 expect "a route file gets security" "Any code,Code that handles requests,Typed code" "$(titles_for src/orders/route.ts 'export const GET = 1')"
-for skipped in node_modules/lib/index.js vendor/lib/index.js web/dist/index.js src/cart.min.js; do
+for skipped in node_modules/lib/index.js vendor/lib/index.js services/shop/vendor/lib/a.go web/dist/index.js src/cart.min.js .git/hooks/z.sh; do
   expect "$skipped gets nothing" "" "$(titles_for "$skipped")"
 done
 expect "a request file in CommonJS gets security" "Any code,Code that handles requests" "$(titles_for src/routes/cart.cjs)"
@@ -81,6 +81,8 @@ expect "a Rails view's translation gets text rules" "Translated text" "$(titles_
 expect "a translation that starts the line counts" "Any code,Rails,Translated text" "$(titles_for app/a.rb "t('.a')")"
 expect "lowercase SQL gets data" "Any code,Code that reads data" "$(titles_for c.py 'cur.execute("select a from b")')"
 expect "SQL over several lines gets data" "Any code,Code that reads data" "$(titles_for d.py $'SELECT a\nFROM b')"
+expect "lowercase SQL over several lines gets data" "Any code,Code that reads data" "$(titles_for e.py $'  select a\n  from b')"
+expect "SQL with SELECT on its own line gets data" "Any code,Code that reads data" "$(titles_for f.py $'SELECT\n  a\nFROM b')"
 expect "the pages for all code name the same files" 1 "$(sed -n 3p "$plugin_dir"/rules/{code,datetime,performance}.md | sort -u | grep -c '')"
 expect "a missing file gets nothing" "" "$(run_hook missing "$work_dir/repo/none.ts" | list_titles)"
 
@@ -92,6 +94,15 @@ expect "a folder above the repo picks nothing" "Any code,Typed code" "$(run_hook
 mkdir -p "$work_dir/vendor"
 cp -R "$work_dir/api/shop" "$work_dir/vendor/shop"
 expect "a folder above the repo skips nothing" "Any code,Typed code" "$(run_hook vendored "$work_dir/vendor/shop/src/total.ts" | list_titles)"
+
+# Installed code stays skipped as a submodule and outside any repo.
+git init -q "$work_dir/lib"
+git -C "$work_dir/lib" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m lib
+git -C "$work_dir/repo" -c protocol.file.allow=always submodule --quiet add "$work_dir/lib" vendor/lib2
+mkdir -p "$work_dir/loose/vendor/lib"
+echo 'x' | tee "$work_dir/repo/vendor/lib2/a.go" > "$work_dir/loose/vendor/lib/a.go"
+expect "a submodule in vendor gets nothing" "" "$(run_hook submodule "$(cd "$work_dir/repo" && pwd -P)/vendor/lib2/a.go")"
+expect "a vendor folder outside a repo gets nothing" "" "$(run_hook loose "$work_dir/loose/vendor/lib/a.go")"
 
 # --- once per session and agent ---------------------------------------------------------------
 total_file=$(add_file src/total.ts 'export const total = 1')

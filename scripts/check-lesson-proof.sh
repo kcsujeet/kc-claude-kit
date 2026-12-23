@@ -113,6 +113,8 @@ reason=""
 reason=$(printf '%s' "$reason" | sed -E 's/[[:space:]]+$//')
 # The placeholder from the checklist and this script's own hint (`<why>`) is no reason.
 case "$reason" in "<"*">") reason="" ;; esac
+# The pages of kc-dev have no checklist boxes, so growing one needs only the held-by line.
+if [ -z "$reason" ] && ! grep -qv '^plugins/kc-dev/' <<< "$changed_rule_files"; then reason="kc-dev has no boxes"; fi
 if [ -n "$reason" ]; then
   # Lines each rule file gains and loses, blank ones aside: a file that gains more than it loses
   # holds new text, whatever another file in the change lost. The files read are the ones with
@@ -130,7 +132,7 @@ if [ -n "$reason" ]; then
     exit 0
   fi
   # shellcheck disable=SC2016 # the backticks are literal: a path may be written in them.
-  holders=$(sed -nE 's/^[[:space:]]*held-by:[[:space:]]*(.*)$/\1/Ip' "$body_file" | sed -E 's/[[:space:]]+$//; s/^`(.*)`$/\1/' | grep -v '^$' || true)
+  holders=$([ -z "$body_file" ] || sed -nE 's/^[[:space:]]*held-by:[[:space:]]*(.*)$/\1/Ip' "$body_file" | sed -E 's/[[:space:]]+$//; s/^`(.*)`$/\1/' | grep -v '^$' || true)
   missing_holders=""
   while IFS= read -r holder; do
     [ -n "$holder" ] || continue

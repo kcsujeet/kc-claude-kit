@@ -30,15 +30,19 @@ fi
 
 [ -f "$file_path" ] || exit 0
 
-# The path inside the repo, so a folder above it (~/api/shop) never picks a page or skips the file.
-if repo_folder=$(git -C "$(dirname "$file_path")" rev-parse --show-prefix 2>/dev/null); then
-  repo_path="/$repo_folder$(basename "$file_path")"
-else
-  repo_path=$file_path
+# The path inside the repo, so a folder above it (~/api/shop) never picks a page or skips the file. A
+# submodule's path starts at the repo that holds it.
+repo_path=$file_path
+if repo_folders=$(git -C "$(dirname "$file_path")" rev-parse --show-prefix --show-superproject-working-tree 2>/dev/null); then
+  { IFS= read -r folder_in_repo; IFS= read -r outer_repo; } <<< "$repo_folders"
+  if [ -n "$outer_repo" ]; then repo_path=${file_path#"$outer_repo"}; else repo_path="/$folder_in_repo$(basename "$file_path")"; fi
 fi
+# Installed and built code gets no page, except a vendor folder inside an app/ folder: that one is the app's own.
 case "$repo_path" in
-  */node_modules/* | /vendor/* | */dist/* | */.git/* | *.min.js) exit 0 ;;
+  */app/vendor/* | */app/*/vendor/*) ;;
+  */node_modules/* | */vendor/* | */dist/* | *.min.js) exit 0 ;;
 esac
+case "$file_path" in */.git/*) exit 0 ;; esac
 
 # One line per page and pattern: <page> US <pattern> US <contains regex or nothing>.
 list_page_patterns() {
