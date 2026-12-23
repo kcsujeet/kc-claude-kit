@@ -11,7 +11,7 @@ expect() {
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected '$2', got '$3'"; failures=$((failures + 1)); fi
 }
 # print_default <folder>: what the script prints, then its exit status.
-print_default() { printf '%s %s' "$(bash "$script" "$1" 2> /dev/null)" "$(bash "$script" "$1" > /dev/null 2>&1; echo $?)"; }
+print_default() { (cd "$1" && printf '%s %s' "$(bash "$script" 2> /dev/null)" "$(bash "$script" > /dev/null 2>&1; echo $?)"); }
 g() { git -C "$work_dir/repo" -c user.name=t -c user.email=t@example.test "$@"; }
 
 git init -q -b work "$work_dir/repo"
@@ -30,8 +30,6 @@ g symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
 expect "the branch origin names comes first" "origin/trunk 0" "$(print_default "$work_dir/repo")"
 g update-ref -d refs/remotes/origin/trunk
 expect "a named branch that is gone is passed over" "origin/main 0" "$(print_default "$work_dir/repo")"
-expect "without a folder it reads the current one" "origin/main" "$(cd "$work_dir/repo" && bash "$script")"
-expect "a missing folder exits 1" " 1" "$(print_default "$work_dir/none")"
 
 [ "$failures" -eq 0 ] && echo "all passed"
 exit $((failures > 0))

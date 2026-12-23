@@ -3,7 +3,7 @@
 # only mentions one is left alone.
 set -euo pipefail
 
-hook=${KC_HOOK:-$(cd "$(dirname "$0")/.." && pwd)/hooks/guard-commands.sh}
+hook="$(cd "$(dirname "$0")/.." && pwd)/hooks/guard-commands.sh"
 work_dir=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work_dir"' EXIT
 failures=0
