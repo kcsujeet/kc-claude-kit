@@ -44,7 +44,7 @@
 | [`kc-qa`](plugins/kc-qa) | Tries the change like a user would | kc-handbook |
 | [`kc-process`](plugins/kc-process) | When each step happens, and the guards that hold it | the four above |
 | [`kc-instructions`](plugins/kc-instructions) | Audits a repo's `CLAUDE.md`, rules, skills and hooks | nothing |
-| [`kc-usage-band`](plugins/kc-usage-band) | A status row: model, branch, context, limits, cost (terminal) | nothing |
+| [`kc-status-bar`](plugins/kc-status-bar) | A status row: model, branch, context, limits, cost (terminal) | nothing |
 | [`kc-image-preview`](plugins/kc-image-preview) | Thumbnails of pasted images (terminal, macOS) | nothing |
 | [`kc-autopilot`](plugins/kc-autopilot) | Turns an approved plan into PRs (early; try it, don't rely on it) | the main plugins |
 

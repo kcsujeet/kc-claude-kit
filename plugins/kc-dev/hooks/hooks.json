@@ -1,5 +1,5 @@
 {
-  "description": "Gives Claude the coding rules for a file when it opens or changes one, each page once per session",
+  "description": "Gives Claude the coding rules for a file when it opens or changes one, and stops three commands: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo",
   "hooks": {
     "SessionStart": [
       {
@@ -23,6 +23,19 @@
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/load-rules.sh\"",
             "shell": "bash",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/ask-first.sh\"",
+            "shell": "bash",
+            "timeout": 20
           }
         ]
       }

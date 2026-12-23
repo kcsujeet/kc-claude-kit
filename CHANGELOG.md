@@ -6,6 +6,8 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-dev` 0.3.0: one hook with three blocks: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo
+- `kc-status-bar` 3.0.0: the new name of `kc-usage-band`; an install moves to it by itself
 - `kc-dev` 0.2.0: eleven skills named after the job (`do-a-task`, `plan`, `debug`, `review`, `finish`, `test`, `record-video`, `comment-on-pr`, `write-lessons`, `clean-up`, `write-for-humans`), two reviewers, and the scans a review runs
 - `kc-dev` 0.1.0: a new plugin that will replace the main ones. It holds ten pages of coding rules, and a hook gives Claude the matching pages when it opens or changes a file, each once per session
 - `kc-process` 2.0.1: `ready-for-human-review` names `kc-qa:record-video` for the walkthrough; depends on kc-qa ^2.1.0

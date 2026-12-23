@@ -4,20 +4,20 @@ import type { EngineInterface, Register, SessionMeasureInput, SessionRateLimit }
 import type { Limit, Tokens, Usage } from '../types'
 import { INK, formatCost, formatModel, formatRemaining, formatTokens, usageColor } from './format'
 
-const usageAtom = atom({ plugin: 'kc-usage-band', key: 'usage' } as const, {
+const usageAtom = atom({ plugin: 'kc-status-bar', key: 'usage' } as const, {
   context: null,
   fiveHour: null,
   sevenDay: null,
   costUsd: null,
 } as Usage)
-const tokensAtom = atom({ plugin: 'kc-usage-band', key: 'tokens' } as const, {
+const tokensAtom = atom({ plugin: 'kc-status-bar', key: 'tokens' } as const, {
   input: 0,
   output: 0,
   cacheRead: 0,
 } as Tokens)
-const nowAtom = atom({ plugin: 'kc-usage-band', key: 'now' } as const, 0)
-const modelAtom = atom({ plugin: 'kc-usage-band', key: 'model' } as const, null as string | null)
-const branchAtom = atom({ plugin: 'kc-usage-band', key: 'branch' } as const, null as string | null)
+const nowAtom = atom({ plugin: 'kc-status-bar', key: 'now' } as const, 0)
+const modelAtom = atom({ plugin: 'kc-status-bar', key: 'model' } as const, null as string | null)
+const branchAtom = atom({ plugin: 'kc-status-bar', key: 'branch' } as const, null as string | null)
 
 const PILL_PADDING_X = 2
 // A blank row between pill rows once a narrow terminal wraps them.
