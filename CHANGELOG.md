@@ -6,6 +6,7 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-dev` 0.1.0: a new plugin that will replace the main ones. It holds ten pages of coding rules, and a hook gives Claude the matching pages when it opens or changes a file, each once per session
 - `kc-process` 2.0.1: `ready-for-human-review` names `kc-qa:record-video` for the walkthrough; depends on kc-qa ^2.1.0
 - `kc-qa` 2.1.0: new skill `record-video`: a script plays a list of steps in headless Chrome and writes one MP4 at twice the page's pixels, with a title card, captions, highlights and a recap; the ui checklist hands the walkthrough to it
 - `kc-process` 2.0.0: `rules/kc-always.md` is gone and the installer removes the installed copy, two reply rules dropped with it (one screen at a time, a remark about one detail changes only that detail: keep them in your own CLAUDE.md if you want them); `init` names each file it would remove before the real run; the session-start text and the fix-request reminder name no skill, since a skill's description says when to use it; `do-a-task` sends reviews to `kc-reviewer:code-review`; every skill's description says its one job and when to use it; depends on kc-engineer ^2.0.0 and kc-reviewer ^2.0.0

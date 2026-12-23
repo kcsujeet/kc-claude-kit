@@ -9,6 +9,11 @@
   },
   "plugins": [
     {
+      "name": "kc-dev",
+      "source": "./plugins/kc-dev",
+      "description": "Software development in one plugin: coding rules that load by themselves when a matching file is opened"
+    },
+    {
       "name": "kc-handbook",
       "source": "./plugins/kc-handbook",
       "description": "The handbook of standards: one checklist skill per topic (naming, structure, testing, security, ...) with its diff scans"

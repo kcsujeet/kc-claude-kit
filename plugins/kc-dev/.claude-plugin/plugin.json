@@ -1,0 +1,8 @@
+{
+  "name": "kc-dev",
+  "description": "Software development in one plugin: coding rules that load by themselves when a matching file is opened",
+  "version": "0.1.0",
+  "author": {
+    "name": "Sujeet Kc"
+  }
+}

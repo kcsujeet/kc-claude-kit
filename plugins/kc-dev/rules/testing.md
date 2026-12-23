@@ -1,0 +1,25 @@
+---
+paths:
+  - "**/*.test.*"
+  - "**/*.spec.*"
+  - "**/*_test.*"
+  - "**/*_spec.*"
+  - "**/test_*.py"
+  - "**/__tests__/*"
+  - "**/spec/**/*.rb"
+  - "**/test/**/*.rb"
+---
+# Tests
+
+- Write the test first and see it fail for the right reason. A bug fix has a test that fails without the fix.
+- Test a behaviour once, beside the unit that owns it; a caller's test checks only how it calls.
+- Assert what a user or caller sees (text, role, returned value, sent request), never a class name or an internal.
+- Assert the exact value when it is known, not "truthy" or "more than zero" or only a status code.
+- Test both sides of a condition that shows, allows or routes something.
+- Cover the unhappy cases on purpose: empty, expired, refused, sent twice.
+- Mock only what the project does not own: network, clock, browser, vendor code.
+- Freeze time when the behaviour depends on it.
+- Set every attribute the code branches on; build old or foreign data in its real shape.
+- Do not pick a record with `first` or `[0]` from an order that can tie.
+- Wait with the testing library (`findBy`, `waitFor`), never with a bare delay.
+- Never skip, disable or loosen a test to get to green; say so when a test itself is wrong.
