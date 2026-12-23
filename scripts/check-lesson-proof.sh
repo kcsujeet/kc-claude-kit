@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails when a change since <base> edits a rule (a skill, a skill reference or an agent)
+# Fails when a change since <base> edits a rule (a skill, a skill reference, an agent or a rules page)
 # without proof that the rule catches something: an eval case or a script test changed in
 # the same change. A lesson is a checklist box (`- [ ] §X1`): every box the change adds or rewrites
 # is named, by its id, in one of those eval or test files, so the proof is tied to that rule, and a
@@ -42,7 +42,7 @@ merge_base=$(git merge-base "$base" HEAD) || {
 # Paths as they are, not quoted, so a non-ASCII name still matches the patterns.
 changed_files=$(git -c core.quotePath=false diff --name-only "$merge_base" HEAD)
 
-changed_rule_files=$(printf '%s\n' "$changed_files" | grep -E '^plugins/[^/]+/(skills/.+\.md|agents/[^/]+\.md)$' || true)
+changed_rule_files=$(printf '%s\n' "$changed_files" | grep -E '^plugins/([^/]+/(skills/.+\.md|agents/[^/]+\.md)|kc-dev/rules/[^/]+\.md)$' || true)
 if [ -z "$changed_rule_files" ]; then
   echo "ok   no rule changed"
   exit 0

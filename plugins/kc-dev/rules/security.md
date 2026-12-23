@@ -1,7 +1,7 @@
 ---
 paths:
-  - "**/{controllers,routes,api,handlers,webhooks,auth,policies,middleware}/**/*.{ts,tsx,js,mjs,rb,py,go,java,kt,php,cs,rs}"
-  - "**/{middleware,route}.{ts,js}"
+  - "**/{controllers,routes,api,handlers,webhooks,auth,policies,middleware}/**/*.{ts,tsx,js,jsx,mjs,cjs,rb,py,go,java,kt,php,cs,rs}"
+  - "**/{middleware,route}.{ts,js,mjs,cjs}"
 ---
 # Code that handles requests
 

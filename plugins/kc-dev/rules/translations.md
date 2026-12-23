@@ -1,7 +1,7 @@
 ---
 paths:
   - "**/*.{ts,tsx,js,jsx,vue,svelte,rb,erb}"
-contains: (useTranslations|useTranslation|getTranslations|i18n|I18n|[^A-Za-z_.]t\(['"`])
+contains: (useTranslations|useTranslation|getTranslations|i18n|I18n|(^|[^A-Za-z_.])t[( ] *['"`])
 also:
   - "**/{locales,messages,i18n}/**/*.{json,yml,yaml,po}"
 ---

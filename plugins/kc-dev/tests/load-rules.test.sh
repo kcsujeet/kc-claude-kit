@@ -8,6 +8,7 @@ hook=$plugin_dir/hooks/load-rules.sh
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 export KC_DEV_STATE_DIR=$work_dir/state
+# Every session that opens code pays for this page: about 1,000 tokens at most.
 readonly MAX_CODE_PAGE_BYTES=4096
 readonly MAX_HOOK_CHARS=10000
 failures=0
@@ -35,6 +36,8 @@ titles_for() {
   run_hook "$(basename "$(mktemp -u fresh-XXXXXXXX)")" "$(add_file "$@")" | list_titles
 }
 
+git init -q "$work_dir/repo"
+
 # --- which pages a file gets ------------------------------------------------------------------
 expect "a script gets the code page" "Any code" "$(titles_for tools/sync.py)"
 expect "a document gets nothing" "" "$(titles_for README.md)"
@@ -56,7 +59,29 @@ expect "a nested manifest gets dependencies" "Dependencies" "$(titles_for apps/s
 expect "a document beside routes gets nothing" "" "$(titles_for api/README.md)"
 expect "a deep route gets security" "Any code,Code that handles requests,Typed code" "$(titles_for src/api/orders/list.ts 'export const list = 1')"
 expect "a route file gets security" "Any code,Code that handles requests,Typed code" "$(titles_for src/orders/route.ts 'export const GET = 1')"
-expect "installed code gets nothing" "" "$(titles_for node_modules/lib/index.js)"
+for skipped in node_modules/lib/index.js vendor/lib/index.js web/dist/index.js src/cart.min.js; do
+  expect "$skipped gets nothing" "" "$(titles_for "$skipped")"
+done
+expect "a request file in CommonJS gets security" "Any code,Code that handles requests" "$(titles_for src/routes/cart.cjs)"
+expect "a vendor folder of the app's own is code" "Any code,Rails,Code that handles requests" "$(titles_for app/controllers/vendor/orders_controller.rb 'class OrdersController; end')"
+while IFS='|' read -r date_file date_call; do
+  expect "$date_call in $date_file gets dates" yes "$([[ "$(titles_for "$date_file" "$date_call")" == *"Dates and times"* ]] && echo yes || echo no)"
+done <<'DATES'
+a.go|now := time.Now()
+a.cs|var now = DateTime.Now;
+a.php|$year = date("Y");
+a.rs|let now = Utc::now();
+a.swift|let now = Date()
+a.kt|val now = Instant.now()
+a.sh|now=$(date +%s)
+a.py|today = date.today()
+DATES
+expect "an update call is no date" "Any code" "$(titles_for b.php "cart.update(x);")"
+expect "a Rails view's translation gets text rules" "Translated text" "$(titles_for app/views/a.html.erb "<%= t '.title' %>")"
+expect "a translation that starts the line counts" "Any code,Rails,Translated text" "$(titles_for app/a.rb "t('.a')")"
+expect "lowercase SQL gets data" "Any code,Code that reads data" "$(titles_for c.py 'cur.execute("select a from b")')"
+expect "SQL over several lines gets data" "Any code,Code that reads data" "$(titles_for d.py $'SELECT a\nFROM b')"
+expect "the pages for all code name the same files" 1 "$(sed -n 3p "$plugin_dir"/rules/{code,datetime,performance}.md | sort -u | grep -c '')"
 expect "a missing file gets nothing" "" "$(run_hook missing "$work_dir/repo/none.ts" | list_titles)"
 
 # A folder above the repo picks no page.
@@ -64,12 +89,15 @@ mkdir -p "$work_dir/api/shop/src"
 git init -q "$work_dir/api/shop"
 echo 'export const total = 1' > "$work_dir/api/shop/src/total.ts"
 expect "a folder above the repo picks nothing" "Any code,Typed code" "$(run_hook above "$work_dir/api/shop/src/total.ts" | list_titles)"
+mkdir -p "$work_dir/vendor"
+cp -R "$work_dir/api/shop" "$work_dir/vendor/shop"
+expect "a folder above the repo skips nothing" "Any code,Typed code" "$(run_hook vendored "$work_dir/vendor/shop/src/total.ts" | list_titles)"
 
 # --- once per session and agent ---------------------------------------------------------------
 total_file=$(add_file src/total.ts 'export const total = 1')
 cart_file=$(add_file src/Cart.tsx 'export const Cart = () => null')
 expect "the first open gives the pages" "Any code,Typed code" "$(run_hook same "$total_file" | list_titles)"
-expect "the second open gives nothing" "" "$(run_hook same "$total_file" Edit | list_titles)"
+expect "the second open gives nothing" "" "$(run_hook same "$total_file" Edit)"
 expect "another file gives only what is new" "React" "$(run_hook same "$cart_file" Write | list_titles)"
 expect "a subagent gets its own" "Any code,Typed code" "$(run_hook same "$total_file" Read agent-1 | list_titles)"
 jq -n '{hook_event_name: "SessionStart", session_id: "same", source: "compact"}' | bash "$hook"
@@ -83,11 +111,11 @@ expect "files opened at once give each page once" 2 "$(grep -c '^# ' "$work_dir/
 # --- bad input never stops the work -----------------------------------------------------------
 status=0; printf 'not json' | bash "$hook" > "$work_dir/out" || status=$?
 expect "unreadable input is silent" "0 0" "$status $(wc -c < "$work_dir/out" | tr -d ' ')"
-expect "a session id with a path in it is refused" "" "$(run_hook ../../up "$total_file")"
+expect "a session id with a path in it is refused" "" "$(run_hook ../up "$total_file")"
 
 # --- size -------------------------------------------------------------------------------------
-everything=$(add_file api/orders/route.test.tsx 'new Date(); useTranslations("a"); db.query("SELECT a FROM b")')
-first_text=$(run_hook big "$everything")
+every_page_file=$(add_file api/orders/route.test.tsx 'new Date(); useTranslations("a"); db.query("SELECT a FROM b")')
+first_text=$(run_hook big "$every_page_file")
 expect "the largest text is passed on whole" yes "$([ ${#first_text} -lt $MAX_HOOK_CHARS ] && echo yes || echo "${#first_text} chars")"
 code_page_bytes=$(wc -c < "$plugin_dir/rules/code.md" | tr -d ' ')
 expect "the page every code file gets stays small" yes "$([ "$code_page_bytes" -le $MAX_CODE_PAGE_BYTES ] && echo yes || echo "$code_page_bytes bytes")"

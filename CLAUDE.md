@@ -26,7 +26,8 @@ This repo is public. Anyone can install and read these plugins.
 - Links point one way: process -> roles -> handbook. A plugin's skills and agents name only plugins below it, written `plugin:skill`; a role never names another role. `scripts/check-skill-composition.sh` (CI) fails a link that points up or across and prints its file and line.
 - A script two plugins use lives in the lower plugin; the higher one finds it through its dependency (`scripts/lib/kit-path.sh`).
 - References between skills have no cycle: a workflow names its steps, a role names its topics, and a step never names the workflow that runs it. Siblings never name each other; their shared parent says which runs when. A cycle is a sign of a bad design; the same check fails one.
-- A rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-process:look-back` §LB9, "Placing a lesson by purpose").
+- A rule about writing code goes on the page in `plugins/kc-dev/rules/` for that kind of file. Its proof is a check that catches the mistake, or an eval; which files get the page is held by `plugins/kc-dev/tests/load-rules.test.sh`. Do not add it to a `kc-handbook` topic too: those go when `kc-dev` replaces them.
+- Any other rule goes in the skill whose description already covers it; one that would need the description changed belongs elsewhere, or in a new skill (`kc-process:look-back` §LB9, "Placing a lesson by purpose").
 - The word the kit retired for a review topic's checkpoint is in no tracked file (`scripts/check-retired-words.sh`, CI): say topic, reviewer, check, guard or record. The old name of the QA job is checked under plugins/ too (allowed uses: scripts/retired-walk-allowed.tsv).
 
 ## Plugins stand alone

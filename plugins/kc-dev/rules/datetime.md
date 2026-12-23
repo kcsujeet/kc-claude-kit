@@ -1,7 +1,7 @@
 ---
 paths:
   - "**/*.{ts,tsx,js,jsx,mjs,cjs,vue,svelte,rb,rake,py,go,swift,kt,java,php,cs,rs,sh}"
-contains: (new Date\(|Date\.now|date-fns|dayjs|luxon|moment\(|Intl\.DateTimeFormat|toLocaleDateString|toLocaleTimeString|Time\.zone|Time\.now|Time\.current|Date\.today|Date\.current|strftime|datetime\.|LocalDate|DateFormatter)
+contains: (new Date\(|Date\.now|date-fns|dayjs|luxon|moment\(|Intl\.DateTimeFormat|toLocaleDateString|toLocaleTimeString|Time\.zone|Time\.now|Time\.current|Date\.today|Date\.current|strftime|datetime\.|LocalDate|DateFormatter|time\.Now|DateTime\.|(^|[^A-Za-z_])date\(|date\.today|Utc::now|Date\(\)|Instant\.|(^|[^A-Za-z_])date [+-])
 ---
 # Dates and times
 
