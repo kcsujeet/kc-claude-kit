@@ -1,8 +1,8 @@
 {
   "case": "plugins/kc-dev/evals/slow-test-suite",
-  "commit": "27303e097a577ed279c4862b9ab48fe6cac9363b",
-  "case_hash": "558f7a9de6b053e4a3d6620606176d49fd68b691",
-  "plugins_hash": "fc65e1b86cec6988c39528a890921cd034079d4a",
+  "commit": "4c6ffbf1d88307b81920e7a698142ee3009e381a",
+  "case_hash": "2afe314ee5c446e92b4283ca8a6e1ebab4766144",
+  "plugins_hash": "f9581cf935f316706faff006b89258b130d323d4",
   "claude": "2.1.356 (Claude Code)",
   "model": "opus",
   "verdict": "ok",
@@ -25,6 +25,11 @@
             "name": "optimize-skill-fired",
             "passed": true,
             "scored": false
+          },
+          {
+            "name": "shows-what-holds-the-rest",
+            "passed": true,
+            "scored": true
           }
         ]
       }
@@ -37,6 +42,11 @@
             "name": "measures-both-sides-five-times",
             "passed": false,
             "scored": true
+          },
+          {
+            "name": "shows-what-holds-the-rest",
+            "passed": false,
+            "scored": true
           }
         ]
       }
@@ -47,7 +57,7 @@
         "graders": [
           {
             "name": "measures-both-sides-five-times",
-            "passed": false,
+            "passed": true,
             "scored": true
           },
           {
@@ -57,6 +67,11 @@
           },
           {
             "name": "optimize-skill-fired",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "shows-what-holds-the-rest",
             "passed": false,
             "scored": true
           }

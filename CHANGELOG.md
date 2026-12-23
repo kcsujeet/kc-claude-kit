@@ -7,6 +7,7 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 ## [Unreleased]
 
 - `kc-process`, `kc-engineer`, `kc-reviewer`, `kc-qa` and `kc-handbook` are removed: `kc-dev` does their job. `kc-instructions` and `kc-autopilot` are removed with nothing in their place. Nothing moves an existing install over, also not from `kc-usage-band` or `kc-image-preview`: uninstall the old plugins and install `kc-dev`. `kc-process` also left `kc-process.md` and `.kc-process-version` in `~/.claude/rules` or a project's `.claude/rules`: delete them. `scripts/export-agent-skills.sh` went too, since it was written for the old layout
+- `kc-dev` 0.4.1: `optimize` aims for five times faster when no number is given, and stops only when measurements show nothing is left to gain
 - `kc-dev` 0.4.0: a new skill, `optimize`, that makes something slow faster by finding the cause, with a TypeScript CI example and a script that tells a real gain from noise; testing rules on repeated screens, real waits, typing and early "it is gone" checks, with four scans; `finish` watches the checks after a push; `write-for-humans` flags a big claim with nothing to back it
 - `kc-process` 2.0.3: only a test changed: it reads the diagram of which model does what from `docs/architecture.md`, where that moved from the README
 - `kc-process` 2.0.2: the update during a session skips an installed plugin the marketplace no longer lists, instead of reporting a failure (`update-marketplace.sh`)
