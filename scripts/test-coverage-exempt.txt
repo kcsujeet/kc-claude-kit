@@ -10,3 +10,4 @@ plugins/kc-reviewer/scripts/lib/kit-path.sh sourced by select-topics.sh and chec
 plugins/kc-reviewer/scripts/lib/work-dir.sh sourced by trace-uses.sh; its test runs it with the system temp folder denied
 plugins/kc-process/scripts/lib/reviewed-content.sh sourced by next-review.sh and self-correct-record.sh; tests/next-review.test.sh and self-correct-record.test.sh run both
 plugins/kc-process/scripts/lib/repo-paths.sh sourced by remind-session-folder.sh; its test runs it
+plugins/kc-dev/skills/review/scripts/lib/diff-lines.sh sourced by every scan; tests/scans.test.sh runs it through each scan's fixtures

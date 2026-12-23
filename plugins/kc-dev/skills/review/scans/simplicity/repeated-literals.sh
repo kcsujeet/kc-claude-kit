@@ -4,11 +4,10 @@
 # listed, tests included. The copy goes stale the day the source changes, and a test that copies its
 # expected value from the code proves nothing about it.
 #
-# Usage: repeated-literals.sh <diff-file|-> [<repo-root>] [--min <characters>]
-#   --min   the shortest literal checked (default 20): shorter strings repeat by chance (labels, keys)
+# Usage: repeated-literals.sh <diff-file|-> [<repo-root>]
 #
-# Reads the quoted strings ("...", '...', `...`) of every added line of a source file, at least --min
-# characters between the quotes, comment lines left out, and looks each up in the repo's tracked source
+# Reads the quoted strings ("...", '...', `...`) of every added line of a source file, at least 20
+# characters between the quotes (shorter strings repeat by chance), comment lines left out, and looks each up in the repo's tracked source
 # files (`git grep -F`), the added line's own file left out. Prints
 # `path:line: [repeated literal] "<start of the literal>" also at <path>:<line>` per hit, naming the first
 # other file. Reference the source's name (a constant, a default object, a translation key, a fixture
@@ -20,23 +19,15 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../../scripts/lib/diff-lines.sh
 . "$script_dir/../../scripts/lib/diff-lines.sh"
 
-usage_tail=" [<repo-root>] [--min <characters>]"
+usage_tail=" [<repo-root>]"
 [ "$#" -ge 1 ] || kc_require_diff_arg "$(basename "$0")" "" "$usage_tail"
 diff_file=$1
-shift
-repo_root=.
+repo_root=${2:-.}
 min_length=20
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --min) [ "$#" -ge 2 ] || kc_require_diff_arg "$(basename "$0")" "" "$usage_tail"; min_length=$2; shift 2 ;;
-    *) repo_root=$1; shift ;;
-  esac
-done
 kc_require_diff_arg "$(basename "$0")" "$diff_file" "$usage_tail"
-case "$min_length" in '' | *[!0-9]*) kc_require_diff_arg "$(basename "$0")" "" "$usage_tail" ;; esac
 
 shown_length=40
-# The quoted strings of a line, walked quote by quote so the text between two strings is never read as
+# The quoted strings of a line, read quote by quote so the text between two strings is never taken as
 # one. A comment line has none, and an interpolated string ("$dir/x", `${a}`, "#{a}") is built, not copied.
 list_literals() {
   awk -v min_length="$min_length" '

@@ -47,6 +47,9 @@ expect_has "a risky path makes it full" "size: full (3 files and 4 lines outside
 mv src/payments/pay.ts src/payments/pay.test.ts
 expect_has "a test on a risky path does not" "size: small" "$(run test --branch main)"
 rm src/payments/pay.test.ts
+echo 'pay = 1' > src/payments/test_pay.py
+expect_has "nor does a Python test" "size: small" "$(run python --branch main)"
+rm src/payments/test_pay.py
 seq 1 201 | sed 's/^/export const n = /' > src/long.ts
 expect_has "more than 200 lines makes it full" "size: full (3 files" "$(run long --branch main)"
 rm src/long.ts

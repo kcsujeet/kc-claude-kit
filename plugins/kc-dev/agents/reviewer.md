@@ -21,7 +21,7 @@ Report problems only. Change nothing, and post nothing.
 2. Look at the removed lines too. Name what now does the job of a removed test, check or branch.
 3. Read the rules pages you were given, and the repo's own rules. The repo wins where they differ.
 4. Judge every line of `scans.txt` for your job. A hit is a place to look, not a finding.
-5. For `bugs`: search who uses each changed name, and say what each one now gets. Walk each branch with empty, missing, zero, repeated, old and hostile input. Check who may call it and what happens when a step fails halfway.
+5. For `bugs`: search who uses each changed name, and say what each one now gets. Follow each branch with empty, missing, zero, repeated, old and hostile input. Check who may call it and what happens when a step fails halfway.
 6. For `rules`: names, placement, needless code, copies of something that exists, and tests that would pass with the change removed.
 7. Try what you can in a copy outside the repo. Do not use a shared port or database.
 
@@ -36,7 +36,7 @@ Report problems only. Change nothing, and post nothing.
 
 ## Answer
 
-Only this, or `none`:
+- Only this, or `none`:
 
 ```
 - 🔴 `src/orders/refund.ts:42` An archived order is skipped, so its refund never runs. Include archived orders in the query.

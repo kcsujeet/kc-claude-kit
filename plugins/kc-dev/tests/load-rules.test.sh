@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests hooks/load-rules.sh: which rules pages a file gets, that each is given once per session and agent and
+# Tests hooks/load-rules.sh and the scripts/pages-for.sh it asks: which rules pages a file gets, that each is given once per session and agent and
 # again after a compaction, and that the text stays small enough for Claude Code to pass on whole.
 set -euo pipefail
 

@@ -29,7 +29,7 @@ Doubt the change. Others check its lines; you ask whether it needed doing this w
 
 ## Answer
 
-Only this, or `none`. Start each line with what to do: delete, reuse, move or untangle.
+- Only this, or `none`. Start each line with what to do: delete, reuse, move or untangle.
 
 ```
 - 🟠 `src/shop/badges.ts:1` delete: a wrapper around one comparison. Write it at both callers.

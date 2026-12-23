@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Reviews a change with separate reviewers and reports the problems in chat; fixes and posts nothing. Load it before reading the diff, for every review, small ones too: \"review this PR\", \"review my branch\", \"is this clean?\", \"good to merge?\", or a bare pull request link."
+description: "Reviews a change with separate reviewers and reports the problems in chat; fixes and posts nothing. Load it before reading the diff, small ones too: \"review this PR\", \"review my branch\", \"is this clean?\", \"good to merge?\", or a bare pull request link."
 ---
 
 # Review a change

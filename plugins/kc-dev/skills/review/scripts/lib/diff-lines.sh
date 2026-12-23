@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared diff walking for the convention sweeps. Sourced, never executed.
+# Shared diff reading for the scans. Sourced, never executed.
 #
 # A sweep reads a unified diff (`git diff` output, or `-` for stdin), looks only
 # at the lines the diff adds, and prints one `path:line: text` hit per line,
@@ -51,7 +51,7 @@ kc_require_diff_arg() {
 }
 
 # Prints every added line as `path<TAB>new-line-number<TAB>text`.
-# Hunk bodies are walked by their line counts, so an added line whose own text
+# Hunk bodies are read by their line counts, so an added line whose own text
 # starts with `++` or `--` is never mistaken for a file header.
 # An added line that matches a line the same change block removes, apart from a trailing comma or trailing
 # whitespace (a comma added after an old key, a stray space dropped), is the old line unchanged and is not

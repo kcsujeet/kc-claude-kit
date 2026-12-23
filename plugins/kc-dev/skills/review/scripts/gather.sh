@@ -14,10 +14,11 @@
 set -euo pipefail
 
 readonly SMALL_FILES=5 SMALL_LINES=200 SCAN_LINES=60 PARALLEL_SCANS=8
-readonly TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)(tests?|spec|__tests__|e2e)/)'
 readonly RISKY_PATHS='(^|/)(migrations?|migrate)/|schema\.(rb|sql|prisma)$|\.sql$|auth|login|password|permission|polic(y|ies)|token|payment|billing|charge|refund|checkout|openapi|graphql|webhook'
 script_dir=$(cd "$(dirname "$0")" && pwd)
 plugin_root=$(cd "$script_dir/../../.." && pwd)
+# shellcheck source=lib/diff-lines.sh
+. "$script_dir/lib/diff-lines.sh"
 
 usage() { echo "usage: gather.sh (<pr number> | --branch [<base>]) --out <dir>" >&2; exit 2; }
 fail() { echo "gather.sh: $1" >&2; exit 1; }
@@ -66,9 +67,7 @@ cut -f3- "$out_dir/numstat.txt" > "$out_dir/files.txt"
 started=0
 scans_tmp=$(mktemp -d "$out_dir/scans.XXXXXX")
 for scan in "$plugin_root"/skills/review/scans/*/*.sh; do
-  scan_args=("$out_dir/change.diff")
-  ! grep -q 'repo-root' "$scan" || scan_args+=("$repo_root")
-  bash "$scan" "${scan_args[@]}" > "$scans_tmp/$(basename "$(dirname "$scan")")-$(basename "$scan" .sh)" 2>&1 ||
+  bash "$scan" "$out_dir/change.diff" > "$scans_tmp/$(basename "$(dirname "$scan")")-$(basename "$scan" .sh)" 2>&1 ||
     echo "this scan failed" >> "$scans_tmp/$(basename "$(dirname "$scan")")-$(basename "$scan" .sh)" &
   started=$((started + 1))
   [ $((started % PARALLEL_SCANS)) -ne 0 ] || wait
@@ -83,8 +82,8 @@ for scan_output in "$scans_tmp"/*; do
 done > "$out_dir/scans.txt"
 rm -rf "$scans_tmp"
 
-read -r counted_files counted_lines < <(awk -F '\t' -v tests="$TEST_PATHS" '$3 !~ tests { files++; lines += $1 + $2 } END { print files + 0, lines + 0 }' "$out_dir/numstat.txt")
-risky_path=$(grep -vE "$TEST_PATHS" "$out_dir/files.txt" | grep -iE -m 1 "$RISKY_PATHS" || true)
+read -r counted_files counted_lines < <(awk -F '\t' -v tests="$KC_TEST_PATHS" '$3 !~ tests { files++; lines += $1 + $2 } END { print files + 0, lines + 0 }' "$out_dir/numstat.txt")
+risky_path=$(grep -vE "$KC_TEST_PATHS" "$out_dir/files.txt" | grep -iE -m 1 "$RISKY_PATHS" || true)
 size=small
 if [ "$counted_files" -gt "$SMALL_FILES" ] || [ "$counted_lines" -gt "$SMALL_LINES" ] || [ -n "$risky_path" ]; then size=full; fi
 

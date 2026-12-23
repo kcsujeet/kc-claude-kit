@@ -83,7 +83,7 @@ while IFS= read -r path; do
       split(added_lines, added_list, ",")
       for (i in added_list) if (added_list[i] != "") is_added[added_list[i]] = 1
     }
-    # Walk each line a character at a time: a tag ends at the first `>` outside braces and quotes, so
+    # Read each line a character at a time: a tag ends at the first `>` outside braces and quotes, so
     # a prop holding `=>` or `a > b` stays inside it, a tag may span lines, and a line may hold several.
     {
       position = 1

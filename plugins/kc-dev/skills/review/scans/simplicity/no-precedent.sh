@@ -2,7 +2,7 @@
 # Tokens the diff's added lines introduce that the repo does not use anywhere at
 # the base, so each new way of doing a job is checked against how the codebase already does it.
 #
-# Usage: no-precedent.sh <diff-file|-> [<repo-root>] [--base <ref>]
+# Usage: no-precedent.sh <diff-file|-> [<repo-root>]
 #
 # Prints `path:line: [no precedent: <kind> <token>] text` per added line. The kinds:
 #   package    a bare module an added line imports (import ... from 'x', require('x'), python
@@ -15,27 +15,18 @@
 #   config-key a key added to a config file (yaml, toml, ini, *rc, *.config.*, tsconfig, package.json)
 #   file-name  the compound suffix of an added file (*.spec.tsx, *.stories.tsx, *.module.css)
 # A hit means no other file in the repo does that: use the way the codebase already does the job,
-# or say why it can't. Without --base the repo's tracked files are read as the head checkout and
-# the diff's own added lines are subtracted; with --base the tree at that ref is read. Markdown
-# files are not counted as uses. Exits 0 with or without hits, 2 on a usage error.
+# or say why it can't. The repo's tracked files are read as checked out and the diff's own
+# added lines are subtracted. Markdown files are not counted as uses. Exits 0 with or without hits, 2 on a usage error.
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../../scripts/lib/diff-lines.sh
 . "$script_dir/../../scripts/lib/diff-lines.sh"
 
-usage_tail=" [<repo-root>] [--base <ref>]"
+usage_tail=" [<repo-root>]"
 [ "$#" -ge 1 ] || kc_require_diff_arg "$(basename "$0")" "" "$usage_tail"
 diff_file=$1
-shift
-repo_root=.
-base_ref=""
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --base) [ "$#" -ge 2 ] || kc_require_diff_arg "$(basename "$0")" "" "$usage_tail"; base_ref=$2; shift 2 ;;
-    *) repo_root=$1; shift ;;
-  esac
-done
+repo_root=${2:-.}
 kc_require_diff_arg "$(basename "$0")" "$diff_file" "$usage_tail"
 
 work_dir=$(kc_make_work_dir "$diff_file")
@@ -127,21 +118,14 @@ kc_added_files "$diff_file" | while IFS= read -r added_path; do
   printf 'file-name\t*%s\t-\t%s\t1\t%s\n' "$suffix" "$added_path" "$base_name" >> "$work_dir/candidates.tsv"
 done
 
-# Uses at the base per distinct token; the diff's own distinct added lines are subtracted when the
-# head is checked out. Zero uses are reported.
+# Uses per distinct token, less the diff's own distinct added lines. Zero uses are reported.
 : > "$work_dir/new.txt"
-tree_ref=()
-if [ -n "$base_ref" ]; then tree_ref=("$base_ref"); fi
 cut -f1,2,3 "$work_dir/candidates.tsv" | sort -u | while IFS=$'\t' read -r kind token ere; do
-  token_lines_in_diff=0
-  if [ -z "$base_ref" ]; then
-    token_lines_in_diff=$(awk -F '\t' -v kind="$kind" -v token="$token" '{ is_kind_match = ($1 == kind); is_token_match = ($2 == token) } is_kind_match && is_token_match { print $4 ":" $5 }' "$work_dir/candidates.tsv" | sort -u | grep -c . || true)
-  fi
+  token_lines_in_diff=$(awk -F '\t' -v kind="$kind" -v token="$token" '{ is_kind_match = ($1 == kind); is_token_match = ($2 == token) } is_kind_match && is_token_match { print $4 ":" $5 }' "$work_dir/candidates.tsv" | sort -u | grep -c . || true)
   if [ "$kind" = file-name ]; then
-    if [ -n "$base_ref" ]; then token_uses=$(git -C "$repo_root" ls-tree -r --name-only "$base_ref" | grep -cF -e "${token#\*}" || true)
-    else token_uses=$(git -C "$repo_root" ls-files | grep -cF -e "${token#\*}" || true); fi
+    token_uses=$(git -C "$repo_root" ls-files | grep -cF -e "${token#\*}" || true)
   else
-    token_uses=$(git -C "$repo_root" grep -I -h -E -e "$ere" ${tree_ref[@]+"${tree_ref[@]}"} -- . ':!*.md' 2>/dev/null | wc -l || true)
+    token_uses=$(git -C "$repo_root" grep -I -h -E -e "$ere" -- . ':!*.md' 2>/dev/null | wc -l || true)
   fi
   if [ $((token_uses - token_lines_in_diff)) -le 0 ]; then printf '%s\t%s\n' "$kind" "$token" >> "$work_dir/new.txt"; fi
 done

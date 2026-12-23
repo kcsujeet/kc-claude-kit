@@ -1,6 +1,6 @@
 ---
 name: record-video
-description: "Record a video of a feature or change working in a web app: title card, captions, highlights and recap in one sharp MP4. Use on \"record a video\", \"make a demo\", \"walkthrough video\", or when a pull request, ticket or release note needs one. Not for screenshots alone."
+description: "Record a video of a feature or change working in a web app: title card, captions, highlights and recap in one sharp MP4. Use on \"record a video\", \"make a demo\", \"walkthrough video\", or when a pull request, ticket or release note needs one."
 ---
 
 # Record a video

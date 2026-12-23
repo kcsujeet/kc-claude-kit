@@ -882,3 +882,103 @@ import { Switch } from '@mui/material'
 
 it('renders', () => render(<Switch />))
 KC_FIXTURE_EOF
+
+fixture repeated-literals
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+spec/models/reply_defaults_spec.rb:3: [repeated literal] "Thank you for your order, we will confir..." also at app/models/reply_defaults.rb:2
+src/cart/cart.test.ts:2: [repeated literal] "This item is no longer in stock" also at src/cart/errors.ts:1
+billing/billing_client.py:1: [repeated literal] "https://carrier.example.com/api/v2" also at shipping/shipping_client.py:1
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/spec/models/reply_defaults_spec.rb b/spec/models/reply_defaults_spec.rb
+new file mode 100644
+--- /dev/null
++++ b/spec/models/reply_defaults_spec.rb
+@@ -0,0 +1,6 @@
++RSpec.describe ReplyDefaults do
++  it 'greets' do
++    expect(described_class.new.greeting).to eq('Thank you for your order, we will confirm it shortly.')
++    expect(status).to eq('pending')
++  end
++end
+diff --git a/src/cart/cart.test.ts b/src/cart/cart.test.ts
+new file mode 100644
+--- /dev/null
++++ b/src/cart/cart.test.ts
+@@ -0,0 +1,4 @@
++it('says it is gone', () => {
++  expect(message).toBe("This item is no longer in stock")
++  expect(title).toBe("A cart title used only in this test")
++})
+diff --git a/billing/billing_client.py b/billing/billing_client.py
+new file mode 100644
+--- /dev/null
++++ b/billing/billing_client.py
+@@ -0,0 +1,3 @@
++CARRIER_URL = "https://carrier.example.com/api/v2"
++NOTE = "a note repeated in this file only"
++LABEL = "a note repeated in this file only"
+diff --git a/scripts/deploy.sh b/scripts/deploy.sh
+new file mode 100644
+--- /dev/null
++++ b/scripts/deploy.sh
+@@ -0,0 +1,5 @@
++#!/usr/bin/env bash
++build_dir=dist
++[ "$#" -ge 1 ] || print_failure "usage: deploy <environment>"
++cp "$build_dir/release/manifest.json" .
++# "a comment quoting a long phrase twice over"
+diff --git a/docs/carrier.md b/docs/carrier.md
+new file mode 100644
+--- /dev/null
++++ b/docs/carrier.md
+@@ -0,0 +1 @@
++Base URL: "https://carrier.example.com/api/v2"
+KC_FIXTURE_EOF
+write_file 'repo/app/models/reply_defaults.rb' <<'KC_FIXTURE_EOF'
+class ReplyDefaults
+  GREETING = 'Thank you for your order, we will confirm it shortly.'
+end
+KC_FIXTURE_EOF
+write_file 'repo/billing/billing_client.py' <<'KC_FIXTURE_EOF'
+CARRIER_URL = "https://carrier.example.com/api/v2"
+NOTE = "a note repeated in this file only"
+LABEL = "a note repeated in this file only"
+KC_FIXTURE_EOF
+write_file 'repo/docs/carrier.md' <<'KC_FIXTURE_EOF'
+Base URL: "https://carrier.example.com/api/v2"
+KC_FIXTURE_EOF
+write_file 'repo/scripts/deploy.sh' <<'KC_FIXTURE_EOF'
+#!/usr/bin/env bash
+build_dir=dist
+[ "$#" -ge 1 ] || print_failure "usage: deploy <environment>"
+cp "$build_dir/release/manifest.json" .
+# "a comment quoting a long phrase twice over"
+KC_FIXTURE_EOF
+write_file 'repo/scripts/rollback.sh' <<'KC_FIXTURE_EOF'
+#!/usr/bin/env bash
+build_dir=dist
+[ "$#" -ge 1 ] || print_failure "usage: rollback <environment>"
+cp "$build_dir/release/manifest.json" .
+# "a comment quoting a long phrase twice over"
+KC_FIXTURE_EOF
+write_file 'repo/shipping/shipping_client.py' <<'KC_FIXTURE_EOF'
+BASE_URL = "https://carrier.example.com/api/v2"
+KC_FIXTURE_EOF
+write_file 'repo/spec/models/reply_defaults_spec.rb' <<'KC_FIXTURE_EOF'
+RSpec.describe ReplyDefaults do
+  it 'greets' do
+    expect(described_class.new.greeting).to eq('Thank you for your order, we will confirm it shortly.')
+    expect(status).to eq('pending')
+  end
+end
+KC_FIXTURE_EOF
+write_file 'repo/src/cart/cart.test.ts' <<'KC_FIXTURE_EOF'
+it('says it is gone', () => {
+  expect(message).toBe("This item is no longer in stock")
+  expect(title).toBe("A cart title used only in this test")
+})
+KC_FIXTURE_EOF
+write_file 'repo/src/cart/errors.ts' <<'KC_FIXTURE_EOF'
+export const OUT_OF_STOCK = "This item is no longer in stock"
+KC_FIXTURE_EOF

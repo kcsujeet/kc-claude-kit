@@ -15,6 +15,7 @@ description: "Writes pull request comments and replies to reviewers, and posts t
 6. Start with a label on its own line: **issue** (a defect), **suggestion** (a better way, with the reason), **question** (you truly do not know), **nitpick** (taste) or **praise**.
 7. Add code only for a fix of one or two lines, and only after trying it.
 8. Link tickets and pull requests; do not leave a bare number.
+9. Save each draft to a file and run `bash "${CLAUDE_PLUGIN_ROOT}/skills/write-for-humans/scripts/check-writing.sh" --comments <file>...`. Fix what it prints.
 
 ## Someone else's pull request
 
