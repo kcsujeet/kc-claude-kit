@@ -13,9 +13,13 @@ kc-claude-kit/
 ├── docs/architecture.md                 # this file
 ├── CHANGELOG.md
 └── plugins/
-    ├── kc-dev/                             # one plugin for software development; replaces the six plugins below once its skills are in
+    ├── kc-dev/                             # one plugin for software development; replaces the main plugins below, which go once nothing depends on them
     │   ├── rules/<page>.md                 # coding rules, a page per kind of file; the frontmatter says which files
+    │   ├── skills/<job>/                   # one skill per job, with its own scripts and references beside it
+    │   ├── skills/review/scans/<topic>/    # scripts that list lines worth a look; gather.sh runs them all for a review
+    │   ├── agents/                         # reviewer (bugs, rules) and skeptic (should this exist?)
     │   ├── hooks/load-rules.sh             # gives Claude a page when it opens or changes a matching file
+    │   ├── scripts/pages-for.sh            # which pages a file gets; the hook and the review both ask it
     │   └── tests/
     ├── kc-handbook/                        # standards; depends on nothing
     │   ├── skills/<topic>/SKILL.md         # one topic = one file: Review checklist + Sweeps (used when writing and when reviewing)

@@ -1,0 +1,43 @@
+---
+name: test
+description: "Tries a finished change the way its user would: a screen, an API, a job, an email or an export. Use on \"does this work?\", \"QA this\", \"check the UI\", \"is this easy to use?\", \"test this end to end\"."
+---
+
+# Test a change
+
+Passing unit tests do not show that a person can use it. Run the real thing.
+
+## Steps
+
+1. List what the change touches, and pick each surface below that applies.
+2. Use realistic data: long names, empty lists, old records, a second user role.
+3. Try the normal path, then the ways it goes wrong.
+4. Keep a failure as you found it. Never adjust the data until it passes.
+5. Report what you did, what you saw and what you could not check. Use a visible browser only when the person asks to watch.
+
+## Screen
+
+- Read `${CLAUDE_PLUGIN_ROOT}/skills/test/references/screens.md` first.
+
+## API
+
+- Call it as its real client does, not through the code.
+- Get each answer it can give: success, bad input, not allowed, not found, the same call twice.
+- Read what was stored. Call it the old way too.
+
+## Background job
+
+- Start it as production does, with many items, one bad item and none.
+- Run it twice and interrupt it once: nothing happens twice.
+- Read the result and what a failure leaves in the log.
+
+## Email
+
+- Trigger it through its flow and open the message that arrives.
+- Check recipient, sender, subject, links and leftover placeholders. View it narrow.
+- Check it is sent once, and not when it should not be.
+
+## Export
+
+- Make it as a person does and open it in the tool they use.
+- Compare counts and totals with the source. Try an empty one and a large one.
