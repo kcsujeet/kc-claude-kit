@@ -11,7 +11,7 @@
     {
       "name": "kc-dev",
       "source": "./plugins/kc-dev",
-      "description": "Software development in one plugin: coding rules that load by themselves when a matching file is opened"
+      "description": "Software development in one plugin: a skill per job, from plan to pull request, two reviewers, and coding rules that load by themselves"
     },
     {
       "name": "kc-handbook",

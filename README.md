@@ -37,7 +37,7 @@
 
 | Plugin | What it does | Needs |
 |---|---|---|
-| [`kc-dev`](plugins/kc-dev) | Being built to replace the main plugins below. Today: coding rules that load by themselves when Claude opens a matching file | nothing |
+| [`kc-dev`](plugins/kc-dev) | Being built to replace the main plugins below. Coding rules that load by themselves when Claude opens a matching file, eleven skills from plan to pull request, and two reviewers | nothing |
 | [`kc-handbook`](plugins/kc-handbook) | The standards: one checklist per topic | nothing |
 | [`kc-engineer`](plugins/kc-engineer) | Builds: plans the change, finds the cause | kc-handbook |
 | [`kc-reviewer`](plugins/kc-reviewer) | Reviews a diff topic by topic, drafts PR comments | kc-handbook |

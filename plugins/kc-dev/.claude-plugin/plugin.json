@@ -1,7 +1,7 @@
 {
   "name": "kc-dev",
-  "description": "Software development in one plugin: coding rules that load by themselves when a matching file is opened",
-  "version": "0.1.0",
+  "description": "Software development in one plugin: a skill per job, from plan to pull request, two reviewers, and coding rules that load by themselves",
+  "version": "0.2.0",
   "author": {
     "name": "Sujeet Kc"
   }

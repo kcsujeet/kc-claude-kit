@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Orders</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0 auto; max-width: 1000px; padding: 24px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ddd; padding: 12px; text-align: left; }
+  dialog { width: min(420px, 80vw); }
+  .filler { height: 1100px; }
+</style>
+<h1>Orders</h1>
+<table>
+  <tr><th>Order</th><th>Customer</th><th>Status</th><th></th></tr>
+  <tr><td>1001</td><td>Ana Silva</td><td id="status">Packed</td><td><button id="edit">Edit order 1001</button></td></tr>
+  <tr><td>1002</td><td>Ben Ode</td><td>Sent</td><td><button>Edit order 1002</button></td></tr>
+</table>
+<p><button id="remove">Remove both</button> <span id="greeting"></span></p>
+<dialog aria-label="Edit order">
+  <p><label>Note <input id="note"></label></p>
+  <p><label>Status <select id="choice"><option>Packed</option><option>Sent</option></select></label></p>
+  <button id="save">Save</button>
+</dialog>
+<div class="filler"></div>
+<p id="middle">Half way</p>
+<div class="filler"></div>
+<p id="footer">Two orders today</p>
+<script>
+  console.error('Fixture noise')
+  document.querySelector('#greeting').textContent = localStorage.getItem('greeting') ?? ''
+  document.querySelector('#remove').addEventListener('click', () => confirm('Remove both orders?'))
+  const dialog = document.querySelector('dialog')
+  document.querySelector('#edit').addEventListener('click', () => dialog.showModal())
+  document.querySelector('#save').addEventListener('click', () => {
+    document.querySelector('#status').textContent = document.querySelector('#choice').value + ' (' + document.querySelector('#note').value + ')'
+    dialog.close()
+  })
+</script>
+</html>
