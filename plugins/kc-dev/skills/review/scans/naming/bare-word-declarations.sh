@@ -28,6 +28,6 @@ if [ "$1" = "-" ]; then
   cat > "$diff_input"
 fi
 {
-  kc_sweep "$diff_input" "$include_pattern"
-  kc_sweep "$diff_input" "$shell_pattern" "$include_pattern" '\.(sh|bash)$'
+  kc_scan "$diff_input" "$include_pattern"
+  kc_scan "$diff_input" "$shell_pattern" "$include_pattern" '\.(sh|bash)$'
 } | LC_ALL=C sort -t: -k1,1 -k2,2n

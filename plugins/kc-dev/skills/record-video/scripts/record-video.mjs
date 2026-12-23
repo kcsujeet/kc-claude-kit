@@ -31,6 +31,9 @@ const POINTER_MOVE_MS = 450
 const SETTLE_MS = 250
 const SEE_HOLD_MS = 600
 const END_HOLD_MS = 800
+const FIRST_FRAME_TIMEOUT_MS = 5000
+const FIRST_FRAME_POLL_MS = 50
+const WHEEL_PAUSE_MS = 32
 // About 200 words a minute, a slow silent reader, after a moment to find the text.
 const READING_MS_PER_WORD = 300
 const READING_START_MS = 1200
@@ -278,9 +281,9 @@ class Recorder {
   async start() {
     this.isRecording = true
     await this.session.send('Page.startScreencast', { format: 'jpeg', quality: 92 })
-    for (let waited = 0; this.frames.length === 0; waited += 50) {
-      if (waited > 5000) throw new Error('Chrome sent no frame')
-      await sleep(50)
+    for (let waited = 0; this.frames.length === 0; waited += FIRST_FRAME_POLL_MS) {
+      if (waited > FIRST_FRAME_TIMEOUT_MS) throw new Error('Chrome sent no frame')
+      await sleep(FIRST_FRAME_POLL_MS)
     }
   }
 
@@ -342,7 +345,7 @@ class Recorder {
       lastTop = box.y
       if (i === 0) await this.page.mouse.move(width / 2, height / 2)
       await this.page.mouse.wheel(0, isAbove ? -WHEEL_STEP_PX : WHEEL_STEP_PX)
-      await sleep(32)
+      await sleep(WHEEL_PAUSE_MS)
     }
     await locator.scrollIntoViewIfNeeded({ timeout: STEP_TIMEOUT_MS })
     await sleep(SETTLE_MS)
@@ -501,11 +504,14 @@ async function record(options, plan) {
     // A page ratio of 0 keeps the launch flag's.
     await session.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 0, mobile: false })
     const recorder = new Recorder(page, session, size, options.baseUrl, framesDir)
+    const failOnNativeDialog = () => {
+      if (nativeDialog) throw new Error(`the browser's own ${nativeDialog} opened, which a video cannot show; record a flow without it`)
+    }
     const runAll = async (list, name) => {
       for (const [i, step] of list.entries()) {
         place = `${name}[${i + 1}] ${describeStep(step)}`
         await recorder.run(step)
-        if (nativeDialog) throw new Error(`the browser's own ${nativeDialog} opened, which a video cannot show; record a flow without it`)
+        failOnNativeDialog()
       }
     }
 
@@ -530,6 +536,8 @@ async function record(options, plan) {
       await recorder.showCard(plan.recap, 'recap')
     }
     await recorder.stop()
+    // One can open late, after the last step's request came back.
+    failOnNativeDialog()
 
     place = 'writing the video'
     const seconds = await encode(recorder.frames, recorder.endedAt, size, video)

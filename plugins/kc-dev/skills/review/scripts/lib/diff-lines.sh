@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Shared diff reading for the scans. Sourced, never executed.
 #
-# A sweep reads a unified diff (`git diff` output, or `-` for stdin), looks only
+# A scan reads a unified diff (`git diff` output, or `-` for stdin), looks only
 # at the lines the diff adds, and prints one `path:line: text` hit per line,
 # where `line` is the line number on the new side of the diff.
 #
@@ -21,7 +21,7 @@ KC_TEST_PATHS='(\.(test|spec)\.[A-Za-z0-9]+$|_(test|spec)\.[A-Za-z0-9]+$|(^|/)te
 # shellcheck disable=SC2034  # read by the scripts that source this file
 KC_MODULE_SUFFIXES=".ts .tsx .js .jsx .mjs .cjs .vue .svelte .rb .py /index.ts /index.tsx /index.js /index.jsx"
 
-# Prints a new scratch folder for a sweep. A sandboxed shell can lose TMPDIR and be denied the
+# Prints a new scratch folder for a scan. A sandboxed shell can lose TMPDIR and be denied the
 # system temp folder while the folder holding the diff under review stays writable, so the folder
 # is made beside <diff-file> when the system one fails (never for `-`, which has no folder).
 # Usage: work_dir=$(kc_make_work_dir <diff-file|->)
@@ -29,7 +29,7 @@ kc_make_work_dir() {
   local diff_arg=$1
   mktemp -d 2>/dev/null && return 0
   if [ "$diff_arg" != - ]; then
-    mktemp -d "$(dirname "$diff_arg")/kc-sweep.XXXXXX" && return 0
+    mktemp -d "$(dirname "$diff_arg")/kc-scan.XXXXXX" && return 0
   fi
   echo "cannot make a scratch folder: the system temp folder is not writable, nor is the folder of $diff_arg" >&2
   return 1
@@ -131,10 +131,10 @@ kc_changed_files() {
   ' "$1" | sort -u
 }
 
-# kc_sweep <diff> <include-ERE> [exclude-ERE] [path-ERE]
+# kc_scan <diff> <include-ERE> [exclude-ERE] [path-ERE]
 # Prints `path:line: text` for each added line matching include-ERE, not matching
 # exclude-ERE (when given), in a file whose path matches path-ERE (when given).
-kc_sweep() {
+kc_scan() {
   local diff_file=$1
   kc_added_lines "$diff_file" |
     KC_INCLUDE=$2 KC_EXCLUDE=${3:-} KC_PATHS=${4:-} awk -F '\t' '

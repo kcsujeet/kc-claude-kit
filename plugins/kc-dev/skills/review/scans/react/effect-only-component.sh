@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A component file that calls `useEffect` and never returns markup, only `null`: a
 # component that exists for its side effect, which belongs in a hook the page calls.
-# Each hit is a line for the topic to judge, not a finding.
+# Each hit is a line for the reviewer to judge, not a finding.
 #
 # Usage: effect-only-component.sh <diff-file|-> [repo-root]
 # Reads each changed .tsx/.jsx file whole from repo-root (default: the current directory) and

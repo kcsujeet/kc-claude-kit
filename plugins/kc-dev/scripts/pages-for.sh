@@ -48,12 +48,9 @@ list_page_patterns() {
   ' "$rules_dir"/*.md
 }
 
-given_page=""
 while IFS=$'\x1f' read -r page pattern contains; do
-  [ "$page" != "$given_page" ] || continue
   # shellcheck disable=SC2053 # the pattern is a glob on purpose
   [[ "$repo_path" == $pattern ]] || continue
   [ -z "$contains" ] || grep -qE -- "$contains" "$file_path" 2>/dev/null || continue
   echo "$page"
-  given_page=$page
-done < <(list_page_patterns)
+done < <(list_page_patterns) | sort -u

@@ -15,8 +15,8 @@
 #   config-key a key added to a config file (yaml, toml, ini, *rc, *.config.*, tsconfig, package.json)
 #   file-name  the compound suffix of an added file (*.spec.tsx, *.stories.tsx, *.module.css)
 # A hit means no other file in the repo does that: use the way the codebase already does the job,
-# or say why it can't. The repo's tracked files are read as checked out and the diff's own
-# added lines are subtracted. Markdown files are not counted as uses. Exits 0 with or without hits, 2 on a usage error.
+# or say why it can't. The repo's tracked files are read as checked out, less the added
+# lines of the diff that are in them. Markdown files are not counted as uses. Exits 0 with or without hits, 2 on a usage error.
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
@@ -120,8 +120,9 @@ done
 
 # Uses per distinct token, less the diff's own distinct added lines. Zero uses are reported.
 : > "$work_dir/new.txt"
+git -C "$repo_root" -c core.quotePath=false ls-files > "$work_dir/tracked.txt"
 cut -f1,2,3 "$work_dir/candidates.tsv" | sort -u | while IFS=$'\t' read -r kind token ere; do
-  token_lines_in_diff=$(awk -F '\t' -v kind="$kind" -v token="$token" '{ is_kind_match = ($1 == kind); is_token_match = ($2 == token) } is_kind_match && is_token_match { print $4 ":" $5 }' "$work_dir/candidates.tsv" | sort -u | grep -c . || true)
+  token_lines_in_diff=$(awk -F '\t' -v kind="$kind" -v token="$token" 'NR == FNR { tracked[$0]; next } !($4 in tracked) { next } { is_kind_match = ($1 == kind); is_token_match = ($2 == token) } is_kind_match && is_token_match { print $4 ":" $5 }' "$work_dir/tracked.txt" "$work_dir/candidates.tsv" | sort -u | grep -c . || true)
   if [ "$kind" = file-name ]; then
     token_uses=$(git -C "$repo_root" ls-files | grep -cF -e "${token#\*}" || true)
   else

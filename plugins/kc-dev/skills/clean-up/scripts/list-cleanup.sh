@@ -14,7 +14,8 @@ done
 [ -n "$repo" ] || { echo "usage: list-cleanup.sh --repo <dir>" >&2; exit 2; }
 cd "$repo"
 
-git fetch --quiet 2>/dev/null || true
+# --prune drops the remote branches deleted on the host, which is how a squash-merged branch shows as gone.
+git fetch --quiet --prune 2>/dev/null || echo "note: could not fetch, so this list may be out of date"
 
 default=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)
 if [ -z "$default" ]; then
@@ -51,7 +52,7 @@ done < <(git worktree list --porcelain; echo)
 
 echo "## merged local branches"
 while IFS= read -r branch; do
-  [ "$branch" = "$default_local" ] && continue
+  [ -n "$branch" ] && [ "$branch" != "$default_local" ] || continue
   case "$checked_out" in *" $branch "*) continue ;; esac
   echo "branch $branch"
 done <<< "$merged"

@@ -2,7 +2,8 @@
 # Saves a change to one folder, so every reviewer reads the same thing, and runs the scans over it.
 #
 # Usage: gather.sh (<pr number> | --branch [<base>]) --out <dir>
-#   <pr number>       a pull request of the current directory's repo; its head must be checked out or fetched
+#   <pr number>       a pull request of the current directory's repo; when its head is not the checked-out commit,
+#                     it is checked out in <dir>/checkout, which is printed
 #   --branch <base>   the current branch and its uncommitted edits, from where it left <base>
 #                     (default: origin's default branch)
 #
@@ -46,39 +47,46 @@ mkdir -p "$out_dir"
 if [ -n "$pr_number" ]; then
   head=$(gh pr view "$pr_number" --json headRefOid --jq .headRefOid) || fail "cannot read pull request $pr_number"
   gh pr diff "$pr_number" --color never > "$out_dir/change.diff" || fail "cannot read the diff of pull request $pr_number"
-  [ "$(git rev-parse HEAD)" = "$head" ] ||
-    echo "note: the checkout is not at this head; run 'git fetch origin pull/$pr_number/head' and read files with 'git show $head:<path>'"
+  # The scans and the rules pages read the changed files, so they need the pull request's own copy of them.
+  if [ "$(git rev-parse HEAD)" != "$head" ]; then
+    git fetch --quiet origin "pull/$pr_number/head" || fail "cannot fetch pull request $pr_number"
+    git worktree add --quiet --detach "$out_dir/checkout" "$head" || fail "cannot check out $head in $out_dir/checkout"
+    cd "$out_dir/checkout"
+    echo "checkout: $out_dir/checkout (read the files there; when done: git worktree remove --force $out_dir/checkout)"
+  fi
 else
   [ -n "$base" ] || base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) || fail "no default branch found; name one after --branch"
   head=$(git rev-parse HEAD)
-  start=$(git merge-base "$base" HEAD) || fail "no common history with $base"
+  merge_base=$(git merge-base "$base" HEAD) || fail "no common history with $base"
   # A copy of the index holds the uncommitted and untracked files, so the real index is not touched.
   index_copy=$(mktemp)
   trap 'rm -f "$index_copy"' EXIT
   cp "$(git rev-parse --git-path index)" "$index_copy"
   GIT_INDEX_FILE=$index_copy git add -A
-  GIT_INDEX_FILE=$index_copy git diff --cached --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$start" > "$out_dir/change.diff"
+  GIT_INDEX_FILE=$index_copy git -c core.quotePath=false diff --cached --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$merge_base" > "$out_dir/change.diff"
 fi
-git apply --numstat "$out_dir/change.diff" > "$out_dir/numstat.txt" 2>/dev/null || true
+git -c core.quotePath=false apply --numstat "$out_dir/change.diff" > "$out_dir/numstat.txt" 2>/dev/null || true
 cut -f3- "$out_dir/numstat.txt" > "$out_dir/files.txt"
 [ -s "$out_dir/files.txt" ] || fail "the change is empty"
 
 # Each scan stands alone, so they run side by side, PARALLEL_SCANS at a time; the output keeps their order.
-started=0
+started_scans=0
 scans_tmp=$(mktemp -d "$out_dir/scans.XXXXXX")
 for scan in "$plugin_root"/skills/review/scans/*/*.sh; do
-  bash "$scan" "$out_dir/change.diff" > "$scans_tmp/$(basename "$(dirname "$scan")")-$(basename "$scan" .sh)" 2>&1 ||
-    echo "this scan failed" >> "$scans_tmp/$(basename "$(dirname "$scan")")-$(basename "$scan" .sh)" &
-  started=$((started + 1))
-  [ $((started % PARALLEL_SCANS)) -ne 0 ] || wait
+  scan_output=$scans_tmp/$(basename "$(dirname "$scan")")-$(basename "$scan" .sh)
+  bash "$scan" "$out_dir/change.diff" > "$scan_output" 2>&1 || echo "this scan failed" >> "$scan_output" &
+  started_scans=$((started_scans + 1))
+  [ $((started_scans % PARALLEL_SCANS)) -ne 0 ] || wait
 done
 wait
+total_hits=0
 for scan_output in "$scans_tmp"/*; do
   [ -s "$scan_output" ] || continue
   hits=$(grep -c '' "$scan_output")
+  total_hits=$((total_hits + hits))
   echo "## $(basename "$scan_output") ($hits)"
   head -n "$SCAN_LINES" "$scan_output"
-  [ "$hits" -le "$SCAN_LINES" ] || echo "... $((hits - SCAN_LINES)) more: run skills/review/scans/$(basename "$scan_output" | sed 's#-#/#').sh yourself"
+  [ "$hits" -le "$SCAN_LINES" ] || echo "... $((hits - SCAN_LINES)) more: bash \"$plugin_root/skills/review/scans/$(basename "$scan_output" | sed 's#-#/#').sh\" \"$out_dir/change.diff\""
 done > "$out_dir/scans.txt"
 rm -rf "$scans_tmp"
 
@@ -89,7 +97,7 @@ if [ "$counted_files" -gt "$SMALL_FILES" ] || [ "$counted_lines" -gt "$SMALL_LIN
 
 echo "head: $head"
 echo "size: $size ($counted_files files and $counted_lines lines outside tests${risky_path:+; risky: $risky_path})"
-echo "scan hits: $(grep -vc '^## \|^\.\.\. ' "$out_dir/scans.txt" || true)"
+echo "scan hits: $total_hits"
 while IFS= read -r changed_path; do
   [ ! -f "$changed_path" ] || bash "$plugin_root/scripts/pages-for.sh" "$changed_path"
 done < "$out_dir/files.txt" | sort -u | sed 's/^/rules: /'

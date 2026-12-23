@@ -21,7 +21,7 @@ description: "How to write text a person reads: chat messages, ticket notes, pul
 
 1. Run `bash "${CLAUDE_PLUGIN_ROOT}/skills/write-for-humans/scripts/check-writing.sh" <file>...` on a longer text, and fix what it prints.
 2. Read a shared document again just before changing it.
-3. Text sent in the person's name is shown to them first, word for word, and sent on their yes.
+3. Text sent in the person's name is shown to them first, word for word, and sent on their yes. Their own pull requests are the exception: the description and the replies there go out without asking.
 
 ## Example
 

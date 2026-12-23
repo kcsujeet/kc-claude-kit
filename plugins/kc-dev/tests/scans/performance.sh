@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The performance sweep fixtures, written by run-sweeps.sh into a scratch folder: each `fixture` is a
+# The performance scan fixtures, written by scans.test.sh into a scratch folder: each `fixture` is a
 # folder holding input.diff, expected.txt and an optional repo/ (untracked.txt lists repo files left
 # untracked); each `write_file` writes one file of it from the heredoc (-n: no newline at its end; -e: empty).
 

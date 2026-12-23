@@ -125,11 +125,14 @@ echo "{ \"cookies\": [], \"origins\": [ { \"origin\": \"$base_url\", \"localStor
 cat > "$work_dir/native.json" <<JSON
 { $opening, "steps": [ { "click": "#remove" } ] }
 JSON
+cat > "$work_dir/late.json" <<JSON
+{ "start": "/#late", "ready": "role=heading[name=\"Orders\"]", "title": { "heading": "Orders" }, "recap": { "heading": "Recap" }, "steps": [ { "see": "#status" } ] }
+JSON
 # A Playwright whose browsers both fail to start, each for its own reason.
 mkdir -p "$work_dir/broken/node_modules/playwright-core"
 echo 'exports.chromium = { launch: async ({ channel }) => { throw new Error(channel ? "chrome crashed" : "not downloaded") } }' > "$work_dir/broken/node_modules/playwright-core/index.js"
 cp "$work_dir/native.json" "$work_dir/nobrowser.json"
-for name in desktop phone twice native; do record "$name"; done
+for name in desktop phone twice native late; do record "$name"; done
 record tablet --storage-state "$work_dir/state.json"
 record nobrowser --playwright-from "$work_dir/broken"
 wait "${recordings[@]}"
@@ -186,6 +189,8 @@ expect "an app error is printed after a recording" has "$work_dir/desktop.log" "
 expect "an app error is printed after a failure" has "$work_dir/twice.log" "app error: Fixture noise"
 expect "the browser's own confirm box stops it" [ "$(cat "$work_dir/native.status")" = 1 ]
 expect "the confirm box is named" has "$work_dir/native.log" 'confirm "Remove both orders?"'
+expect "one that opens after the last step stops it too" has "$work_dir/late.log" 'confirm "Still there?"'
+expect "and it leaves no video" [ ! -e "$work_dir/late/late.mp4" ]
 expect "with no browser, both reasons are given" [ "$(grep -c 'chrome crashed\|not downloaded' "$work_dir/nobrowser.log")" = 2 ]
 expect "a selector that matches two elements stops it" [ "$(cat "$work_dir/twice.status")" = 1 ]
 expect "the failure names the step" grep -qF 'failed at steps[1] click "role=button"' "$work_dir/twice.log"

@@ -31,7 +31,7 @@ trap 'rm -rf "$work_dir"' EXIT
 cat "$1" > "$work_dir/review.diff"
 
 {
-  kc_sweep "$work_dir/review.diff" "$DEFAULT_EXPORT" "" "$SOURCE_PATHS" | KC_SKIP="$FRAMEWORK_PATHS" awk -F: '$1 !~ ENVIRON["KC_SKIP"]' || true
+  kc_scan "$work_dir/review.diff" "$DEFAULT_EXPORT" "" "$SOURCE_PATHS" | KC_SKIP="$FRAMEWORK_PATHS" awk -F: '$1 !~ ENVIRON["KC_SKIP"]' || true
   kc_changed_files "$work_dir/review.diff" | grep -E "$SOURCE_PATHS" | grep -vE "$FRAMEWORK_PATHS" |
     while IFS= read -r path; do
       [ -f "$repo_root/$path" ] || continue

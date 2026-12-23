@@ -25,4 +25,4 @@ named_constant='^[[:space:]]*((export|const|let|var|readonly|static|final|privat
 named_number='^[[:space:]]*((export|const|let|var|readonly|static|final|private|public|protected)[[:space:]]+)+[A-Za-z_$][A-Za-z0-9_$]*[[:space:]]*(:[^=]*)?=[[:space:]]*-?[0-9][0-9_.]*[[:space:]]*;?[[:space:]]*$'
 shell_variable='^[[:space:]]*((local|readonly)[[:space:]]+)?[a-z_][a-z0-9_]*=[0-9]'
 expected_value='\.(toBe|toEqual|toStrictEqual|toHaveLength|toHaveBeenCalledTimes|toBeCloseTo)\(|[[:space:]](to|not_to|to_not)[[:space:]]+(eq|eql|equal|be)[[:space:](]'
-kc_sweep "$1" "$include_pattern" "$comment_line|$named_constant|$named_number|$shell_variable|$expected_value" "$KC_CODE_PATHS"
+kc_scan "$1" "$include_pattern" "$comment_line|$named_constant|$named_number|$shell_variable|$expected_value" "$KC_CODE_PATHS"

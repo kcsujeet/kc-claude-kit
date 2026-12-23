@@ -15,4 +15,4 @@ if [ "$#" -ne 1 ]; then kc_require_diff_arg "$(basename "$0")" ""; fi
 kc_require_diff_arg "$(basename "$0")" "$1"
 
 include_pattern='(toHaveClass|className|classList)'
-kc_sweep "$1" "$include_pattern" "" "$KC_TEST_PATHS"
+kc_scan "$1" "$include_pattern" "" "$KC_TEST_PATHS"

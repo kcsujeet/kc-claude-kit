@@ -7,7 +7,7 @@ description: "Works out what to change and how before any code, compares it with
 
 ## Steps
 
-1. Check the work is free: the ticket's assignee, and open pull requests that touch the same files (`gh pr list --search`). If someone has it, say so and stop.
+1. Check the work is free: the ticket's assignee, and open pull requests that touch the same files (`gh pr list --limit 100 --json number,title,author,files`). If someone has it, say so and stop.
 2. Read the request and everything it links to, designs and recordings included.
 3. Look for what already does the job: in the codebase, its libraries and the framework. Search by the job, not by a name you expect.
 4. Read the code the change lands in, one level up included (the parent component, the calling service). Name who owns each piece of state or data.

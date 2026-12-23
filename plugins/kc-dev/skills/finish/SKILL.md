@@ -7,14 +7,14 @@ description: "Takes a change you built to a pull request: reviews it once, fixes
 
 ## Steps
 
-1. Merge the default branch in, so everything below looks at the final code.
+1. Commit your work, then merge the default branch in, so everything below looks at the final code.
 2. Review it once with `kc-dev:review`.
 3. Settle every finding: fix it, or say why not. A fix that changes behaviour gets a test that fails without it. Ask the person only about a product choice.
 4. Do not start another review for the fixes. Read your own diff of them again. Send one bug reviewer only when they add a new risk (data, sign-in, money) or more than 200 lines.
 5. Try the change with `kc-dev:test`, the way its user meets it.
 6. Run the repo's tests, types and lint, once, on the final code.
 7. Write the pull request with `kc-dev:write-for-humans`. For a visible change, attach screenshots and a video (`kc-dev:record-video`).
-8. Commit, push, open the pull request and ask for the usual reviewer. No question is needed for this.
+8. Commit the rest, push, open the pull request and ask for the usual reviewer. No question is needed for this.
 
 - Asked "is it ready?", answer from the steps above: say what is done and what is missing.
 

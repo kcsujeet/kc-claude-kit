@@ -21,4 +21,4 @@ kc_require_diff_arg "$(basename "$0")" "$1"
 spread_pattern='[.][.][.][(]'
 built_later_pattern='(^|[^=!<>])=[^=>].*&&[ ]*[{]'
 empty_branch_pattern='[?][^?:]*:[ ]*[{][ ]*[}]'
-kc_sweep "$1" "$spread_pattern|$built_later_pattern|$empty_branch_pattern"
+kc_scan "$1" "$spread_pattern|$built_later_pattern|$empty_branch_pattern"

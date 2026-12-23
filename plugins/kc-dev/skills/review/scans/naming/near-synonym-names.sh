@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boolean-shaped names declared in one file that share a content word
-# ("hasFailedProcessing" and "hasProcessingError"), so the topic checks a reader can tell each one
-# apart by what it tests. Each hit is a declaration in such a group, for the topic to judge.
+# ("hasFailedProcessing" and "hasProcessingError"), so the reviewer checks a reader can tell each one
+# apart by what it tests. Each hit is a declaration in such a group, for the reviewer to judge.
 #
 # Usage: near-synonym-names.sh <diff-file|->
 # A boolean-shaped name starts with is, has, should, can, did, was, will or needs (camelCase or

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Added `key` props built from a list position (`index`, `idx`, `i`), so each one is checked for a
 # list that can reorder, filter or insert.
-# Each hit is a line for the topic to judge, not a finding.
+# Each hit is a line for the reviewer to judge, not a finding.
 #
 # Usage: index-key.sh <diff-file|->
 # Scans only the lines the diff adds and prints `path:line: text` per hit.
@@ -18,4 +18,4 @@ kc_require_diff_arg "$(basename "$0")" "$1"
 # shellcheck disable=SC2016 # the backticks and ${ are the pattern, not an expansion
 # The second form is a template key whose position follows another interpolation (`${row.id}-${i}`).
 include_pattern='key=\{([^}]*[^A-Za-z0-9_$.])?(index|idx|i)([^A-Za-z0-9_$]|$)|key=\{`[^`]*\$\{ *(index|idx|i) *\}'
-kc_sweep "$1" "$include_pattern"
+kc_scan "$1" "$include_pattern"

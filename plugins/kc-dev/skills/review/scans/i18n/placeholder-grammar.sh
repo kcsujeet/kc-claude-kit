@@ -17,4 +17,4 @@ kc_require_diff_arg "$(basename "$0")" "$1"
 
 include_pattern="[{][A-Za-z_][A-Za-z0-9_]*[}]('s|’s|st|nd|rd|th)([^A-Za-z]|$)"
 path_pattern='(^|/)(locales?|messages|i18n|translations?|lang)/.*\.json$'
-kc_sweep "$1" "$include_pattern" "" "$path_pattern"
+kc_scan "$1" "$include_pattern" "" "$path_pattern"

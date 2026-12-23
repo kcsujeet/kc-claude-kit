@@ -16,4 +16,4 @@ if [ "$#" -ne 1 ]; then kc_require_diff_arg "$(basename "$0")" ""; fi
 kc_require_diff_arg "$(basename "$0")" "$1"
 
 include_pattern='(toBeGreaterThan|toBeLessThan|toBeGreaterThanOrEqual|toBeLessThanOrEqual|toBeTruthy|toBeFalsy|toBeDefined|not\.toBeNull|not\.toBeUndefined)'
-kc_sweep "$1" "$include_pattern" "" "$KC_TEST_PATHS"
+kc_scan "$1" "$include_pattern" "" "$KC_TEST_PATHS"

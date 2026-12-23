@@ -4,7 +4,8 @@
 #
 # Usage: check-writing.sh [--comments] <text-file>...
 #   <text-file>     one text per file; several files are a set, read side by side
-#   --comments      the texts are review comments, one short paragraph each: the paragraph rule is skipped
+#   --comments      the texts are review comments, one short paragraph each: the paragraph rule is skipped, and a first
+#                   line that is only a label (**issue**, **question**) is set aside
 #
 # Each text (code blocks, inline code and link targets set aside) must have:
 #   - no sentence over 25 words;
@@ -52,6 +53,7 @@ KC_COMMENTS=$comments perl -CSA -e '
     $text =~ s{https?://\S+}{link}g;
     $text =~ s/\b(e)\.(g)\./$1$2/gi;
     $text =~ s/\b(i)\.(e)\./$1$2/gi;
+    $text =~ s/^\s*\*\*(?:issue|suggestion|question|nitpick|praise)\*\*:?[ \t]*\n// if $ENV{KC_COMMENTS};
     my @paragraphs;
     my $current = "";
     for my $line (split /\n/, $text) {

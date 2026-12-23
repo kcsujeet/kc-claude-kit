@@ -10,7 +10,7 @@
 #     characters, so a long argument list or assignment doing several things at once.
 # Skipped: comment lines, import/require/include lines, and test files (a fluent builder or a
 # nested matcher there reads as a sentence). A line broken across several lines is read one
-# line at a time. It over-matches, as the other sweeps do: each hit still gets a verdict.
+# line at a time. It over-matches, as the other scans do: each hit still gets a verdict.
 #
 # Usage: dense-expressions.sh <diff-file|->
 # Scans only the lines the diff adds and prints 'path:line: text' per hit.

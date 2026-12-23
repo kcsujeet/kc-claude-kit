@@ -24,4 +24,4 @@ constant="(${quote}[^${quote}]*${quote}|\"[^\"]*\"|-?[0-9][0-9.]*|[A-Z][A-Za-z0-
 operand='[A-Za-z_$@][A-Za-z0-9_$]*[?!]?(\??\.[A-Za-z_$][A-Za-z0-9_$]*[?!]?)*'
 ternary_test="${comparison}${constant}[ ]*\)?[ ]+\?[ ]"
 call_argument="[A-Za-z0-9_]\(([^()]*,[ ]*)?${operand}[ ]*${comparison}${constant}"
-kc_sweep "$1" "&&|[|][|]|$ternary_test|$call_argument"
+kc_scan "$1" "&&|[|][|]|$ternary_test|$call_argument"

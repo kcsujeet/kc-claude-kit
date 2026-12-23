@@ -29,6 +29,8 @@
   console.error('Fixture noise')
   document.querySelector('#greeting').textContent = localStorage.getItem('greeting') ?? ''
   document.querySelector('#remove').addEventListener('click', () => confirm('Remove both orders?'))
+  // Asks once the last step is over, as an app does after a request.
+  if (location.hash === '#late') setTimeout(() => confirm('Still there?'), 4200)
   const dialog = document.querySelector('dialog')
   document.querySelector('#edit').addEventListener('click', () => dialog.showModal())
   document.querySelector('#save').addEventListener('click', () => {

@@ -29,7 +29,7 @@ echo x > "$work_dir/wt-dirty/x"
 g worktree add -q "$work_dir/wt-open" -b unmerged
 echo y > "$work_dir/wt-open/y"; git -C "$work_dir/wt-open" add y; git -C "$work_dir/wt-open" commit -q -m open
 g branch gone-one; g push -q origin gone-one; g branch -q -u origin/gone-one gone-one
-git -C "$work_dir/origin.git" branch -D gone-one >/dev/null; g fetch -q --prune
+git -C "$work_dir/origin.git" branch -D gone-one >/dev/null
 echo s >> "$work_dir/repo/a"; g stash -q -m "task stash"
 
 out=$(bash "$script" --repo "$work_dir/repo" 2>&1)

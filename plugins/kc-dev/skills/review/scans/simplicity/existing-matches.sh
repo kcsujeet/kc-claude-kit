@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What the repo already has for each thing the diff writes by hand, so a reuse is
-# searched for, not assumed. A box that lists what the diff reuses cannot show what it missed; this
-# sweep lists the candidates, and each hit gets a verdict (reuse it, or why the new one differs).
+# searched for, not assumed. A list of what the diff reuses cannot show what it missed; this
+# scan lists the candidates, and each hit gets a verdict (reuse it, or why the new one differs).
 #
 # Usage: existing-matches.sh <diff-file|-> [repo-root]
 # Three searches over the lines the diff adds in non-test code files, each against the repo's other
@@ -54,7 +54,7 @@ git -C "$repo_root" ls-files 2>/dev/null |
 [ -s "$work_dir/files.txt" ] || exit 0
 
 # Top-level helpers and constants only: a local variable is not something to reuse, and a type or
-# component name (capitalised) is graded by the topics that own types and components.
+# component name (capitalised) is left out.
 # Every declaration in those files, as name<TAB>path:line.
 (cd "$repo_root" && tr '\n' '\0' < "$work_dir/files.txt" | xargs -0 grep -nE "$DECLARATION_START" 2>/dev/null || true) |
   awk -v declaration_prefix="$DECLARATION_PREFIX" -v name_pattern="$NAME_PATTERN" '{
