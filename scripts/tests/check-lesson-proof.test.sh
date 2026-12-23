@@ -138,6 +138,21 @@ write_repo_file plugins/shop/skills/checkout/references/rounding.md 'Round half 
 commit_change "a reword and a removal"
 expect_verdict pass "a reword and a removal need no holder"
 
+create_branch moved
+git -C "$repo" mv plugins/shop/rules/code.md plugins/shop/rules/names.md
+commit_change "a rules page only renamed"
+expect_verdict pass "a rule file that only moves gains nothing"
+echo "Name units." >> "$repo/plugins/shop/rules/names.md"
+commit_change "and it grows"
+expect_verdict fail "a rule file that moves and grows"
+expect_output "it names the new path" "plugins/shop/rules/names.md (gains 1 lines, loses 0)"
+
+create_branch list-lines
+printf -- '-- a dash line\n++ a plus line\n' >> "$repo/$skill"
+commit_change "lines that look like diff headers"
+expect_verdict fail "lines that look like diff headers count"
+expect_output "both are counted" "(gains 2 lines, loses 0)"
+
 create_branch blank-lines
 printf '\n\n' >> "$repo/$skill"
 commit_change "blank lines"

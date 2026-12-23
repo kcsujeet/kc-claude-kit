@@ -1,8 +1,3 @@
----
-drafts: true
-public: true
----
-
 # Hand-off checklist
 
 - Read by `kc-dev:finish` before a pull request here is opened. This repo is public and its rules apply to any codebase, so most pull requests carry a lesson learned on some other project: these boxes check the lesson left that project behind. The rules behind them are in `CLAUDE.md`.
@@ -32,5 +27,5 @@ public: true
 - [ ] Each part a script can decide is a script with a test, every new branch broken once to see a test fail.
 - [ ] A skill, reference, agent or rules page that grew has a `held-by: <path>` line in the description for each test or eval file that holds the new text.
 - [ ] An eval case the change adds or changes has a passing `proof.json` from `scripts/run-changed-evals.sh`.
-- [ ] No Stop or SubagentStop hook reminds or blocks (`scripts/check-stop-hooks.sh`).
+- [ ] No Stop or SubagentStop hook (`scripts/check-stop-hooks.sh`).
 - [ ] A change that adds a hook, a skill, an agent or a step that sends agents states its token cost: `scripts/check-always-on.sh` before and after, and how many agents it adds per run.

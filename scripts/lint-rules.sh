@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Finds names and links in the kit's text that point at nothing, and one shell mistake, so drift fails CI.
+# Finds names and links in the kit's text that point at nothing, misnamed skills, and one shell mistake, so drift fails CI.
 # Run from the repo root (CI does, on every PR). Checks the tracked Markdown and shell files,
 # leaving out evals/ fixtures and every CHANGELOG.md, whose history may name what no longer exists:
 #
@@ -12,6 +12,8 @@
 #      match, the writer then dies of a broken pipe, and pipefail fails the pipeline that matched. It
 #      flakes only once the text outgrows the pipe buffer, so CI sees it and a laptop does not. Use a
 #      here-string: `grep -q "$pattern" <<< "$text"`.
+#   4. A skill's `name:` is its folder's name and an agent's is its file's, so the name others call it
+#      by finds it.
 #
 # Prints one line per problem and exits 1 when there is any, 0 otherwise.
 set -euo pipefail
@@ -70,6 +72,17 @@ while IFS= read -r shell_file; do
     [ -n "$hit" ] && report "$shell_file:${hit%%:*}: pipes printf or echo into grep -q under pipefail, which flakes on a broken pipe; use grep -q ... <<< \"\$text\""
   done < <(grep -nE '(^|[^A-Za-z0-9_])(printf|echo)[[:space:]][^|]*\|[[:space:]]*grep[[:space:]]+(-[A-Za-z]+[[:space:]]+)*-[A-Za-z]*q' "$shell_file" | grep -vE '^[0-9]+:[[:space:]]*#' || true)
 done <<< "$shell_files"
+
+# 4. Skill and agent names.
+while IFS= read -r file; do
+  case "$file" in
+    plugins/*/skills/*/SKILL.md) expected=$(basename "$(dirname "$file")") place=folder ;;
+    plugins/*/agents/*.md) expected=$(basename "$file" .md) place=file ;;
+    *) continue ;;
+  esac
+  name=$(sed -nE '2,/^---$/s/^name:[[:space:]]*["'\'']?([^"'\'']*)["'\'']?[[:space:]]*$/\1/p' "$file" | head -n 1)
+  [ "$name" = "$expected" ] || report "$file: is named '$name', not '$expected' as its $place"
+done <<< "$markdown_files"
 
 if [ "$problems" -gt 0 ]; then
   echo "$problems problem(s)" >&2

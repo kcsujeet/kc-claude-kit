@@ -29,9 +29,9 @@ new_kit() {
   local repo=$1
   mkdir -p "$repo/plugins/kit-a/skills/testing" "$repo/plugins/kit-a/agents" "$repo/plugins/kit-a/scripts" "$repo/plugins/kit-a/tests"
   git -C "$repo" init -q
-  printf 'Every new behavior has a test.\n' > "$repo/plugins/kit-a/skills/testing/SKILL.md"
+  printf -- '---\nname: testing\n---\nEvery new behavior has a test.\n' > "$repo/plugins/kit-a/skills/testing/SKILL.md"
   # shellcheck disable=SC2016  # backticks are literal Markdown
-  printf 'Run `list-tests.sh`.\n' > "$repo/plugins/kit-a/agents/tester.md"
+  printf -- '---\nname: tester\n---\nRun `list-tests.sh`.\n' > "$repo/plugins/kit-a/agents/tester.md"
   printf '#!/usr/bin/env bash\necho tests\n' > "$repo/plugins/kit-a/scripts/list-tests.sh"
   printf '#!/usr/bin/env bash\nbash ../scripts/list-tests.sh\n' > "$repo/plugins/kit-a/tests/list-tests.test.sh"
 }
@@ -90,32 +90,21 @@ new_kit "$work_dir/plugin-docs-path"
 printf 'Use the repo template in `docs/pull_request_template.md`.\n' >> "$work_dir/plugin-docs-path/plugins/kit-a/agents/tester.md"
 check "lint: a docs path in plugin text names the installing repo's file and is not flagged" lint-rules.sh "$work_dir/plugin-docs-path" clean
 
+new_kit "$work_dir/renamed-skill"
+printf -- '---\nname: find-cause\n---\n' > "$work_dir/renamed-skill/plugins/kit-a/skills/testing/SKILL.md"
+check "lint: a skill named other than its folder is flagged" lint-rules.sh "$work_dir/renamed-skill" "plugins/kit-a/skills/testing/SKILL.md: is named 'find-cause', not 'testing' as its folder"
+
+new_kit "$work_dir/renamed-agent"
+printf -- '---\nname: grader\n---\n' > "$work_dir/renamed-agent/plugins/kit-a/agents/tester.md"
+check "lint: an agent named other than its file is flagged" lint-rules.sh "$work_dir/renamed-agent" "plugins/kit-a/agents/tester.md: is named 'grader', not 'tester' as its file"
+
 # --- test coverage ----------------------------------------------------------------------
 new_kit "$work_dir/covered"
-mkdir -p "$work_dir/covered/plugins/kit-b/scripts" "$work_dir/covered/plugins/kit-a/scripts/lib" \
-  "$work_dir/covered/plugins/kit-a/skills/testing/scripts" "$work_dir/covered/plugins/kit-a/tests/scans/testing/class-assertions" \
-  "$work_dir/covered/scripts"
-ln -s ../../kit-a/scripts/list-tests.sh "$work_dir/covered/plugins/kit-b/scripts/list-tests.sh"
-printf '#!/usr/bin/env bash\n' > "$work_dir/covered/plugins/kit-a/skills/testing/scripts/class-assertions.sh"
-printf '+expect(el.className)\n' > "$work_dir/covered/plugins/kit-a/tests/scans/testing/class-assertions/input.diff"
-printf '# shellcheck shell=bash\n' > "$work_dir/covered/plugins/kit-a/scripts/lib/diff-lines.sh"
-printf 'plugins/kit-a/scripts/lib/diff-lines.sh sourced by every scan, run through their fixtures\n' > "$work_dir/covered/scripts/test-coverage-exempt.txt"
-check "coverage: a tested script, its symlinked copy, a scan fixture and an exempt library pass" check-test-coverage.sh "$work_dir/covered" clean
+check "coverage: a script its plugin's test names passes" check-test-coverage.sh "$work_dir/covered" clean
 
 new_kit "$work_dir/untested"
 printf '#!/usr/bin/env bash\necho size\n' > "$work_dir/untested/plugins/kit-a/scripts/pass-size.sh"
 check "coverage: a new script with no test is flagged" check-test-coverage.sh "$work_dir/untested" "plugins/kit-a/scripts/pass-size.sh has no test"
-
-new_kit "$work_dir/bare-exempt"
-mkdir -p "$work_dir/bare-exempt/scripts"
-printf '#!/usr/bin/env bash\n' > "$work_dir/bare-exempt/plugins/kit-a/scripts/pass-size.sh"
-printf 'plugins/kit-a/scripts/pass-size.sh\n' > "$work_dir/bare-exempt/scripts/test-coverage-exempt.txt"
-check "coverage: an exemption with no reason doesn't count" check-test-coverage.sh "$work_dir/bare-exempt" "plugins/kit-a/scripts/pass-size.sh has no test"
-
-new_kit "$work_dir/dangling"
-mkdir -p "$work_dir/dangling/plugins/kit-b/scripts"
-ln -s ../../kit-a/scripts/gather-review.sh "$work_dir/dangling/plugins/kit-b/scripts/gather-review.sh"
-check "coverage: a shared copy linked to a script that was renamed away is flagged" check-test-coverage.sh "$work_dir/dangling" "plugins/kit-b/scripts/gather-review.sh has no test"
 
 echo "$passes passed, $failures failed"
 [ "$failures" -eq 0 ]

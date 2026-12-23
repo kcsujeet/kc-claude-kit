@@ -61,9 +61,9 @@ This repo is public. Anyone can install and read these plugins.
 
 - Raise a changed plugin's `plugin.json` version by the smallest step that fits. Semver's "new behavior is a minor" does not apply: a new rule is the everyday change, and a minor for each says more changed than did.
 
-- **Patch:** a rule, box, example or wording added to or changed in an existing skill, agent or script, and any fix. Almost every PR, every lesson included.
+- **Patch:** a rule, example or wording added to or changed in an existing skill, agent or script, and any fix. Almost every PR, every lesson included.
 - **Minor:** a new skill, agent, hook or command in the plugin.
-- **Major:** renaming or removing something an install relies on (a plugin, skill, agent or installed rule file), so users must reinstall or rerun something.
+- **Major:** renaming or removing something an install relies on (a plugin, skill or agent), so users must reinstall or rerun something.
 
 - When unsure, it is a patch; ask before going higher. `CHANGELOG.md` gets one line per plugin version, newest first.
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fails when a change since <base> makes a rule file longer (a skill, a skill reference, an agent or a
 # rules page) without naming what holds the new text. The pull request description names it on one or
-# more lines `held-by: <path>`, each a test or eval file the change adds lines to. So no rule is
-# merged as prose with nothing a machine runs behind it. A reword or a removal needs nothing.
+# more lines `held-by: <path>`, each a test or eval file the change adds lines to. A reword, a move
+# or a removal needs nothing. Text added inside an existing line is not counted: that one is on the reader.
 #
 # Usage: scripts/check-lesson-proof.sh <base-ref> [--body-file <file>]
 #   <base-ref>    the branch the change merges into
@@ -31,16 +31,20 @@ merge_base=$(git merge-base "$base" HEAD) || {
 }
 
 # Rule files that gain more lines than they lose, blank ones aside. Each file stands alone: what
-# another file lost does not pay for it. Paths are read unquoted, so a non-ASCII name still matches.
-grown_files=""
-while IFS= read -r path; do
-  [ -n "$path" ] || continue
-  rule_diff=$(git -c core.quotePath=false diff --unified=0 --no-color --no-ext-diff "$merge_base" HEAD -- "$path")
-  gained=$(grep -E '^\+' <<< "$rule_diff" | grep -vE '^\+\+\+ (b/|/dev/null)' | grep -cvE '^\+[[:space:]]*$' || true)
-  lost=$(grep -E '^-' <<< "$rule_diff" | grep -vE '^--- (a/|/dev/null)' | grep -cvE '^-[[:space:]]*$' || true)
-  [ "$gained" -le "$lost" ] || grown_files="$grown_files       $path (gains $gained lines, loses $lost)"$'\n'
-done < <(git -c core.quotePath=false diff --name-only "$merge_base" HEAD \
-  | grep -E '^plugins/[^/]+/(skills/.+\.md|agents/[^/]+\.md|rules/[^/]+\.md)$' || true)
+# another file lost does not pay for it. Renames are followed, so a file only moved gains nothing.
+# Paths are read unquoted, so a non-ASCII name still matches; git ends one that has a space in a tab.
+grown_files=$(git -c core.quotePath=false diff --unified=0 -M --no-color --no-ext-diff "$merge_base" HEAD -- plugins/ \
+  | awk '
+      function report() {
+        if (path ~ /^plugins\/[^\/]+\/(skills\/.+|agents\/[^\/]+|rules\/[^\/]+)\.md$/ && gained > lost)
+          printf "       %s (gains %d lines, loses %d)\n", path, gained, lost
+      }
+      /^diff --git / { report(); path = ""; gained = lost = in_hunk = 0; next }
+      /^@@ / { in_hunk = 1; next }
+      !in_hunk && /^\+\+\+ b\// { path = substr($0, 7); sub(/\t$/, "", path); next }
+      in_hunk && /^\+/ && substr($0, 2) ~ /[^ \t\r]/ { gained++ }
+      in_hunk && /^-/ && substr($0, 2) ~ /[^ \t\r]/ { lost++ }
+      END { report() }')
 if [ -z "$grown_files" ]; then
   echo "ok   no rule file grew"
   exit 0
@@ -71,7 +75,7 @@ if [ -n "$holders" ] && [ -z "$missing_holders" ]; then
 fi
 
 echo "FAIL these rule files gain more lines than they lose, so this adds a rule:"
-printf '%s' "$grown_files"
+printf '%s\n' "$grown_files"
 if [ -n "$missing_holders" ]; then
   echo "     These held-by files are not test or eval files the change adds lines to:$missing_holders"
 fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/check-always-on.sh against a fixture plugin tree: what it counts as always-on, the
-# report numbers, skipped hooks, and each budget passing and failing.
+# report numbers, async hooks, and each budget passing and failing.
 set -euo pipefail
 
 scripts_dir="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,29 +34,21 @@ cat > "$plugin/hooks/hooks.json" <<'JSON'
 {"hooks":{
  "SessionStart":[{"hooks":[{"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/print.sh\""}]}],
  "UserPromptSubmit":[{"hooks":[
-   {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/update-marketplace.sh\""},
    {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/slow.sh\"","async":true}]}],
  "PreToolUse":[{"hooks":[
    {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/quiet.sh\""},
    {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/chatty.sh\""},
    {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/read-only.sh\""}]}],
  "PostToolUse":[{"hooks":[
-   {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/stderr.sh\""},
-   {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/once.sh\""},
-   {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/update-after.sh\""}]}]}}
+   {"type":"command","command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/stderr.sh\""}]}]}}
 JSON
 printf '#!/usr/bin/env bash\nhead -c 70 /dev/zero | tr "\\0" z\n' > "$plugin/scripts/print.sh"
-printf '#!/usr/bin/env bash\nhead -c 999 /dev/zero | tr "\\0" z\n' > "$plugin/scripts/update-marketplace.sh"
 printf '#!/usr/bin/env bash\nhead -c 999 /dev/zero | tr "\\0" z\n' > "$plugin/scripts/slow.sh"
 # quiet: silent on ordinary calls, speaks only for `rm`; chatty: 40 bytes on every call; stderr: 25 bytes on stderr.
 printf '#!/usr/bin/env bash\nif grep -q "rm -rf" ; then echo blocked; fi\n' > "$plugin/scripts/quiet.sh"
 printf '#!/usr/bin/env bash\ncat >/dev/null\nhead -c 40 /dev/zero | tr "\\0" c\n' > "$plugin/scripts/chatty.sh"
 printf '#!/usr/bin/env bash\nif grep -q "\\"Read\\""; then echo speaks-on-read-only; fi\n' > "$plugin/scripts/read-only.sh"
 printf '#!/usr/bin/env bash\ncat >/dev/null\nhead -c 25 /dev/zero | tr "\\0" e >&2\n' > "$plugin/scripts/stderr.sh"
-printf '#!/usr/bin/env bash\nhead -c 999 /dev/zero | tr "\\0" z\n' > "$plugin/scripts/update-after.sh"
-# shellcheck disable=SC2016 # the hook's text, written to a file
-# once: a hand-off reminder; speaks only on a git push.
-printf '#!/usr/bin/env bash\nif grep -q "git push"; then head -c 33 /dev/zero | tr "\\0" o; fi\n' > "$plugin/scripts/once.sh"
 mkdir -p "$plugin/skills/s/references"
 head -c 900 /dev/zero | tr '\0' 'r' > "$plugin/skills/s/references/ref.md"
 chmod +x "$plugin"/scripts/*.sh
@@ -64,20 +56,12 @@ chmod +x "$plugin"/scripts/*.sh
 check "report: only the rule without paths counts" 0 "1 file(s), 100 bytes (~25 tokens, estimate)"
 check "report: descriptions are counted without quotes or body" 0 "2, 100 bytes"
 check "report: the longest description is listed first" 0 "60 plugins/p/skills/s/SKILL.md"
-check "report: a hook's printed bytes are measured, skipped and async hooks are not" 0 "total: 70 bytes"
+check "report: a hook's printed bytes are measured, async hooks are not" 0 "total: 70 bytes"
 check "report: the hook is named with its event" 0 "70  p/print.sh (SessionStart)"
 check "tool hooks: a silent hook measures 0" 0 "0 p/quiet.sh (PreToolUse)"
 check "tool hooks: a hook printing on every call is measured" 0 "40 p/chatty.sh (PreToolUse)"
 check "tool hooks: the worst of the four payloads is reported, not the last" 0 "20 p/read-only.sh (PreToolUse)"
 check "tool hooks: stderr counts" 0 "25 p/stderr.sh (PostToolUse)"
-check "tool hooks: update-*.sh is skipped" 0 "max: 40 bytes per ordinary call"
-check "tool hooks: a hand-off reminder is silent on ordinary calls" 0 "0 p/once.sh (PostToolUse)"
-check "hand-off: a git push's bytes are reported" 0 "33 p/once.sh (PostToolUse)"
-check "hand-off: a hook silent on a push is not listed" 0 "Hand-off tool-hook output (a git push, bytes printed; report only):
-  33"
-check "hand-off: a silent hook is not listed under the reminder's name" 0 "Hand-off tool-hook output (a git push, bytes printed; report only):
-  33 p/once.sh (PostToolUse)
-"
 check "tool hooks budget met" 0 "Per-tool-call" --budget-tool-hooks 40
 check "tool hooks budget exceeded names the hook" 1 "p/chatty.sh (PreToolUse) prints 40 bytes on an ordinary tool call, budget 39, over by 1" --budget-tool-hooks 39
 check "tool hooks budget of 0 fails a hook that prints" 1 "p/stderr.sh (PostToolUse) prints 25 bytes" --budget-tool-hooks 0

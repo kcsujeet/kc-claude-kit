@@ -41,7 +41,7 @@ kc-claude-kit/
 ### Few blocks, and only on the action
 
 - Instructions are context; a PreToolUse hook is what blocks an action ([memory](https://code.claude.com/docs/en/memory), [hooks](https://code.claude.com/docs/en/hooks)). `guard-commands.sh` blocks the three things that cannot be taken back, and nothing else.
-- A Stop or SubagentStop hook runs after the person has read the reply, so a reminder or block there never improves the work. `scripts/check-stop-hooks.sh` holds that in CI: one that is needed only to record something is listed in `.claude/stop-hooks-allowed.txt` with its reason.
+- A Stop or SubagentStop hook runs after the person has read the reply, so a reminder or block there never improves the work. `scripts/check-stop-hooks.sh` allows none.
 
 ### Deterministic work is scripts
 
