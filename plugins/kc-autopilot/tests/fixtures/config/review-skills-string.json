@@ -1,1 +1,0 @@
-{"launch":{"start":"bin/dev -p {port}","ready":"http://localhost:{port}/"},"checks":["true"],"review":{"skills":"review-be-code"}}

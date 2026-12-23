@@ -12,7 +12,7 @@
 # put back as the base has them. It must fail a scored grader there: a case that passes with the
 # rule edits taken out shows what the kit already did, not what this change adds. A case tagged
 # `guard` says so itself (it holds behaviour the kit already has, against a later regression) and
-# skips that run; it can't stand as the proof of a box, which a test or another case then names.
+# skips that run; it can't stand as the proof of a new rule, which a test or another case then holds.
 #
 # With --check, which CI runs, nothing is run and no key is needed: each changed case must carry a
 # proof.json whose run passed, made from the case's files and the code of every plugin it loads as
@@ -75,7 +75,7 @@ print_case_files() {
 }
 
 # Prints the plugin folders <case_dir> loads: its own, and each one beside it it names
-# (`../../../kc-handbook`).
+# (`../../../<plugin>`).
 list_case_plugins() {
   local case_dir=$1
   {

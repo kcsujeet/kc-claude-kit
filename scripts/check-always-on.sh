@@ -3,8 +3,7 @@
 # estimate): always-on rule files (plugins/*/rules/*.md with no `paths:` frontmatter), every
 # skill's and agent's frontmatter description, and the text SessionStart and UserPromptSubmit
 # hooks print. Hook scripts are run with a minimal payload, an empty HOME and a PATH without
-# `gh` or `claude`, so nothing reaches the network; update-*.sh scripts and async hooks are
-# skipped.
+# `gh` or `claude`, so nothing reaches the network; async hooks are skipped.
 #
 # Also measured, because each is paid again on every use:
 #  - PreToolUse and PostToolUse hooks run on every matching tool call, so each is run against four
@@ -135,7 +134,6 @@ for hooks_file in "$root"/plugins/*/hooks/hooks.json; do
     [ -n "$commands" ] || continue
     while IFS= read -r command; do
       [ -n "$command" ] || continue
-      case "$command" in */update-*.sh*) continue ;; esac
       size=$(
         cd "$work_dir" &&
           printf '%s' "$payload" |
@@ -158,7 +156,6 @@ payload_ls="{\"cwd\":\"$work_dir\",\"session_id\":\"budget\",\"tool_name\":\"Bas
 payload_git="{\"cwd\":\"$work_dir\",\"session_id\":\"budget\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git status\"},\"tool_response\":{\"stdout\":\"nothing to commit\",\"stderr\":\"\"}}"
 payload_read="{\"cwd\":\"$work_dir\",\"session_id\":\"budget\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"$work_dir/a.txt\"},\"tool_response\":{\"file\":{\"filePath\":\"$work_dir/a.txt\"}}}"
 payload_edit="{\"cwd\":\"$work_dir\",\"session_id\":\"budget\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$work_dir/a.txt\",\"old_string\":\"a\",\"new_string\":\"b\"},\"tool_response\":{\"filePath\":\"$work_dir/a.txt\"}}"
-payload_push="{\"cwd\":\"$work_dir\",\"session_id\":\"budget\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git push\"},\"tool_response\":{\"stdout\":\"\",\"stderr\":\"\"}}"
 echo hello > "$work_dir/a.txt"
 
 tool_hooks_max=0
@@ -176,7 +173,6 @@ for hooks_file in "$root"/plugins/*/hooks/hooks.json; do
     [ -n "$commands" ] || continue
     while IFS= read -r command; do
       [ -n "$command" ] || continue
-      case "$command" in */update-*.sh*) continue ;; esac
       worst=0
       for tool_payload in "$payload_ls" "$payload_git" "$payload_read" "$payload_edit"; do
         size=$(
@@ -197,29 +193,6 @@ for hooks_file in "$root"/plugins/*/hooks/hooks.json; do
 done
 sort -rn "$scratch/tool-hooks" | sed 's/^/  /'
 echo "  max: $tool_hooks_max bytes per ordinary call"
-
-# A PostToolUse hook may stay silent on the ordinary calls above and speak only at a hand-off, so each
-# is run once more against a `git push` payload. Report only: it is paid once per hand-off, not on every call.
-echo
-echo "Hand-off tool-hook output (a git push, bytes printed; report only):"
-for hooks_file in "$root"/plugins/*/hooks/hooks.json; do
-  [ -f "$hooks_file" ] || continue
-  plugin_dir=$(dirname "$(dirname "$hooks_file")")
-  commands=$(jq -r '(.hooks.PostToolUse // [])[].hooks[] | select(.type == "command" and ((.async // false) | not)) | .command' "$hooks_file" 2>/dev/null || true)
-  while IFS= read -r command; do
-    [ -n "$command" ] || continue
-    case "$command" in */update-*.sh*) continue ;; esac
-    size=$(
-      cd "$work_dir" &&
-        printf '%s' "$payload_push" |
-        env -i PATH="$bin_dir" HOME="$home_dir" CLAUDE_CONFIG_DIR="$home_dir" \
-          CLAUDE_PLUGIN_ROOT="$plugin_dir" CLAUDE_PROJECT_DIR="$work_dir" \
-          "$bin_dir/bash" -c "$command" 2>&1 | wc -c | tr -d ' '
-    ) || size=0
-    name=${command##*/}
-    [ "$size" -eq 0 ] || echo "  $size $(basename "$plugin_dir")/${name%\"} (PostToolUse)"
-  done <<< "$commands"
-done
 
 # --- skill and agent bodies -------------------------------------------------------------
 : > "$scratch/skill-bodies"

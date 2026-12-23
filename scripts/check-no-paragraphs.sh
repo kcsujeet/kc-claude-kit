@@ -2,8 +2,8 @@
 # shellcheck disable=SC2016 # single-quoted text holds Markdown backticks and awk code, not shell expansions
 # Fails when a tracked Markdown file has a prose paragraph line. Things to do or check are checkboxes
 # (`- [ ] ...`) and everything else is a bullet. Allowed outside lists: headings, fenced code, tables,
-# blockquotes, HTML, front matter, indented lines (a list item's continuation), a bare template
-# placeholder line (`{{NAME}}`) and one intro line directly under an H1.
+# blockquotes, HTML, front matter, indented lines (a list item's continuation) and one intro
+# line directly under an H1.
 # Left alone: CHANGELOG.md and anything under evals/, fixtures/ or tests/ (test inputs, not instructions).
 #
 # Usage: check-no-paragraphs.sh [repo-root]   (default: the current directory; CI runs it at the root)
@@ -23,7 +23,6 @@ problems=$(git -C "$root" ls-files -z '*.md' \
       /^[ \t]*$/ { next }
       /^#/ { after_h1 = ($0 ~ /^# /); next }
       /^[ \t]*([-*+]|[0-9]+[.)]) / || /^[ \t]*[|>]/ || /^[ \t]*</ || /^[ \t]+[^ \t]/ { after_h1 = 0; next }
-      /^\{\{[A-Z_]+\}\}$/ { next }
       after_h1 { after_h1 = 0; next }
       { printf "%s:%d: paragraph line (use a bullet or a checkbox): %s...\n", FILENAME, FNR, substr($0, 1, 60) }') | sort)
 if [ -n "$problems" ]; then

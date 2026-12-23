@@ -14,48 +14,9 @@
       "description": "Software development in one plugin: a skill per job, from plan to pull request, two reviewers, and coding rules that load by themselves"
     },
     {
-      "name": "kc-handbook",
-      "source": "./plugins/kc-handbook",
-      "description": "The handbook of standards: one checklist skill per topic (naming, structure, testing, security, ...) with its diff scans"
-    },
-    {
-      "name": "kc-engineer",
-      "source": "./plugins/kc-engineer",
-      "description": "Builds: staff frontend and Rails engineer roles, assess, shape the change, investigate"
-    },
-    {
-      "name": "kc-reviewer",
-      "source": "./plugins/kc-reviewer",
-      "description": "Judges a diff: a skeptic first, then two bug reviewers and one rules reviewer; code-review and comment-on-pr skills and the post guard"
-    },
-    {
-      "name": "kc-qa",
-      "source": "./plugins/kc-qa",
-      "description": "Sees it work: the UI, whether a person can use it, and end to end, before calling a change done"
-    },
-    {
-      "name": "kc-process",
-      "source": "./plugins/kc-process",
-      "description": "Decides who acts when: the order of work, self-correct and hand-off, look-back, the records, receipts and guards"
-    },
-    {
-      "name": "kc-instructions",
-      "source": "./plugins/kc-instructions",
-      "description": "Audit a repo's Claude Code instruction setup: what stays in CLAUDE.md, what becomes a path-scoped rule, a skill, or a hook"
-    },
-    {
       "name": "kc-status-bar",
       "source": "./plugins/kc-status-bar",
       "description": "Slim pills above the prompt: the model, the git branch and the 5-hour and 7-day limits"
-    },
-    {
-      "name": "kc-autopilot",
-      "source": "./plugins/kc-autopilot",
-      "description": "Plan in, PRs out: engineer, reviewer and persona-QA agents loop on each unit of an approved plan until it is clean"
     }
-  ],
-  "renames": {
-    "kc-usage-band": "kc-status-bar",
-    "kc-image-preview": null
-  }
+  ]
 }

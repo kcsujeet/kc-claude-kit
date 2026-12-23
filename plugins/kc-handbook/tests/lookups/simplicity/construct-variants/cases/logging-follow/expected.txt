@@ -1,3 +1,0 @@
-2	logger	e.g. lib/labels.py, lib/shipping.py
-0	print	e.g. -
-verdict: follow: logger (2 files)

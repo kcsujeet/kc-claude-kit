@@ -1,1 +1,0 @@
-{"launch":{"start":"x {port}","ready":"http://h:{port}/","ports":5},"checks":["true"]}

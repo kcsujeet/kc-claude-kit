@@ -6,14 +6,15 @@ One line per version per plugin, newest first. Detail lives in the pull request 
 
 ## [Unreleased]
 
+- `kc-process`, `kc-engineer`, `kc-reviewer`, `kc-qa` and `kc-handbook` are removed: `kc-dev` does their job. `kc-instructions` and `kc-autopilot` are removed with nothing in their place. Nothing moves an existing install over, also not from `kc-usage-band` or `kc-image-preview`: uninstall the old plugins and install `kc-dev`. `kc-process` also left `kc-process.md` and `.kc-process-version` in `~/.claude/rules` or a project's `.claude/rules`: delete them. `scripts/export-agent-skills.sh` went too, since it was written for the old layout
 - `kc-dev` 0.4.1: `optimize` aims for five times faster when no number is given, and stops only when measurements show nothing is left to gain
 - `kc-dev` 0.4.0: a new skill, `optimize`, that makes something slow faster by finding the cause, with a TypeScript CI example and a script that tells a real gain from noise; testing rules on repeated screens, real waits, typing and early "it is gone" checks, with four scans; `finish` watches the checks after a push; `write-for-humans` flags a big claim with nothing to back it
 - `kc-process` 2.0.3: only a test changed: it reads the diagram of which model does what from `docs/architecture.md`, where that moved from the README
 - `kc-process` 2.0.2: the update during a session skips an installed plugin the marketplace no longer lists, instead of reporting a failure (`update-marketplace.sh`)
-- `kc-image-preview` is removed: it only drew in a terminal. An existing install is switched off when Claude Code next loads plugins after a marketplace update; `claude plugin uninstall kc-image-preview@kc-claude-kit` clears it
+- `kc-image-preview` is removed: it only drew in a terminal. Uninstall it with `claude plugin uninstall kc-image-preview@kc-claude-kit`
 - `kc-status-bar` 3.0.1: shows only the model, the branch and the 5-hour and 7-day limits; the context, token and cost pills are gone; the pills are slim round outlines in the desktop app and grey in a terminal
 - `kc-dev` 0.3.0: one hook with three blocks: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo
-- `kc-status-bar` 3.0.0: the new name of `kc-usage-band`; an install moves to it by itself
+- `kc-status-bar` 3.0.0: the new name of `kc-usage-band`: uninstall that one and install this
 - `kc-dev` 0.2.0: eleven skills named after the job (`do-a-task`, `plan`, `debug`, `review`, `finish`, `test`, `record-video`, `comment-on-pr`, `write-lessons`, `clean-up`, `write-for-humans`), two reviewers, and the scans a review runs
 - `kc-dev` 0.1.0: a new plugin that will replace the main ones. It holds ten pages of coding rules, and a hook gives Claude the matching pages when it opens or changes a file, each once per session
 - `kc-process` 2.0.1: `ready-for-human-review` names `kc-qa:record-video` for the walkthrough; depends on kc-qa ^2.1.0

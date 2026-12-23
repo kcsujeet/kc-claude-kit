@@ -25,8 +25,8 @@ expect_verdict() {
   if [ "$actual" = "$expectation" ]; then pass "$label"; else fail "$label (expected $expectation, got $actual: $last_output)"; fi
 }
 
-printf -- '---\nname: x\ndescription: prose here is front matter\n---\n# Title\n\nOne intro line.\n\n## Rules\n\n- [ ] Check it\n- A fact\n  continued here\n1. Step\n\n| a | b |\n|---|---|\n\n> quoted prose\n\n```\nprose in a fence\n```\n\n{{PLACEHOLDER}}\n' > "$repo/ok.md"
-expect_verdict pass "bullets, checkboxes, headings, tables, quotes, fences, front matter, one intro line and a placeholder pass"
+printf -- '---\nname: x\ndescription: prose here is front matter\n---\n# Title\n\nOne intro line.\n\n## Rules\n\n- [ ] Check it\n- A fact\n  continued here\n1. Step\n\n| a | b |\n|---|---|\n\n> quoted prose\n\n```\nprose in a fence\n```\n' > "$repo/ok.md"
+expect_verdict pass "bullets, checkboxes, headings, tables, quotes, fences, front matter and one intro line pass"
 
 printf '# Title\n\n## Rules\n\nA paragraph line.\n' > "$repo/bad.md"
 expect_verdict fail "a paragraph line fails"
