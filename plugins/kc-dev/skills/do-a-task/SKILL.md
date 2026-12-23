@@ -12,7 +12,7 @@ description: "Runs a coding task from start to merged pull request and says whic
 3. **Build** on a branch, tests first. The rules for each file load when you open it.
 4. **Finish** with `kc-dev:finish`: one review, the fixes, a real try-out, the pull request.
 5. **Answer comments** as one batch. Check each one first, the person's too: do what is right, say why when it is not.
-6. **Merge** only on the person's yes.
+6. **Merge** only on the person's yes, with `KC_MERGE_APPROVED=1` in front of the command.
 7. **Afterwards**, load `kc-dev:write-lessons` when the person corrected something worth keeping, and `kc-dev:clean-up`.
 
 ## Working with the person

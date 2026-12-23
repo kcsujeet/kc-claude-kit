@@ -19,6 +19,8 @@ kc-claude-kit/
     │   ├── skills/review/scans/<topic>/    # scripts that list lines worth a look; gather.sh runs them all for a review
     │   ├── agents/                         # reviewer (bugs, rules) and skeptic (should this exist?)
     │   ├── hooks/load-rules.sh             # gives Claude a page when it opens or changes a matching file
+    │   ├── hooks/guard-commands.sh         # the only blocks: a merge, a post on someone else's pull request, a private name in a public repo
+    │   ├── scripts/default-branch.sh       # the branch a change is compared with; the review and clean-up use it
     │   ├── scripts/pages-for.sh            # which pages a file gets; the hook and the review both ask it
     │   └── tests/
     ├── kc-handbook/                        # standards; depends on nothing
@@ -61,7 +63,7 @@ kc-claude-kit/
     │   ├── scripts/*.sh                    # guard, read-config, validate-plan, worktree, boot-app, run-checks, qa-browser, ...
     │   └── tests/                          # script runners, workflow syntax and simulation; e2e/ is manual and costs money
     ├── kc-instructions/                    # kc-audit skill; the claude- prefix is reserved
-    ├── kc-usage-band/                      # mod
+    ├── kc-status-bar/                      # mod
     └── kc-image-preview/                   # mod
 ```
 

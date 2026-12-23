@@ -96,7 +96,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     }
 
     const ui = await $.ui.mount({
-      plugin: 'kc-usage-band',
+      plugin: 'kc-status-bar',
       surface,
       component: 'AbovePrompt',
       props: {
@@ -132,7 +132,7 @@ test('keeps what the engine draws beneath above the pills, and leaves other plug
   mock.clock(on, { now: NOW })
   on('ui.render', () => THUMBNAILS as never)
 
-  const ui = await $.ui.mount({ plugin: 'kc-usage-band', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
+  const ui = await $.ui.mount({ plugin: 'kc-status-bar', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
   const drawn = JSON.stringify(await ui.drawn())
   // `next(e)` answers the engine's own node; each other plugin's part is drawn beside the band, not inside it.
   const engineAt = drawn.indexOf('"type":"engine"')
@@ -157,7 +157,7 @@ test('colors a percentage amber from 70% and red from 90%', async ($, on) => {
     changed: ['rateLimits'],
   })
 
-  const ui = await $.ui.mount({ plugin: 'kc-usage-band', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
+  const ui = await $.ui.mount({ plugin: 'kc-status-bar', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
   const drawn = JSON.stringify(await ui.drawn())
 
   expect(drawn).toContain('{"color":"#7a4a00","bold":true},"children":["75%"]')

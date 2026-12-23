@@ -44,8 +44,8 @@
       "description": "Audit a repo's Claude Code instruction setup: what stays in CLAUDE.md, what becomes a path-scoped rule, a skill, or a hook"
     },
     {
-      "name": "kc-usage-band",
-      "source": "./plugins/kc-usage-band",
+      "name": "kc-status-bar",
+      "source": "./plugins/kc-status-bar",
       "description": "A row of pills above the prompt: model, git branch, context fill, rate limits with reset times, token totals and session cost"
     },
     {
@@ -58,5 +58,8 @@
       "source": "./plugins/kc-autopilot",
       "description": "Plan in, PRs out: engineer, reviewer and persona-QA agents loop on each unit of an approved plan until it is clean"
     }
-  ]
+  ],
+  "renames": {
+    "kc-usage-band": "kc-status-bar"
+  }
 }

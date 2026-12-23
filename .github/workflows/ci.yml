@@ -40,7 +40,7 @@ jobs:
       # Function-hook plugins carry *.test.ts(x) files run by `claude plugin test`.
       - name: Function-hook plugin tests
         run: |
-          claude plugin test plugins/kc-usage-band
+          claude plugin test plugins/kc-status-bar
           claude plugin test plugins/kc-image-preview
 
   rules-in-sync:

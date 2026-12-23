@@ -55,7 +55,7 @@ if [ -n "$pr_number" ]; then
     echo "checkout: $out_dir/checkout (read the files there; when done: git worktree remove --force $out_dir/checkout)"
   fi
 else
-  [ -n "$base" ] || base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) || fail "no default branch found; name one after --branch"
+  [ -n "$base" ] || base=$(bash "$plugin_root/scripts/default-branch.sh") || fail "no default branch found; name one after --branch"
   head=$(git rev-parse HEAD)
   merge_base=$(git merge-base "$base" HEAD) || fail "no common history with $base"
   # A copy of the index holds the uncommitted and untracked files, so the real index is not touched.
