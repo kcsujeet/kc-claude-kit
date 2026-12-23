@@ -1,1 +1,0 @@
-{"launch":{"start":"bun run dev --port {port}","ready":"https://staging.example.com:{port}/"},"checks":["true"]}

@@ -1,3 +1,0 @@
-2	helper	e.g. src/http/catalog.ts, src/http/payments.ts
-1	loop	e.g. src/http/search.ts
-verdict: ask: 2 variants in use (helper 2, loop 1); recommend one with these counts and ask before writing it

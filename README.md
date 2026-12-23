@@ -30,20 +30,10 @@
 - **It stops three things:** a merge without your yes, a post on someone else's pull request without your yes, and a private name going to a public repo. The names come from a list you write in `~/.claude/kc-client-terms.txt`.
 - **It follows your repo.** Your pull request template counts, and so does `.claude/hand-off-checklist.md` if you add one: a list of what every pull request must have.
 
-## Other plugins
+## Also here
 
-| Plugin | What it does |
-|---|---|
-| [`kc-status-bar`](plugins/kc-status-bar) | Shows the model, the branch and your usage limits |
-| [`kc-instructions`](plugins/kc-instructions) | Checks a repo's Claude instructions: what to keep, move or drop |
-| [`kc-autopilot`](plugins/kc-autopilot) | Turns an approved plan into pull requests. Early: try it, don't rely on it |
-
+- [`kc-status-bar`](plugins/kc-status-bar) shows the model, the branch and your usage limits: `/plugin install kc-status-bar@kc-claude-kit`.
 - Keep them up to date: `/plugin` → Marketplaces → `kc-claude-kit` → **Enable auto-update**.
-
-## Already using `kc-process`?
-
-- `kc-process`, `kc-engineer`, `kc-reviewer`, `kc-qa` and `kc-handbook` are the older version of `kc-dev`. They still work and stay until `kc-dev` replaces them.
-- They are stricter: they hold edits until you approve a plan, and a push until the change is reviewed.
 
 ## Changing the kit
 
