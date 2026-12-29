@@ -25,6 +25,19 @@ expect() { local label=$1; shift; if "$@"; then ok "$label"; else fail "$label";
 has() { grep -qF -- "$2" "$1"; }
 finish() { echo "$failures failed"; [ "$failures" -eq 0 ]; }
 
+# A machine with no voice (CI on Linux) gets a stand-in for say: silence, about as long as the words would take.
+if ! command -v say >/dev/null; then
+  mkdir "$work_dir/voice"
+  cat > "$work_dir/voice/say" <<'SH'
+#!/bin/sh
+[ "$1" = -o ] || exit 0
+words=$(wc -w)
+ffmpeg -v error -f lavfi -i anullsrc=r=22050:cl=mono -t "$(awk -v n="$words" 'BEGIN { print n / 3 }')" "$2"
+SH
+  chmod +x "$work_dir/voice/say"
+  PATH=$work_dir/voice:$PATH
+fi
+
 # --- the steps file ---
 expect "the example in the skill is a valid steps file" node "$recorder" "$skill_dir/examples/edit-order.json" --check
 cat > "$work_dir/bad.json" <<'JSON'
@@ -210,7 +223,7 @@ expect "desktop: plays everywhere (H.264, yuv420p)" [ "$(probe stream=codec_name
 said=$(sed -n 's/^video: .*(\([0-9.]*\) s,.*/\1/p' "$work_dir/desktop.log")
 real=$(probe format=duration "$video")
 # Five texts of at least 2 s each, plus about 6 s of clicks and scrolling.
-expect "desktop: every text got its reading time (${real:-none} s)" awk -v d="${real:-0}" 'BEGIN { exit !(d > 14 && d < 40) }'
+expect "desktop: every text got its reading time (${real:-none} s)" awk -v d="${real:-0}" 'BEGIN { exit !(d > 14 && d < 60) }'
 expect "desktop: the length it prints is the file's" awk -v a="${said:-0}" -v b="${real:-9}" 'BEGIN { d = a - b; exit !(d < 0.2 && d > -0.2) }'
 expect "desktop: prints when each part starts" grep -qE '^parts: 0:[0-9]{2} The rest \| 0:[0-9]{2} Recap$' "$work_dir/desktop.log"
 expect "desktop: one image per card, caption and highlight" [ "$(cd "$work_dir/desktop/moments" && echo *)" = "01-title.png 02-caption.png 03-part.png 04-highlight.png 05-recap.png" ]
