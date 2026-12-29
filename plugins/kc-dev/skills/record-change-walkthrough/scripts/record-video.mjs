@@ -11,15 +11,18 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const USAGE = `usage: record-video.mjs <steps.json> --base-url <url> --out <folder> [options]
-       record-video.mjs <steps.json> --check
+       record-video.mjs <steps.json> --check [--silent]
   --check                  only check the steps file
   --playwright-from <dir>  a folder whose node_modules has playwright (default: the current folder)
   --storage-state <file>   a Playwright storage state, for a signed-in app
-  --silent                 no narration
+  --silent                 no narration; otherwise the steps file has to say what to do (see below)
   --voice <engine[:name]>  kokoro or say, and one of its voices (default: $RECORD_VIDEO_VOICE, else kokoro
                            where installed, else say)
 Writes <folder>/<folder name>.mp4, review.png (the whole video on one sheet) and moments/ (one full-size
-frame per card, caption and highlight). A failed step leaves failure.png.`
+frame per card, caption and highlight). A failed step leaves failure.png.
+A narrated video is a walkthrough: it needs "say" on title, recap, each part and each highlight, and on each
+action unless the step just before it says it, naming the control by its label. More than 5 seconds without a
+voice fails the recording.`
 
 // CSS pixels; the video has twice as many, so small text stays sharp.
 const DEVICES = {
@@ -61,6 +64,12 @@ const LARGE_FILE_MB = 10
 // A breath after the voice ends, before the next thing moves.
 const AFTER_SPEECH_MS = 400
 const SAY_WORDS_PER_MINUTE = 180
+// Two short lines at most, so the subtitle is read without leaving the app for long.
+const SUBTITLE_MAX_CHARS = 80
+// Each is drawn in a see-through band this tall, enough for three lines on a phone.
+const SUBTITLE_BAND_HEIGHT = 96
+// Clear of a video player's controls, which cover about the bottom tenth.
+const SUBTITLE_RAISE_SHARE = 0.12
 // The Kokoro voice has its own Python environment under this folder, with its model files beside it.
 const VOICES_DIR = process.env.RECORD_VIDEO_TTS ?? path.join(os.homedir(), '.local', 'share', 'record-video-tts')
 const KOKORO_VOICE = 'af_heart'
@@ -162,6 +171,57 @@ function readTheme() {
   return theme
 }
 
+// The steps a tester has to do themselves; the voice must have told them.
+const ACTIONS = ['open', 'click', 'fill', 'select', 'press']
+// A longer silence is reported: the viewer is watching something nobody explains.
+const MAX_SILENCE_SECONDS = 5
+
+// The words a step's control goes by on screen: its accessible name, its text, the value picked or the key pressed.
+// A step found only by id, class or test id has none, and is not checked for one.
+function getControlWords(step) {
+  const action = getAction(step)
+  const target = step[action]
+  const quoted = [...target.matchAll(/(?:name=|has-text\()(["'])(.*?)\1/g)].map((match) => match[2])
+  const byText = target.match(/(?:^|>> )text=["']?([^"'>]+)/)?.[1]
+  const names = action === 'press' ? [target] : [...quoted, byText, action === 'select' ? step.value : undefined]
+  const words = names.filter(Boolean).join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  return words.filter((word) => !FILLER_WORDS.includes(word))
+}
+const FILLER_WORDS = ['a', 'an', 'and', 'the', 'to', 'of', 'on', 'in', 'for']
+
+// A sentence covers its step and the actions after it, until the video turns to something else. A part's card does
+// not: it is gone by the time the action happens.
+function findNarrationProblems(plan) {
+  const problems = ['title', 'recap'].filter((name) => plan[name] && !isText(plan[name].say)).map((name) => `${name}: needs say`)
+  // What has been said since the video last turned to something else.
+  let told = ''
+  plan.steps.forEach((step, i) => {
+    const action = getAction(step)
+    const place = `steps[${i + 1}] ${describeStep(step)}`
+    if (['part', 'highlight'].includes(action) && !step.say) problems.push(`${place}: needs say`)
+    if (['part', 'open', 'caption', 'highlight'].includes(action)) told = ''
+    if (step.say && action !== 'part') told += ` ${step.say.toLowerCase()}`
+    if (!ACTIONS.includes(action)) return
+    if (!told) return problems.push(`${place}: needs say, or one on the action just before it`)
+    const words = getControlWords(step)
+    // From the start of a word, so "edit" is in "editing" and not in "credit".
+    const isNamed = words.length === 0 || words.some((word) => new RegExp(`(?<![\\p{L}\\p{N}])${word}`, 'u').test(told))
+    if (!isNamed) problems.push(`${place}: what is said never names it; use its label, "${words.join(' ')}"`)
+  })
+  return problems
+}
+
+// The stretches with no voice that are too long, as "0:06 to 0:14".
+function findSilences(narration, seconds) {
+  const silences = []
+  let quietFrom = 0
+  for (const { at, length } of [...narration, { at: seconds, length: 0 }]) {
+    if (at - quietFrom > MAX_SILENCE_SECONDS) silences.push(`${formatTime(quietFrom)} to ${formatTime(at)}`)
+    quietFrom = at + length
+  }
+  return silences
+}
+
 // What the narrator says: the script's own words, else what is written on screen.
 const getCardSpeech = (card) => card.say ?? card.heading
 const getStepSpeech = (step) => step.say ?? step.caption ?? step.label ?? step.part
@@ -205,17 +265,58 @@ function speakTexts(texts, voice, folder) {
   }))
 }
 
-// Lays each clip over the video at the second its text appeared.
-function addNarration(video, narration, folder) {
+// What is said, cut at sentence ends and line length, each piece up for its share of its clip by its length.
+function splitIntoSubtitles({ subtitle, at, length }) {
+  const pieces = ['']
+  for (const word of subtitle.trim().split(/\s+/)) {
+    const piece = pieces.at(-1)
+    const isFull = piece !== '' && (`${piece} ${word}`.length > SUBTITLE_MAX_CHARS || /[.?!]$/.test(piece))
+    if (isFull) pieces.push(word)
+    else pieces[pieces.length - 1] = piece ? `${piece} ${word}` : word
+  }
+  const total = pieces.join('').length
+  let said = 0
+  return pieces.filter(Boolean).map((text) => {
+    const from = at + (said / total) * length
+    said += text.length
+    return { text, from, until: at + (said / total) * length }
+  })
+}
+
+// ffmpeg is not always built to draw text, so the browser draws each subtitle as a picture of the strip.
+async function drawSubtitles(context, narration, size, folder) {
+  const subtitles = narration.flatMap(splitIntoSubtitles)
+  const page = await context.newPage()
+  const session = await context.newCDPSession(page)
+  await session.send('Emulation.setDeviceMetricsOverride', { width: size.width, height: SUBTITLE_BAND_HEIGHT, deviceScaleFactor: 0, mobile: false })
+  await page.setContent(`<body style="margin:0;height:100vh;display:flex;align-items:flex-end;justify-content:center;color:#fff;` +
+    `font:${size.width < 600 ? 15 : 22}px/1.35 system-ui,sans-serif;text-align:center">` +
+    `<div style="margin:0 12px;padding:8px 16px;border-radius:8px;background:rgba(0,0,0,.68)"></div></body>`)
+  for (const [i, subtitle] of subtitles.entries()) {
+    await page.locator('div').evaluate((element, text) => { element.textContent = text }, subtitle.text)
+    subtitle.file = path.join(folder, `subtitle-${i}.png`)
+    await page.screenshot({ path: subtitle.file, omitBackground: true })
+  }
+  await page.close()
+  return subtitles
+}
+
+// Lays each clip over the video at the second it was said, with its subtitle.
+function addNarration(video, narration, subtitles, size, folder) {
   if (!narration.length) return
   const silent = path.join(folder, 'silent.mp4')
   fs.copyFileSync(video, silent)
-  const inputs = narration.flatMap(({ file }) => ['-i', file])
+  const inputs = [...narration, ...subtitles].flatMap(({ file }) => ['-i', file])
   const delays = narration.map(({ at }, i) => `[${i + 1}]adelay=${Math.round(at * 1000)}:all=1[a${i}]`)
   const labels = narration.map((_, i) => `[a${i}]`).join('')
-  const mix = `${delays.join(';')};${labels}amix=inputs=${narration.length}:normalize=0,apad[voice]`
-  runFfmpeg(['-i', silent, ...inputs, '-filter_complex', mix, '-map', '0:v', '-map', '[voice]',
-    '-c:v', 'copy', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', video])
+  const mix = `${labels}amix=inputs=${narration.length}:normalize=0,apad[voice]`
+  const bandSize = `${size.width * PIXEL_RATIO}:${SUBTITLE_BAND_HEIGHT * PIXEL_RATIO}`
+  const raised = Math.round(size.height * SUBTITLE_RAISE_SHARE) * PIXEL_RATIO
+  const shown = subtitles.map(({ from, until }, i) => `[${narration.length + i + 1}]scale=${bandSize}[s${i}];` +
+    `[v${i}][s${i}]overlay=0:H-h-${raised}:enable='between(t,${from.toFixed(3)},${until.toFixed(3)})'[v${i + 1}]`)
+  runFfmpeg(['-i', silent, ...inputs, '-filter_complex', [...delays, mix, '[0:v]null[v0]', ...shown].join(';'),
+    '-map', `[v${subtitles.length}]`, '-map', '[voice]', '-c:v', 'libx264', '-crf', '21', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-shortest', '-movflags', '+faststart', video])
 }
 
 function parseArgs(argv) {
@@ -439,12 +540,12 @@ class Recorder {
   }
 
   // Starts a sentence and lets the steps go on while it is said. One sentence never talks over another.
-  async speak(text) {
+  async speak(text, isOnScreen = false) {
     const clip = this.isRecording && this.clips.get(text)
     if (!clip) return
     await this.finishSpeaking()
     const at = this.getElapsedSeconds()
-    this.narration.push({ file: clip.file, at })
+    this.narration.push({ file: clip.file, at, length: clip.ms / 1000, subtitle: isOnScreen ? '' : text })
     this.speakingUntil = at + (clip.ms + AFTER_SPEECH_MS) / 1000
   }
 
@@ -453,8 +554,8 @@ class Recorder {
   }
 
   // Holds a text on screen for its reading time, and until the voice has said its part.
-  async present(ms, name, spoken) {
-    await this.speak(spoken)
+  async present(ms, name, spoken, isOnScreen) {
+    await this.speak(spoken, isOnScreen)
     await this.hold(ms, name)
     await this.finishSpeaking()
   }
@@ -577,7 +678,8 @@ class Recorder {
         return
       case 'caption':
         await this.draw('caption', value, step.at ?? 'bottom')
-        return this.present(getReadingMs(MAX_NOTE_MS, value), 'caption', getStepSpeech(step))
+        // A caption read as written is its own subtitle.
+        return this.present(getReadingMs(MAX_NOTE_MS, value), 'caption', getStepSpeech(step), getStepSpeech(step) === value)
       case 'highlight':
         await this.draw('clear', 'pointer')
         await this.draw('clear', 'highlight')
@@ -657,13 +759,14 @@ async function record(options, plan, voice) {
   let nativeDialog
   let browser
   let page
+  let context
   let place = 'opening the start page'
   try {
     place = 'making the narration'
     const clips = options.isSilent ? new Map() : speakTexts(getSpokenTexts(plan), voice, framesDir)
     place = 'opening the start page'
     browser = await launchChrome(chromium)
-    const context = await browser.newContext({ viewport: null, bypassCSP: true, storageState: options.storageState })
+    context = await browser.newContext({ viewport: null, bypassCSP: true, storageState: options.storageState })
     await context.addInitScript(installOverlay, readTheme())
     page = await context.newPage()
     page.on('pageerror', (error) => appErrors.add(error.message.split('\n')[0]))
@@ -719,14 +822,18 @@ async function record(options, plan, voice) {
 
     place = 'writing the video'
     const seconds = await encode(recorder.frames, recorder.endedAt, size, video)
-    addNarration(video, recorder.narration, framesDir)
+    const subtitles = await drawSubtitles(context, recorder.narration.filter(({ subtitle }) => subtitle), size, framesDir)
+    addNarration(video, recorder.narration, subtitles, size, framesDir)
     writeReviewImages(video, seconds, recorder.moments, outDir)
     const megabytes = fs.statSync(video).size / (1024 * 1024)
     console.log(`video: ${video} (${seconds.toFixed(1)} s, ${size.width * PIXEL_RATIO}x${size.height * PIXEL_RATIO}, ${megabytes.toFixed(1)} MB)`)
+    const silences = recorder.narration.length ? findSilences(recorder.narration, seconds) : []
     if (megabytes > LARGE_FILE_MB) console.log(`note: over ${LARGE_FILE_MB} MB, which some hosts refuse; shorten the video`)
     if (recorder.parts.length) console.log(`parts: ${recorder.parts.map(({ name, at }) => `${formatTime(at)} ${name}`).join(' | ')}`)
     console.log(`review: ${path.join(outDir, 'review.png')} and ${recorder.moments.length} frames in ${path.join(outDir, 'moments')}`)
-    return 0
+    if (!silences.length) return 0
+    console.error(`record-video: silent: ${silences.join(', ')}: add say to the steps shown then and record again (the video is kept to look at)`)
+    return 1
   } catch (error) {
     console.error(`record-video: failed at ${place}: ${error.message.split('\n').slice(0, 6).join('\n  ')}`)
     const hasShot = page && await page.screenshot({ path: failureShot }).then(() => true, () => false)
@@ -741,6 +848,8 @@ async function record(options, plan, voice) {
 
 const options = parseArgs(process.argv.slice(2))
 const plan = readPlan(options.stepsFile)
+const narrationProblems = options.isSilent ? [] : findNarrationProblems(plan)
+if (narrationProblems.length) die(2, `${options.stepsFile} does not tell the viewer what to do (--silent for no voice):\n  ${narrationProblems.join('\n  ')}`)
 if (options.isCheck) {
   console.log(`steps file ok: ${plan.steps.length} steps`)
 } else {

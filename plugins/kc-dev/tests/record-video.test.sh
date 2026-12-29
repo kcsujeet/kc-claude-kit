@@ -52,6 +52,31 @@ names 'steps[1]: not an object' "{ $start, \"title\": { \"heading\": \"T\" }, \"
 names 'steps[1]: not an object' "{ $start, \"title\": { \"heading\": \"T\" }, \"steps\": [ [] ] }"
 names 'steps[1]: not an object' "{ $start, \"title\": { \"heading\": \"T\" }, \"steps\": [ \"click\" ] }"
 names 'steps[1]: hold needs a number' "{ $start, \"title\": { \"heading\": \"T\" }, \"steps\": [ { \"hold\": 0 } ] }"
+# A narrated video has to tell the viewer what to do. A part's card is gone by the time its actions happen.
+cat > "$work_dir/mute.json" <<'JSON'
+{ "start": "/", "ready": "h1", "title": { "heading": "T" }, "recap": { "heading": "R" }, "steps": [
+  { "part": "A guest opens the link", "say": "A guest opens the link." }, { "click": "a" }, { "highlight": "b" },
+  { "caption": "c", "say": "Press Edit, then Save." }, { "click": "d" }, { "see": "e" }, { "click": "f" } ] }
+JSON
+status=0; node "$recorder" "$work_dir/mute.json" --check > "$work_dir/mute.log" 2>&1 || status=$?
+expect "a video that does not say what to do exits 2" [ "$status" -eq 2 ]
+named=$(sed -n 's/^  \([a-z]*\(\[[0-9]*\]\)*\).*/\1/p' "$work_dir/mute.log" | xargs)
+expect "it names each step left unsaid ($named)" [ "$named" = "title recap steps[2] steps[3]" ]
+# said <say> <steps>: the check's exit code for actions under one sentence.
+said() {
+  echo "{ \"start\": \"/\", \"ready\": \"h1\", \"title\": { \"heading\": \"T\", \"say\": \"T.\" }, \"steps\": [ { \"see\": \"h1\", \"say\": \"$1\" }, $2 ] }" > "$work_dir/said.json"
+  node "$recorder" "$work_dir/said.json" --check > "$work_dir/said.log" 2>&1
+}
+save='{ "click": "role=button[name=\"Save order\"]" }'
+expect "a sentence that names the control passes" said 'Now press Save.' "$save"
+expect "one sentence may name several controls" said 'Open Actions, choose Preview, then press Escape.' \
+  '{ "click": "role=button[name=\"Actions\"]" }, { "click": "role=menuitem[name=\"Preview\"]" }, { "press": "Escape" }'
+expect "a control found by test id needs no name" said 'Now accept.' '{ "click": "[data-testid=\"ok\"]" }'
+expect "a value picked can be what is named" said 'Choose Sent.' '{ "select": "role=combobox[name=\"Status\"]", "value": "Sent" }'
+for unsaid in 'Click.' 'Your credit is saved.'; do
+  if said "$unsaid" '{ "click": "role=button[name=\"Edit\"]" }'; then fail "\"$unsaid\" does not name Edit"; else ok "\"$unsaid\" does not name Edit"; fi
+done
+expect "--silent needs no narration" node "$recorder" "$work_dir/mute.json" --check --silent
 # exits_2 <label> <text it prints> <arguments>...
 exits_2() {
   local label=$1 text=$2 status=0; shift 2
@@ -131,7 +156,7 @@ cat > "$work_dir/tablet.json" <<JSON
 JSON
 echo "{ \"cookies\": [], \"origins\": [ { \"origin\": \"$base_url\", \"localStorage\": [ { \"name\": \"greeting\", \"value\": \"Welcome back\" } ] } ] }" > "$work_dir/state.json"
 cat > "$work_dir/script.json" <<JSON
-{ $opening, "steps": [ { "see": "#status", "say": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty" } ] }
+{ "start": "/", "ready": "h1", "title": { "heading": "Orders", "say": "Orders." }, "steps": [ { "hold": 6 }, { "see": "#status", "say": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty" } ] }
 JSON
 cat > "$work_dir/parts.json" <<JSON
 { $opening, "steps": [ { "part": "First" }, { "hold": 0.5 } ] }
@@ -150,18 +175,18 @@ JSON
 mkdir -p "$work_dir/broken/node_modules/playwright-core"
 echo 'exports.chromium = { launch: async ({ channel }) => { throw new Error(channel ? "chrome crashed" : "not downloaded") } }' > "$work_dir/broken/node_modules/playwright-core/index.js"
 cp "$work_dir/native.json" "$work_dir/nobrowser.json"
-for name in desktop phone twice native late; do record "$name"; done
+for name in desktop phone twice native late; do record "$name" --silent; done
 # Silent, so the voice does not keep the card up: the cap is what is tested.
 record wordy --silent
 record parts --silent
-record tablet --storage-state "$work_dir/state.json"
-record nobrowser --playwright-from "$work_dir/broken"
+record tablet --silent --storage-state "$work_dir/state.json"
+record nobrowser --silent --playwright-from "$work_dir/broken"
 mkdir -p "$work_dir/themed-kit/scripts" "$work_dir/themed-kit/theme"; cp "$skill_dir"/scripts/* "$work_dir/themed-kit/scripts/"
 echo '{ "card": "#103996", "logo": "logo.svg" }' > "$work_dir/themed-kit/theme/theme.json"
 echo '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40"><rect width="100" height="40" fill="white"/></svg>' > "$work_dir/themed-kit/theme/logo.svg"
 recorder=$work_dir/themed-kit/scripts/record-video.mjs
 cat > "$work_dir/themed.json" <<JSON
-{ $opening, "steps": [ { "caption": "Spoken aloud" } ] }
+{ "start": "/", "ready": "h1", "title": { "heading": "Orders", "say": "Orders." }, "steps": [ { "caption": "Spoken aloud" } ] }
 JSON
 record themed
 record script
@@ -238,6 +263,21 @@ read -r red _ blue <<< "$(read_pixel "$work_dir/themed.png" 2700 1500)"
 expect "the theme colours the cards (red ${red:-none}, blue ${blue:-none})" [ "$(( ${blue:-0} - ${red:-0} ))" -gt 100 ]
 expect "the theme's logo is on the title card" is_near "$(read_pixel "$work_dir/themed.png" 300 150)" "255 255 255"
 audio() { ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "$1"; }
+expect "a long silence fails the recording" [ "$(cat "$work_dir/script.status")" = 1 ]
+expect "it says where" grep -qE 'silent: 0:[0-9]{2} to 0:[0-9]{2}' "$work_dir/script.log"
+expect "a video spoken throughout passes" [ "$(cat "$work_dir/themed.status")" = 0 ]
+# A narrated video keeps the screen's shape. 1418 is in the subtitle's lower padding, 12% above the bottom: grey
+# over the white page only while a subtitle is up.
+expect "a narrated video is no taller than the page" [ "$(probe stream=width,height "$work_dir/script/script.mp4")" = "2880,1620" ]
+levels "$work_dir/script/script.mp4" 1440 1418 > "$work_dir/subtitle.levels"
+subtitled=$(awk '$1 > 60 && $1 < 110 && NR > 150 { n++ } END { print n + 0 }' "$work_dir/subtitle.levels")
+expect "what is said shows as a subtitle ($subtitled frames)" [ "$subtitled" -gt 90 ]
+# box_width <frame number>: how wide the subtitle is in that frame.
+box_width() { ffmpeg -v error -i "$work_dir/script/script.mp4" -vf "select=eq(n\\,$1),format=gray,crop=2880:1:0:1418" -frames:v 1 -f rawvideo - | od -An -v -tu1 | tr -s ' ' '\n' | between 60 110; }
+# The first unbroken run of subtitled frames: the video's fade out is grey too.
+read -r first last <<< "$(awk 'NR > 150 && $1 > 60 && $1 < 110 { if (!a) a = NR; b = NR; next } a { exit } END { print a + 10, b - 12 }' "$work_dir/subtitle.levels")"
+widths="$(box_width "${first:-0}") $(box_width "${last:-0}")"
+expect "the subtitle moves on with the voice (widths $widths)" awk -v w="$widths" 'BEGIN { split(w, x, " "); d = x[1] - x[2]; exit !(x[1] > 200 && x[2] > 200 && (d > 20 || d < -20)) }'
 expect "--silent has no sound" [ -z "$(audio "$work_dir/wordy/wordy.mp4")" ]
 if command -v say >/dev/null; then
   expect "it is narrated" [ "$(audio "$themed")" = aac ]
