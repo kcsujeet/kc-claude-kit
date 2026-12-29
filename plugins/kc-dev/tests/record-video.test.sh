@@ -25,14 +25,14 @@ expect() { local label=$1; shift; if "$@"; then ok "$label"; else fail "$label";
 has() { grep -qF -- "$2" "$1"; }
 finish() { echo "$failures failed"; [ "$failures" -eq 0 ]; }
 
-# A machine with no voice (CI on Linux) gets a stand-in for say: silence, about as long as the words would take.
+# A machine with no voice (CI on Linux) gets a stand-in for say: a tone, about as long as the words would take.
 if ! command -v say >/dev/null; then
   mkdir "$work_dir/voice"
   cat > "$work_dir/voice/say" <<'SH'
 #!/bin/sh
 [ "$1" = -o ] || exit 0
 words=$(wc -w)
-ffmpeg -v error -f lavfi -i anullsrc=r=22050:cl=mono -t "$(awk -v n="$words" 'BEGIN { print n / 3 }')" "$2"
+ffmpeg -v error -f lavfi -i sine=frequency=220:sample_rate=22050 -t "$(awk -v n="$words" 'BEGIN { print n / 3 }')" "$2"
 SH
   chmod +x "$work_dir/voice/say"
   PATH=$work_dir/voice:$PATH
