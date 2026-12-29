@@ -10,12 +10,12 @@ description: "Writes pull request comments and replies to reviewers, and posts t
 1. Load `kc-dev:write-for-humans` first.
 2. Read the author's description, replies and code comments. Do not ask what they already answered.
 3. Check each claim at the current head of the branch.
-4. Leave out what the author would fix in seconds. Say in chat what you left out.
+4. Leave out what the author would fix in seconds, unless the repo's own guide asks for it. Name in chat each one you left out.
 5. One topic per comment, one to three sentences: what goes wrong for the user, why, what to do. Name every place with the same problem.
 6. Start with a label on its own line: **issue** (a defect), **suggestion** (a better way, with the reason), **question** (you truly do not know), **nitpick** (taste) or **praise**.
 7. Add code only for a fix of one or two lines, and only after trying it.
 8. Link tickets and pull requests; do not leave a bare number.
-9. Save each draft to a file and run `bash "${CLAUDE_PLUGIN_ROOT}/skills/write-for-humans/scripts/check-writing.sh" --comments <file>...`. Fix what it prints.
+9. Save each draft to a file and run `bash "${CLAUDE_PLUGIN_ROOT}/skills/write-for-humans/scripts/check-writing.sh" --comments <file>...`. Fix what it prints, then read each draft back as `kc-dev:write-for-humans` says.
 
 ## Someone else's pull request
 

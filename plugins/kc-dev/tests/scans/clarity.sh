@@ -35,7 +35,6 @@ src/submission-field-row.tsx:1: const value = (maybeThing() ?? fallbackThing()) 
 src/submission-field-row.tsx:2: const id = raw as string
 src/submission-field-row.tsx:3: const modes = ['a', 'b'] as const
 src/submission-field-row.tsx:4: const widget = response as unknown as Widget
-src/submission-field-row.tsx:5: import { format as formatDate } from 'date-fns'
 src/submission-field-row.tsx:10: const { url } = (await response.json()) as { url: string }
 src/submission-field-row.tsx:11: const pair = point as [number, number]
 KC_FIXTURE_EOF
@@ -45,7 +44,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/src/submission-field-row.tsx
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,13 @@
 +const value = (maybeThing() ?? fallbackThing()) as Thing
 +const id = raw as string
 +const modes = ['a', 'b'] as const
@@ -57,6 +56,8 @@ index 0000000..1111111
 +// this was fine
 +const { url } = (await response.json()) as { url: string }
 +const pair = point as [number, number]
++/** Restarts it, answering as the API leaves it. */
++ * the names it knows as types.
 KC_FIXTURE_EOF
 
 fixture conditional-spreads

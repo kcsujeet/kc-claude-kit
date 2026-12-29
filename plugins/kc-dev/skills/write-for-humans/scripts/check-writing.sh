@@ -13,6 +13,9 @@
 #     bullet is its own paragraph;
 #   - none of the step words that say how the code does a thing, not what happens: enqueue, dequeue,
 #     instantiate, invoke;
+#   - with --comments, no name for a piece of code syntax where plain words do ("early return", "ternary",
+#     "spread", "memoize", "undefined"), outside inline code;
+#   - with --comments, no pointer the reader has to look up ("in both places", "the former", "respectively");
 #   - no sweeping claim ("nothing was lost", "no tests were dropped", "works everywhere") in a paragraph with
 #     neither a number nor a link that backs it.
 # A set of texts (two or more, each of two or more sentences) must not have two that open with the same
@@ -37,6 +40,13 @@ KC_COMMENTS=$comments perl -CSA -e '
   my $max_words = 25;
   my $max_sentences = 2;
   my $step_words = qr/\b(enqueue[ds]?|enqueuing|dequeue[ds]?|dequeuing|instantiat(?:e|es|ed|ing)|invok(?:e|es|ed|ing))\b/i;
+  my %plain_words_for = (
+    "early return" => "a simple `if`", "ternary" => "`? :`", "ternaries" => "`? :`", "undefined" => "empty, or not set",
+    "conditional spread" => "say what the line does", "spreads" => "adds the fields", "memoize" => "remember", "memoizes" => "remembers", "memoized" => "remembered",
+    "memoization" => "remembering", "nullish" => "empty", "coerce" => "turn into", "coerces" => "turns into", "coerced" => "turned into",
+  );
+  my $code_jargon = join "|", map { s/ /\\s+/r } sort { length $b <=> length $a } keys %plain_words_for;
+  my $lost_pointer = qr/\b(in both places|in both spots|the former|the latter|respectively|the aforementioned)\b/i;
   my $sweeping_claim = qr/\b(nothing (?:else )?(?:(?:was|is|has been|got) )?(?:lost|changed|broken|broke|dropped|removed|missed)|no (?:\w+ )?(?:checks?|tests?|data|behaviou?r|features?) (?:(?:was|were|is|are|has been|have been|got) )?(?:lost|changed|broken|dropped|removed)|works? everywhere|(?:fully|completely) (?:safe|tested|covered))\b/i;
   my $proof_mark = "\x{1}";
   my @texts;
@@ -52,6 +62,15 @@ KC_COMMENTS=$comments perl -CSA -e '
   for my $entry (@texts) {
     my ($where, $text) = @$entry;
     $text =~ s/```.*?```//gs;
+    (my $spoken = $text) =~ s/`[^`\n]*`//g;
+    if ($ENV{KC_COMMENTS}) {
+      if ($spoken =~ /\b($code_jargon)\b/i) {
+        my $word = $1;
+        (my $key = lc $word) =~ s/\s+/ /g;
+        report($where, "uses the code word \"$word\"; say it plainly ($plain_words_for{$key})");
+      }
+      report($where, "points with \"$1\"; name the thing or the place instead") if $spoken =~ $lost_pointer;
+    }
     $text =~ s/`([^`\n]*)`/($1 =~ m{\d} ? $proof_mark : "") . "code"/ge;
     $text =~ s/\[([^\]\n]*)\]\([^)\s]*\)/$proof_mark$1/g;
     $text =~ s{https?://\S+}{${proof_mark}link}g;

@@ -8,8 +8,8 @@
 #                     (default: origin's default branch)
 #
 # Writes to <dir>: change.diff, files.txt (changed paths) and scans.txt (what each scan in scans/ printed:
-# lines that often hold a problem, each to be judged). Prints the head commit, the size (small or full), why,
-# and the rules pages the changed files call for.
+# lines that often hold a problem, each numbered so check-answers.sh can ask for its answer). Prints
+# the head commit, the size (small or full), why, and the rules pages the changed files call for.
 # Small is at most 5 files and 200 changed lines outside tests, with none of the risky paths below.
 # Exits 1 when the change cannot be read, 2 on a usage error.
 set -euo pipefail
@@ -80,13 +80,20 @@ for scan in "$plugin_root"/skills/review/scans/*/*.sh; do
 done
 wait
 total_hits=0
+numbered_hits=0
 for scan_output in "$scans_tmp"/*; do
   [ -s "$scan_output" ] || continue
   hits=$(grep -c '' "$scan_output")
   total_hits=$((total_hits + hits))
+  shown_hits=$((hits < SCAN_LINES ? hits : SCAN_LINES))
   echo "## $(basename "$scan_output") ($hits)"
-  head -n "$SCAN_LINES" "$scan_output"
-  [ "$hits" -le "$SCAN_LINES" ] || echo "... $((hits - SCAN_LINES)) more: bash \"$plugin_root/skills/review/scans/$(basename "$scan_output" | sed 's#-#/#').sh\" \"$out_dir/change.diff\""
+  awk -v before="$numbered_hits" -v shown="$shown_hits" 'NR <= shown { print "[" before + NR "] " $0 }' "$scan_output"
+  numbered_hits=$((numbered_hits + shown_hits))
+  # The hits left out share one number, so they are answered too.
+  if [ "$hits" -gt "$SCAN_LINES" ]; then
+    numbered_hits=$((numbered_hits + 1))
+    echo "[$numbered_hits] ... $((hits - SCAN_LINES)) more: bash \"$plugin_root/skills/review/scans/$(basename "$scan_output" | sed 's#-#/#').sh\" \"$out_dir/change.diff\""
+  fi
 done > "$out_dir/scans.txt"
 rm -rf "$scans_tmp"
 
