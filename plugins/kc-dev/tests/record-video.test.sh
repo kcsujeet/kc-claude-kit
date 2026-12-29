@@ -224,6 +224,7 @@ levels "$work_dir/wordy/wordy.mp4" 1440 40 > "$work_dir/wordy.levels"
 card_frames=$(awk '$1 > 235 { print NR; exit }' "$work_dir/wordy.levels")
 expect "a wordy card leaves within 5 s (${card_frames:-never} frames)" [ "${card_frames:-999}" -le 150 ]
 dissolve=$(head -n "${card_frames:-0}" "$work_dir/wordy.levels" | between 60 235)
+echo "DEBUG levels: $(head -n $((${card_frames:-200} + 10)) "$work_dir/wordy.levels" | uniq -c | tr "\n" " ")"
 expect "a card dissolves into the app, not cuts ($dissolve frames between)" [ "$dissolve" -ge 4 ]
 last=$(tail -n 1 "$work_dir/wordy.levels")
 expect "a video with no recap ends faded out (brightness ${last:-none})" [ "${last:-255}" -lt 60 ]
