@@ -404,7 +404,7 @@ class Recorder {
     session.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       session.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
       if (!this.isRecording) return
-      const file = path.join(framesDir, `${this.frames.length}.png`)
+      const file = path.join(framesDir, `${this.frames.length}.jpg`)
       fs.writeFileSync(file, Buffer.from(data, 'base64'))
       this.frames.push({ file, at: metadata.timestamp })
     })
@@ -412,7 +412,7 @@ class Recorder {
 
   async start() {
     this.isRecording = true
-    await this.session.send('Page.startScreencast', { format: 'png' })
+    await this.session.send('Page.startScreencast', { format: 'jpeg', quality: 100 })
     for (let waited = 0; this.frames.length === 0; waited += FIRST_FRAME_POLL_MS) {
       if (waited > FIRST_FRAME_TIMEOUT_MS) throw new Error('Chrome sent no frame')
       await sleep(FIRST_FRAME_POLL_MS)
@@ -602,7 +602,7 @@ async function encode(frames, endedAt, size, outFile) {
   const startedAt = frames[0].at
   const tickCount = Math.max(1, Math.round((endedAt - startedAt) * FRAMES_PER_SECOND))
   const scale = `${size.width * PIXEL_RATIO}:${size.height * PIXEL_RATIO}`
-  const ffmpeg = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(FRAMES_PER_SECOND), '-c:v', 'png', '-i', '-',
+  const ffmpeg = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(FRAMES_PER_SECOND), '-c:v', 'mjpeg', '-i', '-',
     '-vf', `scale=${scale}:out_range=tv,setsar=1,format=yuv420p`, '-c:v', 'libx264', '-crf', '18', '-movflags', '+faststart', outFile], { stdio: ['pipe', 'ignore', 'pipe'] })
   let errorText = ''
   ffmpeg.stderr.on('data', (chunk) => { errorText += chunk })
