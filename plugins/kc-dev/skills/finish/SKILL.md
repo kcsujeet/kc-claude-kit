@@ -13,7 +13,7 @@ description: "Takes a change you built to a pull request: reviews it once, fixes
 4. Do not start another review for the fixes. Read your own diff of them again. Send one bug reviewer only when they add a new risk (data, sign-in, money) or more than 200 lines.
 5. Try the change with `kc-dev:test`, the way its user meets it.
 6. Run the repo's tests, types and lint, once, on the final code.
-7. Write the pull request with `kc-dev:write-for-humans`. For a visible change, attach screenshots and a video (`kc-dev:record-video`).
+7. Write the pull request with `kc-dev:write-for-humans`. For a visible change, attach screenshots and a video (`kc-dev:record-change-walkthrough`).
 8. Commit the rest, push, open the pull request and ask for the usual reviewer. No question is needed for this.
 9. After every push, run `bash "${CLAUDE_PLUGIN_ROOT}/skills/finish/scripts/watch-checks.sh" <pull request>` in the background. When it ends, say what passed, what failed and why, without being asked.
 

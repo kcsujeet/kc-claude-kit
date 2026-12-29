@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests kc-dev:record-video: record-video.mjs refuses a bad steps file and names each problem, and records a small
+# Tests kc-dev:record-change-walkthrough: record-video.mjs refuses a bad steps file and names each problem, and records a small
 # page (fixtures/record-video) into an MP4 of the right size and length whose frames show each kind of overlay.
 # Recording needs ffmpeg, Chrome and a folder with Playwright (KC_VIDEO_PLAYWRIGHT, default the current folder);
 # without them those cases are skipped, or fail when KC_VIDEO_TEST_REQUIRED=1.
@@ -8,7 +8,7 @@ set -euo pipefail
 export RECORD_VIDEO_VOICE=say
 
 plugin_dir=$(cd "$(dirname "$0")/.." && pwd)
-skill_dir=$plugin_dir/skills/record-video
+skill_dir=$plugin_dir/skills/record-change-walkthrough
 fixture_dir=$plugin_dir/tests/fixtures/record-video
 playwright_dir=${KC_VIDEO_PLAYWRIGHT:-$PWD}
 work_dir=$(mktemp -d)

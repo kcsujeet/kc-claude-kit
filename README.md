@@ -22,7 +22,7 @@
 | "does this work?" | The change tried out the way a user would ([`test`](plugins/kc-dev/skills/test/SKILL.md)) |
 | "open a PR" | One review, the fixes, the checks, the pull request ([`finish`](plugins/kc-dev/skills/finish/SKILL.md)) |
 
-- The rest: [`record-video`](plugins/kc-dev/skills/record-video/SKILL.md), [`comment-on-pr`](plugins/kc-dev/skills/comment-on-pr/SKILL.md), [`write-for-humans`](plugins/kc-dev/skills/write-for-humans/SKILL.md), [`write-lessons`](plugins/kc-dev/skills/write-lessons/SKILL.md), [`clean-up`](plugins/kc-dev/skills/clean-up/SKILL.md).
+- The rest: [`record-change-walkthrough`](plugins/kc-dev/skills/record-change-walkthrough/SKILL.md), [`comment-on-pr`](plugins/kc-dev/skills/comment-on-pr/SKILL.md), [`write-for-humans`](plugins/kc-dev/skills/write-for-humans/SKILL.md), [`write-lessons`](plugins/kc-dev/skills/write-lessons/SKILL.md), [`clean-up`](plugins/kc-dev/skills/clean-up/SKILL.md).
 
 ## What else it does
 
