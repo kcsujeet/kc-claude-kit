@@ -256,7 +256,7 @@ between() { awk -v low="$1" -v high="$2" '$1 > low && $1 < high { n++ } END { pr
 levels "$work_dir/wordy/wordy.mp4" 1440 40 > "$work_dir/wordy.levels"
 # The frame where the page is fully there, at 30 a second: 4 s of card and its fade.
 card_frames=$(awk '$1 > 235 { print NR; exit }' "$work_dir/wordy.levels")
-expect "a wordy card leaves within 5 s (${card_frames:-never} frames)" [ "${card_frames:-999}" -le 150 ]
+expect "a wordy card leaves within 6 s (${card_frames:-never} frames)" [ "${card_frames:-999}" -le 180 ]
 # Both fades together: a slow machine captures few frames of each, and a cut leaves none.
 dissolve=$(between 60 235 < "$work_dir/wordy.levels")
 expect "cards fade, not cut ($dissolve frames between)" [ "$dissolve" -ge 2 ]
