@@ -123,6 +123,26 @@ kc_changed_lines() {
   ' "$1"
 }
 
+# Prints every line of the new side the diff shows as `path<TAB>line<TAB><+ or space><TAB>text`, the unchanged ones
+# around a change included, for a scan that has to know what stands between two added lines.
+kc_shown_lines() {
+  awk '
+    function get_count(range, parts) { return split(range, parts, ",") > 1 ? parts[2] + 0 : 1 }
+    old_left > 0 || new_left > 0 {
+      marker = substr($0, 1, 1)
+      if (marker == "\\") next
+      if (marker != "+") old_left--
+      if (marker == "-") next
+      new_left--
+      if (path != "") printf "%s\t%d\t%s\t%s\n", path, line, (marker == "+" ? "+" : " "), substr($0, 2)
+      line++
+      next
+    }
+    /^\+\+\+ / { path = substr($0, 5); sub(/\t.*$/, "", path); sub(/^b\//, "", path); if (path == "/dev/null") path = ""; next }
+    /^@@ / { old_left = get_count($2); new_left = get_count($3); line = substr($3, 2) + 0 }
+  ' "$1"
+}
+
 # Prints the new-side path of every file the diff creates (old side /dev/null).
 kc_added_files() {
   awk '

@@ -44,6 +44,8 @@ src/layout.spec.ts:2: expect(widget.label).toBeTruthy()
 src/layout.spec.ts:3: expect(value).toBeDefined()
 src/layout.spec.ts:4: expect(value).not.toBeNull()
 src/layout.spec.ts:9: expect(count).toBeLessThanOrEqual(10)
+src/layout.spec.ts:10: expect(screen.getByText(/33.180/)).toBeInTheDocument()
+src/layout.spec.ts:11: expect(label).toMatch(/5 items/)
 KC_FIXTURE_EOF
 write_file 'input.diff' <<'KC_FIXTURE_EOF'
 diff --git a/src/layout.spec.ts b/src/layout.spec.ts
@@ -51,7 +53,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/src/layout.spec.ts
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,14 @@
 +expect(result.length).toBeGreaterThan(0)
 +expect(widget.label).toBeTruthy()
 +expect(value).toBeDefined()
@@ -61,6 +63,11 @@ index 0000000..1111111
 +expect(width).toBeCloseTo(41.5, 1)
 +expect(value).toBeNull()
 +expect(count).toBeLessThanOrEqual(10)
++expect(screen.getByText(/33.180/)).toBeInTheDocument()
++expect(label).toMatch(/5 items/)
++expect(label).toMatch(/^5 items$/)
++expect(slug).toMatch(/[a-z]{3,8}-\d+/)
++expect(screen.getByText(/saved/)).toBeInTheDocument()
 diff --git a/src/layout.ts b/src/layout.ts
 new file mode 100644
 index 0000000..1111111
@@ -546,4 +553,82 @@ index 0000000..1111111
 +  visit cart_path
 +  expect(page).to have_text("Mug")
 +end
+KC_FIXTURE_EOF
+
+fixture typed-to-pasted
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/order-form.test.tsx:2: await user.paste('100')
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/order-form.test.tsx b/src/order-form.test.tsx
+index 1111111..2222222 100644
+--- a/src/order-form.test.tsx
++++ b/src/order-form.test.tsx
+@@ -1,1 +1,2 @@
+-await user.type(priceInput(), '100')
++await user.click(priceInput())
++await user.paste('100')
+diff --git a/src/note.test.tsx b/src/note.test.tsx
+index 1111111..2222222 100644
+--- a/src/note.test.tsx
++++ b/src/note.test.tsx
+@@ -1,1 +1,2 @@
+-await user.type(noteInput(), 'a')
++await user.type(noteInput(), 'b')
++await user.paste('c')
+diff --git a/src/clipboard.ts b/src/clipboard.ts
+index 1111111..2222222 100644
+--- a/src/clipboard.ts
++++ b/src/clipboard.ts
+@@ -1,1 +1,1 @@
+-editor.type('a')
++editor.paste('a')
+KC_FIXTURE_EOF
+
+fixture typed-to-pasted.moved-tests
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/price.test.tsx:1: await user.paste('100')
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/drawer.test.tsx b/src/drawer.test.tsx
+index 1111111..2222222 100644
+--- a/src/drawer.test.tsx
++++ b/src/drawer.test.tsx
+@@ -1,2 +1,1 @@
+-await user.type(priceInput(), '100')
+-await user.type(noteInput(), 'a')
++await user.click(save())
+diff --git a/src/price.test.tsx b/src/price.test.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/price.test.tsx
+@@ -0,0 +1,2 @@
++await user.paste('100')
++await user.type(noteInput(), 'a')
+KC_FIXTURE_EOF
+
+fixture early-absence.unchanged-lines
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/inbox.test.tsx:6:     expect(screen.queryByText('Add')).not.toBeInTheDocument()
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/inbox.test.tsx b/src/inbox.test.tsx
+index 1111111..2222222 100644
+--- a/src/inbox.test.tsx
++++ b/src/inbox.test.tsx
+@@ -1,6 +1,12 @@
+-    describe('off', () => ({
++    await changeSetting({
+       enabled: false
+     })
+ 
++    // the button goes
++    expect(screen.queryByText('Add')).not.toBeInTheDocument()
++    await changeSetting({ enabled: true })
+     await screen.findByText('Add')
++    expect(screen.queryByText('Paused')).not.toBeInTheDocument()
++    await changeSetting({ enabled: false })
+ 
+     expect(screen.queryByText('Old')).not.toBeInTheDocument()
 KC_FIXTURE_EOF

@@ -2,7 +2,7 @@
 # read-commands.pl <folder> < command text: the merges, posts, texts and pushes a shell command would do, one per line,
 # for guard-commands.sh. It reads quotes, comments, heredocs, $(...) and leading words (if, !, env, timeout 60) the way
 # a shell does, so what a command only mentions is not listed. Fields are cut by \x1f:
-#   merge <approved>
+#   merge <approved> <stack split> <folder> <repo> <target>
 #   post  <approved> <folder> <repo> <pull|issue> <target>   target: empty = the current branch's, ? = cannot be told
 #   text  <folder> <repo> <words> <file>...                  a text sent to a pull request or an issue
 #   push  <folder> <remote> <ref> <words> <commits first>    ref: * = every branch; the last is 1 after a git commit
@@ -36,11 +36,11 @@ my %SHORT_VALUE_FLAGS = (
   'pr merge' => 'AbFtR', 'pr comment' => 'bFR', 'pr review' => 'bFR', 'pr create' => 'aBbFHlmprTtR', 'pr edit' => 'bFBtmR',
   'pr close' => 'cR', 'pr reopen' => 'cR', 'pr checkout' => 'bR',
   'issue create' => 'abFlmptTR', 'issue comment' => 'bFR', 'issue edit' => 'bFtmR', 'issue close' => 'crR', 'issue reopen' => 'cR',
-  'api' => 'FfHXqtp',
+  'api' => 'FfHXqtp', 'stack merge' => '',
 );
 my $LONG_VALUE_FLAG = qr/^(?:author-email|body|body-file|match-head-commit|subject|repo|assignee|base|head|label|milestone
   |project|reviewer|template|title|recover|attach|field|raw-field|header|hostname|input|jq|method|cache|preview|reason
-  |add-.*|remove-(?!milestone).*|push-option|receive-pack|exec)$/x;
+  |add-.*|remove-(?!milestone).*|merge-method|push-option|receive-pack|exec)$/x;
 
 my $MERGE_MUTATION = qr/\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b/;
 my $POST_MUTATION = qr/\b(?:addComment|updateIssueComment|submitPullRequestReview|(?:add|update)PullRequestReview\w*)\b/;
@@ -107,6 +107,12 @@ sub emit_text {
   emit('text', $folder, $repo, join(' ', @words_so_far, @said), map { expand_home($_) } @unread);
 }
 
+# A merge, with what the person said about it.
+sub emit_merge {
+  my ($approved, $repo, $target) = @_;
+  emit('merge', @$approved{qw(merge split)}, $folder, $repo, $target);
+}
+
 sub read_gh_api {
   my ($approved, $words, $files, $plain, $flags) = @_;
   my $path = $plain->[1] // '';
@@ -115,7 +121,7 @@ sub read_gh_api {
   my @files = (@$files, values_of($flags, 'input'), map { /^[^=]*=\@(.+)$/s ? $1 : () } @fields);
   if ($path eq 'graphql') {
     my $query = join "\n", @fields, @heredocs, map { read_file($_) } @files;
-    emit('merge', $approved->{merge}) if $query =~ $MERGE_MUTATION;
+    emit_merge($approved, '', '?') if $query =~ $MERGE_MUTATION;
     emit('post', $approved->{post}, $folder, '', 'pull', '?') if $query =~ $POST_MUTATION;
     emit_text('', $words, @files) if $query =~ /\bmutation\b/;
     return;
@@ -126,7 +132,7 @@ sub read_gh_api {
   # A repo held in one variable has no slash.
   my ($repo, $section, $rest) = $path =~ m{^repos/([^/]+/[^/]+|[^/]*\$[^/]*)/(pulls|issues)\b/?(.*)$} or return;
   $repo = $approved->{repo} if $repo =~ /\{/;
-  return emit('merge', $approved->{merge}) if $section eq 'pulls' && $rest =~ m{^[^/]+/merge\b};
+  return emit_merge($approved, $repo, $1) if $section eq 'pulls' && $rest =~ m{^([^/]+)/merge\b};
   my $target_kind = $section eq 'pulls' ? 'pull' : 'issue';
   if ($rest =~ m{^([^/]+)/(?:comments|reviews)\b}) { emit('post', $approved->{post}, $folder, $repo, $target_kind, $1) }
   elsif ($rest =~ m{^comments/}) { emit('post', $approved->{post}, $folder, $repo, $target_kind, '?') }
@@ -143,7 +149,6 @@ sub read_gh {
   ($plain, my $flags) = read_flags($SHORT_VALUE_FLAGS{$name}, $closes ? qr/^(?:comment|reason|repo)$/ : $LONG_VALUE_FLAG, @words);
   return if $flags->{help} || $flags->{h} || $flags->{'disable-auto'};
   return read_gh_api($approved, \@words, $files, $plain, $flags) if $name eq 'api';
-  return emit('merge', $approved->{merge}) if $name eq 'pr merge';
   if ($name eq 'pr checkout') { $moves_branch = $leaves_branch = 1; return }
   return if $closes && !values_of($flags, qw(c comment));
   my ($repo) = (values_of($flags, qw(R repo)), $approved->{repo});
@@ -151,6 +156,9 @@ sub read_gh {
   my $target_kind = $name =~ /^pr / ? 'pull' : 'issue';
   # A link says which repo, whatever the flag says.
   ($repo, $target) = ($1, $2) if $target =~ m{^https?://[^/]+/([^/]+/[^/]+)/(?:pull|issues)/(\d+)};
+  return emit_merge($approved, $repo, $target) if $name eq 'pr merge';
+  # A whole stack lands in the right order by itself.
+  return emit_merge($approved, $repo, '?') if $name eq 'stack merge';
   emit('post', $approved->{post}, $folder, $repo, $target_kind, $target) if $name =~ / (?:comment|review|close|reopen)$/;
   emit_text($repo, \@words, @$files, values_of($flags, qw(F body-file)));
 }
@@ -229,7 +237,7 @@ sub read_command {
   elsif ($program =~ /^(?:bash|sh|zsh)$/) { read_shell($heredocs, @words) }
   elsif ($program eq 'git') { read_git(@words) }
   elsif ($program eq 'gh') {
-    my %approved = (merge => $assigned{KC_MERGE_APPROVED}, post => $assigned{KC_POST_APPROVED},
+    my %approved = (merge => $assigned{KC_MERGE_APPROVED}, split => $assigned{KC_STACK_SPLIT}, post => $assigned{KC_POST_APPROVED},
       repo => $assigned{GH_REPO} // $variables{GH_REPO} // $ENV{GH_REPO});
     read_gh(\%approved, $target_from_stdin, $files, @words);
   }

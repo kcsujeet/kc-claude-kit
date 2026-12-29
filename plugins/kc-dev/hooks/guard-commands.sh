@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The kit's three blocks, on a Bash command before it runs. Everything else is left alone.
-#   merge   a pull request, without KC_MERGE_APPROVED=1 in front of the command
+#   merge   a pull request, without KC_MERGE_APPROVED=1 in front of the command. One that another open pull request is
+#           built on lands with it, by gh stack merge; KC_STACK_SPLIT=1 lets it land alone
 #   post    on someone else's pull request, without KC_POST_APPROVED=1 in front of the command
 #   names   a push, or a text sent to a pull request or an issue, that names a private term in a public repo. The terms
 #           are one per line in $KC_CLIENT_TERMS or ~/.claude/kc-client-terms.txt; without that file nothing is checked
@@ -37,6 +38,26 @@ deny() {
 require_merge_yes() {
   [ "$1" = 1 ] ||
     deny "merging a pull request needs the person's yes. Ask them. Once they said yes in this conversation, run it again with KC_MERGE_APPROVED=1 in front."
+  shift
+  require_stack_order "$@"
+}
+
+# require_stack_order <stack split> <folder> <repo> <target>: pull requests built on each other land as one GitHub stack.
+# Merged one by one from the first, each merge changes the base of the next, and GitHub drops the approvals that one has.
+# So a pull request whose branch is the base of another open one waits. A target or a lookup that cannot be read lets the
+# merge through.
+require_stack_order() {
+  local split=$1 folder=${2:-$session_folder} repo=$3 target=$4 head waiting
+  [ "$split" != 1 ] || return 0
+  case "$repo$target" in *'?'* | *'$'* | *'{'*) return 0 ;; esac
+  head=$(cd "$folder" && gh pr view ${target:+"$target"} ${repo:+--repo "$repo"} --json headRefName,isCrossRepository \
+    --jq 'select(.isCrossRepository | not) | .headRefName' 2> /dev/null) || return 0
+  [ -n "$head" ] || return 0
+  waiting=$(cd "$folder" && gh pr list ${repo:+--repo "$repo"} --base "$head" --state open --json url --jq '.[].url' 2> /dev/null | paste -sd ' ' -)
+  [ -n "$waiting" ] || return 0
+  # Everything is built on the default branch, so a release from it is no stack.
+  [ "$head" != "$(cd "$folder" && gh repo view ${repo:+"$repo"} --json defaultBranchRef --jq .defaultBranchRef.name 2> /dev/null)" ] || return 0
+  deny "another open pull request is built on this one ($waiting), and merging this one alone can cost it its approvals. Merge them as one GitHub stack: gh stack link <first> <second> ... when they are not linked yet, then gh stack merge <last>. Only when the person wants this one to land alone, run it again with KC_STACK_SPLIT=1 in front as well."
 }
 
 # may_post_freely <folder> <repo> <pull|issue> <target>: true on the signed-in user's own pull request, and on a plain
@@ -140,7 +161,7 @@ while IFS= read -r line; do
   unset 'fields[${#fields[@]}-1]'
   kind=${fields[0]}
   case "$kind" in
-    merge) require_merge_yes "${fields[1]}" ;;
+    merge) require_merge_yes "${fields[@]:1}" ;;
     post) require_post_yes "${fields[@]:1}" ;;
     text) [ ! -r "$terms_file" ] || check_text "${fields[@]:1}" ;;
     push) [ ! -r "$terms_file" ] || check_push "${fields[@]:1}" ;;

@@ -10,7 +10,9 @@ paths:
 - A one-line expression stays inline; a helper that only passes a call on goes.
 - Say each piece of knowledge once: the same logic, constant or markup in two places becomes one.
 - Give a function one job. A reader does not save, format and send as well.
-- Put code beside its only user; move it to the nearest shared folder when a second real user appears. Shared code never imports from a feature.
+- Put code beside its only user, helpers, types and constants included, in a file named after it (`OrderForm.utils.ts`). When a second real user appears, lift it to the nearest folder that holds all its users and no higher, and lift it again for one further away. Shared code never imports from a feature.
+- Name a shared file by its subject (`orders.utils.ts`) and split it by a smaller one when it grows (`orderHeader.utils.ts`). Add a helper to the file that covers its subject: never a file for each, never a catch-all like `orderHelpers.ts`.
+- Imports flow one way. A file uses its own parts, or what sits in a folder above it. Needing another unit's own helpers, types or constants is the sign to lift them.
 - Names say the role, not the type: no `data`, `result`, `temp` or `item`. Functions start with a verb and name their effect; booleans read as a statement (`isOverdue`).
 - Use the word the codebase already uses for a thing. When a thing changes meaning, rename everything still describing the old one.
 - Return early instead of nesting. Use a lookup object instead of a long `switch` or `else if`. No nested or multi-line ternaries.

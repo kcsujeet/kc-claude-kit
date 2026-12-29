@@ -16,12 +16,13 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 if [ "$#" -ne 1 ]; then kc_require_diff_arg "$(basename "$0")" ""; fi
 kc_require_diff_arg "$(basename "$0")" "$1"
 
-kc_added_lines "$1" | KC_PATHS=$KC_TEST_PATHS awk -F '\t' '
+kc_shown_lines "$1" | KC_PATHS=$KC_TEST_PATHS awk -F '\t' '
   $1 !~ ENVIRON["KC_PATHS"] { next }
   {
     text = $0
-    sub(/^[^\t]*\t[^\t]*\t/, "", text)
-    # A line left unchanged in between may hold the wait, so only lines that follow each other are judged together.
+    sub(/^[^\t]*\t[^\t]*\t[^\t]*\t/, "", text)
+    # Unchanged lines are read as well: one can hold the wait, or only close the call. Lines the diff leaves out
+    # may hold the wait, so only lines that follow each other are judged together.
     if ($1 != path || $2 != line + 1 || text ~ /^[ \t]*(it|test|describe|beforeEach|afterEach)[.(]/) is_unsettled = 0
     path = $1
     line = $2
@@ -29,7 +30,7 @@ kc_added_lines "$1" | KC_PATHS=$KC_TEST_PATHS awk -F '\t' '
     is_absence = text ~ /expect\(.*(\.not\.(toBeInTheDocument|toBeVisible|toHaveBeenCalled)|query(All)?By.*\.(toBeNull|toHaveLength\(0\))|toBeEmptyDOMElement)/
     if (text ~ /\.not\.(toBeNull|toHaveLength\(0\)|toBeEmptyDOMElement)/) is_absence = 0
     if (is_absence) {
-      if (is_unsettled && text !~ /await expect/) print $1 ":" $2 ": " text
+      if (is_unsettled && $3 == "+" && text !~ /await expect/) print $1 ":" $2 ": " text
       next
     }
     if (text ~ /expect\(/) is_unsettled = 0
