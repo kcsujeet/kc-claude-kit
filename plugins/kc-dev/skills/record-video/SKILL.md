@@ -5,13 +5,13 @@ description: "Record a video of a feature or change working in a web app: title 
 
 # Record a video
 
-A good video has no hesitation in it. So everything uncertain is settled first, in the browser; then a script plays the steps once, at reading speed. Examples and fixes: `references/detail.md`.
+- A good video has no hesitation in it. So everything uncertain is settled first, in the browser; then a script plays the steps once, at reading speed. Examples and fixes: `references/detail.md`.
 
 ## Steps
 
 1. **Pick what to show.** Read the change for what a person can now see or do. Nothing visible changed: say so and stop.
 2. **Check the app runs this change.** The server's checkout and branch are the ones being shown, with the data, settings and sign-in the video needs.
-3. **Write the storyboard:** one to four flows, 20 to 40 seconds each, two minutes at most. Each caption says why a step matters, in one sentence of about 15 words. Use made-up data that looks real.
+3. **Write the storyboard:** one to four flows, 20 to 40 seconds each, two minutes at most. Each caption says why a step matters, in one sentence of about 15 words. Use made-up data that looks real. Write the narration with it, as a test walkthrough: the bug first, then what to do, then what should happen (`references/detail.md`).
 4. **Rehearse** each flow by hand in the session's browser, at the size you will record. Note each element's selector and what shows that a step is finished. Put the data back afterwards.
 5. **Write the steps file** (format below, example in `examples/edit-order.json`) and check it:
 
@@ -48,7 +48,9 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/record-video/scripts/record-video.mjs" steps.
 | `{"hold": 2}` | Waits for the viewer, in seconds; never to wait for the app |
 
 - Selectors are Playwright's, by role and name first: `role=button[name="Save"]`. One that matches two elements stops the recording. So does the browser's own confirm, prompt or alert box, which no video shows.
-- Cards, captions and highlights stay up for as long as their words take to read.
+- A card stays 4 seconds at most, a caption or highlight 5, so a card's heading and points stay under 15 words. Everything fades in and out, and without a `recap` the video fades out at the end.
+- The video is narrated: any step, and `title` and `recap`, can carry `"say": "..."`; a card, caption or label without one is read as written. `--silent` turns the voice off.
+- `theme/theme.json`, when the folder exists, sets the cards' colours, font and logo (`references/detail.md`).
 
 ## Checklist
 
@@ -57,6 +59,8 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/record-video/scripts/record-video.mjs" steps.
 - [ ] The device is the one people mainly use the product on, unless the change is about another; a layout change gets a video per layout.
 - [ ] One to four flows, two minutes at most, opening on a title card; every caption says why a step matters.
 - [ ] Every state was reached through the app's own controls, as a person would.
+- [ ] The title card is short enough to take in at a glance.
+- [ ] A tester could repeat the check from the narration alone: it says what was wrong, where to go, what to type and press, and what to expect.
 - [ ] Every image in `moments/` was read whole at full size: sharp, nothing covered or cut off, no spinner, dev badge or stale menu.
 - [ ] No real person's or customer's details, secret or private address is on screen.
 - [ ] The hand-over names the file, its length, the parts' times and any real app error.
