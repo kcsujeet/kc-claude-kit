@@ -3,24 +3,56 @@
   "ready": "role=heading[name=\"Orders\"]",
   "device": "desktop",
   "title": {
-    "eyebrow": "ABC-1 · Orders",
+    "eyebrow": "ABC-1 \u00b7 Orders",
     "heading": "Change an order's status with a note",
-    "points": ["Open the order, pick a status, add a note", "The list shows both at once"]
+    "points": [
+      "Open the order, pick a status, add a note",
+      "The list shows both at once"
+    ],
+    "say": "Until now, a note on an order was saved apart from its status, so the list could show one without the other. Here is how to check they now save together."
   },
   "steps": [
-    { "caption": "Order 1001 is still marked as packed." },
-    { "click": "role=button[name=\"Edit order 1001\"]" },
-    { "see": "role=dialog[name=\"Edit order\"]" },
-    { "fill": "role=textbox[name=\"Note\"]", "text": "Left at reception" },
-    { "select": "role=combobox[name=\"Status\"]", "value": "Sent" },
-    { "caption": "The note travels with the new status.", "at": "top" },
-    { "click": "role=button[name=\"Save\"]" },
-    { "highlight": "#status", "label": "New status and its note" },
-    { "scrollTo": "#footer" },
-    { "caption": "The number of orders stays the same." }
+    {
+      "caption": "Order 1001 is still marked as packed.",
+      "say": "On the Orders page, find order ten oh one. It is marked as packed."
+    },
+    {
+      "click": "role=button[name=\"Edit order 1001\"]",
+      "say": "Press Edit on that order."
+    },
+    {
+      "see": "role=dialog[name=\"Edit order\"]"
+    },
+    {
+      "fill": "role=textbox[name=\"Note\"]",
+      "text": "Left at reception",
+      "say": "Type a note, choose Sent as the status, then press Save."
+    },
+    {
+      "select": "role=combobox[name=\"Status\"]",
+      "value": "Sent"
+    },
+    {
+      "click": "role=button[name=\"Save\"]"
+    },
+    {
+      "highlight": "#status",
+      "label": "New status and its note",
+      "say": "You should see Sent and your note together, without reloading."
+    },
+    {
+      "scrollTo": "#footer"
+    },
+    {
+      "caption": "The number of orders stays the same."
+    }
   ],
   "recap": {
     "heading": "Recap",
-    "points": ["One dialog changes the status and the note", "The list updates without a reload"]
+    "points": [
+      "One dialog changes the status and the note",
+      "The list updates without a reload"
+    ],
+    "say": "Change the status and the note in one go, and both should show in the list at once."
   }
 }

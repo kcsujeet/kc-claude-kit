@@ -16,10 +16,18 @@
 2. **How to check it:** where to go and every action by the label on screen. "Add any item to the basket. In Discount code, type OLD10, then press Apply."
 3. **What should happen now,** and what it looked like before. "You should see This code has expired under the field, and the total should not change."
 
+- It drives, it does not describe. Each part runs "now do this, click that, and here you should see this":
+
+| Describes | Drives |
+|---|---|
+| "A shopper opens the basket. Old codes are refused." | "Now check the shopper's side. Open the basket in a private window." |
+| "The order is previewed." | "Back on the order, open the Actions menu and choose Preview." |
+| "The total includes the gift wrap." | "You should see the gift wrap counted in Total." |
+
 - A card is a slide in a talk: its heading and points are short hints, and its `say` explains them, in the same order and about the same thing. It is neither the points read out nor something else. The first card carries step 1 this way.
-- A `say` on an action is spoken while it happens; on a `see`, the screen stays until it ends. A caption or label without one is read as written.
+- A `say` on an action is spoken while it happens and covers the actions right after it, so it names each of them. A part's card covers none: it is gone by then. On a `see`, the screen stays until the voice ends.
 - Say only what the change does, checked against its ticket and diff.
-- Players on GitHub start muted, so every point is also on screen: never say something only in the voice.
+- Players on GitHub start muted: the subtitles carry the walkthrough then.
 
 ## Voice
 
