@@ -17,10 +17,10 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 kc_require_diff_arg "$(basename "$0")" "${1:-}" " [repo-root]"
 repo_root=${2:-.}
 
-field_flag='getFieldState[(][^)]*[)][.](isDirty|isTouched)|(isDirty|isTouched).*=[[:space:]]*[A-Za-z.]*getFieldState|(dirty|touched)Fields([?][.]|[.]|\[)'
+field_flag='getFieldState[(]|fieldState[?]?[.](isDirty|isTouched)|(dirty|touched)Fields([?][.]|[.]|\[)|[}][[:space:]]*=[^=].*(dirty|touched)Fields|get[(](dirty|touched)Fields'
 kc_changed_files "$1" | while IFS= read -r changed_path; do
   file=$repo_root/$changed_path
   [[ "$changed_path" =~ \.[cm]?[jt]sx?$ ]] && [[ ! "$changed_path" =~ $KC_TEST_PATHS ]] && [ -f "$file" ] || continue
   grep -qE '(^|[^A-Za-z0-9_$])(setValue|resetField)[[:space:]]*\(' "$file" || continue
-  FIELD_FLAG=$field_flag awk -v path="$changed_path" '$0 ~ ENVIRON["FIELD_FLAG"] && !/^[[:space:]]*(\/\/|[*])/ { print path ":" FNR ": " $0 }' "$file"
+  FIELD_FLAG=$field_flag awk -v path="$changed_path" '$0 ~ ENVIRON["FIELD_FLAG"] && !/^[[:space:]]*(\/\/|[*])/ && !/getFieldState[(][^)]*[)][.](error|invalid)/ { print path ":" FNR ": " $0 }' "$file"
 done

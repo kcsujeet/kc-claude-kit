@@ -8,13 +8,17 @@ set -u
 
 payload=$(cat)
 command_text=$(jq -r '.tool_input.command // empty' <<< "$payload" 2> /dev/null) || exit 0
-grep -qE '(^|[^[:alnum:]_])KC_POST_APPROVED=1[[:space:]]' <<< "$command_text" || exit 0
+post='(^|[;&|(])[[:space:]]*KC_POST_APPROVED=["'"'"']?1["'"'"']?[[:space:]]+([A-Za-z_]+=[^[:space:]]*[[:space:]]+)*gh[[:space:]]'
+grep -qE "$post" <<< "$command_text" || exit 0
 
-# The address GitHub answered with, else the one the command names.
-address=$(jq -r '.tool_response | .. | strings' <<< "$payload" 2> /dev/null |
-  grep -oE 'https://github\.com/[^/[:space:]"]+/[^/[:space:]"]+/pull/[0-9]+' | tail -1)
-[ -n "$address" ] ||
-  address=$(sed -nE 's#.*repos/([^/[:space:]]+/[^/[:space:]]+)/pulls/([0-9]+).*#https://github.com/\1/pull/\2#p' <<< "$command_text" | tail -1)
+# The address the command names, else the one GitHub answered with. A comment's own text may link to another pull
+# request, so of an answer in JSON only its html_url counts.
+address=$(sed -nE 's#.*repos/([[:alnum:]_.-]+/[[:alnum:]_.-]+)/(pulls|issues)/([0-9]+).*#https://github.com/\1/pull/\3#p' <<< "$command_text" | tail -1)
+if [ -z "$address" ]; then
+  output=$(jq -r '.tool_response | if type == "object" then .stdout // empty else strings end' <<< "$payload" 2> /dev/null)
+  link=$(jq -r 'if type == "array" then .[0] else . end | .html_url // empty' <<< "$output" 2> /dev/null) || link=$output
+  address=$(grep -oE 'https://github\.com/[^/[:space:]"]+/[^/[:space:]"]+/pull/[0-9]+' <<< "$link" | tail -1)
+fi
 
 events=com.github.pull_request.head.changed.v1,com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1
 jq -n --arg text "Watch this pull request for the author's answer until it is merged or closed, without being asked, and tell the person that you do. Unless a listener for it is already running, run this in the background:

@@ -26,7 +26,7 @@ description: "Reviews a change with separate reviewers and reports the problems 
 **Verdict:** PASSED | FAILED (<n> findings) · **Head:** `<short sha>`
 
 - 🔴 `<file>:<line>` <what goes wrong, and when>. <fix>.
-  Same: `<regex for its cause>` in `<files or folders; the changed files when left out>`; `<file>:<line>` is fine: <reason>
+  Same: `<regex for its cause>` in `<file or folder>`, `<another>` (left out: the changed files); `<file>:<line>` is fine: <reason>
 - 🟠 ...
 
 **Tried:** <what was run or opened, and what was seen>

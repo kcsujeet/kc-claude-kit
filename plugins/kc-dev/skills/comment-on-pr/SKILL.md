@@ -16,7 +16,7 @@ description: "Writes pull request comments and replies to reviewers, and posts t
 7. Add code only for a fix of one or two lines, and only after trying it.
 8. Link tickets and pull requests; do not leave a bare number.
 9. Save each draft to a file and run `bash "${CLAUDE_PLUGIN_ROOT}/skills/write-for-humans/scripts/check-writing.sh" --comments <file>...`. Fix what it prints, then read each draft back as `kc-dev:write-for-humans` says.
-10. Comments from a review: put them in one file as GitHub takes them (`{"event", "commit_id", "comments": [{"path", "line", "body"}]}`) and run `bash "${CLAUDE_PLUGIN_ROOT}/skills/comment-on-pr/scripts/check-comments.sh" <report> <file>`. It names each finding that has no comment. Run it again after every rewording.
+10. Comments from a review: put them in one file as GitHub takes them (`{"event", "commit_id", "comments": [{"path", "line", "body"}]}`) and run `bash "${CLAUDE_PLUGIN_ROOT}/skills/comment-on-pr/scripts/check-comments.sh" <report> <file>`. It names each finding that has no comment of its own. One you leave out goes in the report with its reason: ``**Left out:** `<file>:<line>` <reason>``. Run it again after every rewording.
 
 ## Someone else's pull request
 

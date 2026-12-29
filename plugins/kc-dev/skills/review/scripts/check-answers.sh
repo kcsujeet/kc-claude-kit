@@ -15,7 +15,7 @@
 #
 # Every finding in the report also says what to search for to find its cause elsewhere, on a line under it:
 #     Same: `isDirty`                        an extended regex, searched in the changed files
-#     Same: `isDirty` in `src/orders`        or in these files and folders (more than one: `a`, `b`)
+#     Same: `isDirty` in `src/orders`        or in these files and folders (`a`, `b` and `c`; `*` works)
 #     Same: none: a missing test             nothing to search for, with the reason
 # This script runs the search in <dir>/checkout, else in the current repo. Each line it finds must be in the
 # report as `path:line` (or `path:4,9-12`): in the finding, or named as fine with the reason. The search has to
@@ -79,18 +79,32 @@ REPO_ROOT=$repo_root perl -e '
       else { report_problem("$name: a finding names no `path:line`: $line") }
     }
   }
+  my $MARK = qr/\xF0\x9F\x94\xB4|\xF0\x9F\x9F\xA0|\xF0\x9F\x9F\xA1/;
+  sub run_git { open(my $lines, "-|", "git", "-C", $repo_root, @_) or die "cannot run git\n"; my @found = <$lines>; close $lines; return ($? >> 8, @found) }
+  # A folder name may hold brackets, so they are never read as part of a pattern; a star is.
+  sub get_scope {
+    my ($path) = @_;
+    $path =~ s{^\./}{};
+    return ":(top)" if $path eq "" || $path eq ".";
+    return ":(top,literal)$path" unless $path =~ /\*/;
+    $path =~ s/([\[\]])/\\$1/g;
+    return ":(top,glob)$path";
+  }
+
   # Prints a problem, or returns the places (`path:line`) where the search finds the pattern.
   sub search_repo {
-    my ($place, $pattern, @paths) = @_;
+    my ($place, $pattern, @named_paths) = @_;
     if ($repo_root eq "") { report_problem("$place: cannot search outside a git repo; run this in the repo under review"); return }
-    # A folder name may hold brackets, so only a path with a star is read as a pattern.
-    my @scopes = map { (/\*/ ? ":(top,glob)" : ":(top,literal)") . $_ } @paths;
-    open(my $matches, "-|", "git", "-C", $repo_root, "grep", "--untracked", "-IznE", "-e", $pattern, "--", @scopes) or die "cannot run git\n";
-    my @places = map { my ($path, $line) = split /\0/; "$path:$line" } <$matches>;
-    close $matches;
-    if ($? >> 8 > 1) { report_problem("$place: git cannot search for `$pattern`"); return }
+    for my $path (@named_paths) {
+      my (undef, @files) = run_git("ls-files", "-co", "--exclude-standard", "--", get_scope($path));
+      if (!@files) { report_problem("$place: there is no file at $path to search"); return }
+    }
+    my @scopes = map { get_scope($_) } @named_paths ? @named_paths : -r "$dir/files.txt" ? read_lines("$dir/files.txt") : ".";
+    my ($status, @matches) = run_git("grep", "--no-color", "--untracked", "-IznE", "-e", $pattern, "--", @scopes);
+    if ($status > 1) { report_problem("$place: git cannot search for `$pattern`"); return }
+    my @places = map { my ($path, $line) = split /\0/; "$path:$line" } @matches;
     (my $own_path = $place) =~ s/:\d+$//;
-    if (!grep { /^\Q$own_path\E:/ } @places) { report_problem("$place: `$pattern` is not in $own_path, so it does not find this problem; search for its cause"); return }
+    if (!grep { /^\Q$own_path\E:/ } @places) { report_problem("$place: searching for `$pattern` does not find $own_path, so it misses this problem itself; search for its cause, in a scope that holds that file"); return }
     if (@places > $max_matches) { report_problem("$place: `$pattern` is on " . @places . " lines; make it more exact, or name the folders after \"in\""); return }
     return @places;
   }
@@ -113,19 +127,30 @@ REPO_ROOT=$repo_root perl -e '
       report_problem("$source_of{$place}: $repo_path is not in the report; add it as a finding, or under Dropped with the reason") unless $is_named{$repo_path};
     }
 
-    # Each finding with the lines under it, up to the next finding or section.
-    my (@findings, $is_in_finding);
+    # Each finding with the lines under it, up to the next finding, bullet or section. Every line with a mark is a
+    # finding, however it is written, except under "Dropped", which ends at the next section or empty line.
+    my (@findings, $is_in_finding, $is_in_dropped);
     for my $line (@report) {
-      if ($line =~ /^[-*]\s+(?:\xF0\x9F\x94\xB4|\xF0\x9F\x9F\xA0|\xF0\x9F\x9F\xA1).*?`([^`]+:\d+)[^`]*`/) { push @findings, { place => $1, text => $line }; $is_in_finding = 1 }
-      elsif ($line =~ /^(?:[-*#]|$)/) { $is_in_finding = 0 }
+      if ($line =~ /^\*\*Dropped:\*\*/) { $is_in_dropped = 1; $is_in_finding = 0; next }
+      $is_in_dropped = 0 if $line =~ /^(?:\*\*|#|\s*$)/;
+      next if $is_in_dropped;
+      if ($line =~ $MARK) {
+        $is_in_finding = 0;
+        my ($place) = $line =~ /`([^`]+?:\d+)(?:-\d+)?`/;
+        if (!defined $place) { report_problem("the report has a finding without a `path:line`: $line"); next }
+        push @findings, { place => $place, text => $line };
+        $is_in_finding = 1;
+      }
+      elsif ($line =~ /^(?:[-*#]|\s*$)/) { $is_in_finding = 0 }
       elsif ($is_in_finding) { $findings[-1]{text} .= "\n$line" }
     }
     for my $finding (@findings) {
       my $place = $finding->{place};
-      next if $finding->{text} =~ /\bSame: none: *\S/;
-      my ($pattern, $scope) = $finding->{text} =~ /\bSame: `([^`]+)`(?: in ((?:`[^`]+`(?:, )?)+))?/;
+      next if $finding->{text} =~ /\bSame:\s+none:\s*\S/;
+      my ($pattern, $scope) = $finding->{text} =~ /\bSame:\s+`([^`]+)`(?:\s+in\s+(`[^`]+`(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)`[^`]+`)*))?/;
       if (!defined $pattern) { report_problem("$place: say what to search for to find the same problem elsewhere: \"Same: `<regex>`\", or \"Same: none: <reason>\""); next }
-      my @paths = defined $scope ? $scope =~ /`([^`]+)`/g : -r "$dir/files.txt" ? read_lines("$dir/files.txt") : ();
+      # A place after the folders ("in `src`, `src/a.ts:4` is fine") is an answer, not a folder.
+      my @paths = defined $scope ? grep { !/:\d[\d,-]*$/ } $scope =~ /`([^`]+)`/g : ();
       for my $match (search_repo($place, $pattern, @paths)) {
         report_problem("$place: `$pattern` is also at $match; add it to the finding, or say why it is fine there") unless $is_named{$match};
       }
