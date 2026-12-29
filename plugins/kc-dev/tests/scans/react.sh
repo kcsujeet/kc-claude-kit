@@ -26,6 +26,49 @@ index 0000000..1111111
 +      mutate(payload)
 KC_FIXTURE_EOF
 
+fixture changed-flag-guards
+write_file 'repo/src/orders/useOrderForm.ts' <<'KC_FIXTURE_EOF'
+export function useOrderForm({ getFieldState, setValue, formState: { dirtyFields, isDirty } }) {
+  const followStore = (store) => {
+    if (!getFieldState('title').isDirty) setValue('title', store.name)
+    if (dirtyFields.total) return
+    setValue('total', store.minimum)
+  }
+  // getFieldState('note').isDirty is not read here.
+  return { followStore, canSave: isDirty }
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/SaveButton.tsx' <<'KC_FIXTURE_EOF'
+export const SaveButton = ({ dirtyFields }) => <button disabled={!dirtyFields.total}>Save</button>
+KC_FIXTURE_EOF
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/orders/useOrderForm.ts:3:     if (!getFieldState('title').isDirty) setValue('title', store.name)
+src/orders/useOrderForm.ts:4:     if (dirtyFields.total) return
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/orders/SaveButton.tsx b/src/orders/SaveButton.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/SaveButton.tsx
+@@ -0,0 +1,1 @@
++export const SaveButton = ({ dirtyFields }) => <button disabled={!dirtyFields.total}>Save</button>
+diff --git a/src/orders/useOrderForm.ts b/src/orders/useOrderForm.ts
+index 0000000..1111111 100644
+--- a/src/orders/useOrderForm.ts
++++ b/src/orders/useOrderForm.ts
+@@ -1,8 +1,9 @@
+ export function useOrderForm({ getFieldState, setValue, formState: { dirtyFields, isDirty } }) {
+   const followStore = (store) => {
+     if (!getFieldState('title').isDirty) setValue('title', store.name)
++    if (dirtyFields.total) return
+     setValue('total', store.minimum)
+   }
+   // getFieldState('note').isDirty is not read here.
+   return { followStore, canSave: isDirty }
+ }
+KC_FIXTURE_EOF
+
 fixture effect-only-component
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/analytics/TrackPageView.tsx:7:   return null

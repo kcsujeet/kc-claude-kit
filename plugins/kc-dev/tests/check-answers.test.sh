@@ -30,7 +30,7 @@ SCANS
   printf '4, 5 fine: the library types it as unknown\n' > "$work_dir/review/answers-bugs-1.txt"
   printf -- '- 🟡 `src/orders/form.ts:8` Four conditions in one. Name each.\n' > "$work_dir/review/findings-rules.md"
   printf 'none\n' > "$work_dir/review/findings-bugs-1.md"
-  printf -- '- 🟡 `src/orders/form.ts:8` Hard to read. Name each part.\n' > "$work_dir/report.md"
+  printf -- '- 🟡 `src/orders/form.ts:8` Hard to read. Name each part.\n  Same: none: one long condition\n' > "$work_dir/report.md"
 }
 review=$work_dir/review
 report=$work_dir/report.md
@@ -76,6 +76,39 @@ expect_contains "a finding without its place fails" "cannot read \"1-3 finding\"
 printf '1-3 fine: named conditions\n9 fine: no such hit\n' > "$review/answers-rules.txt"
 expect_contains "a number that is no hit fails" "there is no hit 9" "$(run_check "$review")"
 
+# The search for the same cause runs in the review's checkout, over the changed files unless the finding names others.
+start_checkout() {
+  start_review
+  mkdir -p "$review/checkout/src/orders" "$review/checkout/src/app/[shop]"
+  git -C "$review/checkout" init -q
+  printf 'const isTotalTyped = total.isDirty\nconst isNoteTyped = note.isDirty\n' > "$review/checkout/src/orders/form.ts"
+  printf 'const isPageTyped = page.isDirty\n' > "$review/checkout/src/app/[shop]/page.ts"
+  printf 'src/orders/form.ts\n' > "$review/files.txt"
+  printf -- '- 🟠 `src/orders/form.ts:1` The total stops following.\n' > "$review/findings-rules.md"
+  sed -i.bak 's/form.ts:8/form.ts:1/' "$review/answers-rules.txt"
+}
+# check_same <same line>: the finding on line 1 with this line under it.
+check_same() { printf -- '- 🟠 `src/orders/form.ts:1` The total stops following.\n%s\n' "$1" > "$report"; run_check "$review" "$report"; }
+
+start_checkout
+expect_contains "a finding without a search is named" "form.ts:1: say what to search for" "$(check_same '')"
+expect_eq "the same cause on another line of the file is named" \
+  'src/orders/form.ts:1: `isDirty` is also at src/orders/form.ts:2; add it to the finding, or say why it is fine there' "$(check_same '  Same: `isDirty`')"
+expect_eq "one that is named passes" clean "$(check_same '  Same: `isDirty`; `src/orders/form.ts:2` is fine: nothing fills the note in')"
+expect_eq "so does one inside a range" clean "$(check_same '  Same: `isDirty`, all of `src/orders/form.ts:1-2`')"
+expect_contains "a named folder is searched too, brackets and all" 'is also at src/app/[shop]/page.ts:1' \
+  "$(check_same '  Same: `isDirty` in `src/orders`, `src/app/[shop]`; `src/orders/form.ts:2` is fine: not filled in')"
+expect_contains "a star searches by pattern" 'is also at src/app/[shop]/page.ts:1' "$(check_same '  Same: `isDirty` in `src/**/*.ts`')"
+expect_contains "a search that misses the finding's own file is wrong" 'is not in src/orders/form.ts' "$(check_same '  Same: `isTouched`')"
+expect_contains "a broken regex says so" 'git cannot search for `(isDirty`' "$(check_same '  Same: `(isDirty`')"
+expect_eq "nothing to search for needs a reason" clean "$(check_same '  Same: none: a missing test')"
+expect_contains "no reason fails" "say what to search for" "$(check_same '  Same: none')"
+expect_contains "the search of another finding does not count" "form.ts:1: say what to search for" "$(check_same "$(printf -- '- 🟡 `src/orders/form.ts:2` Unclear name.\n  Same: none: one name')")"
+for number in $(seq 30); do echo "const typed$number = field$number.isDirty"; done >> "$review/checkout/src/orders/form.ts"
+expect_contains "too many lines ask for a more exact search" "is on 32 lines" "$(check_same '  Same: `isDirty`')"
+expect_eq "a finding under Dropped needs no search" clean "$(printf '**Dropped:** `src/orders/form.ts:1` does not hold\n' > "$report"; run_check "$review" "$report")"
+
+start_review
 : > "$review/scans.txt"
 rm "$review"/answers-*
 expect_eq "a change with no hits needs no answers" clean "$(run_check "$review" "$report")"

@@ -12,6 +12,7 @@ paths:
 - After a write, update the narrowest cache entry it changed; refetch only when that is not possible. Query keys include the tenant, user and language the answer depends on.
 - Take loading and error flags from the library call, not from a state set by hand.
 - The form holds the form's values: no `useState` copy, no write before Save, no hand-written check the validation library has.
+- A field's "changed" flag also turns on for a value the code filled in. To know that the person typed it, keep the last value the code filled in and compare. An emptied field counts as not typed.
 - Put a watched field in the smallest component that shows it.
 - Compute from state during render. An effect is for syncing with something outside React.
 - `useMemo` and `useCallback` need a reason. Hook dependencies are not made new on each render.
