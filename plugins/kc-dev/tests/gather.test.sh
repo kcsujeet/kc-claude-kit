@@ -79,10 +79,12 @@ rm src/n?.ts
 seq 1 61 | sed 's/.*/export const n&: any = &/' > src/loose.ts
 output=$(run_gather hits --branch main)
 hits_file=$work_dir/hits/scans.txt
-expect "60 hits of a scan are kept" 60 "$(grep -c 'src/loose.ts:.*any' <(sed -n '/^## clarity-any-types/,/^\.\.\./p' "$hits_file"))"
-rest_command=$(sed -n '/^## clarity-any-types/,/^\.\.\./s/^\.\.\. 1 more: //p' "$hits_file")
+expect "60 hits of a scan are kept" 60 "$(grep -c 'src/loose.ts:.*any' <(sed -n '/^## clarity-any-types/,/\] \.\.\./p' "$hits_file"))"
+rest_command=$(sed -n '/^## clarity-any-types/,/\] \.\.\./s/^\[[0-9]*\] \.\.\. 1 more: //p' "$hits_file")
 expect "and the printed command gives them all" 61 "$(cd / && cd "$repo" && bash -c "$rest_command" | grep -c '')"
-expect_has "the total counts what was cut" "scan hits: $(($(grep -vc '^## \|^\.\.\. ' "$hits_file") + $(grep -c '^\.\.\. 1 more' "$hits_file")))" "$output"
+expect_has "the total counts what was cut" "scan hits: $(($(grep -vc '^## \|^\[[0-9]*\] \.\.\. ' "$hits_file") + $(grep -c '^\[[0-9]*\] \.\.\. 1 more' "$hits_file")))" "$output"
+expect "every line but the headings has its own number, in order" "$(seq 1 "$(grep -vc '^## ' "$hits_file")" | paste -sd' ' -)" \
+  "$(sed -n 's/^\[\([0-9]*\)\] .*/\1/p' "$hits_file" | paste -sd' ' -)"
 expect_has "the head is printed" "head: $(git rev-parse HEAD)" "$output"
 rm src/loose.ts
 echo 'export const accent = 1' > src/é.ts
@@ -95,7 +97,7 @@ printf 'echo "cannot read it" >&2\nexit 3\n' > "$work_dir/plugin/skills/review/s
 echo 'export const badge = 2' > src/badge.ts
 bash "$work_dir/plugin/skills/review/scripts/gather.sh" --branch main --out "$work_dir/broken" > /dev/null
 rm src/badge.ts
-expect "a scan that breaks is named" "cannot read it this scan failed" "$(sed -n '/^## clarity-broken/,/^## /p' "$work_dir/broken/scans.txt" | grep -v '^##' | paste -sd' ' -)"
+expect "a scan that breaks is named" "cannot read it this scan failed" "$(sed -n '/^## clarity-broken/,/^## /p' "$work_dir/broken/scans.txt" | sed '/^##/d; s/^\[[0-9]*\] //' | paste -sd' ' -)"
 status=0; bash "$gather" --branch main --out out > /dev/null 2>&1 || status=$?
 expect "a relative folder is refused" 1 "$status"
 status=0; run_gather none 7 --branch main > /dev/null || status=$?

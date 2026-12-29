@@ -7,7 +7,8 @@
 # Usage: repeated-literals.sh <diff-file|-> [<repo-root>]
 #
 # Reads the quoted strings ("...", '...', `...`) of every added line of a source file, at least 20
-# characters between the quotes (shorter strings repeat by chance), comment lines left out, and looks each up in the repo's tracked source
+# characters between the quotes (shorter strings repeat by chance), comment lines and
+# the module names of imports left out (every user of a module writes its name), and looks each up in the repo's tracked source
 # files (`git grep -F`), the added line's own file left out. Prints
 # `path:line: [repeated literal] "<start of the literal>" also at <path>:<line>` per hit, naming the first
 # other file. Reference the source's name (a constant, a default object, a translation key, a fixture
@@ -32,6 +33,7 @@ shown_length=40
 list_literals() {
   awk -v min_length="$min_length" '
     $0 ~ /^[[:space:]]*(#|\/\/|\*|\/\*)/ { next }
+    $0 ~ /^[[:space:]]*(import[[:space:]]|(export[[:space:]].*)?[}*]?[[:space:]]*from[[:space:]]|require(_relative)?[[:space:](])/ { next }
     {
       position = 1
       while (position <= length($0)) {

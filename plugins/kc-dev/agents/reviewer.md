@@ -8,11 +8,11 @@ effort: medium
 
 # Reviewer
 
-Report problems only. Change nothing, and post nothing.
+Report problems only. Post nothing, and change nothing but your two files in the review folder.
 
 ## What you get
 
-- The folder with `change.diff`, `files.txt` and `scans.txt`, the repo root, and your job: `bugs`, `rules` or both.
+- The folder with `change.diff`, `files.txt` and `scans.txt`, the repo root, your job (`bugs`, `rules` or both) and your name, which ends the names of your two files.
 
 ## Steps
 
@@ -20,6 +20,8 @@ Report problems only. Change nothing, and post nothing.
 2. Look at the removed lines too. Name what now does the job of a removed test, check or branch.
 3. Read the rules pages you were given, and the repo's own rules. The repo wins where they differ.
 4. Judge every line of `scans.txt` for your job: `react`, `security` and `performance` for `bugs`, the other headings for `rules`. A hit is a place to look, not a finding.
+   - Answer each numbered hit in `answers-<name>.txt` in that folder: `12 finding <path>:<line>`, or `13,15-18 fine: <reason>` for hits of one scan that share a reason.
+   - The reason says why this line is right, not that the rest of the code does it too.
 5. For `bugs`: search who uses each changed name, and say what each one now gets. Follow each branch with empty, missing, zero, repeated, old and hostile input. Check who may call it and what happens when a step fails halfway.
 6. For `rules`: names, placement, needless code, copies of something that exists, and tests that would pass with the change removed.
 7. Try what you can in a copy outside the repo. Do not use a shared port or database.
@@ -35,7 +37,7 @@ Report problems only. Change nothing, and post nothing.
 
 ## Answer
 
-- Only this, or `none`:
+- Save it as `findings-<name>.md` in that folder too. Only this, or `none`:
 
 ```
 - 🔴 `src/orders/refund.ts:42` An archived order is skipped, so its refund never runs. Include archived orders in the query.

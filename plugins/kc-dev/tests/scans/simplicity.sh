@@ -887,6 +887,7 @@ fixture repeated-literals
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 spec/models/reply_defaults_spec.rb:3: [repeated literal] "Thank you for your order, we will confir..." also at app/models/reply_defaults.rb:2
 src/cart/cart.test.ts:2: [repeated literal] "This item is no longer in stock" also at src/cart/errors.ts:1
+src/cart/cart.test.ts:8: [repeated literal] "@/store/checkout/cart/errors" also at src/cart/page.ts:1
 billing/billing_client.py:1: [repeated literal] "https://carrier.example.com/api/v2" also at shipping/shipping_client.py:1
 KC_FIXTURE_EOF
 write_file 'input.diff' <<'KC_FIXTURE_EOF'
@@ -905,11 +906,15 @@ diff --git a/src/cart/cart.test.ts b/src/cart/cart.test.ts
 new file mode 100644
 --- /dev/null
 +++ b/src/cart/cart.test.ts
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,8 @@
 +it('says it is gone', () => {
 +  expect(message).toBe("This item is no longer in stock")
 +  expect(title).toBe("A cart title used only in this test")
 +})
++import { errors } from '@/store/checkout/cart/errors'
++} from '@/store/checkout/cart/errors'
++export { errors } from '@/store/checkout/cart/errors'
++const from = '@/store/checkout/cart/errors'
 diff --git a/billing/billing_client.py b/billing/billing_client.py
 new file mode 100644
 --- /dev/null
@@ -934,6 +939,9 @@ new file mode 100644
 +++ b/docs/carrier.md
 @@ -0,0 +1 @@
 +Base URL: "https://carrier.example.com/api/v2"
+KC_FIXTURE_EOF
+write_file 'repo/src/cart/page.ts' <<'KC_FIXTURE_EOF'
+import { errors } from '@/store/checkout/cart/errors'
 KC_FIXTURE_EOF
 write_file 'repo/app/models/reply_defaults.rb' <<'KC_FIXTURE_EOF'
 class ReplyDefaults

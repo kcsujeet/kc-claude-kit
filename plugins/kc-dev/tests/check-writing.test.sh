@@ -44,6 +44,23 @@ for word in "enqueued" "enqueue" "dequeues" "instantiates" "invoked" "invoking";
 done
 expect_eq "plain words for the same step pass" clean "$(run_check "$(write_text plain "The report starts after the payment finishes.")")"
 
+while IFS='|' read -r word sentence; do
+  expect_contains "the code word \"$word\" fails in a comment" "uses the code word \"$word\"" "$(run_check --comments "$(write_text jargon "$sentence")")"
+done <<'SENTENCES'
+early return|An early return would replace it.
+ternary|This ternary is hard to read.
+spreads|This line spreads an object.
+memoizes|The compiler memoizes this.
+undefined|Leave it undefined, with no search.
+SENTENCES
+expect_eq "plain words for the same ask pass" clean "$(run_check --comments "$(write_text plain-ask "Please use a simple \`if\` here. The long \`? :\` is hard to read.")")"
+expect_eq "a code word inside inline code passes" clean "$(run_check --comments "$(write_text coded-word "The page shows \`undefined\` as the name.")")"
+expect_eq "code words are only checked in comments" clean "$(run_check "$(write_text ternary-text "The guide bans a nested ternary.")")"
+for pointer in "in both places" "the latter" "respectively"; do
+  expect_contains "the pointer \"$pointer\" fails" "points with \"$pointer\"" "$(run_check --comments "$(write_text pointer "Keep the check once, and use it $pointer.")")"
+done
+expect_eq "naming the two places passes" clean "$(run_check --comments "$(write_text named-places "Keep the check in the form, and read it from the list.")")"
+
 # --- a sweeping claim needs something to back it --------------------------------------------------------
 for claim in "Nothing else changed." "No tests were dropped." "The export works everywhere." "No customer data was lost." "The form is fully tested."; do
   expect_contains "the claim \"$claim\" alone fails" "with nothing to back it" "$(run_check "$(write_text claim "$claim")")"
