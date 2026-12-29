@@ -1,5 +1,5 @@
 ---
-name: record-video
+name: record-change-walkthrough
 description: "Record a video of a feature or change working in a web app: title card, captions, highlights and recap in one sharp MP4. Use on \"record a video\", \"make a demo\", \"walkthrough video\", or when a pull request, ticket or release note needs one."
 ---
 
@@ -16,13 +16,13 @@ description: "Record a video of a feature or change working in a web app: title 
 5. **Write the steps file** (format below, example in `examples/edit-order.json`) and check it:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/record-video/scripts/record-video.mjs" steps.json --check
+node "${CLAUDE_PLUGIN_ROOT}/skills/record-change-walkthrough/scripts/record-video.mjs" steps.json --check
 ```
 
 6. **Record.** It needs `ffmpeg`, Chrome, and a folder that has Playwright; the project's own is used when run from there. Name the output folder after the change, since the video takes its name:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/record-video/scripts/record-video.mjs" steps.json --base-url http://localhost:3000 --out videos/abc-1-order-note
+node "${CLAUDE_PLUGIN_ROOT}/skills/record-change-walkthrough/scripts/record-video.mjs" steps.json --base-url http://localhost:3000 --out videos/abc-1-order-note
 ```
 
 7. **Look at it:** `review.png` for the order of things, then every image in `moments/` at full size, the whole frame and not only the marked part. Anything off: fix the steps, put the data back and record again. After three failed recordings, stop and say what keeps failing.
