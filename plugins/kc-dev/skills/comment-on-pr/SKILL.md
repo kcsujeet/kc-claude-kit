@@ -31,3 +31,4 @@ description: "Writes pull request comments and replies to reviewers, and posts t
 - Fix and push first, then reply without asking: one sentence with the full commit SHA.
 - Add a second sentence only when you decline or did it differently, with the reason.
 - Answer every comment, bots included.
+- Then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/comment-on-pr/scripts/resolve-fixed-threads.sh" <pull request link>`. It resolves each thread answered with a commit, and names the ones that wait for you or the reviewer.

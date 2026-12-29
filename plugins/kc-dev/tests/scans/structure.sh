@@ -484,3 +484,335 @@ index 0000000..1111111
 +const Form = () => null
 +} else {
 KC_FIXTURE_EOF
+
+fixture helper-files
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/orders/OrderCard.tsx:1: reaches sideways into OrderForm's OrderForm.utils
+src/orders/OrderRow.ts:1: holds only OrderRow
+src/orders/form/OrderTotal.tsx:1: reaches sideways into OrderForm's OrderForm.utils
+src/orders/getOrderKey.ts:1: holds only getOrderKey
+src/orders/orderHelpers.ts:1: catch-all file name
+src/utils/note.utils.ts:1: all its users are in src/orders/form/fields
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/orders/getOrderKey.ts b/src/orders/getOrderKey.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/getOrderKey.ts
+@@ -0,0 +1,1 @@
++export const getOrderKey = (id: number) => ['orders', id]
+diff --git a/src/orders/OrderRow.ts b/src/orders/OrderRow.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/OrderRow.ts
+@@ -0,0 +1,2 @@
++interface Local { id: number }
++export interface OrderRow { id: number }
+diff --git a/src/orders/orderHelpers.ts b/src/orders/orderHelpers.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/orderHelpers.ts
+@@ -0,0 +1,2 @@
++export const a = 1
++export const b = 2
+diff --git a/src/orders/order.utils.ts b/src/orders/order.utils.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/order.utils.ts
+@@ -0,0 +1,1 @@
++export const sortOrders = () => []
+diff --git a/src/orders/money.ts b/src/orders/money.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/money.ts
+@@ -0,0 +1,2 @@
++export const toCents = () => 1
++export const toEuros = () => 1
+diff --git a/src/orders/parse.ts b/src/orders/parse.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/parse.ts
+@@ -0,0 +1,3 @@
++export function parse(a: string): string
++export function parse(a: any) { return a }
++export const LIMIT = 3
+diff --git a/src/orders/client.ts b/src/orders/client.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/client.ts
+@@ -0,0 +1,2 @@
++export class Client {}
++export const LIMIT = 3
+diff --git a/src/orders/useOrder.ts b/src/orders/useOrder.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/useOrder.ts
+@@ -0,0 +1,1 @@
++export const useOrder = () => null
+diff --git a/src/orders/index.ts b/src/orders/index.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/index.ts
+@@ -0,0 +1,1 @@
++export const x = 1
+diff --git a/src/orders/order.test.ts b/src/orders/order.test.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/order.test.ts
+@@ -0,0 +1,2 @@
++import { fill } from './form/OrderForm.utils'
++export const x = 1
+diff --git a/src/orders/OrderCard.tsx b/src/orders/OrderCard.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/OrderCard.tsx
+@@ -0,0 +1,4 @@
++import { fill } from './form/OrderForm.utils'
++import { sortOrders } from '@/orders/order.utils'
++import { round } from 'money.utils'
++export const OrderCard = () => null
+diff --git a/src/orders/form/OrderForm.tsx b/src/orders/form/OrderForm.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/form/OrderForm.tsx
+@@ -0,0 +1,2 @@
++import { fill } from './OrderForm.utils'
++export const OrderForm = () => null
+diff --git a/src/orders/form/OrderTotal.tsx b/src/orders/form/OrderTotal.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/form/OrderTotal.tsx
+@@ -0,0 +1,2 @@
++import { fill } from '@/orders/form/OrderForm.utils'
++export const OrderTotal = () => null
+diff --git a/src/orders/form/fields/OrderNote.tsx b/src/orders/form/fields/OrderNote.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/form/fields/OrderNote.tsx
+@@ -0,0 +1,3 @@
++import { fill } from '../OrderForm.utils'
++import { trim } from '@/utils/note.utils'
++export const OrderNote = () => null
+diff --git a/src/orders/form/fields/OrderTag.tsx b/src/orders/form/fields/OrderTag.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/form/fields/OrderTag.tsx
+@@ -0,0 +1,2 @@
++import { trim } from '@/utils/note.utils'
++export const OrderTag = () => null
+diff --git a/src/orders/List/List.tsx b/src/orders/List/List.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/List/List.tsx
+@@ -0,0 +1,1 @@
++export const List = () => null
+diff --git a/src/refunds/refunds.utils.ts b/src/refunds/refunds.utils.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/refunds/refunds.utils.ts
+@@ -0,0 +1,2 @@
++export const isOpen = () => 1
++export const isPaid = () => 1
+diff --git a/src/orders/OrderRefund.tsx b/src/orders/OrderRefund.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/OrderRefund.tsx
+@@ -0,0 +1,2 @@
++import { isOpen } from '@/refunds/refunds.utils'
++export const OrderRefund = () => null
+diff --git a/src/refunds/Refund.tsx b/src/refunds/Refund.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/refunds/Refund.tsx
+@@ -0,0 +1,2 @@
++import { isOpen } from './refunds.utils'
++export const Refund = () => null
+diff --git a/src/orders/form/OrderForm.utils.ts b/src/orders/form/OrderForm.utils.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/form/OrderForm.utils.ts
+@@ -0,0 +1,2 @@
++export const fill = () => 1
++export const clear = () => 1
+diff --git a/src/utils/note.utils.ts b/src/utils/note.utils.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/utils/note.utils.ts
+@@ -0,0 +1,2 @@
++export const trim = () => 1
++export const cut = () => 1
+diff --git a/src/utils/date.utils.ts b/src/utils/date.utils.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/utils/date.utils.ts
+@@ -0,0 +1,2 @@
++export const day = () => 1
++export const week = () => 1
+diff --git a/src/orders/Today.tsx b/src/orders/Today.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/Today.tsx
+@@ -0,0 +1,2 @@
++import { day } from '@/utils/date.utils'
++export const Today = () => null
+diff --git a/src/carts/Cart.tsx b/src/carts/Cart.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/carts/Cart.tsx
+@@ -0,0 +1,2 @@
++import { day } from '@/utils/date.utils'
++export const Cart = () => null
+diff --git a/src/orders/List/List.types.ts b/src/orders/List/List.types.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/List/List.types.ts
+@@ -0,0 +1,2 @@
++export type Row = {}
++export type Cell = {}
+diff --git a/src/orders/List/ListRow.tsx b/src/orders/List/ListRow.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/List/ListRow.tsx
+@@ -0,0 +1,2 @@
++import type { Row } from './List.types'
++export const ListRow = () => null
+diff --git a/src/orders/oldKey.ts b/src/orders/oldKey.ts
+index 1111111..2222222 100644
+--- a/src/orders/oldKey.ts
++++ b/src/orders/oldKey.ts
+@@ -1,1 +1,1 @@
+-export const oldKey = 1
++export const oldKey = 2
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/getOrderKey.ts' <<'KC_FIXTURE_EOF'
+export const getOrderKey = (id: number) => ['orders', id]
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderRow.ts' <<'KC_FIXTURE_EOF'
+interface Local { id: number }
+export interface OrderRow { id: number }
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/orderHelpers.ts' <<'KC_FIXTURE_EOF'
+export const a = 1
+export const b = 2
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/order.utils.ts' <<'KC_FIXTURE_EOF'
+export const sortOrders = () => []
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/money.ts' <<'KC_FIXTURE_EOF'
+export const toCents = () => 1
+export const toEuros = () => 1
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/parse.ts' <<'KC_FIXTURE_EOF'
+export function parse(a: string): string
+export function parse(a: any) { return a }
+export const LIMIT = 3
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/client.ts' <<'KC_FIXTURE_EOF'
+export class Client {}
+export const LIMIT = 3
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/useOrder.ts' <<'KC_FIXTURE_EOF'
+export const useOrder = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/index.ts' <<'KC_FIXTURE_EOF'
+export const x = 1
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/order.test.ts' <<'KC_FIXTURE_EOF'
+import { fill } from './form/OrderForm.utils'
+export const x = 1
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderCard.tsx' <<'KC_FIXTURE_EOF'
+import { fill } from './form/OrderForm.utils'
+import { sortOrders } from '@/orders/order.utils'
+import { round } from 'money.utils'
+export const OrderCard = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/form/OrderForm.tsx' <<'KC_FIXTURE_EOF'
+import { fill } from './OrderForm.utils'
+export const OrderForm = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/form/OrderTotal.tsx' <<'KC_FIXTURE_EOF'
+import { fill } from '@/orders/form/OrderForm.utils'
+export const OrderTotal = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/form/fields/OrderNote.tsx' <<'KC_FIXTURE_EOF'
+import { fill } from '../OrderForm.utils'
+import { trim } from '@/utils/note.utils'
+export const OrderNote = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/form/fields/OrderTag.tsx' <<'KC_FIXTURE_EOF'
+import { trim } from '@/utils/note.utils'
+export const OrderTag = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/List/List.tsx' <<'KC_FIXTURE_EOF'
+export const List = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/refunds/refunds.utils.ts' <<'KC_FIXTURE_EOF'
+export const isOpen = () => 1
+export const isPaid = () => 1
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/OrderRefund.tsx' <<'KC_FIXTURE_EOF'
+import { isOpen } from '@/refunds/refunds.utils'
+export const OrderRefund = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/refunds/Refund.tsx' <<'KC_FIXTURE_EOF'
+import { isOpen } from './refunds.utils'
+export const Refund = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/form/OrderForm.utils.ts' <<'KC_FIXTURE_EOF'
+export const fill = () => 1
+export const clear = () => 1
+KC_FIXTURE_EOF
+write_file 'repo/src/utils/note.utils.ts' <<'KC_FIXTURE_EOF'
+export const trim = () => 1
+export const cut = () => 1
+KC_FIXTURE_EOF
+write_file 'repo/src/utils/date.utils.ts' <<'KC_FIXTURE_EOF'
+export const day = () => 1
+export const week = () => 1
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/Today.tsx' <<'KC_FIXTURE_EOF'
+import { day } from '@/utils/date.utils'
+export const Today = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/carts/Cart.tsx' <<'KC_FIXTURE_EOF'
+import { day } from '@/utils/date.utils'
+export const Cart = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/List/List.types.ts' <<'KC_FIXTURE_EOF'
+export type Row = {}
+export type Cell = {}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/List/ListRow.tsx' <<'KC_FIXTURE_EOF'
+import type { Row } from './List.types'
+export const ListRow = () => null
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/oldKey.ts' <<'KC_FIXTURE_EOF'
+export const oldKey = 2
+KC_FIXTURE_EOF

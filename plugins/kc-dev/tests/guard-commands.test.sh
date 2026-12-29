@@ -15,6 +15,14 @@ cat > "$work_dir/bin/gh" <<'GH'
 #!/usr/bin/env bash
 echo "$*" >> "$GH_LOG"
 case "$*" in
+  "pr view 5"*headRefName*) echo part-5 ;;
+  "pr view 11"*headRefName* | "pr view --json headRefName"*) echo part-1 ;;
+  "pr view 13"*headRefName*) echo main ;;
+  "pr view 404"*headRefName*) exit 1 ;;
+  "pr view "*headRefName*) ;;
+  "pr list "*"--base part-1 "* | "pr list "*"--base main "*) echo https://github.com/a/b/pull/12 ;;
+  "pr list "*) ;;
+  "repo view "*defaultBranchRef*) echo main ;;
   "api user"*) echo me ;;
   "pr view 7 "*) echo me ;;
   "pr view 404 "*) exit 1 ;;
@@ -108,6 +116,23 @@ expect_blocked "a yes given to another command" "$merge" 'KC_MERGE_APPROVED=1 gi
 expect_allowed "a longer text about merging" $'echo "run $(date)\ngh pr merge 5"'
 expect_allowed "the help page" 'gh pr merge --help'
 expect_allowed "a merge the person said yes to" 'KC_MERGE_APPROVED=1 gh pr merge 5'
+
+# Pull requests built on each other land as one stack.
+stack="built on this one (https://github.com/a/b/pull/12)"
+expect_blocked "the first of a stack" "$stack" 'KC_MERGE_APPROVED=1 gh pr merge 11 --squash'
+expect_blocked "the first of a stack, from its own branch" "$stack" 'KC_MERGE_APPROVED=1 gh pr merge --squash'
+expect_blocked "the first of a stack, by its link" "$stack" 'KC_MERGE_APPROVED=1 gh pr merge https://github.com/a/b/pull/11'
+expect_blocked "the first of a stack, through the API" "$stack" 'KC_MERGE_APPROVED=1 gh api -X PUT repos/a/b/pulls/11/merge'
+expect_blocked "a whole stack with no yes" "$merge" 'gh stack merge 12 --squash --yes'
+expect_blocked "a whole stack through the API" "$merge" 'gh api -X POST repos/a/b/pulls/12/merge-async'
+expect_allowed "a whole stack the person said yes to" 'KC_MERGE_APPROVED=1 gh stack merge 12 --merge-method squash --yes'
+expect_allowed "the help page of a stack merge" 'gh stack merge --help'
+expect_allowed "looking at a stack" 'gh stack view'
+expect_allowed "the first of a stack the person wants to land alone" 'KC_MERGE_APPROVED=1 KC_STACK_SPLIT=1 gh pr merge 11'
+expect_allowed "the last of a stack" 'KC_MERGE_APPROVED=1 gh pr merge 5'
+expect_allowed "a release from the default branch" 'KC_MERGE_APPROVED=1 gh pr merge 13'
+expect_allowed "a merge from a fork's branch" 'KC_MERGE_APPROVED=1 gh pr merge 6'
+expect_allowed "a merge whose branch cannot be read" 'KC_MERGE_APPROVED=1 gh pr merge 404'
 expect_allowed "cancelling a waiting merge" 'gh pr merge 5 --disable-auto'
 expect_allowed "asking whether it is merged" 'gh api repos/a/b/pulls/5/merge'
 expect_allowed "a text about merging" 'gh pr create --title "gh pr merge now" --body "then gh pr merge 5"'
