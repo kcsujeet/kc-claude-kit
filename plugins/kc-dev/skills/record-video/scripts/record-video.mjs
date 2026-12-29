@@ -8,12 +8,16 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const USAGE = `usage: record-video.mjs <steps.json> --base-url <url> --out <folder> [options]
        record-video.mjs <steps.json> --check
   --check                  only check the steps file
   --playwright-from <dir>  a folder whose node_modules has playwright (default: the current folder)
   --storage-state <file>   a Playwright storage state, for a signed-in app
+  --silent                 no narration
+  --voice <engine[:name]>  kokoro or say, and one of its voices (default: $RECORD_VIDEO_VOICE, else kokoro
+                           where installed, else say)
 Writes <folder>/<folder name>.mp4, review.png (the whole video on one sheet) and moments/ (one full-size
 frame per card, caption and highlight). A failed step leaves failure.png.`
 
@@ -27,17 +31,26 @@ const PIXEL_RATIO = 2
 const FRAMES_PER_SECOND = 30
 const STEP_TIMEOUT_MS = 15_000
 const READY_TIMEOUT_MS = 60_000
-const POINTER_MOVE_MS = 450
+const POINTER_MOVE_MS = 600
+// A moment on the target before the click, so the viewer sees what is about to be pressed.
+const AIM_MS = 200
 const SETTLE_MS = 250
-const SEE_HOLD_MS = 600
-const END_HOLD_MS = 800
+const SEE_HOLD_MS = 800
+// The app alone after a card, before anything is drawn over it or moves.
+const APP_BEAT_MS = 800
+// The last state stays long enough to be seen as the result, then the video fades out.
+const END_HOLD_MS = 1500
+const BLANK_HOLD_MS = 300
 const FIRST_FRAME_TIMEOUT_MS = 5000
 const FIRST_FRAME_POLL_MS = 50
 const WHEEL_PAUSE_MS = 32
-// About 200 words a minute, a slow silent reader, after a moment to find the text.
-const READING_MS_PER_WORD = 300
-const READING_START_MS = 1200
+// 240 words a minute, after a moment to find the text.
+const READING_MS_PER_WORD = 250
+const READING_START_MS = 1000
 const MIN_READING_MS = 2000
+// A viewer stops watching a still picture: a card is skimmed, a caption is one sentence beside the app.
+const MAX_CARD_MS = 4000
+const MAX_NOTE_MS = 5000
 const TYPE_DELAY_MS = 45
 const WHEEL_STEP_PX = 60
 const MAX_WHEEL_STEPS = 200
@@ -45,12 +58,26 @@ const MAX_WHEEL_STEPS = 200
 const CLEAR_SHARE = 0.85
 const SHEET_TILES = 20
 const LARGE_FILE_MB = 10
+// A breath after the voice ends, before the next thing moves.
+const AFTER_SPEECH_MS = 400
+const SAY_WORDS_PER_MINUTE = 180
+// The Kokoro voice has its own Python environment under this folder, with its model files beside it.
+const VOICES_DIR = process.env.RECORD_VIDEO_TTS ?? path.join(os.homedir(), '.local', 'share', 'record-video-tts')
+const KOKORO_VOICE = 'af_heart'
+// The look. A theme/theme.json beside the scripts folder replaces any of these, and names a logo for the cards.
+const PLAIN_THEME = {
+  card: '#1f2933', panel: '#1f2933', soft: '#cbd2d9', accent: '#d64545', mark: '#d64545',
+  dim: 'rgba(31,41,51,.28)', accentSoft: 'rgba(214,69,69,.35)',
+  font: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+}
 
 // Each step is an object with exactly one of these keys, plus the options listed for it.
 const STEP_OPTIONS = {
   open: [], click: [], fill: ['text'], select: ['value'], press: [], see: [], scrollTo: [],
   caption: ['at'], highlight: ['label', 'at'], part: ['about'], hold: [],
 }
+// Any step can also carry what the narrator says while it happens.
+for (const options of Object.values(STEP_OPTIONS)) options.push('say')
 const REQUIRED_OPTIONS = { fill: ['text'], select: ['value'] }
 const TOP_LEVEL_KEYS = ['start', 'ready', 'device', 'title', 'before', 'steps', 'recap']
 
@@ -63,10 +90,10 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
 const isText = (value) => typeof value === 'string' && value.trim() !== ''
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// How long a viewer needs to read a text.
-function getReadingMs(...texts) {
+// How long a text stays up: its reading time, within limits.
+function getReadingMs(maxMs, ...texts) {
   const words = texts.flat().filter(Boolean).join(' ').split(/\s+/).length
-  return Math.max(MIN_READING_MS, READING_START_MS + words * READING_MS_PER_WORD)
+  return Math.min(maxMs, Math.max(MIN_READING_MS, READING_START_MS + words * READING_MS_PER_WORD))
 }
 
 function getAction(step) {
@@ -105,6 +132,7 @@ function findCardProblems(card, name) {
   if (!isObject(card) || !isText(card.heading)) return [`${name}: needs a heading`]
   const isTextList = Array.isArray(card.points) && card.points.every(isText)
   if (card.points !== undefined && !isTextList) return [`${name}: points is a list of texts`]
+  if (card.say !== undefined && !isText(card.say)) return [`${name}: say needs a text`]
   return []
 }
 
@@ -125,13 +153,79 @@ function findPlanProblems(plan) {
   return problems
 }
 
+function readTheme() {
+  const folder = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'theme')
+  const file = path.join(folder, 'theme.json')
+  if (!fs.existsSync(file)) return PLAIN_THEME
+  const theme = { ...PLAIN_THEME, ...JSON.parse(fs.readFileSync(file, 'utf8')) }
+  if (theme.logo) theme.logo = `data:image/svg+xml;base64,${fs.readFileSync(path.join(folder, theme.logo)).toString('base64')}`
+  return theme
+}
+
+// What the narrator says: the script's own words, else what is written on screen.
+const getCardSpeech = (card) => card.say ?? card.heading
+const getStepSpeech = (step) => step.say ?? step.caption ?? step.label ?? step.part
+
+function getSpokenTexts(plan) {
+  return [getCardSpeech(plan.title), ...plan.steps.map(getStepSpeech), plan.recap && getCardSpeech(plan.recap)].filter(Boolean)
+}
+
+const KOKORO_PYTHON = path.join(VOICES_DIR, 'kokoro', 'bin', 'python')
+
+function runVoice(command, args, options) {
+  const result = spawnSync(command, args, { encoding: 'utf8', ...options })
+  if (result.status !== 0) throw new Error(`${path.basename(command)} failed: ${(result.error?.message ?? result.stderr).trim().split('\n').at(-1)}`)
+  return result.stdout
+}
+
+function pickVoice(asked) {
+  const [engine, name] = (asked ?? '').split(':')
+  if (engine && !['kokoro', 'say'].includes(engine)) die(2, '--voice starts with kokoro or say')
+  const hasKokoro = fs.existsSync(KOKORO_PYTHON)
+  if (engine === 'kokoro' && !hasKokoro) die(2, `--voice kokoro: not installed in ${VOICES_DIR}`)
+  if (engine === 'say' || !hasKokoro) return { engine: 'say', name }
+  return { engine: 'kokoro', name: name || KOKORO_VOICE }
+}
+
+// Every clip is made before recording starts, so making one never freezes the video.
+function speakTexts(texts, voice, folder) {
+  const items = [...new Set(texts)].map((text, i) => ({ text, file: path.join(folder, `speech-${i}.wav`) }))
+  if (voice.engine === 'say') {
+    if (spawnSync('say', ['-v', '?']).error) { console.log('note: no narration, this machine has no voice'); return new Map() }
+    const voiceArgs = voice.name ? ['-v', voice.name] : []
+    for (const { text, file } of items) runVoice('say', ['-o', file, '--data-format=LEI16@22050', '-r', String(SAY_WORDS_PER_MINUTE), ...voiceArgs], { input: text })
+  } else {
+    const job = { voice: voice.name, models: path.join(VOICES_DIR, 'kokoro-models'), items }
+    const speaker = fileURLToPath(new URL('speak.py', import.meta.url))
+    runVoice(KOKORO_PYTHON, ['-I', speaker], { input: JSON.stringify(job) })
+  }
+  return new Map(items.map(({ text, file }) => {
+    const seconds = runVoice('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file])
+    return [text, { file, ms: Number(seconds) * 1000 }]
+  }))
+}
+
+// Lays each clip over the video at the second its text appeared.
+function addNarration(video, narration, folder) {
+  if (!narration.length) return
+  const silent = path.join(folder, 'silent.mp4')
+  fs.copyFileSync(video, silent)
+  const inputs = narration.flatMap(({ file }) => ['-i', file])
+  const delays = narration.map(({ at }, i) => `[${i + 1}]adelay=${Math.round(at * 1000)}:all=1[a${i}]`)
+  const labels = narration.map((_, i) => `[a${i}]`).join('')
+  const mix = `${delays.join(';')};${labels}amix=inputs=${narration.length}:normalize=0,apad[voice]`
+  runFfmpeg(['-i', silent, ...inputs, '-filter_complex', mix, '-map', '0:v', '-map', '[voice]',
+    '-c:v', 'copy', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', video])
+}
+
 function parseArgs(argv) {
-  const options = { stepsFile: '', baseUrl: '', out: '', playwrightFrom: process.cwd(), storageState: undefined, isCheck: false }
-  const valueOptions = { '--base-url': 'baseUrl', '--out': 'out', '--playwright-from': 'playwrightFrom', '--storage-state': 'storageState' }
+  const options = { stepsFile: '', baseUrl: '', out: '', playwrightFrom: process.cwd(), storageState: undefined, voice: undefined, isSilent: false, isCheck: false }
+  const valueOptions = { '--base-url': 'baseUrl', '--out': 'out', '--playwright-from': 'playwrightFrom', '--storage-state': 'storageState', '--voice': 'voice' }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--help') { console.log(USAGE); process.exit(0) }
     if (arg === '--check') options.isCheck = true
+    else if (arg === '--silent') options.isSilent = true
     else if (Object.hasOwn(valueOptions, arg)) {
       if (argv[i + 1] === undefined) die(2, `${arg} needs a value\n${USAGE}`)
       options[valueOptions[arg]] = argv[++i]
@@ -181,10 +275,13 @@ async function launchChrome(chromium) {
 
 // Runs in the page. Everything drawn over the app sits in one closed shadow root in the top layer, above dialogs,
 // where neither a pointer nor a selector reaches it.
-function installOverlay() {
+function installOverlay(theme) {
   if (window.__recordVideo || window.top !== window) return
-  const COLORS = { ink: '#1f2933', paper: '#ffffff', soft: '#cbd2d9', accent: '#d64545', dim: 'rgba(31,41,51,.28)', accentSoft: 'rgba(214,69,69,.35)' }
-  const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
+  const PAPER = '#ffffff'
+  const FONT = theme.font
+  // Nothing appears or leaves in one frame.
+  const NOTE_FADE_MS = 250
+  const CARD_FADE_MS = 450
   const host = document.createElement('div')
   host.setAttribute('aria-hidden', 'true')
   host.popover = 'manual'
@@ -202,29 +299,47 @@ function installOverlay() {
   // Shown again before each drawing, so it is above a dialog opened since.
   const raise = () => {
     if (!host.isConnected) document.documentElement.append(host)
+    hideDevBadge()
     if (host.matches(':popover-open')) host.hidePopover()
     host.showPopover()
   }
-  const clear = (name) => { layers[name]?.remove(); delete layers[name] }
+  // A framework's own badge is not part of the app being shown.
+  const badgeStyle = document.createElement('style')
+  badgeStyle.textContent = 'nextjs-portal{display:none!important}'
+  const hideDevBadge = () => { if (!badgeStyle.isConnected) document.documentElement.append(badgeStyle) }
+  // From the start of each page, before anything is drawn on it.
+  addEventListener('DOMContentLoaded', hideDevBadge)
+  const fadeIn = (element, duration) => element.animate([{ opacity: 0 }, { opacity: 1 }], { duration }).finished.then(() => undefined)
+  const clear = async (name) => {
+    const layer = layers[name]
+    if (!layer) return
+    delete layers[name]
+    const duration = name === 'card' ? CARD_FADE_MS : NOTE_FADE_MS
+    await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' }).finished
+    layer.remove()
+  }
   const isNarrow = () => innerWidth < 600
 
   window.__recordVideo = {
     clear,
-    caption(text, at) {
-      raise(); clear('caption')
+    async caption(text, at) {
+      await clear('caption')
+      raise()
       layers.caption = add(root, `position:absolute;left:50%;transform:translateX(-50%);${at}:${isNarrow() ? 16 : 32}px;z-index:2;` +
-        `width:max-content;max-width:${isNarrow() ? 'calc(100vw - 24px)' : '860px'};padding:14px 22px;border-radius:10px;background:${COLORS.ink};color:${COLORS.paper};` +
+        `width:max-content;max-width:${isNarrow() ? 'calc(100vw - 24px)' : '860px'};padding:14px 22px;border-radius:10px;background:${theme.panel};color:${PAPER};` +
         `font-size:${isNarrow() ? 16 : 21}px;line-height:1.4;box-shadow:0 6px 24px rgba(0,0,0,.35)`, text)
+      return fadeIn(layers.caption, NOTE_FADE_MS)
     },
-    highlight(box, label, at) {
-      raise(); clear('highlight')
+    async highlight(box, label, at) {
+      await clear('highlight')
+      raise()
       const layer = add(root, 'position:absolute;inset:0;z-index:1')
       const gap = 6
       const frame = add(layer, `position:absolute;left:${box.x - gap}px;top:${box.y - gap}px;width:${box.width + gap * 2}px;height:${box.height + gap * 2}px;` +
-        `border:3px solid ${COLORS.accent};border-radius:8px;box-shadow:0 0 0 200vmax ${COLORS.dim}`)
+        `border:3px solid ${theme.accent};border-radius:8px;box-shadow:0 0 0 200vmax ${theme.dim}`)
       if (label) {
         // Beside the box, on the asked side when there is room, so it never covers what it names.
-        const tag = add(layer, `position:absolute;width:max-content;max-width:calc(100vw - 16px);padding:5px 10px;border-radius:6px;background:${COLORS.accent};color:${COLORS.paper};font-size:15px;font-weight:600`, label)
+        const tag = add(layer, `position:absolute;width:max-content;max-width:calc(100vw - 16px);padding:5px 10px;border-radius:6px;background:${theme.accent};color:${PAPER};font-size:15px;font-weight:600`, label)
         const own = tag.getBoundingClientRect()
         const outer = frame.getBoundingClientRect()
         const above = outer.top - own.height - 6
@@ -236,34 +351,51 @@ function installOverlay() {
         tag.style.left = `${Math.max(8, Math.min(outer.left, innerWidth - own.width - 8))}px`
       }
       layers.highlight = layer
+      return fadeIn(layer, NOTE_FADE_MS)
     },
-    card({ eyebrow, heading, points = [] }) {
-      raise(); clear('card')
-      const card = add(root, `position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:center;padding:0 ${isNarrow() ? 28 : 140}px;background:${COLORS.ink};color:${COLORS.paper}`)
-      if (eyebrow) add(card, `font-size:${isNarrow() ? 15 : 20}px;color:${COLORS.soft};margin-bottom:14px`, eyebrow)
-      add(card, `font-size:${isNarrow() ? 30 : 52}px;line-height:1.2;font-weight:700;margin-bottom:24px`, heading)
+    // With no texts it is the blank screen the video ends on. The first card is not faded in: it is the video's still.
+    async card({ eyebrow, heading, points = [] }, isFadedIn) {
+      // A card that follows a card fades in over it, so the app never flashes between the two.
+      const previous = layers.card
+      raise()
+      const card = add(root, `position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:center;padding:0 ${isNarrow() ? 28 : 140}px;background:${theme.card};color:${PAPER}`)
+      if (eyebrow) add(card, `font-size:${isNarrow() ? 15 : 20}px;color:${theme.soft};margin-bottom:14px`, eyebrow)
+      if (heading) add(card, `font-size:${isNarrow() ? 30 : 52}px;line-height:1.2;font-weight:700;margin-bottom:24px`, heading)
       for (const point of points) {
-        add(card, `font-size:${isNarrow() ? 17 : 25}px;line-height:1.45;margin-top:10px;padding-left:18px;border-left:3px solid ${COLORS.accent}`, point)
+        add(card, `font-size:${isNarrow() ? 17 : 25}px;line-height:1.45;margin-top:10px;padding-left:18px;border-left:3px solid ${theme.mark}`, point)
       }
       layers.card = card
+      if (heading && theme.logo) {
+        const logo = document.createElement('img')
+        logo.src = theme.logo
+        logo.style.cssText = `position:absolute;left:${isNarrow() ? 28 : 140}px;top:${isNarrow() ? 32 : 64}px;height:${isNarrow() ? 32 : 44}px`
+        card.append(logo)
+        await logo.decode()
+      }
+      if (isFadedIn) await fadeIn(card, CARD_FADE_MS)
+      previous?.remove()
     },
     pointer(from, to, duration) {
-      raise(); clear('pointer')
-      const dot = add(root, `position:absolute;left:-13px;top:-13px;width:26px;height:26px;z-index:3;border-radius:50%;background:${COLORS.accentSoft};border:2px solid ${COLORS.accent}`)
-      layers.pointer = dot
+      raise()
+      const isNew = !layers.pointer
+      layers.pointer ??= add(root, `position:absolute;left:-13px;top:-13px;width:26px;height:26px;z-index:3;border-radius:50%;background:${theme.accentSoft};border:2px solid ${theme.accent}`)
+      const dot = layers.pointer
+      if (isNew) fadeIn(dot, NOTE_FADE_MS)
       const toTranslate = ({ x, y }) => `translate(${x}px, ${y}px)`
       dot.style.transform = toTranslate(to)
       return dot.animate([{ transform: toTranslate(from) }, { transform: toTranslate(to) }], { duration, easing: 'ease-in-out' }).finished.then(() => undefined)
     },
     press() {
-      layers.pointer?.animate([{ scale: 1 }, { scale: 0.6 }, { scale: 1 }], { duration: 220 })
+      return layers.pointer?.animate([{ scale: 1 }, { scale: 0.6 }, { scale: 1 }], { duration: 220 }).finished.then(() => undefined)
     },
   }
 }
 
 class Recorder {
-  constructor(page, session, size, baseUrl, framesDir) {
-    Object.assign(this, { page, session, size, baseUrl })
+  constructor(page, session, size, baseUrl, framesDir, clips) {
+    Object.assign(this, { page, session, size, baseUrl, clips })
+    this.narration = []
+    this.speakingUntil = 0
     this.pointerAt = { x: size.width / 2, y: size.height / 2 }
     this.frames = []
     this.moments = []
@@ -272,7 +404,7 @@ class Recorder {
     session.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       session.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
       if (!this.isRecording) return
-      const file = path.join(framesDir, `${this.frames.length}.jpg`)
+      const file = path.join(framesDir, `${this.frames.length}.png`)
       fs.writeFileSync(file, Buffer.from(data, 'base64'))
       this.frames.push({ file, at: metadata.timestamp })
     })
@@ -280,7 +412,7 @@ class Recorder {
 
   async start() {
     this.isRecording = true
-    await this.session.send('Page.startScreencast', { format: 'jpeg', quality: 92 })
+    await this.session.send('Page.startScreencast', { format: 'png' })
     for (let waited = 0; this.frames.length === 0; waited += FIRST_FRAME_POLL_MS) {
       if (waited > FIRST_FRAME_TIMEOUT_MS) throw new Error('Chrome sent no frame')
       await sleep(FIRST_FRAME_POLL_MS)
@@ -306,18 +438,50 @@ class Recorder {
     await sleep(ms)
   }
 
+  // Starts a sentence and lets the steps go on while it is said. One sentence never talks over another.
+  async speak(text) {
+    const clip = this.isRecording && this.clips.get(text)
+    if (!clip) return
+    await this.finishSpeaking()
+    const at = this.getElapsedSeconds()
+    this.narration.push({ file: clip.file, at })
+    this.speakingUntil = at + (clip.ms + AFTER_SPEECH_MS) / 1000
+  }
+
+  async finishSpeaking() {
+    if (this.isRecording) await sleep(Math.max(0, this.speakingUntil - this.getElapsedSeconds()) * 1000)
+  }
+
+  // Holds a text on screen for its reading time, and until the voice has said its part.
+  async present(ms, name, spoken) {
+    await this.speak(spoken)
+    await this.hold(ms, name)
+    await this.finishSpeaking()
+  }
+
   async showCard(card, name) {
-    await this.draw('card', card)
+    await this.finishSpeaking()
+    await this.draw('card', card, true)
     await this.holdCard(card, name)
   }
 
+  // The small line above the heading is a label, not something to read first.
   async holdCard(card, name) {
-    await this.hold(getReadingMs(card.eyebrow, card.heading, card.points), name)
+    await this.present(getReadingMs(MAX_CARD_MS, card.heading, card.points), name, getCardSpeech(card))
+  }
+
+  async leaveCard() {
+    await this.draw('clear', 'card')
+    await this.hold(APP_BEAT_MS)
   }
 
   async clearNotes() {
-    await this.draw('clear', 'caption')
-    await this.draw('clear', 'highlight')
+    await Promise.all([this.draw('clear', 'caption'), this.draw('clear', 'highlight')])
+  }
+
+  async fadeOut() {
+    await this.draw('card', {}, true)
+    await this.hold(BLANK_HOLD_MS)
   }
 
   async find(selector) {
@@ -363,6 +527,7 @@ class Recorder {
     await this.clearNotes()
     const locator = await this.find(selector)
     await this.pointAt(locator)
+    await this.hold(AIM_MS)
     await this.draw('press')
     await locator.click({ timeout: STEP_TIMEOUT_MS })
     await sleep(SETTLE_MS)
@@ -375,6 +540,10 @@ class Recorder {
   async run(step) {
     const action = getAction(step)
     const value = step[action]
+    const isWritten = ['caption', 'highlight', 'part'].includes(action)
+    // A new note waits for the voice; an action is done while the voice describes it.
+    if (isWritten) await this.finishSpeaking()
+    else await this.speak(step.say)
     switch (action) {
       case 'open':
         await this.clearNotes()
@@ -399,24 +568,26 @@ class Recorder {
         return this.page.keyboard.press(value)
       case 'see':
         await this.find(value)
-        return this.hold(SEE_HOLD_MS)
+        await this.hold(SEE_HOLD_MS)
+        // What is there to see stays until it has been described.
+        return this.finishSpeaking()
       case 'scrollTo':
         await this.clearNotes()
         await this.bringIntoView(await this.find(value))
         return
       case 'caption':
         await this.draw('caption', value, step.at ?? 'bottom')
-        return this.hold(getReadingMs(value), 'caption')
+        return this.present(getReadingMs(MAX_NOTE_MS, value), 'caption', getStepSpeech(step))
       case 'highlight':
         await this.draw('clear', 'pointer')
         await this.draw('clear', 'highlight')
         await this.draw('highlight', await this.bringIntoView(await this.find(value)), step.label, step.at ?? 'top')
-        return this.hold(getReadingMs(step.label), 'highlight')
+        return this.present(getReadingMs(MAX_NOTE_MS, step.label), 'highlight', getStepSpeech(step))
       case 'part':
         await this.clearNotes()
         this.parts.push({ name: value, at: this.getElapsedSeconds() })
-        await this.showCard({ heading: value, points: step.about ? [step.about] : [] }, 'part')
-        return this.draw('clear', 'card')
+        await this.showCard({ heading: value, points: step.about ? [step.about] : [], say: step.say }, 'part')
+        return this.leaveCard()
       case 'hold':
         return this.hold(value * 1000)
       default:
@@ -425,13 +596,14 @@ class Recorder {
   }
 }
 
+// Frames are lossless: JPEG ones turned soft shading and dark fills into visible stripes.
 // Chrome sends a frame only when the page paints, so each tick of the video repeats the latest frame.
 async function encode(frames, endedAt, size, outFile) {
   const startedAt = frames[0].at
   const tickCount = Math.max(1, Math.round((endedAt - startedAt) * FRAMES_PER_SECOND))
   const scale = `${size.width * PIXEL_RATIO}:${size.height * PIXEL_RATIO}`
-  const ffmpeg = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(FRAMES_PER_SECOND), '-c:v', 'mjpeg', '-i', '-',
-    '-vf', `scale=${scale}:out_range=tv,setsar=1,format=yuv420p`, '-c:v', 'libx264', '-crf', '20', '-movflags', '+faststart', outFile], { stdio: ['pipe', 'ignore', 'pipe'] })
+  const ffmpeg = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(FRAMES_PER_SECOND), '-c:v', 'png', '-i', '-',
+    '-vf', `scale=${scale}:out_range=tv,setsar=1,format=yuv420p`, '-c:v', 'libx264', '-crf', '18', '-movflags', '+faststart', outFile], { stdio: ['pipe', 'ignore', 'pipe'] })
   let errorText = ''
   ffmpeg.stderr.on('data', (chunk) => { errorText += chunk })
   ffmpeg.stdin.on('error', () => {}) // ffmpeg ended early; its exit code and text below say why
@@ -471,7 +643,7 @@ function formatTime(seconds) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 }
 
-async function record(options, plan) {
+async function record(options, plan, voice) {
   const size = DEVICES[plan.device ?? 'desktop']
   const chromium = loadChromium(options.playwrightFrom)
   const outDir = path.resolve(options.out)
@@ -487,9 +659,12 @@ async function record(options, plan) {
   let page
   let place = 'opening the start page'
   try {
+    place = 'making the narration'
+    const clips = options.isSilent ? new Map() : speakTexts(getSpokenTexts(plan), voice, framesDir)
+    place = 'opening the start page'
     browser = await launchChrome(chromium)
     const context = await browser.newContext({ viewport: null, bypassCSP: true, storageState: options.storageState })
-    await context.addInitScript(installOverlay)
+    await context.addInitScript(installOverlay, readTheme())
     page = await context.newPage()
     page.on('pageerror', (error) => appErrors.add(error.message.split('\n')[0]))
     page.on('console', (message) => { if (message.type() === 'error') appErrors.add(message.text().split('\n')[0]) })
@@ -503,7 +678,7 @@ async function record(options, plan) {
     // The size is set on the page, not the window: a window has a frame, and Chrome refuses one as narrow as a phone.
     // A page ratio of 0 keeps the launch flag's.
     await session.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 0, mobile: false })
-    const recorder = new Recorder(page, session, size, options.baseUrl, framesDir)
+    const recorder = new Recorder(page, session, size, options.baseUrl, framesDir, clips)
     const failOnNativeDialog = () => {
       if (nativeDialog) throw new Error(`the browser's own ${nativeDialog} opened, which a video cannot show; record a flow without it`)
     }
@@ -526,14 +701,17 @@ async function record(options, plan) {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     await recorder.start()
     await recorder.holdCard(plan.title, 'title')
-    await recorder.draw('clear', 'card')
+    if (!plan.steps[0].part) await recorder.leaveCard()
     await runAll(plan.steps, 'steps')
+    await recorder.finishSpeaking()
     await recorder.hold(END_HOLD_MS)
     if (plan.recap) {
       place = 'the recap card'
       await recorder.clearNotes()
       recorder.parts.push({ name: plan.recap.heading, at: recorder.getElapsedSeconds() })
       await recorder.showCard(plan.recap, 'recap')
+    } else {
+      await recorder.fadeOut()
     }
     await recorder.stop()
     // One can open late, after the last step's request came back.
@@ -541,6 +719,7 @@ async function record(options, plan) {
 
     place = 'writing the video'
     const seconds = await encode(recorder.frames, recorder.endedAt, size, video)
+    addNarration(video, recorder.narration, framesDir)
     writeReviewImages(video, seconds, recorder.moments, outDir)
     const megabytes = fs.statSync(video).size / (1024 * 1024)
     console.log(`video: ${video} (${seconds.toFixed(1)} s, ${size.width * PIXEL_RATIO}x${size.height * PIXEL_RATIO}, ${megabytes.toFixed(1)} MB)`)
@@ -570,5 +749,6 @@ if (options.isCheck) {
   if (!options.out || !isWebUrl) die(2, `--base-url (a full http URL) and --out are needed\n${USAGE}`)
   if (options.storageState && !fs.existsSync(options.storageState)) die(2, `--storage-state: no file ${options.storageState}`)
   if (spawnSync('ffmpeg', ['-version']).error) die(2, 'ffmpeg not found: install it (macOS: brew install ffmpeg)')
-  process.exitCode = await record(options, plan)
+  const voice = options.isSilent ? undefined : pickVoice(options.voice ?? process.env.RECORD_VIDEO_VOICE)
+  process.exitCode = await record(options, plan, voice)
 }

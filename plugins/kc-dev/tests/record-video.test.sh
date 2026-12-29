@@ -2,18 +2,22 @@
 # Tests kc-dev:record-video: record-video.mjs refuses a bad steps file and names each problem, and records a small
 # page (fixtures/record-video) into an MP4 of the right size and length whose frames show each kind of overlay.
 # Recording needs ffmpeg, Chrome and a folder with Playwright (KC_VIDEO_PLAYWRIGHT, default the current folder);
-# without them those cases are skipped, or fail when KC_VIDEO_TEST_REQUIRED=1 (CI).
+# without them those cases are skipped, or fail when KC_VIDEO_TEST_REQUIRED=1.
 set -euo pipefail
+# The voice every machine can be expected to have, so a run does not depend on what else is installed.
+export RECORD_VIDEO_VOICE=say
 
 plugin_dir=$(cd "$(dirname "$0")/.." && pwd)
 skill_dir=$plugin_dir/skills/record-video
-recorder=$skill_dir/scripts/record-video.mjs
 fixture_dir=$plugin_dir/tests/fixtures/record-video
 playwright_dir=${KC_VIDEO_PLAYWRIGHT:-$PWD}
 work_dir=$(mktemp -d)
 server_pid=""
 cleanup() { [ -z "$server_pid" ] || { kill "$server_pid" && wait "$server_pid"; } 2>/dev/null || true; rm -rf "$work_dir"; }
 trap cleanup EXIT
+# Most cases read plain colours, so they record with a copy of the script that has no theme beside it.
+mkdir -p "$work_dir/plain/scripts"; cp "$skill_dir"/scripts/* "$work_dir/plain/scripts/"
+recorder=$work_dir/plain/scripts/record-video.mjs
 failures=0
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 ok() { echo "ok   $1"; }
@@ -60,6 +64,10 @@ exits_2 "an unknown argument" "unknown argument --fast" "$example" --fast
 exits_2 "no --base-url" "--base-url" "$example" --out "$work_dir/x"
 exits_2 "a --base-url without http" "--base-url" "$example" --base-url localhost:3000 --out "$work_dir/x"
 exits_2 "a missing --storage-state file" "--storage-state: no file" "$example" --base-url http://localhost:1 --out "$work_dir/x" --storage-state "$work_dir/none.json"
+if command -v ffmpeg >/dev/null; then
+  exits_2 "an unknown voice" "--voice starts with" "$example" --base-url http://localhost:1 --out "$work_dir/x" --voice shout
+  RECORD_VIDEO_TTS=$work_dir/none exits_2 "a voice that is not installed" "not installed" "$example" --base-url http://localhost:1 --out "$work_dir/x" --voice kokoro
+fi
 mkdir "$work_dir/empty"
 status=0; node "$recorder" "$skill_dir/examples/edit-order.json" --base-url http://localhost:1 --out "$work_dir/x" --playwright-from "$work_dir/empty" > "$work_dir/none.log" 2>&1 || status=$?
 if command -v ffmpeg >/dev/null; then
@@ -122,19 +130,41 @@ cat > "$work_dir/tablet.json" <<JSON
     { "highlight": "role=heading" }, { "highlight": "#footer" } ] }
 JSON
 echo "{ \"cookies\": [], \"origins\": [ { \"origin\": \"$base_url\", \"localStorage\": [ { \"name\": \"greeting\", \"value\": \"Welcome back\" } ] } ] }" > "$work_dir/state.json"
+cat > "$work_dir/script.json" <<JSON
+{ $opening, "steps": [ { "see": "#status", "say": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty" } ] }
+JSON
+cat > "$work_dir/parts.json" <<JSON
+{ $opening, "steps": [ { "part": "First" }, { "hold": 0.5 } ] }
+JSON
 cat > "$work_dir/native.json" <<JSON
 { $opening, "steps": [ { "click": "#remove" } ] }
 JSON
 cat > "$work_dir/late.json" <<JSON
 { "start": "/#late", "ready": "role=heading[name=\"Orders\"]", "title": { "heading": "Orders" }, "recap": { "heading": "Recap" }, "steps": [ { "see": "#status" } ] }
 JSON
+# A title far too long to sit and watch: the card still leaves in time.
+cat > "$work_dir/wordy.json" <<JSON
+{ "start": "/", "ready": "h1", "title": { "heading": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour" }, "steps": [ { "hold": 0.5 } ] }
+JSON
 # A Playwright whose browsers both fail to start, each for its own reason.
 mkdir -p "$work_dir/broken/node_modules/playwright-core"
 echo 'exports.chromium = { launch: async ({ channel }) => { throw new Error(channel ? "chrome crashed" : "not downloaded") } }' > "$work_dir/broken/node_modules/playwright-core/index.js"
 cp "$work_dir/native.json" "$work_dir/nobrowser.json"
 for name in desktop phone twice native late; do record "$name"; done
+# Silent, so the voice does not keep the card up: the cap is what is tested.
+record wordy --silent
+record parts --silent
 record tablet --storage-state "$work_dir/state.json"
 record nobrowser --playwright-from "$work_dir/broken"
+mkdir -p "$work_dir/themed-kit/scripts" "$work_dir/themed-kit/theme"; cp "$skill_dir"/scripts/* "$work_dir/themed-kit/scripts/"
+echo '{ "card": "#103996", "logo": "logo.svg" }' > "$work_dir/themed-kit/theme/theme.json"
+echo '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40"><rect width="100" height="40" fill="white"/></svg>' > "$work_dir/themed-kit/theme/logo.svg"
+recorder=$work_dir/themed-kit/scripts/record-video.mjs
+cat > "$work_dir/themed.json" <<JSON
+{ $opening, "steps": [ { "caption": "Spoken aloud" } ] }
+JSON
+record themed
+record script
 wait "${recordings[@]}"
 
 probe() { ffprobe -v error -select_streams v:0 -show_entries "$1" -of csv=p=0 "$2" 2>/dev/null || true; }
@@ -144,7 +174,7 @@ read_pixel() { ffmpeg -v error -i "$1" -vf "format=rgb24,crop=1:1:$2:$3" -frames
 is_near() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, " "); split(b, y, " "); for (i = 1; i <= 3; i++) { d = x[i] - y[i]; if (x[i] == "" || d > 12 || d < -12) exit 1 } }'; }
 readonly INK="31 41 51"
 
-for name in desktop phone tablet; do
+for name in desktop phone tablet wordy; do
   expect "$name: exits 0" [ "$(cat "$work_dir/$name.status")" = 0 ]
   [ "$(cat "$work_dir/$name.status")" = 0 ] || cat "$work_dir/$name.log"
 done
@@ -169,8 +199,8 @@ expect "a highlight dims the page around it" is_near "$(read_pixel "$work_dir/de
 # The heading's box ends about 82 CSS px down the phone page; the label's colour left of its text, at 102, shows it is below.
 expect "a label asked for below the box sits below it" is_near "$(read_pixel "$work_dir/phone/moments/03-highlight.png" 45 204)" "214 69 69"
 phone_seconds=$(probe format=duration "$work_dir/phone/phone.mp4")
-# Fifteen words take 5.7 s; held for the shortest time, the whole video would be about 7 s.
-expect "a longer caption stays up longer (${phone_seconds:-none} s)" awk -v d="${phone_seconds:-0}" 'BEGIN { exit !(d > 10) }'
+# Fifteen words take 4.75 s; held for the shortest time, the whole video would be about 9 s.
+expect "a longer caption stays up longer (${phone_seconds:-none} s)" awk -v d="${phone_seconds:-0}" 'BEGIN { exit !(d > 10.5) }'
 tablet=$work_dir/tablet
 expect "tablet: twice the pixels of a 1180x820 page" [ "$(probe stream=width,height "$tablet/tablet.mp4")" = "2360,1640" ]
 expect "steps in before run and are not recorded" [ "$(cd "$tablet/moments" && echo *)" = "01-title.png 02-highlight.png 03-caption.png 04-highlight.png 05-caption.png 06-highlight.png 07-highlight.png 08-highlight.png" ]
@@ -178,13 +208,50 @@ readonly PAPER="255 255 255"
 expect "a highlight dims the tablet page" is_near "$(read_pixel "$tablet/moments/02-highlight.png" 40 1580)" "192 195 198"
 expect "a key press takes the highlight away" is_near "$(read_pixel "$tablet/moments/03-caption.png" 40 1580)" "$PAPER"
 expect "opening an address takes the highlight away" is_near "$(read_pixel "$tablet/moments/05-caption.png" 40 1580)" "$PAPER"
-# The last highlight is up for the video's last 2.8 s; just before that the page scrolls to it.
+# The last highlight is up for the video's last 4.5 s; just before that the page scrolls to it.
 tablet_seconds=$(probe format=duration "$tablet/tablet.mp4")
-ffmpeg -v error -ss "$(awk -v d="${tablet_seconds:-4}" 'BEGIN { print d - 3.2 }')" -i "$tablet/tablet.mp4" -frames:v 1 "$work_dir/scroll.png"
+ffmpeg -v error -ss "$(awk -v d="${tablet_seconds:-4}" 'BEGIN { print d - 4.65 }')" -i "$tablet/tablet.mp4" -frames:v 1 "$work_dir/scroll.png"
 expect "a highlight is gone before the page scrolls to the next" is_near "$(read_pixel "$work_dir/scroll.png" 40 1580)" "$PAPER"
 # Nothing but the dimmed page in the top 115 CSS px, where a fixed header would be.
 brightest=$(ffmpeg -v error -i "$tablet/moments/06-highlight.png" -vf "crop=2360:230:0:0,format=gray,signalstats,metadata=print:key=lavfi.signalstats.YMAX:file=-" -f null - | sed -n 's/.*YMAX=//p')
 expect "scrolling up stops clear of a page header (${brightest:-none})" [ "${brightest:-255}" -lt 215 ]
+# levels <video> <x> <y>: how bright that pixel is in each frame, one number a line.
+levels() { ffmpeg -v error -i "$1" -vf "format=gray,crop=1:1:$2:$3" -f rawvideo - | od -An -v -tu1 | tr -s ' ' '\n' | sed '/^$/d'; }
+# between <low> <high>: how many of those numbers are inside, ends left out.
+between() { awk -v low="$1" -v high="$2" '$1 > low && $1 < high { n++ } END { print n + 0 }'; }
+levels "$work_dir/wordy/wordy.mp4" 1440 40 > "$work_dir/wordy.levels"
+# The frame where the page is fully there, at 30 a second: 4 s of card and its fade.
+card_frames=$(awk '$1 > 235 { print NR; exit }' "$work_dir/wordy.levels")
+expect "a wordy card leaves within 5 s (${card_frames:-never} frames)" [ "${card_frames:-999}" -le 150 ]
+dissolve=$(head -n "${card_frames:-0}" "$work_dir/wordy.levels" | between 60 235)
+expect "a card dissolves into the app, not cuts ($dissolve frames between)" [ "$dissolve" -ge 4 ]
+last=$(tail -n 1 "$work_dir/wordy.levels")
+expect "a video with no recap ends faded out (brightness ${last:-none})" [ "${last:-255}" -lt 60 ]
+# Dimmed is about 195 and plain 255, so anything between is a highlight on its way in or out.
+dimming=$(levels "$tablet/tablet.mp4" 40 1580 | between 205 245)
+expect "a highlight fades in and out ($dimming frames between)" [ "$dimming" -ge 8 ]
+expect "themed: exits 0" [ "$(cat "$work_dir/themed.status")" = 0 ]
+themed=$work_dir/themed/themed.mp4
+ffmpeg -v error -i "$themed" -frames:v 1 "$work_dir/themed.png"
+read -r red _ blue <<< "$(read_pixel "$work_dir/themed.png" 2700 1500)"
+expect "the theme colours the cards (red ${red:-none}, blue ${blue:-none})" [ "$(( ${blue:-0} - ${red:-0} ))" -gt 100 ]
+expect "the theme's logo is on the title card" is_near "$(read_pixel "$work_dir/themed.png" 300 150)" "255 255 255"
+audio() { ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "$1"; }
+expect "--silent has no sound" [ -z "$(audio "$work_dir/wordy/wordy.mp4")" ]
+if command -v say >/dev/null; then
+  expect "it is narrated" [ "$(audio "$themed")" = aac ]
+  # The loudest moment of the track, in dB: silence reads as -91.
+  loudest=$(ffmpeg -i "$themed" -vn -af volumedetect -f null - 2>&1 | sed -n 's/.*max_volume: \(-*[0-9]*\).*/\1/p')
+  expect "the voice can be heard (${loudest:-none} dB)" [ "${loudest:--91}" -gt -40 ]
+fi
+# The page is white at this pixel: any bright frame before the part card leaves is the app showing through.
+flash=$(levels "$work_dir/parts/parts.mp4" 1440 40 | awk '$1 > 70 { print NR; exit }')
+expect "one card follows another with no app between (first bright frame ${flash:-none})" [ "${flash:-0}" -gt 120 ]
+if command -v say >/dev/null; then
+  # Twenty spoken words over a half-second step: the video waits for the voice.
+  spoken=$(probe format=duration "$work_dir/script/script.mp4")
+  expect "a step's own narration is said in full (${spoken:-none} s)" awk -v d="${spoken:-0}" 'BEGIN { exit !(d > 11) }'
+fi
 expect "an app error is printed after a recording" has "$work_dir/desktop.log" "app error: Fixture noise"
 expect "an app error is printed after a failure" has "$work_dir/twice.log" "app error: Fixture noise"
 expect "the browser's own confirm box stops it" [ "$(cat "$work_dir/native.status")" = 1 ]
