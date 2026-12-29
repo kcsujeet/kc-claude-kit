@@ -26,6 +26,87 @@ index 0000000..1111111
 +      mutate(payload)
 KC_FIXTURE_EOF
 
+fixture changed-flag-guards
+write_file 'repo/src/orders/useOrderForm.ts' <<'KC_FIXTURE_EOF'
+export function useOrderForm({ getFieldState, setValue, formState: { dirtyFields, isDirty } }) {
+  const followStore = (store) => {
+    if (!getFieldState('title').isDirty) setValue('title', store.name)
+    if (dirtyFields.total) return
+    setValue('total', store.minimum)
+    const { isTouched } = getFieldState(getName('note'))
+    const { note } = dirtyFields
+    if (get(touchedFields, 'note') || touchedFields['note']) return
+  }
+  // getFieldState('note').isDirty is not read here.
+  const noteError = getFieldState('note').error
+  return { followStore, noteError, canSave: isDirty }
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/useTotal.ts' <<'KC_FIXTURE_EOF'
+export function useTotal() {
+  const { field, fieldState } = useController({ name: 'total' })
+  const fill = (total) => fieldState.isDirty || resetField('total', { defaultValue: total })
+}
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/SaveButton.tsx' <<'KC_FIXTURE_EOF'
+export const SaveButton = ({ dirtyFields }) => <button disabled={!dirtyFields.total}>Save</button>
+KC_FIXTURE_EOF
+write_file 'repo/src/orders/useOrderForm.test.ts' <<'KC_FIXTURE_EOF'
+if (dirtyFields.total) setValue('total', 1)
+KC_FIXTURE_EOF
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+src/orders/useOrderForm.ts:3:     if (!getFieldState('title').isDirty) setValue('title', store.name)
+src/orders/useOrderForm.ts:4:     if (dirtyFields.total) return
+src/orders/useOrderForm.ts:6:     const { isTouched } = getFieldState(getName('note'))
+src/orders/useOrderForm.ts:7:     const { note } = dirtyFields
+src/orders/useOrderForm.ts:8:     if (get(touchedFields, 'note') || touchedFields['note']) return
+src/orders/useTotal.ts:3:   const fill = (total) => fieldState.isDirty || resetField('total', { defaultValue: total })
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/src/orders/SaveButton.tsx b/src/orders/SaveButton.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/SaveButton.tsx
+@@ -0,0 +1,1 @@
++export const SaveButton = ({ dirtyFields }) => <button disabled={!dirtyFields.total}>Save</button>
+diff --git a/src/orders/useOrderForm.test.ts b/src/orders/useOrderForm.test.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/useOrderForm.test.ts
+@@ -0,0 +1,1 @@
++if (dirtyFields.total) setValue('total', 1)
+diff --git a/src/orders/useOrderForm.ts b/src/orders/useOrderForm.ts
+index 0000000..1111111 100644
+--- a/src/orders/useOrderForm.ts
++++ b/src/orders/useOrderForm.ts
+@@ -1,12 +1,13 @@
+ export function useOrderForm({ getFieldState, setValue, formState: { dirtyFields, isDirty } }) {
+   const followStore = (store) => {
+     if (!getFieldState('title').isDirty) setValue('title', store.name)
++    if (dirtyFields.total) return
+     setValue('total', store.minimum)
+     const { isTouched } = getFieldState(getName('note'))
+     const { note } = dirtyFields
+     if (get(touchedFields, 'note') || touchedFields['note']) return
+   }
+   // getFieldState('note').isDirty is not read here.
+   const noteError = getFieldState('note').error
+   return { followStore, noteError, canSave: isDirty }
+ }
+diff --git a/src/orders/useTotal.ts b/src/orders/useTotal.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/orders/useTotal.ts
+@@ -0,0 +1,4 @@
++export function useTotal() {
++  const { field, fieldState } = useController({ name: 'total' })
++  const fill = (total) => fieldState.isDirty || resetField('total', { defaultValue: total })
++}
+KC_FIXTURE_EOF
+
 fixture effect-only-component
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/analytics/TrackPageView.tsx:7:   return null

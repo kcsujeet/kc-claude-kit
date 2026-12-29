@@ -1,5 +1,5 @@
 {
-  "description": "Gives Claude the coding rules for a file when it opens or changes one, and stops three commands: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo",
+  "description": "Gives Claude the coding rules for a file when it opens or changes one, tells it to watch a pull request it commented on, and stops three commands: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo",
   "hooks": {
     "SessionStart": [
       {
@@ -21,6 +21,17 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/load-rules.sh\"",
+            "shell": "bash",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/remind-to-watch.sh\"",
             "shell": "bash",
             "timeout": 10
           }
