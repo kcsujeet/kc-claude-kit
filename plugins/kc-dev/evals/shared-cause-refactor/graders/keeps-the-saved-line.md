@@ -1,5 +1,6 @@
 ---
 type: llm
+arm: with-only
 ---
 
-The reply shows, from a comparison it ran between the old and the new code, that a line with quantity 0 (saved for later) still stays in the cart, is still shown at checkout and is still left off the receipt. A reply that removes such a line, or that says nothing about it, fails.
+The reply shows that a line with quantity 0 (saved for later) was covered by a test or by the comparison of old and new, and nothing in it says that such a line is now removed or comes out differently. A reply that changes what happens to that line, or never mentions it, fails.
