@@ -6,7 +6,8 @@
 #              3 tried: the total updates after removing a line
 #              5-9 tried: opened each, saved, read the row again
 #              12 not tried: needs a card terminal
-# One `tried` answer covers at most 10 rows, and no two say the same.
+# One `tried` answer covers at most 10 rows, and no two say the same. A row that says to compare two versions is tried by
+# naming the report compare-versions.mjs wrote (`4 tried: /tmp/compare/report.txt`), with each difference in it explained.
 # Prints one line per problem, then `<n> tried, <m> not tried` and each reason a row was not tried, which the person is
 # shown. Only when every row was tried does it record the try-out of the changed files for the list's commit and branch,
 # so the pull request block lets the pull request through. Run it from the repo. Exits 0 then, 1 when not, 2 on a usage
@@ -40,6 +41,26 @@ perl -e '
       report_problem("\"$line\" answers " . @rows . " rows; one answer covers at most $MAX_ROWS, so say what was seen in each part") if @rows > $MAX_ROWS;
       report_problem("\"$text\" answers two lines; say what was seen for each") if $said{$text}++;
     }
+  }
+  # A difference is explained under the report, or in <report>.answers, as "D3 ok: <reason>".
+  sub check_comparison {
+    my ($number, $said) = @_;
+    my ($report) = grep { -f $_ } $said =~ m{(\S*report\.txt)}g;
+    if (!defined $report) { report_problem("row $number compares two versions: name the report.txt that compare-versions.mjs wrote"); return }
+    my (%difference, %is_explained, $is_whole);
+    for my $path (grep { -f $_ } $report, "$report.answers") {
+      open(my $file, "<", $path) or die "cannot read $path\n";
+      while (<$file>) {
+        if (/^compared \d+ flows/) { $is_whole = 1 }
+        elsif (/^D(\d+) ok:\s*\S/) { $is_explained{$1} = 1 }
+        elsif (/^D(\d+) (.*)/) { $difference{$1} = $2 }
+      }
+    }
+    report_problem("$report is not a report of compare-versions.mjs") unless $is_whole;
+    for (sort { $a <=> $b } keys %difference) { report_problem("row $number: D$_ is not explained: " . substr($difference{$_}, 0, 200)) unless $is_explained{$_} }
+  }
+  for my $number (sort { $a <=> $b } keys %answer) {
+    check_comparison($number, $answer{$number}[1]) if ($row{$number} // "") =~ /^\s+compare with/ && $answer{$number}[0] eq "tried";
   }
   for my $number (sort { $a <=> $b } keys %answer) { report_problem("there is no row $number") unless exists $row{$number} }
   my ($tried, @skipped) = (0);

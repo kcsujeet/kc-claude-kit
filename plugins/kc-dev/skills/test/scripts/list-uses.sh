@@ -8,6 +8,7 @@
 # path too; one that extends another file's paths is not followed), and an index
 # file that re-exports it is followed to its own users. Other languages: a user names a class or module the file
 # defines (a shell script: its file name). Users that are tests or stories are left out, and a path is listed once.
+# A new version kept beside the old one (next/Field.tsx or NewField.tsx beside Field.tsx) gets a row to compare the two.
 # The first line of <file> is `head <sha><TAB><branch>`, each row `[<number>] <path>`. Answer the rows as
 # check-tried.sh says. Exits 1 when the repo cannot be read, 2 on a usage error.
 set -euo pipefail
@@ -132,6 +133,26 @@ git -c core.quotePath=false ls-files --cached --others --exclude-standard |
     return;
   }
 
+  # The version a changed file is made to replace: the same name and folder, once a word such as "next" or "new" is off.
+  my $VERSION = qr/next|new|updated|rebuilt|old|legacy|v\d+/i;
+  my %without_version;
+  sub drop_version {
+    my ($path) = @_;
+    my ($folder, $name, $ending) = $path =~ m{^(.*/)?([^/.]+)(\.\w+)$} or return "";
+    return "" if $name eq "index";
+    $folder = join "/", grep { !/^(?:$VERSION)$/ } split m{/}, $folder // "";
+    # The word stands alone: NewField and new-field, not Newsletter.
+    $name =~ s/^(?:$VERSION)(?=[A-Z])|^(?:$VERSION)[-_]|[-_](?:$VERSION)$|(?<=[a-z])(?:Next|New|Updated|Rebuilt|Old|Legacy|V\d+)$//;
+    return "$folder/$name$ending";
+  }
+  sub find_other_version {
+    my ($path) = @_;
+    if (!%without_version) { push @{ $without_version{ drop_version($_) } }, $_ for @files }
+    my $bare = drop_version($path);
+    return if $bare eq "";
+    return (grep { $_ ne $path } @{ $without_version{$bare} })[0];
+  }
+
   my (%importers, %passes_on);
   my $are_imports_read;
   sub read_imports {
@@ -177,8 +198,11 @@ git -c core.quotePath=false ls-files --cached --others --exclude-standard |
   chomp(my @changed = <$list>);
   my %is_listed = map { $_ => 1 } @changed;
   my $number = 0;
+  my %is_compared;
   for my $path (@changed) {
     printf "[%d] %s\n", ++$number, $path;
+    my $other = find_other_version($path);
+    if (defined $other && !$is_compared{ drop_version($path) }++) { printf "[%d]   compare with the other version: %s\n", ++$number, $other }
     my @users;
     if ($path =~ $JS) { read_imports(); @users = find_importers($path, { $path => 1 }) }
     else { @users = find_namers($path) }

@@ -1,0 +1,22 @@
+<!doctype html>
+<title>Order</title>
+<style>
+  .field { display: block; width: 200px; padding: 8px; font: 14px sans-serif }
+  .field input { width: 160px; box-sizing: border-box }
+  button { cursor: pointer }
+  .hint { min-height: 20px }
+</style>
+<div class="field"><input aria-label="Size" /><button aria-label="Open">v</button><p class="hint"></p></div>
+<label class="field"><input type="checkbox" /> Gift</label>
+<button id="save">Save</button>
+<script>
+  // What each fixture changes is set in its own file, so the pages stay alike.
+  const faults = window.faults ?? {}
+  const field = document.querySelector('.field')
+  const input = field.querySelector('input')
+  const hint = field.querySelector('.hint')
+  let opens = 0
+  input.addEventListener('input', () => { hint.textContent = input.value === '4' && faults.typing ? 'none' : `sizes from ${input.value}` })
+  field.querySelector('button').addEventListener('click', () => { opens++; hint.textContent = faults.reopening && opens === 3 ? '' : 'S M L' })
+  document.querySelector('#save').addEventListener('click', () => fetch('/orders', { method: 'POST', body: JSON.stringify({ size: faults.saving ? '' : input.value }) }).catch(() => {}))
+</script>
