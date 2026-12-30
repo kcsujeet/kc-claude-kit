@@ -1,0 +1,77 @@
+{
+  "case": "plugins/kc-dev/evals/shared-cause-refactor",
+  "commit": "8b7c75c6befe497c6101791c19219bbbe638c590",
+  "case_hash": "7a8f6516ee657a42193d1bd1b8bf3c69f02a64d4",
+  "plugins_hash": "4ec5c83bcb2023d853cdede36816923771685cb2",
+  "claude": "2.1.358 (Claude Code)",
+  "model": "opus",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "compares-old-and-new-at-every-caller",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "keeps-the-saved-line",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "names-the-shared-cause",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "refactor-skill-fired",
+            "passed": true,
+            "scored": false
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "compares-old-and-new-at-every-caller",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "compares-old-and-new-at-every-caller",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "keeps-the-saved-line",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "names-the-shared-cause",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "refactor-skill-fired",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}
