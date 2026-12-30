@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: "Rebuilds code that has become hard to change, so it is simpler, easier to use and stronger than before: a component, a class, a module, an API. Use on \"refactor this\", \"simplify this\", \"clean up this code\", \"rewrite this\", \"this is too complicated\", \"it keeps breaking\"."
+description: "Rebuilds code that has become hard to change, so it is simpler, easier to use and stronger: anything from one function to a feature or the whole project. Use on \"refactor this\", \"simplify this\", \"clean up this code\", \"rewrite this\", \"this is too complicated\", \"it keeps breaking\"."
 ---
 
 # Refactor something
@@ -17,10 +17,22 @@ The new version is better in every way, or it does not replace the old one. Wors
    - Types a reader takes in at a glance. The caller gets back what it needs without looking it up again.
    - Only what someone uses today, unless the person says more is coming.
 5. **Fix the cause.** Keep each fact in one place. Remove before you add.
-6. **Keep what works.** Each past bug and each behaviour an old fix put there gets a test before the rewrite. Run old and new side by side with the same input, everywhere it is used, and explain each difference: a bug fixed, or a bug made. Compare what people see too, part by part: an icon, a gap, a placeholder.
+6. **Keep what works.** Each past bug and each behaviour an old fix put there gets a test before the rewrite. Run old and new side by side with the same input, everywhere it is used, and explain each difference: a bug fixed, or a bug made. Compare all that comes out, part by part: what people see down to an icon or a gap, answers to other systems, stored rows, messages sent.
 7. **Try to break it.** See below. Leave nothing untried that you can think of.
 8. **Switch over in small steps** that can each be undone, with the old version kept until the new one has proven itself.
 9. **Look again.** Read the result as someone new, find what can still be simpler, and do it. Then delete the old version and everything only it needed.
+
+## The bigger it is
+
+- The steps above hold for one function, a feature or a whole project. These come on top.
+- **A feature:** follow it from end to end first: screen, server, job, stored data, message. Say which part owns each fact, then move one path at a time, each working and shippable alone.
+- **The whole project:** put the target shape on one page and agree it. Take one part all the way through to prove it, before the rest follows.
+  - Add a check that refuses new code in the old way, and count what is left after each step.
+  - Do the repeated part with a script, and read what it changed.
+  - Finish it. Two ways side by side for good is worse than the old one.
+- **Stored data or an API others call:** old and new both work during the move. Copy, compare, switch, and only then remove, with a way back at each step.
+- **Only moving or renaming:** nothing else changes in that step, so a difference is always a mistake.
+- Behaviour changes and new features wait, or go in a change of their own.
 
 ## Try to break it
 
@@ -48,4 +60,4 @@ The new version is better in every way, or it does not replace the old one. Wors
 
 ## Examples
 
-- Read `references/shared-field.md` before you refactor a shared component.
+- Read `references/shared-field.md` for one refactor told from start to finish. It is a shared component; the way of working is the same for anything else.

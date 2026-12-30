@@ -34,11 +34,13 @@ repo_root=$(git rev-parse --show-toplevel 2> /dev/null) || { echo "list-uses.sh:
 cd "$repo_root"
 [ -n "$base" ] || base=$(bash "$plugin_root/scripts/default-branch.sh") || { echo "list-uses.sh: no default branch found; name the base" >&2; exit 1; }
 merge_base=$(git merge-base "$base" HEAD) || { echo "list-uses.sh: no common history with $base" >&2; exit 1; }
-changed=$(bash "$plugin_root/scripts/changed-code-files.sh" "$merge_base")
+changed=$(mktemp)
+trap 'rm -f "$changed"' EXIT
+bash "$plugin_root/scripts/changed-code-files.sh" "$merge_base" > "$changed"
 printf 'head %s\t%s\n' "$(git rev-parse HEAD)" "$(git symbolic-ref --quiet --short HEAD || true)" > "$out"
 
 git -c core.quotePath=false ls-files --cached --others --exclude-standard |
-  KC_SUFFIXES=$KC_MODULE_SUFFIXES KC_CHANGED=$changed KC_TEST="$KC_TEST_PATHS|\.stories\." perl -e '
+  KC_SUFFIXES=$KC_MODULE_SUFFIXES KC_CHANGED_FILE=$changed KC_TEST="$KC_TEST_PATHS|\.stories\." perl -e '
   use strict; use warnings;
   chomp(my @files = <STDIN>);
   @files = grep { -f $_ } @files;
@@ -171,7 +173,8 @@ git -c core.quotePath=false ls-files --cached --others --exclude-standard |
     return grep { $_ ne $path && $_ =~ $family && get_text($_) =~ /(?<![A-Za-z0-9_])(?:$pattern)(?![A-Za-z0-9_])/ } @files;
   }
 
-  my @changed = split /\n/, $ENV{KC_CHANGED};
+  open(my $list, "<", $ENV{KC_CHANGED_FILE}) or die "list-uses.sh: cannot read the changed files\n";
+  chomp(my @changed = <$list>);
   my %is_listed = map { $_ => 1 } @changed;
   my $number = 0;
   for my $path (@changed) {

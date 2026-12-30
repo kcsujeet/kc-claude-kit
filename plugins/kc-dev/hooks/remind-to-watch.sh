@@ -58,6 +58,8 @@ opened=$(count_actions '$1 == "open" || $1 == "stack"')
 [ "$opened" -gt 0 ] || exit 0
 # gh prints a new pull request's address alone on a line; the API answers with JSON.
 addresses=$(sed -nE 's#^[[:space:]]*(https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+)[[:space:]]*$#\1#p' <<< "$output")
+# gh stack prints "Created PR #12 (<address>) for <branch>" instead.
+[ "$(count_actions '$1 == "stack"')" -eq 0 ] || addresses=$(printf '%s\n%s' "$addresses" "$(sed -nE 's#.*Created PR [^h]*(https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+).*#\1#p' <<< "$output")" | sed '/^$/d' | awk '!seen[$0]++')
 [ -n "$addresses" ] || addresses=$(jq -r '.tool_response.stdout // empty | fromjson? | .html_url // empty' <<< "$payload" 2> /dev/null)
 [ -n "$addresses" ] || exit 0
 # The last ones, in case the command printed others before. A stack or a loop opens more than the command names.

@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
-# changed-code-files.sh [--deleted] <from> [<to>]: the code files a change touches, one per line, from the repo's root.
+# changed-code-files.sh [--deleted] <from> [<to>], or --paths < paths: the code files a change touches, one per line, from the repo's root.
 # Without <to> the change runs to the working tree, new files included. Tests, stories, config files and files that
 # declare only types are left out. So are deleted files, which have nothing to try; --deleted keeps them for a review.
+# With --paths, the paths read from stdin that count as code, whatever they declare now.
 # The try-out list and the pull request block share it. One process reads every file, so a large change stays fast.
 # Exits 1 when git cannot compare, 2 on a usage error.
 set -euo pipefail
 
-usage() { echo "usage: changed-code-files.sh [--deleted] <from> [<to>]" >&2; exit 2; }
+usage() { echo "usage: changed-code-files.sh [--deleted] <from> [<to>] | --paths" >&2; exit 2; }
 script_dir=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../skills/review/scripts/lib/diff-lines.sh
 . "$script_dir/../skills/review/scripts/lib/diff-lines.sh"
 
 filter=--diff-filter=d
+paths=
 if [ "${1:-}" = --deleted ]; then filter=; shift; fi
-{ [ "$#" -ge 1 ] && [ "$#" -le 2 ]; } || usage
+if [ "${1:-}" = --paths ]; then paths=1; shift; [ "$#" -eq 0 ] || usage
+else { [ "$#" -ge 1 ] && [ "$#" -le 2 ]; } || usage; fi
 cd "$(git rev-parse --show-toplevel)"
 
 # Templates, styles and tasks are code here too; the scans read fewer.
 KC_CODE="$KC_CODE_PATHS|\.(vue|svelte|rake|erb|jbuilder|arb|haml|slim|css|scss)$" \
-KC_LEFT_OUT="$KC_TEST_PATHS|\.stories\.|(\.config\.[A-Za-z]+$|(^|/)\.[^/]+(/|$)|\.d\.[cm]?ts$)" \
+KC_PATHS_ONLY=$paths KC_LEFT_OUT="$KC_TEST_PATHS|\.stories\.|(\.config\.[A-Za-z]+$|(^|/)\.[^/]+(/|$)|\.d\.[cm]?ts$)" \
   perl -MIPC::Open2 -e '
   use strict; use warnings;
   my ($filter, $from, $to) = @ARGV;
@@ -31,8 +34,10 @@ KC_LEFT_OUT="$KC_TEST_PATHS|\.stories\.|(\.config\.[A-Za-z]+$|(^|/)\.[^/]+(/|$)|
     close $git or exit 1;
     return @paths;
   }
-  my %changed = map { $_ => 1 } list_paths("diff", "--name-only", "-z", "-M", $filter || (), $from, $to || (), "--");
-  if (!$to) { $changed{$_} = 1 for list_paths("ls-files", "-z", "--others", "--exclude-standard") }
+  my %changed;
+  if ($ENV{KC_PATHS_ONLY}) { chomp(my @given = <STDIN>); %changed = map { $_ => 1 } @given }
+  else { %changed = map { $_ => 1 } list_paths("diff", "--name-only", "-z", "-M", $filter || (), $from, $to || (), "--") }
+  if (!$to && !$ENV{KC_PATHS_ONLY}) { $changed{$_} = 1 for list_paths("ls-files", "-z", "--others", "--exclude-standard") }
 
   my ($reader, $in, $out);
   sub read_blob {
@@ -53,10 +58,10 @@ KC_LEFT_OUT="$KC_TEST_PATHS|\.stories\.|(\.config\.[A-Za-z]+$|(^|/)\.[^/]+(/|$)|
 
   for my $path (sort keys %changed) {
     next unless $path =~ /$ENV{KC_CODE}/ && $path !~ /$ENV{KC_LEFT_OUT}/;
-    if ($path =~ /\.[cm]?tsx?$/) {
+    if (!$ENV{KC_PATHS_ONLY} && $path =~ /\.[cm]?tsx?$/) {
       my $text = get_text($path);
       next if $text =~ $TYPES && $text !~ $RUNS;
     }
     print "$path\n";
   }
-  ' -- "$filter" "$1" "${2:-}"
+  ' -- "$filter" "${1:-}" "${2:-}"

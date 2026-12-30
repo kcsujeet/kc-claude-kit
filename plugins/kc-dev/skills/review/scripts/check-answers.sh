@@ -199,17 +199,24 @@ REPO_ROOT=$repo_root perl -e '
       if ($starts_entry) { push @dropped, $line } else { $dropped[-1] .= "\n$line" }
       $was_blank = 0;
     }
-    my $PROGRAM = qr/(?:git|rg|grep|sed|awk|cat|ls|find|bash|sh|node|npm|pnpm|yarn|npx|ruby|rails|rake|bundle|rspec|jest|vitest|python3?|psql|curl|gh|jq|make|go|cargo|perl|tsc|biome|shellcheck|rubocop|bin\/\S+|\.\/\S+)/;
+    # A command that was run starts with a program here or a script, and names a path, a flag or a quoted pattern.
+    my %IS_BUILTIN = map { $_ => 1 } qw(cd test command type [);
+    my $is_command = sub {
+      my ($program, @arguments) = split " ", $_[0];
+      return unless defined $program && grep { m{^-|^["\x27]|/|\.[A-Za-z]} } @arguments;
+      return $IS_BUILTIN{$program} || ($program =~ m{/} || $program =~ /\.(?:sh|bash|pl|py|rb|js|mjs|ts)$/) && $program !~ /:\d/
+        || grep { -x "$_/$program" && !-d _ } split /:/, $ENV{PATH};
+    };
     for my $entry (grep { !/^\s*(?:[-*]\s*)?(?:none\.?)?\s*$/i } @dropped) {
       my ($own) = $entry =~ /`([^`]+?:\d+)/;
       my ($proof) = $entry =~ /\bProof:\s*(.+)/s;
       $proof //= "";
       my $has_link = $proof =~ m{https?://\S};
-      my $has_command = $proof =~ /`\s*$PROGRAM\s+[^`\n]+`/;
+      my $has_command = grep { $is_command->($_) } $proof =~ /`([^`\n]+)`/g;
       my @places = ($proof =~ /([\w.\/\[\]()@-]+\.\w+:\d+)/g, $proof =~ /`([^`\s]+:\d+)(?:-\d+)?`/g);
       my $has_other_place = grep { !defined $own || $_ ne $own } @places;
       my $is_proven = $has_link || $has_command || $has_other_place;
-      report_problem("Dropped " . ($own // "entry") . " has no proof that it is wrong; add \"Proof:\" with a `path:line`, a link or the `command` run, or fix it") unless $is_proven;
+      report_problem("Dropped " . ($own // "entry") . " has no proof that it is wrong; add \"Proof:\" with a `path:line`, a link or the `command` run, with its path, flag or pattern, or fix it") unless $is_proven;
     }
 
     # Each finding with the lines under it, up to the next finding, bullet or section. Every line with a mark is a

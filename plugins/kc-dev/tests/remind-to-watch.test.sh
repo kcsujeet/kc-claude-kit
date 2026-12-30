@@ -35,6 +35,11 @@ second=https://github.com/a/shop/pull/13
 for command in 'gh pr new --fill' 'gh stack submit --auto' 'gh stack link one two' 'gh api repos/a/shop/pulls -f title=x -f head=cart -f base=main'; do
   expect_contains "it opens too: $command" "\\\"$address\\\"" "$(run_hook "$command" "$address")"
 done
+printed=$'✓ Created PR #12 (https://github.com/a/shop/pull/12) for one\n✓ Created PR #13 (https://github.com/a/shop/pull/13) for two (base: one)'
+for command in 'gh stack submit --auto' 'gh stack link one two'; do
+  made=$(run_hook "$command" "$printed")
+  expect_eq "watches what gh stack says it created: $command" "2" "$(jq -r '.hookSpecificOutput.additionalContext' <<< "$made" | grep -cE 'watch-pr\.sh" "https://github\.com/a/shop/pull/1[23]"')"
+done
 for command in 'gh stack submit --auto' 'for b in one two; do gh pr create --head $b; done'; do
   both=$(run_hook "$command" "$address"$'\n'"$second")
   expect_contains "every address of: $command" "\\\"$address\\\"" "$both"

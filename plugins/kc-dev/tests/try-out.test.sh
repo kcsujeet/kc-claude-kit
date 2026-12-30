@@ -193,4 +193,10 @@ expect_eq "both users are listed" 'src/total.ts
 widgets/Button.ts
   uses it: src/Page.ts' "$(sed 1d "$work_dir/alias-rows" | sed -E 's/^\[[0-9]+\] //')"
 
+# A change too large for the environment still lists.
+long=$(printf 'n%.0s' $(seq 200))
+for number in $(seq 1000 6999); do put "src/$long-$number.ts" 'export const n = 1'; done
+if bash "$list" HEAD --out "$work_dir/large-rows" > /dev/null 2>&1; then listed=$(grep -c "^\[[0-9]*\] src/$long" "$work_dir/large-rows"); else listed="did not run"; fi
+expect_eq "6,000 changed files are listed" 6000 "$listed"
+
 exit "$failures"

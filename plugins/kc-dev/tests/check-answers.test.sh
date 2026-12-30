@@ -63,7 +63,12 @@ write_dropped() { printf -- '**Dropped:** %s\n\n%s\n' "$1" "$foot" > "$report"; 
 dropped='`src/orders/form.ts:8` four conditions'
 expect_eq "one dropped with a test's line passes" clean "$(write_dropped "$dropped. Proof: "'`tests/form.test.ts:4` holds it')"
 expect_eq "with a link" clean "$(write_dropped "$dropped. Proof: https://example.test/docs")"
-expect_eq "with a command that was run" clean "$(write_dropped "$dropped. Proof: "'`npm test form` passes')"
+expect_eq "with a command that was run" clean "$(write_dropped "$dropped. Proof: "'`grep -rn isLate src` finds none')"
+expect_eq "with a script that was run" clean "$(write_dropped "$dropped. Proof: "'`./bin/check tests/form.test.ts` passes')"
+expect_eq "with a quoted pattern" clean "$(write_dropped "$dropped. Proof: "'`grep "is late"` is empty')"
+for words in 'make no sense' 'go away' 'sh it is fine' 'nosuchprogram -x src/a.ts'; do
+  expect_contains "plain words are no command: $words" "has no proof" "$(write_dropped "$dropped. Proof: \`$words\`")"
+done
 expect_eq "with proof on the next line" clean "$(write_dropped "$(printf '%s\n  Proof: `src/orders/due.ts:2`' "$dropped")")"
 expect_contains "one dropped with a reason only is named" "src/orders/form.ts:8 has no proof" "$(write_dropped "$dropped: the names say it all")"
 expect_contains "its own line is no proof" "has no proof" "$(write_dropped "$dropped. Proof: "'`src/orders/form.ts:8`')"
