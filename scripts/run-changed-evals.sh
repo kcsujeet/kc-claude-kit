@@ -204,7 +204,8 @@ while IFS= read -r case_dir; do
   fi
   result=$results_dir/${case_dir//\//_}.json
   echo "run  $case_dir"
-  # --allow-tools takes a list, so it stays last.
+  # A case edits only its own scaffold folder. Edit and Write are granted because the runner refuses some shell
+  # commands that write a file. --allow-tools takes a list, so it stays last.
   claude plugin eval "${target[@]}" \
     --case "$case_name" \
     --runs 1 \
@@ -217,7 +218,7 @@ while IFS= read -r case_dir; do
     --no-publish \
     --max-cost-usd 10 \
     --keep-temp \
-    --allow-tools Bash Agent >&2 || true
+    --allow-tools Bash Agent Edit Write >&2 || true
   if [ ! -s "$result" ]; then
     verdict="the eval run wrote no result"
     printf '{}\n' > "$result"
@@ -271,7 +272,7 @@ while IFS= read -r case_dir; do
           --no-publish \
           --max-cost-usd 10 \
           --keep-temp \
-          --allow-tools Bash Agent >&2 ) || true
+          --allow-tools Bash Agent Edit Write >&2 ) || true
       git worktree remove --force "$base_tree"
       [ -s "$base_result" ] || printf '{}\n' > "$base_result"
       verdict=$(jq -r --arg name "$case_name" '
