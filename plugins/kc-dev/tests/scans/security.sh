@@ -160,3 +160,43 @@ index 0000000..1111111
 @@ -0,0 +1,1 @@
 +Call `params[:id]` to read the route id.
 KC_FIXTURE_EOF
+
+fixture retry-any-error
+write_file 'expected.txt' <<'KC_FIXTURE_EOF'
+app/jobs/export_orders_job.rb:2:   retry_on StandardError, wait: 5.seconds
+app/jobs/export_orders_job.rb:3:   retry_on Timeout::Error, StandardError
+tasks/orders.py:1: @app.task(autoretry_for=(Exception,), max_retries=5)
+tasks/orders.py:2: @retry(retry=retry_if_exception_type(Exception))
+KC_FIXTURE_EOF
+write_file 'input.diff' <<'KC_FIXTURE_EOF'
+diff --git a/app/jobs/export_orders_job.rb b/app/jobs/export_orders_job.rb
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/app/jobs/export_orders_job.rb
+@@ -0,0 +1,7 @@
++class ExportOrdersJob < ApplicationJob
++  retry_on StandardError, wait: 5.seconds
++  retry_on Timeout::Error, StandardError
++  retry_on Timeout::Error, wait: 5.seconds
++  # retry_on StandardError would send the email twice
++  discard_on StandardError
++end
+diff --git a/spec/jobs/export_orders_job_spec.rb b/spec/jobs/export_orders_job_spec.rb
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/spec/jobs/export_orders_job_spec.rb
+@@ -0,0 +1 @@
++  retry_on StandardError
+diff --git a/tasks/orders.py b/tasks/orders.py
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/tasks/orders.py
+@@ -0,0 +1,4 @@
++@app.task(autoretry_for=(Exception,), max_retries=5)
++@retry(retry=retry_if_exception_type(Exception))
++@app.task(autoretry_for=(TimeoutError,), max_retries=5)
++@app.task(autoretry_for=(requests.RequestException,))
+KC_FIXTURE_EOF

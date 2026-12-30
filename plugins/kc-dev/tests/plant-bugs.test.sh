@@ -74,4 +74,30 @@ expect_eq "(the code is still broken after a kill)" no "$([ "$original" = "$(cat
 run_plant --run 'node price.test.mjs'
 expect_eq "the next run puts it back first" "0 $original" "$status $(cat price.mjs)"
 
+# Ruby lines without brackets, and each item of a list. The stand-in tests read the file, so no Ruby is needed.
+git checkout -qf main && git checkout -qb ruby
+cat > refund_job.rb <<'CODE'
+class RefundJob < ApplicationJob
+  SKIPPED = [TooOld, TooLarge].freeze
+  discard_on NotFound
+  retry_on Timeout,
+    wait: 5.seconds
+  def perform(order)
+    return unless order
+    notify order, :refunded
+  end
+end
+CODE
+cat > hook.mjs <<'CODE'
+const [open, setOpen] = useState()
+}, [open, setOpen])
+CODE
+git add -A && git commit -qm ruby
+run_plant --run 'grep -q "TooOld" refund_job.rb && grep -q "notify" refund_job.rb' --only refund_job.rb
+expect_eq "a declaration and a list item nobody checks are listed, and the checked ones are not" "missed refund_job.rb:2: SKIPPED = [TooOld, TooLarge].freeze => SKIPPED = [TooOld].freeze
+missed refund_job.rb:3: discard_on NotFound => (removed)
+4 of 4 breaks tried, 2 noticed, 2 missed" "$(sort -r <<< "$output" | sed -n '1,2p' | sort; tail -1 <<< "$output")"
+run_plant --run 'true' --only hook.mjs
+expect_contains "unpacked values and a hook's list are left alone" "no line this can break" "$output"
+
 exit "$failures"

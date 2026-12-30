@@ -57,7 +57,7 @@ const CODE = /\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte|rb|py|go|java|kt|php|cs|rs|swi
 const NOT_BROKEN = /(\.(test|spec|stories|config|d)\.[A-Za-z]+$|_(test|spec)\.[A-Za-z]+$|(^|\/)test_[^/]*\.py$|(^|\/)(test|tests|spec|__tests__|__mocks__|e2e|migrate|migrations|dist|build)\/)/
 // After these a line goes on with the one above it, so taking it out breaks the syntax, not the behaviour.
 const GOES_ON = /([=(,:?&|[+]|=>|\breturn)\s*$/
-const NOT_CODE = /^\s*(\/\/|\/?\*|#|import\b|export\s+(\*|\{|type\b|interface\b)|from\b|require\b|type\b|interface\b|\}?\s*$)/
+const NOT_CODE = /^\s*(class\s+[\w:]+\s+<\s|\/\/|\/?\*|#|import\b|export\s+(\*|\{|type\b|interface\b)|from\b|require\b|type\b|interface\b|\}?\s*$)/
 
 // Each way to break a line: what it looks for in the code, and what it puts there.
 const BREAKS = [
@@ -73,6 +73,30 @@ const BREAKS = [
   // A call that stands alone does something; without it, someone should notice.
   [/^\s*(await )?[A-Za-z_$][\w$.?]*\(.*\);?$/, () => '']
 ]
+
+// A Ruby line that only declares or calls something, written without brackets (`validates :total, presence: true`).
+// Words that open, close or steer a block are left alone: without them the file does not load.
+const RUBY_CALL = /^\s*(?!(?:alias|begin|break|case|class|def|else|elsif|end|ensure|for|if|in|module|next|redo|require|require_relative|rescue|retry|return|super|then|undef|unless|until|when|while|yield)\b)[a-z_]\w*[?!]? (?:[A-Z:'"@[]|(?!(?:and|or|if|unless|while|until|rescue|do|in)\b)\w).*$/
+const RUBY_GOES_ON = /(?:[,({[|\\&+]|\bdo)\s*$/
+const isRubyCall = (path, code) => path.endsWith('.rb') && RUBY_CALL.test(code) && !RUBY_GOES_ON.test(code)
+
+// A list of plain items on one line. Not one a value is unpacked into (`const [open, setOpen] =`), and not the list
+// that ends a hook (`}, [open, count])`), which a test seldom can notice.
+const LIST = /(?<!\}, )\[([^[\](){}]+,[^[\](){}]+)\](?!\s*=(?!=))/
+// The line once for each item, without that item.
+const listWithoutEachItem = (text, code) => {
+  const found = code.match(LIST)
+  if (!found) return []
+  const start = found.index + 1
+  const items = []
+  let from = start
+  for (const item of found[1].split(',')) {
+    items.push(text.slice(from, from + item.length).trim())
+    from += item.length + 1
+  }
+  if (items.some((item) => !item)) return []
+  return items.map((_, left) => text.slice(0, start) + items.filter((_item, at) => at !== left).join(', ') + text.slice(start + found[1].length))
+}
 
 // The same line with everything inside quotes blanked, so that only code is broken.
 const blankTexts = (line) => line.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, (text) => text[0] + '\u0000'.repeat(text.length - 2) + text[0])
@@ -99,13 +123,16 @@ const listBreaks = () => listAddedLines().flatMap(({ path, line, text }) => {
   const isWanted = options.only.length === 0 || options.only.some((only) => path === only || path.startsWith(`${only}/`))
   if (!isWanted || !CODE.test(path) || NOT_BROKEN.test(path) || NOT_CODE.test(text)) return []
   const code = blankTexts(text)
-  return BREAKS.flatMap(([pattern, replace]) => {
+  const withoutItem = listWithoutEachItem(text, code).map((broken) => ({ path, line, text, broken }))
+  const withoutCall = isRubyCall(path, code) && !GOES_ON.test(getLineAbove(path, line)) ? [{ path, line, text, broken: '' }] : []
+  const swapped = BREAKS.flatMap(([pattern, replace]) => {
     const found = code.match(pattern)
     if (!found) return []
     const broken = text.slice(0, found.index) + replace(found[0]) + text.slice(found.index + found[0].length)
     if (!broken.trim() && GOES_ON.test(getLineAbove(path, line))) return []
     return [{ path, line, text, broken }]
   })
+  return [...swapped, ...withoutItem, ...withoutCall]
 })
 
 // Breaks far apart come first, so that a short run still sees every part of the change.
