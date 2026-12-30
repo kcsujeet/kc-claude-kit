@@ -20,9 +20,9 @@ if [ -z "$address" ]; then
   address=$(grep -oE 'https://github\.com/[^/[:space:]"]+/[^/[:space:]"]+/pull/[0-9]+' <<< "$link" | tail -1)
 fi
 
-events=com.github.pull_request.head.changed.v1,com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1
+watch=$(cd "$(dirname "$0")/.." && pwd)/skills/finish/scripts/watch-pr.sh
 jq -n --arg text "Watch this pull request for the author's answer until it is merged or closed, without being asked, and tell the person that you do. Unless a listener for it is already running, run this in the background:
-gh event listen --resource ${address:-<pull request url>} --event $events
+bash \"$watch\" \"${address:-<pull request url>}\" --commits
 It ends at the first event. Then start it again first, and read the new commits, replies and state after that. The kc-dev:comment-on-pr skill says what to do with them." \
   '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $text}}'
 exit 0
