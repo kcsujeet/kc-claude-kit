@@ -129,12 +129,12 @@ require_same_repo() {
 list_uncovered() {
   local record_file=$1
   [ -e "$record_file" ] || record_file=/dev/null
-  awk -F '\t' -v branch="$branch" -v default="$default" -v has_branch="$has_branch" '
+  awk -F '\t' -v branch="$branch" -v default_branch="$default" -v has_branch="$has_branch" '
     FILENAME == ARGV[1] { added[$0] = 1; next }
     FILENAME == ARGV[2] { was_here[$0] = 1; next }
     FILENAME == ARGV[3] { old_name[$0] = 1; next }
     FILENAME == "-" {
-      is_own_name = $2 == "" || has_branch && ($2 == branch || $2 == default || $2 in old_name)
+      is_own_name = $2 == "" || has_branch && ($2 == branch || $2 == default_branch || $2 in old_name)
       if ($1 in added || ($1 in was_here && is_own_name)) covered[$3] = 1
       next
     }
