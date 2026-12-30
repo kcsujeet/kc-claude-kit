@@ -9,11 +9,11 @@ Passing unit tests do not show that a person can use it. Run the real thing.
 
 ## Steps
 
-1. List what the change touches, and pick each surface below that applies.
+1. Run `bash "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/list-uses.sh" --out <file>`: each changed file and what uses it. For each row pick the surfaces below that apply; a row that is not a screen is tried on each screen that shows it.
 2. Use realistic data: long names, empty lists, old records, a second user role.
 3. Try the normal path, then the ways it goes wrong.
 4. Keep a failure as you found it. Never adjust the data until it passes.
-5. Report what you did, what you saw and what you could not check. Use a visible browser only when the person asks to watch.
+5. Answer every row under the list, `3 tried: <what was seen>` or `3 not tried: <reason>`, then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/check-tried.sh" <file>`. Report what you did, what you saw and what you could not check. Use a visible browser only when the person asks to watch.
 
 ## Screen
 

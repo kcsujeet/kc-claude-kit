@@ -19,7 +19,8 @@ if [ "$1" = event ]; then
   [ ! -f "$LOOKS_DIR/stay" ] || { echo "$$" > "$LOOKS_DIR/pid"; exec sleep 30; }
   exit 0
 fi
-look=$(grep -c '^pr view' "$LOOKS_DIR/calls")
+case "$*" in *"--json state --jq"*) cat "$LOOKS_DIR/state" 2> /dev/null; exit 0 ;; esac
+look=$(grep '^pr view' "$LOOKS_DIR/calls" | grep -vc -e '--json state --jq')
 while [ "$look" -gt 1 ] && [ ! -f "$LOOKS_DIR/$look" ]; do look=$((look - 1)); done
 cat "$LOOKS_DIR/$look"
 STUB
@@ -34,6 +35,7 @@ watch_stream() {
   mkdir "$LOOKS_DIR"
   printf '%s\n' "$1" > "$LOOKS_DIR/stream"
   [ -z "${STAY:-}" ] || touch "$LOOKS_DIR/stay"
+  printf '%s' "${STATE:-OPEN}" > "$LOOKS_DIR/state"
   local option=$2 number=0 look
   shift 2
   for look in "$@"; do number=$((number + 1)); printf '%s' "$look" > "$LOOKS_DIR/$number"; done
@@ -59,6 +61,14 @@ expect_eq "no listener is left running" gone "$(kill -0 "${listener:-999999}" 2>
 expect_eq "your own pushes are not listened for" 0 "$(grep -c -e head.changed -e ,headRefOid "$LOOKS_DIR/calls" || true)"
 watch_stream "$connected" --commits open
 expect_eq "--commits listens for and compares new commits" 3 "$(grep -c -e head.changed -e ,headRefOid "$LOOKS_DIR/calls")"
+
+next="check the change in production"
+STATE=MERGED watch_stream "$connected"$'\n''{"type":"state"}' "" open
+expect_contains "a merge is followed by the check in production" "$next" "$output"
+STATE=MERGED watch_stream "$connected"$'\n'"Reconnecting"$'\n'"$connected" "" open open merged
+expect_contains "so is one made while the connection was down" "$next" "$output"
+STATE=CLOSED watch_stream "$connected"$'\n''{"type":"state"}' "" open
+expect_eq "a pull request closed without a merge says nothing of production" 'event: {"type":"state"}' "$output"
 
 watch_stream "$connected" "" ""
 expect_eq "a pull request that cannot be read exits 2" 2 "$status"

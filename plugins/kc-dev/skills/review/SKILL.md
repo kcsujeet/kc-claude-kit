@@ -14,9 +14,9 @@ description: "Reviews a change with separate reviewers and reports the problems 
    - `full`: `kc-dev:skeptic`, two `kc-dev:reviewer` for bugs (the same inputs, neither told of the other) and one for the rules.
    - Two pull requests are two reviews: each gets its own folder and its own reviewers.
 4. Do not edit the repo while they read.
-5. Check every finding yourself at the cited line. Drop one that does not hold, and say why. Reproduce a bug before calling it one.
+5. Check every finding yourself at the cited line. Set one aside only when you can show it is wrong. Reproduce a bug before calling it one.
 6. For a change people can see or call, try it with `kc-dev:test`.
-7. Write the report to a file, then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/check-answers.sh" <dir> <report>`. It names each scan hit nobody answered, each finding the report leaves out, and each other place its `Same:` searches find. Judge those yourself, at the line, and run it again until it prints nothing.
+7. Write the report to a file, then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/check-answers.sh" <dir> <report>`. It names each scan hit nobody answered or answered with an excuse, each finding left out or dropped without proof, and each other place its `Same:` searches find. Judge those at the line and run it again until it prints nothing; that records the review.
 8. Report. Post nothing. Remove the checkout with the command that was printed.
 
 ## The report
@@ -31,12 +31,15 @@ description: "Reviews a change with separate reviewers and reports the problems 
 
 **Tried:** <what was run or opened, and what was seen>
 **Simpler way:** <one line, or none found>
-**Dropped:** `<file>:<line>` <finding>: <why it does not hold>
+**Dropped:** `<file>:<line>` <finding>: <why it is wrong>. Proof: `<file>:<line>`, a link or the `command` run
+**Scan hits that are not the rule's case:**
+- `<scan>`: <count>, <reasons> (from `not-findings.md` in the folder)
 ```
 
 - 🔴 breaks something, 🟠 should be fixed, 🟡 small. Any 🔴 or 🟠 fails the review.
 - One finding asks for one thing, at its own line. A second request is a second finding, so it cannot get lost in the first.
 - `Same:` searches for the cause, not for the words of this case: the flag that was misread, the wrong value wherever it is shown. Each place it finds joins the finding or is named as fine. `Same: none: <reason>` when there is nothing to search for. Leave these lines out of what you show the person.
 - Say it when a problem was there before the change.
-- Leave no finding out for being small. "A few style points" is not a report: list each one, or drop it by name with the reason.
+- A finding whose rule applies is reported, whoever raised it. "Small", "out of scope", "was there before" and "the rest does it too" are no reason, and "a few style points" is not a report.
+- Show the person each dropped finding with its proof.
 - To write the findings as pull request comments, load `kc-dev:comment-on-pr`.

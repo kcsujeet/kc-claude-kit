@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests hooks/guard-commands.sh: each of the three blocks holds, the person's yes lets it through, and a command that
+# Tests hooks/guard-commands.sh: each of the four blocks holds, the person's yes lets it through, and a command that
 # only mentions one is left alone.
 # shellcheck disable=SC2016 # the commands are text here
 set -euo pipefail
@@ -15,13 +15,18 @@ cat > "$work_dir/bin/gh" <<'GH'
 #!/usr/bin/env bash
 echo "$*" >> "$GH_LOG"
 case "$*" in
+  "pr view 41 --json headRefName"*) echo feature ;;
   "pr view 5"*headRefName*) echo part-5 ;;
   "pr view 11"*headRefName* | "pr view --json headRefName"*) echo part-1 ;;
   "pr view 13"*headRefName*) echo main ;;
   "pr view 404"*headRefName*) exit 1 ;;
   "pr view "*headRefName*) ;;
   "pr list "*"--base part-1 "* | "pr list "*"--base main "*) echo https://github.com/a/b/pull/12 ;;
+  "pr list "*"--head has-pr "*) echo https://github.com/a/shop/pull/1 ;;
+  "pr list "*"--head unknown "*) exit 1 ;;
   "pr list "*) ;;
+  "api repos/"*"/stacks "*) cat "$GH_STACK_TOP" 2> /dev/null || true ;;
+  "stack view --json") cat "$GH_STACK" 2> /dev/null || exit 1 ;;
   "repo view "*defaultBranchRef*) echo main ;;
   "api user"*) echo me ;;
   "pr view 7 "*) echo me ;;
@@ -39,7 +44,7 @@ GH
 chmod +x "$work_dir/bin/gh"
 mkdir "$work_dir/mine"
 export PATH="$work_dir/bin:$PATH" GH_LOG=$work_dir/gh.log GH_VISIBILITY=$work_dir/visibility
-export KC_CLIENT_TERMS=$work_dir/terms.txt
+export KC_CLIENT_TERMS=$work_dir/terms.txt GH_STACK=$work_dir/stack.json GH_STACK_TOP=$work_dir/stack-top
 echo PUBLIC > "$GH_VISIBILITY"
 
 git init -q -b main "$work_dir/origin"
@@ -132,7 +137,9 @@ expect_allowed "the first of a stack the person wants to land alone" 'KC_MERGE_A
 expect_allowed "the last of a stack" 'KC_MERGE_APPROVED=1 gh pr merge 5'
 expect_allowed "a release from the default branch" 'KC_MERGE_APPROVED=1 gh pr merge 13'
 expect_allowed "a merge from a fork's branch" 'KC_MERGE_APPROVED=1 gh pr merge 6'
-expect_allowed "a merge whose branch cannot be read" 'KC_MERGE_APPROVED=1 gh pr merge 404'
+expect_blocked "a merge whose branch cannot be read" "cannot check whether" 'KC_MERGE_APPROVED=1 gh pr merge 404'
+expect_blocked "a merge of a pull request held in an unknown variable" "cannot check whether" 'KC_MERGE_APPROVED=1 gh pr merge "$number"'
+expect_allowed "the person's word lets an unreadable one land" 'KC_MERGE_APPROVED=1 KC_STACK_SPLIT=1 gh pr merge 404'
 expect_allowed "cancelling a waiting merge" 'gh pr merge 5 --disable-auto'
 expect_allowed "asking whether it is merged" 'gh api repos/a/b/pulls/5/merge'
 expect_allowed "a text about merging" 'gh pr create --title "gh pr merge now" --body "then gh pr merge 5"'
@@ -147,7 +154,18 @@ expect_blocked "a line comment through the API" "$post" 'gh api repos/a/b/pulls/
 expect_blocked "a comment when the author cannot be read" "$post" 'gh pr comment 404 -b hi'
 expect_blocked "a comment whose text ends in one of my numbers" "$post" 'gh pr comment 5 -b 7'
 expect_blocked "a comment on someone's branch" "$post" 'gh pr comment their-branch -b hi'
-expect_blocked "a comment on a number held in a variable" "$post" 'for n in 5 6; do gh pr comment $n -b hi; done'
+untold="cannot tell which pull request this is"
+expect_blocked "a comment on each of a loop's numbers" "$post" 'for n in 5 6; do gh pr comment $n -b hi; done'
+expect_blocked "a loop with one of someone else's" "$post" 'for n in 7 5; do gh pr comment "$n" -b hi; done'
+expect_blocked "a loop with someone else's, through the API" "$post" 'for n in 7 5; do gh api repos/a/b/pulls/$n/comments -f body=hi; done'
+expect_allowed "a loop over my own" 'for n in 7 7; do gh pr comment $n -b hi; done'
+expect_allowed "a number set in the same command" 'n=7; gh pr comment $n -b hi'
+expect_blocked "someone else's number set in the same command" "$post" 'n=5; gh pr comment ${n} -b hi'
+expect_blocked "a loop over words that are not there to read" "$untold" 'for n in $(cat list.txt); do gh pr comment $n -b hi; done'
+expect_blocked "a loop over files that are not named" "$untold" 'for n in *.txt; do gh pr comment $n -b hi; done'
+expect_blocked "a number nothing sets" "$untold" 'gh pr comment $unset_number -b hi'
+expect_blocked "a merge for each of a loop's numbers" "$merge" 'for n in 5 6; do gh pr merge $n; done'
+expect_blocked "one of a loop's merges that heads a stack" "built on this one" 'for n in 5 11; do KC_MERGE_APPROVED=1 gh pr merge $n; done'
 expect_blocked "a number that changes in a loop" "$post" 'n=7; for n in 5 6; do gh pr comment $n -b hi; done'
 expect_blocked "a comment from a folder that cannot be told" "$post" 'cd "$(mktemp -d)" && gh pr comment my-branch -b hi'
 expect_blocked "a text joined to its flag" "$post" 'gh pr comment 5 -bhi'
@@ -155,17 +173,20 @@ expect_blocked "a comment by the issue command" "$post" 'gh issue comment 5 --re
 expect_blocked "a comment by the issue command and a link" "$post" 'gh issue comment https://github.com/a/b/pull/5 -b hi'
 expect_blocked "a comment while closing" "$post" 'gh pr close 5 --comment "not needed"'
 expect_blocked "a comment while reopening" "$post" 'gh pr reopen 5 -c "still needed"'
-expect_blocked "a comment after checking another one out" "$post" 'gh pr checkout 5 && gh pr comment -b hi' "$work_dir/mine"
-expect_blocked "a comment after a switch" "$post" 'git switch other && gh pr comment -b hi' "$work_dir/mine"
-expect_blocked "a comment whose number comes from a pipe" "$post" 'echo 5 | xargs gh pr comment -b hi' "$work_dir/mine"
-expect_blocked "a comment in a repo held in a variable" "$post" 'gh api repos/$REPO/pulls/5/comments -f body=hi'
+expect_blocked "a comment after checking another one out" "$untold" 'gh pr checkout 5 && gh pr comment -b hi' "$work_dir/mine"
+expect_blocked "a comment after a switch" "$untold" 'git switch other && gh pr comment -b hi' "$work_dir/mine"
+expect_blocked "a comment whose number comes from a pipe" "$untold" 'echo 5 | xargs gh pr comment -b hi' "$work_dir/mine"
+expect_blocked "a comment in a repo held in a variable" "$untold" 'gh api repos/$REPO/pulls/5/comments -f body=hi'
 expect_allowed "a comment on the current branch's own" 'gh pr comment -b hi' "$work_dir/mine"
 expect_allowed "closing without a word" 'gh pr close 5'
 expect_allowed "a comment by the issue command on a plain issue" 'gh issue comment 8 --repo a/b -b hi'
 expect_allowed "a comment on my own with >|" 'gh pr comment >| out.txt 7 -b hi'
-expect_blocked "an edit of a comment by its id" "$post" 'gh api -X PATCH repos/a/b/issues/comments/99 -f body=hi'
+expect_blocked "an edit of a comment by its id" "$untold" 'gh api -X PATCH repos/a/b/issues/comments/99 -f body=hi'
 expect_blocked "a comment through the issues path" "$post" 'gh api repos/a/b/issues/5/comments -f body=hi'
-expect_blocked "a review through GraphQL" "$post" "gh api graphql -f query='mutation { addPullRequestReview(input: {}) { clientMutationId } }'"
+expect_blocked "a review through GraphQL" "$untold" "gh api graphql -f query='mutation { addPullRequestReview(input: {}) { clientMutationId } }'"
+for mutation in addComment updateIssueComment submitPullRequestReview updatePullRequestReview; do
+  expect_blocked "a post by $mutation" "$untold" "gh api graphql -f query='mutation { $mutation(input: {}) { clientMutationId } }'"
+done
 expect_allowed "a comment on a plain issue" 'gh api repos/a/b/issues/8/comments -f body=hi'
 expect_allowed "a comment on my own through the issues path" 'gh api repos/a/b/issues/7/comments -f body=hi'
 expect_allowed "a comment on my own with its output kept" 'gh pr comment > out.txt 7 -b hi 2> error.txt'
@@ -349,6 +370,309 @@ printf '#!/bin/sh\nmkdir "%s/one" && echo "%s/one"\n' "$work_dir/temporary" "$wo
 chmod +x "$work_dir/stand-in/mktemp"
 PATH=$work_dir/stand-in:$PATH run_hook 'gh pr view 5' > /dev/null
 if [ -z "$(ls -A "$work_dir/temporary")" ]; then echo "ok   no temporary files stay"; else echo "FAIL temporary files stay"; failures=$((failures + 1)); fi
+
+# A pull request that changes code waits for a review and a try-out on record.
+opened=$work_dir/opened
+git clone -q "$work_dir/origin" "$opened" 2> /dev/null
+git -C "$opened" config user.name t
+git -C "$opened" config user.email t@example.test
+git -C "$opened" switch -q -c feature
+echo "a note" > "$opened/notes.md"
+git -C "$opened" add -A
+git -C "$opened" commit -qm "Add a note"
+expect_allowed "a pull request with no code" 'gh pr create --fill' "$opened"
+echo "export const total = 1" > "$opened/total.ts"
+git -C "$opened" add -A
+git -C "$opened" commit -qm "Add the total"
+record=$(cd "$(dirname "$hook")/.." && pwd)/scripts/record-step.sh
+both="no review and no try-out"
+for command in 'gh pr create --fill' 'gh pr new -t x -b y' 'gh pr create --base main --head feature' 'gh pr create -B main -H me:feature' 'git push && gh pr create --fill'; do
+  expect_blocked "no record: $command" "$both" "$command" "$opened"
+done
+expect_blocked "the message names the commands" "check-tried.sh" 'gh pr create --fill' "$opened"
+expect_allowed "a dry run" 'gh pr create --dry-run --fill' "$opened"
+expect_allowed "the help page of pr create" 'gh pr create --help' "$opened"
+expect_allowed "steps the person said to skip" 'KC_STEPS_SKIPPED="they asked for a draft now" gh pr create --fill' "$opened"
+expect_blocked "an empty reason" "$both" 'KC_STEPS_SKIPPED= gh pr create --fill' "$opened"
+expect_allowed "a folder that is no repo" 'gh pr create --fill' "$work_dir/mine"
+expect_blocked "a base that is not fetched" "nowhere is not here" 'gh pr create --base nowhere' "$opened"
+git -C "$opened" update-ref refs/remotes/origin/release main
+expect_blocked "a base only the remote has" "$both" 'gh pr create --base release' "$opened"
+# record <reviewed|tried> <path>...: for the commit checked out, under no branch. BRANCH and SHA change that.
+git -C "$opened" remote add upstream https://github.com/a/b.git
+record_step() {
+  local step=$1
+  shift
+  printf '%s\n' "$@" | bash "$record" "$step" "$opened" "${SHA:-$(git -C "$opened" rev-parse HEAD)}" "${BRANCH:-}"
+}
+# commit_file <path> <line>: adds the line to the file and commits it.
+commit_file() {
+  echo "$2" >> "$opened/$1"
+  git -C "$opened" add -A
+  git -C "$opened" commit -qm "Change $1"
+}
+record_step reviewed total.ts
+BRANCH=elsewhere record_step reviewed total.ts
+BRANCH=elsewhere record_step tried total.ts
+expect_allowed "a commit this pull request adds counts under any branch" 'gh pr create --fill' "$opened"
+: > "$opened/.git/kc-dev/tried"
+expect_blocked "reviewed but not tried" "has no try-out on record" 'gh pr create --fill' "$opened"
+record_step tried total.ts
+expect_allowed "both on record for a commit of this branch" 'gh pr create --fill' "$opened"
+commit_file total.ts "export const fixed = 2"
+expect_allowed "a fix to a recorded file" 'gh pr create --fill' "$opened"
+commit_file extra.ts "export const extra = 1"
+expect_blocked "a file added after the review" "Not covered: extra.ts." 'gh pr create --fill' "$opened"
+record_step reviewed extra.ts
+record_step tried extra.ts
+expect_allowed "recorded again" 'gh pr create --fill' "$opened"
+for number in 1 2 3 4 5 6 7; do commit_file "part$number.ts" "export const part = 1"; done
+expect_blocked "the message names five" "Not covered: part1.ts part2.ts part3.ts part4.ts part5.ts and 2 more." 'gh pr create --fill' "$opened"
+record_step reviewed part{1,2,3,4,5,6,7}.ts
+record_step tried part{1,2,3,4,5,6,7}.ts
+git -C "$opened" rm -q part7.ts
+git -C "$opened" commit -qm "Drop a part"
+expect_allowed "a deleted file that was recorded" 'gh pr create --fill' "$opened"
+git -C "$opened" switch -q -c removes main
+commit_file legacy.rb "class Legacy; end"
+git -C "$opened" update-ref refs/remotes/origin/with-legacy HEAD
+git -C "$opened" switch -q -c removal
+git -C "$opened" rm -q legacy.rb
+git -C "$opened" commit -qm "Delete the legacy code"
+expect_blocked "a change that only deletes code needs a review" "has no review on record" 'gh pr create --base with-legacy' "$opened"
+git -C "$opened" switch -q feature
+
+# A branch stacked on a reviewed one does not pass on its parent's records.
+git -C "$opened" switch -q -c stacked
+commit_file tax.ts "export const tax = 1"
+expect_blocked "a stacked branch" "$both" 'gh pr create --base feature' "$opened"
+record_step reviewed tax.ts
+record_step tried tax.ts
+git -C "$opened" commit -q --amend -m "Add tax, reworded"
+expect_allowed "with no local branch of the head's name, the folder's own history counts" 'gh pr create --base feature --head nowhere' "$opened"
+git -C "$opened" switch -q -c renamed
+expect_blocked "another branch does not take them" "$both" 'gh pr create --base feature' "$opened"
+git -C "$opened" switch -q stacked
+: > "$opened/.git/kc-dev/reviewed"
+: > "$opened/.git/kc-dev/tried"
+BRANCH=stacked record_step reviewed tax.ts
+BRANCH=stacked record_step tried tax.ts
+git -C "$opened" commit -q --amend -m "Add tax, again"
+expect_allowed "the branch's own records count after a rewrite" 'gh pr create --base feature' "$opened"
+git -C "$opened" switch -q feature
+git -C "$opened" branch -q -D stacked
+git -C "$opened" switch -q -c stacked
+commit_file tax.ts "export const tax = 2"
+expect_blocked "a branch made again under the same name starts without them" "$both" 'gh pr create --base feature' "$opened"
+
+# Work reviewed before its branch exists: on the default branch, or with no branch.
+git -C "$opened" switch -q main
+echo "export const early = 1" > "$opened/early.ts"
+BRANCH=main record_step reviewed early.ts
+BRANCH=main record_step tried early.ts
+git -C "$opened" switch -q -c early
+commit_file early.ts "// done"
+expect_allowed "recorded on the default branch, then committed on a new one" 'gh pr create --fill' "$opened"
+git -C "$opened" switch -q -c other-start main
+commit_file start.ts "export const start = 1"
+BRANCH=other-start record_step reviewed stacked.ts
+BRANCH=other-start record_step tried stacked.ts
+git -C "$opened" switch -q -c on-top
+commit_file stacked.ts "export const onTop = 1"
+expect_blocked "another feature branch's records never count that way" "$both" 'gh pr create --base other-start' "$opened"
+
+# What cannot be read is refused.
+git -C "$opened" switch -q -c untracked-records main
+commit_file other.ts "export const other = 1"
+expect_blocked "records of another branch" "$both" 'gh pr create --fill' "$opened"
+for command in 'gh pr create --head "$(git branch --show-current)"' 'gh pr create --head "$b"' 'gh pr create --base "$BASE"' 'for b in $(cat l); do gh pr create --head $b; done'; do
+  expect_blocked "unreadable: $command" "cannot read the branch named here" "$command" "$opened"
+done
+expect_blocked "a loop over written branches is checked" "$both" 'for b in untracked-records; do gh pr create --head $b; done' "$opened"
+expect_blocked "a folder that cannot be told" "cannot tell which folder" 'cd "$(git rev-parse --show-toplevel)" && gh pr create --fill' "$opened"
+for command in 'git switch -c fresh && gh pr create' 'git switch feature && gh pr create' 'git checkout feature && gh pr create' 'gh pr checkout 5 && gh pr create' 'gh stack up && gh pr create'; do
+  expect_blocked "after a switch: $command" "switches branch before" "$command" "$opened"
+done
+expect_blocked "taking a file is no switch" "$both" 'git checkout HEAD -- other.ts && gh pr create --fill' "$opened"
+expect_blocked "a head with no local branch is read from the folder" "$both" 'gh pr create --head never-fetched' "$opened"
+git -C "$opened" update-ref refs/remotes/origin/pushed HEAD
+git -C "$opened" switch -q main
+expect_blocked "a head only the remote has" "$both" 'gh pr create --head pushed' "$opened"
+git -C "$opened" switch -q -c fresh
+echo "export const fresh = 1" > "$opened/fresh.ts"
+expect_blocked "a commit in the same command counts the working tree" "Not covered: fresh.ts." 'git add -A && git commit -m x && git push && gh pr create --fill' "$opened"
+record_step reviewed fresh.ts
+record_step tried fresh.ts
+expect_allowed "and passes once it is recorded" 'git add -A && git commit -m x && gh pr create --fill' "$opened"
+rm "$opened/fresh.ts"
+
+# Opening through the API.
+git -C "$opened" switch -q untracked-records
+for command in 'gh api repos/a/b/pulls -f title=x -f head=untracked-records -f base=main' 'gh api repos/a/b/pulls -f head=me:untracked-records -f base=main' \
+  "gh api graphql -f query='mutation { createPullRequest(input: {baseRefName: \"main\", headRefName: \"untracked-records\"}) { clientMutationId } }'"; do
+  expect_blocked "no record: $command" "$both" "$command" "$opened"
+done
+expect_blocked "an API call whose head is not written" "cannot read the branch named here" 'gh api repos/a/b/pulls --input "$payload"' "$opened"
+expect_allowed "listing pull requests" 'gh api repos/a/b/pulls' "$opened"
+
+# A stack is checked branch by branch, each against the one below it. Bottom: feature, recorded; top: stack-top.
+: > "$opened/.git/kc-dev/reviewed"
+: > "$opened/.git/kc-dev/tried"
+git -C "$opened" switch -q feature
+BRANCH=feature record_step reviewed total.ts extra.ts part{1,2,3,4,5,6}.ts
+BRANCH=feature record_step tried total.ts extra.ts part{1,2,3,4,5,6}.ts
+git -C "$opened" switch -q -c stack-top
+commit_file top.ts "export const top = 1"
+echo '{"trunk": "main", "branches": [{"name": "gone", "isMerged": true}, {"name": "feature"}, {"name": "stack-top"}]}' > "$GH_STACK"
+expect_blocked "an untried branch on a reviewed one" "Not covered: top.ts." 'gh stack submit --auto' "$opened"
+expect_blocked "and by its names" "Not covered: top.ts." 'gh stack link feature stack-top' "$opened"
+expect_blocked "a pull request number gives its branch" "Not covered: top.ts." 'gh stack link 41 stack-top' "$opened"
+BRANCH=stack-top record_step reviewed top.ts
+BRANCH=stack-top record_step tried top.ts
+expect_allowed "each branch recorded" 'gh stack submit --auto' "$opened"
+expect_allowed "a stack skipped on the person's word" 'KC_STEPS_SKIPPED="their call" gh stack link feature unknown' "$opened"
+git -C "$opened" switch -q -c has-pr
+commit_file more.ts "export const more = 1"
+expect_allowed "a branch that has a pull request is not asked about" 'gh stack link feature stack-top has-pr' "$opened"
+expect_blocked "a branch whose pull requests cannot be asked" "one by one" 'gh stack link feature unknown' "$opened"
+expect_blocked "a pull request number that cannot be read" "one by one" 'gh stack link 404 feature' "$opened"
+git -C "$opened" switch -q -c above
+commit_file above.ts "export const above = 1"
+BRANCH=above record_step reviewed above.ts
+BRANCH=above record_step tried above.ts
+expect_allowed "only the branch's own files, against the one below it" 'gh stack link has-pr above' "$opened"
+git -C "$opened" switch -q -c gone main
+commit_file gone.ts "export const gone = 1"
+git -C "$opened" switch -q above
+echo '{"trunk": "main", "branches": [{"name": "gone", "isMerged": true}]}' > "$GH_STACK"
+expect_allowed "a merged branch of the stack is left out" 'gh stack submit' "$opened"
+rm "$GH_STACK"
+expect_blocked "a stack that cannot be read" "cannot read the stack" 'gh stack submit' "$opened"
+git -C "$opened" worktree add -q "$work_dir/opened-tree" stack-top
+expect_allowed "a worktree reads the same records" 'gh pr create --base feature' "$work_dir/opened-tree"
+
+# fresh_clone <name>: a clone on a branch "feature" with one code file, reviewed and tried. commit_file and record_step
+# then work on it.
+fresh_clone() {
+  opened=$work_dir/$1
+  git clone -q "$work_dir/origin" "$opened" 2> /dev/null
+  git -C "$opened" config user.name t
+  git -C "$opened" config user.email t@example.test
+  git -C "$opened" switch -q -c feature
+  commit_file total.ts "export const total = 1"
+  record_step reviewed total.ts
+  record_step tried total.ts
+}
+
+# Commits the same command brings in have no record.
+fresh_clone brought
+for command in 'git merge other' 'git cherry-pick other' 'git rebase main' 'git pull' 'git am fix.patch' 'git revert HEAD' \
+  'git stash pop' 'git reset --hard other' 'gh stack sync'; do
+  expect_blocked "$command before it" "brings in commits" "$command && gh pr create --fill" "$opened"
+done
+expect_blocked "and before a stack" "brings in commits" 'git merge other && gh stack link feature' "$opened"
+expect_allowed "giving a merge up" 'git merge --abort && gh pr create --fill' "$opened"
+expect_allowed "unstaging" 'git reset HEAD total.ts && gh pr create --fill' "$opened"
+expect_allowed "a merge in another repo" "git -C $repo merge other && gh pr create --fill" "$opened"
+
+# A file the command writes and commits has content no record has seen.
+write_new=$'cat > new.ts <<\'EOF\'\nexport const n = 1\nEOF\ngit add -A && git commit -m new && gh pr create --fill'
+expect_blocked "a file written by a heredoc" "Not covered: new.ts." "$write_new" "$opened"
+for command in 'echo "export const total = 2" > total.ts' "sed -i '' s/1/2/ total.ts" 'cp notes.txt total.ts' 'echo x | tee total.ts'; do
+  expect_blocked "written first: $command" "Not covered: total.ts." "$command && git commit -am two && gh pr create --fill" "$opened"
+done
+expect_allowed "a note and a file outside the repo" "echo hi > notes.md && echo hi > $work_dir/body.ts 2>&1 && git add -A && git commit -m n && gh pr create --fill" "$opened"
+commit_file shapes.ts "export type Shape = string"
+expect_blocked "code written over a file of types" "Not covered: shapes.ts." "echo 'export const shape = 1' > shapes.ts && git commit -am s && gh pr create --fill" "$opened"
+expect_allowed "written with no commit" 'echo x > total.ts && gh pr create --fill' "$opened"
+
+# Only a real switch of this repo is one.
+echo note > "$opened/notes.md"
+expect_allowed "taking a file back" 'git checkout notes.md && gh pr create --fill' "$opened"
+expect_allowed "a checkout in another repo" "git -C $repo checkout main && gh pr create --fill" "$opened"
+expect_blocked "a checkout of a branch" "switches branch" 'git checkout main && gh pr create --fill' "$opened"
+
+# Another repo than the folder's cannot be judged from here.
+for command in 'gh pr create --repo z/other --head feature' 'GH_REPO=z/other gh pr create --fill' 'gh api repos/z/other/pulls -f head=feature -f base=main'; do
+  expect_blocked "another repo: $command" "no remote of" "$command" "$opened"
+done
+git -C "$opened" remote add upstream https://github.com/Z/Other.git
+expect_allowed "a repo the folder has as a remote" 'gh pr create --repo z/other --head feature' "$opened"
+
+# A failed git or awk is never "covered".
+mkdir "$work_dir/failing"
+printf '#!/bin/sh\ncase "$*" in *"$FAIL_ON"*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v git)" > "$work_dir/failing/git"
+printf '#!/bin/sh\ncase "$*" in *"$FAIL_ON"*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v awk)" > "$work_dir/failing/awk"
+chmod +x "$work_dir/failing/git" "$work_dir/failing/awk"
+for failing in old-names /deleted /changed 'rev-list' 'ls-files' 'diff --name-only'; do
+  FAIL_ON=$failing PATH=$work_dir/failing:$PATH expect_blocked "$failing fails" "cannot" 'git commit -am x && gh pr create --fill' "$opened"
+done
+FAIL_ON=merge-base PATH=$work_dir/failing:$PATH expect_blocked "merge-base fails" "cannot find where" 'gh pr create --fill' "$opened"
+FAIL_ON='remote -v' PATH=$work_dir/failing:$PATH expect_blocked "the remotes cannot be read" "cannot read the remotes" 'gh pr create -R a/b --fill' "$opened"
+FAIL_ON='log -p' PATH=$work_dir/failing:$PATH expect_blocked "what a push adds cannot be read" "private names are not checked" 'git push' "$repo"
+
+# No default branch to compare with.
+git init -q -b trunk "$work_dir/trunk"
+git -C "$work_dir/trunk" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m base
+expect_blocked "no base can be told" "Name it with --base" 'gh pr create --fill' "$work_dir/trunk"
+
+# The trunk of a stack is origin's: the local one is often behind, with other people's files in between.
+fresh_clone behind
+git -C "$opened" switch -q -c theirs main
+commit_file theirs.ts "export const theirs = 1"
+git -C "$opened" update-ref refs/remotes/origin/main HEAD
+git -C "$opened" switch -q -c mine
+commit_file mine.ts "export const mine = 1"
+record_step reviewed mine.ts
+record_step tried mine.ts
+expect_allowed "linking above a local trunk that is behind" 'gh stack link mine' "$opened"
+echo '{"trunk": "main", "branches": [{"name": "mine", "isMerged": false}]}' > "$GH_STACK"
+expect_allowed "submitting it" 'gh stack submit' "$opened"
+rm "$GH_STACK"
+
+# A first number that is a stack's: the new branch is compared with the top of that stack.
+echo mine > "$GH_STACK_TOP"
+git -C "$opened" switch -q -c onto
+commit_file onto.ts "export const onto = 1"
+expect_blocked "adding to a stack, unchecked" "Not covered: onto.ts." 'gh stack link 404 onto' "$opened"
+record_step reviewed onto.ts
+record_step tried onto.ts
+expect_allowed "adding to a stack" 'gh stack link 404 onto' "$opened"
+rm "$GH_STACK_TOP"
+
+# A branch keeps what was recorded under the name it had.
+fresh_clone renamed-clone
+git -C "$opened" switch -q -c tmp main
+commit_file kept.ts "export const kept = 1"
+BRANCH=tmp record_step reviewed kept.ts
+BRANCH=tmp record_step tried kept.ts
+git -C "$opened" commit -q --amend -m "Reworded"
+git -C "$opened" branch -m ENG-1
+expect_allowed "after a rename" 'gh pr create --fill' "$opened"
+git -C "$opened" branch tmp main
+expect_blocked "not once the old name is another branch" "$both" 'gh pr create --fill' "$opened"
+
+# On a detached head the folder's history stands in, for records under no branch only.
+git -C "$opened" switch -q --detach main
+commit_file loose.ts "export const loose = 1"
+BRANCH=elsewhere record_step reviewed loose.ts
+BRANCH=elsewhere record_step tried loose.ts
+git -C "$opened" commit -q --amend -m "Reworded"
+expect_blocked "another branch's records on a detached head" "$both" 'gh pr create --head x' "$opened"
+BRANCH=main record_step reviewed loose.ts
+BRANCH=main record_step tried loose.ts
+git -C "$opened" commit -q --amend -m "Reworded again"
+git -C "$opened" switch -q main
+git -C "$opened" switch -q --detach ENG-1
+git -C "$opened" switch -q --detach 'HEAD@{2}'
+expect_blocked "nor the default branch's" "$both" 'gh pr create --head x' "$opened"
+
+# A change too large for the environment.
+fresh_clone large
+(cd "$opened" && perl -e 'for (1 .. 6000) { open my $f, ">", sprintf("%s-%04d.ts", "n" x 200, $_) or die; print {$f} "export const n = 1\n" }')
+git -C "$opened" add -A
+git -C "$opened" commit -qm "Many files"
+expect_blocked "6,000 files with no record" "$both" 'gh pr create --fill' "$opened"
 
 : > "$GH_LOG"
 expect_allowed "any other command" 'npm test'

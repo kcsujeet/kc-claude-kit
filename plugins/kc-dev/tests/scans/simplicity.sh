@@ -1011,3 +1011,229 @@ KC_FIXTURE_EOF
 write_file 'repo/src/due.ts' <<'KC_FIXTURE_EOF'
 import { addDays } from 'date-fns'
 KC_FIXTURE_EOF
+
+fixture unused-names
+write_file repo/src/Field.tsx <<'FILE'
+export interface FieldProps {
+  label: string
+}
+export interface UsedProps {
+  id: string
+}
+export const getRowKey = (id: string) => id
+export const rowKey = getRowKey('1')
+export const forTests = 1
+export function nobody() {}
+const unused = 2
+// a note that names unused
+export default function Field(props: FieldProps) {
+  return rowKey
+}
+export const Exposed = 1
+export default Exposed
+FILE
+write_file repo/src/Other.tsx <<'FILE'
+import type { UsedProps } from './Field'
+const getRowKey = 1
+export const Other = (props: UsedProps) => getRowKey
+FILE
+write_file repo/src/Field.test.tsx <<'FILE'
+import { forTests } from './Field'
+it(forTests)
+const helper = () => 1
+export const shared = () => 1
+FILE
+write_file repo/src/Other.test.tsx <<'FILE'
+import { shared } from './Field.test'
+FILE
+write_file repo/src/app/orders/page.tsx <<'FILE'
+export const metadata = {}
+FILE
+write_file repo/src/load.ts <<'FILE'
+export const load = () => null
+FILE
+write_file repo/src/View.tsx <<'FILE'
+import { load } from './load'
+export default function View() {
+  const load = 1
+  return load
+}
+FILE
+write_file repo/src/kindA.ts <<'FILE'
+abstract class Kind {}
+FILE
+write_file repo/src/kindB.ts <<'FILE'
+abstract class Kind {}
+FILE
+write_file repo/src/Field.stories.tsx <<'FILE'
+export const Primary = {}
+FILE
+write_file input.diff <<'DIFF'
+diff --git a/src/Field.tsx b/src/Field.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/Field.tsx
+@@ -0,0 +1,17 @@
++export interface FieldProps {
++  label: string
++}
++export interface UsedProps {
++  id: string
++}
++export const getRowKey = (id: string) => id
++export const rowKey = getRowKey('1')
++export const forTests = 1
++export function nobody() {}
++const unused = 2
++// a note that names unused
++export default function Field(props: FieldProps) {
++  return rowKey
++}
++export const Exposed = 1
++export default Exposed
+diff --git a/src/Field.test.tsx b/src/Field.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/Field.test.tsx
+@@ -0,0 +1,4 @@
++import { forTests } from './Field'
++it(forTests)
++const helper = () => 1
++export const shared = () => 1
+diff --git a/src/app/orders/page.tsx b/src/app/orders/page.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/app/orders/page.tsx
+@@ -0,0 +1,1 @@
++export const metadata = {}
+diff --git a/src/load.ts b/src/load.ts
+new file mode 100644
+--- /dev/null
++++ b/src/load.ts
+@@ -0,0 +1,1 @@
++export const load = () => null
+diff --git a/src/kindA.ts b/src/kindA.ts
+new file mode 100644
+--- /dev/null
++++ b/src/kindA.ts
+@@ -0,0 +1,1 @@
++abstract class Kind {}
+diff --git a/src/kindB.ts b/src/kindB.ts
+new file mode 100644
+--- /dev/null
++++ b/src/kindB.ts
+@@ -0,0 +1,1 @@
++abstract class Kind {}
+diff --git a/src/Field.stories.tsx b/src/Field.stories.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/Field.stories.tsx
+@@ -0,0 +1,1 @@
++export const Primary = {}
+DIFF
+write_file expected.txt <<'OUT'
+src/Field.tsx:1: export interface FieldProps { [exported, used only in its own file: FieldProps]
+src/Field.tsx:7: export const getRowKey = (id: string) => id [exported, used only in its own file: getRowKey]
+src/Field.tsx:8: export const rowKey = getRowKey('1') [exported, used only in its own file: rowKey]
+src/Field.tsx:9: export const forTests = 1 [only tests use forTests]
+src/Field.tsx:10: export function nobody() {} [nothing uses nobody]
+src/Field.tsx:11: const unused = 2 [nothing uses unused]
+src/Field.test.tsx:3: const helper = () => 1 [nothing uses helper]
+src/kindA.ts:1: abstract class Kind {} [nothing uses Kind]
+src/kindB.ts:1: abstract class Kind {} [nothing uses Kind]
+OUT
+
+fixture unused-names.other-languages
+write_file repo/app/models/order.rb <<'FILE'
+class Order
+  LIMIT = 3
+  attr_reader :memo, :total
+  scope :paid, -> { where(paid: true) }
+  before_save :set_total
+  def initialize(note) = @note = note
+  def set_total = @total = 1
+  def self.refund
+  end
+  def resendable?
+    total
+  end
+end
+FILE
+write_file repo/app/views/orders.erb <<'FILE'
+<%= Order.new(1).resendable? %>
+FILE
+write_file repo/db/migrate/1_add.rb <<'FILE'
+class AddNote
+  def change
+  end
+end
+FILE
+write_file repo/tools/ship.py <<'FILE'
+class Ship:
+    def __init__(self):
+        pass
+def test_ship():
+    Ship()
+def lost():
+    pass
+FILE
+write_file repo/cmd/main.go <<'FILE'
+func main() {}
+func unreached() {}
+FILE
+write_file input.diff <<'DIFF'
+diff --git a/app/models/order.rb b/app/models/order.rb
+new file mode 100644
+--- /dev/null
++++ b/app/models/order.rb
+@@ -0,0 +1,13 @@
++class Order
++  LIMIT = 3
++  attr_reader :memo, :total
++  scope :paid, -> { where(paid: true) }
++  before_save :set_total
++  def initialize(note) = @note = note
++  def set_total = @total = 1
++  def self.refund
++  end
++  def resendable?
++    total
++  end
++end
+diff --git a/db/migrate/1_add.rb b/db/migrate/1_add.rb
+new file mode 100644
+--- /dev/null
++++ b/db/migrate/1_add.rb
+@@ -0,0 +1,4 @@
++class AddNote
++  def change
++  end
++end
+diff --git a/tools/ship.py b/tools/ship.py
+new file mode 100644
+--- /dev/null
++++ b/tools/ship.py
+@@ -0,0 +1,7 @@
++class Ship:
++    def __init__(self):
++        pass
++def test_ship():
++    Ship()
++def lost():
++    pass
+diff --git a/cmd/main.go b/cmd/main.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/main.go
+@@ -0,0 +1,2 @@
++func main() {}
++func unreached() {}
+DIFF
+write_file expected.txt <<'OUT'
+app/models/order.rb:2:   LIMIT = 3 [nothing uses LIMIT; a caller may build the name]
+app/models/order.rb:3:   attr_reader :memo, :total [nothing uses memo; a caller may build the name]
+app/models/order.rb:4:   scope :paid, -> { where(paid: true) } [nothing uses paid; a caller may build the name]
+app/models/order.rb:8:   def self.refund [nothing uses refund; a caller may build the name]
+tools/ship.py:6: def lost(): [nothing uses lost]
+cmd/main.go:2: func unreached() {} [nothing uses unreached]
+OUT

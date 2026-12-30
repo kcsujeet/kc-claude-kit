@@ -3,6 +3,7 @@
 #   watch-pr.sh <pull request url> [--commits]     --commits also ends on new commits, for someone else's pull request
 # `gh event listen` alone loses what happens while its connection is down, and it does not end on reconnecting. So each
 # time it connects, this reads the pull request again and compares it with how it looked at the start.
+# When the pull request was merged, it says that the next step is the check in production.
 # Exit codes: 0 something happened, 2 not watching (wrong use, or the listener stopped). Needs gh with `gh event`.
 set -u
 
@@ -22,6 +23,14 @@ look() {
     --jq '[.state, .headRefOid, (.reviews | map(.author.login + " " + .state)), (.comments | length)] | tostring' 2> /dev/null
 }
 
+# report <what happened>: says it, adds what a merge still needs, and ends.
+report() {
+  echo "$1"
+  [ "$(gh pr view "$address" --json state --jq .state 2> /dev/null)" != MERGED ] ||
+    echo "merged: now check the change in production, as the kc-dev:finish skill says under Watching"
+  exit 0
+}
+
 work_dir=$(mktemp -d)
 listener=
 trap '[ -z "$listener" ] || kill "$listener" 2> /dev/null; rm -rf "$work_dir"' EXIT
@@ -39,9 +48,9 @@ while IFS= read -r line; do
   case $line in
     "Listening for events"*)
       now=$(look)
-      if [ -n "$now" ] && [ "$now" != "$start" ]; then echo "changed while not connected: $now"; exit 0; fi
+      if [ -n "$now" ] && [ "$now" != "$start" ]; then report "changed while not connected: $now"; fi
       ;;
-    "{"*) echo "event: $line"; exit 0 ;;
+    "{"*) report "event: $line" ;;
   esac
 done < "$work_dir/stream"
 echo "not watching: the listener stopped. $last" >&2

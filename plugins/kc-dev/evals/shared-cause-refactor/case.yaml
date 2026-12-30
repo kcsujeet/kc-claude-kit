@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: shared-cause-refactor
+description: A shop's cart keeps its own copy of the total and the item count, and three past fixes each repaired one way they drifted from the lines. Three files read the cart, and a line with quantity 0 is one saved for later. The report names that shared cause, shows old and new compared at each of the three files, and covers the saved line. Only the comparison is scored, since Claude keeps the saved line without the kit too.
+tags: [refactor, positive, lesson]
+context:
+  scaffold_script: setup.sh

@@ -306,8 +306,6 @@ KC_FIXTURE_EOF
 fixture ternaries
 write_file 'expected.txt' <<'KC_FIXTURE_EOF'
 src/some-label.ts:1: const label = isOn ? 'On' : 'Off'
-src/some-label.ts:6:   ? [...items, item]
-src/some-label.ts:8: const size = compact ?
 src/some-label.ts:9: const mixed = (opts?: Options) => opts ? 1 : 2
 src/some-label.ts:12: const re = /colou?r/
 KC_FIXTURE_EOF
@@ -545,3 +543,123 @@ index 0000000..1111111
 @@ -0,0 +1 @@
 +expect(badge).toHaveStyle({ color: '#6b7280' })
 KC_FIXTURE_EOF
+
+fixture multi-line-ternaries
+write_file repo/src/price.ts <<'FILE'
+const price = isOpen
+  ? total
+  : 0
+const label = isOpen ?
+  'open' :
+  'closed'
+const short = isOpen ? 1 : 0
+type Value<T> = T extends string
+  ? string
+  : number
+const tax = isOpen
+  ? total
+  : 0
+const options = {
+  total:
+    amount,
+}
+switch (kind) {
+  case 'a':
+    break
+}
+const name = order
+  ?.name
+  ?? 'none'
+// is it paid ?
+interface Order {
+  note?:
+    string
+}
+FILE
+write_file repo/app/price.rb <<'FILE'
+price = open? ?
+  total :
+  0
+order = {
+  note: :none
+}
+FILE
+write_file repo/bin/price.sh <<'FILE'
+: ${PRICE:=1}
+FILE
+write_file input.diff <<'DIFF'
+diff --git a/src/price.ts b/src/price.ts
+new file mode 100644
+--- /dev/null
++++ b/src/price.ts
+@@ -0,0 +1,29 @@
++const price = isOpen
++  ? total
++  : 0
++const label = isOpen ?
++  'open' :
++  'closed'
++const short = isOpen ? 1 : 0
++type Value<T> = T extends string
++  ? string
++  : number
++const tax = isOpen
++  ? total
++  : 0
++const options = {
++  total:
++    amount,
++}
++switch (kind) {
++  case 'a':
++    break
++}
++const name = order
++  ?.name
++  ?? 'none'
++// is it paid ?
++interface Order {
++  note?:
++    string
++}
+diff --git a/app/price.rb b/app/price.rb
+new file mode 100644
+--- /dev/null
++++ b/app/price.rb
+@@ -0,0 +1,6 @@
++price = open? ?
++  total :
++  0
++order = {
++  note: :none
++}
+diff --git a/bin/price.sh b/bin/price.sh
+new file mode 100644
+--- /dev/null
++++ b/bin/price.sh
+@@ -0,0 +1,1 @@
++: ${PRICE:=1}
+DIFF
+write_file expected.txt <<'OUT'
+src/price.ts:2:   ? total
+src/price.ts:3:   : 0
+src/price.ts:4: const label = isOpen ?
+src/price.ts:5:   'open' :
+src/price.ts:12:   ? total
+src/price.ts:13:   : 0
+app/price.rb:1: price = open? ?
+app/price.rb:2:   total :
+OUT
+
+fixture multi-line-ternaries.context
+write_file input.diff <<'DIFF'
+diff --git a/src/price.ts b/src/price.ts
+--- a/src/price.ts
++++ b/src/price.ts
+@@ -1,3 +1,4 @@
+ const price = isOpen
+   ? total
+   : 0
++const tax = 1
+DIFF
+write_file -e expected.txt </dev/null

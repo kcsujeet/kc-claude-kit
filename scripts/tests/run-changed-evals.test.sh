@@ -397,6 +397,12 @@ run_script
 expect_status "a case that still passes with the rule edits taken out fails" 1
 expect_output "it says the case does not prove them" "every grader still passes, so the case does not prove them"
 expect_record "the record says why" plugins/shop/evals/totals/proof.json .verdict "with this change's rule edits taken out every grader still passes, so the case does not prove them; a case that holds what the kit already did is tagged guard"
+# Every run so far, the one without the rule edits included, lets the case edit its own files.
+if grep -q -- '--ablation none ' "$calls" && ! grep -E '^plugin eval ' "$calls" | grep -vqE -- '--allow-tools Bash Agent Edit Write$'; then
+  pass "each run may edit the files of its case"
+else
+  fail "each run may edit the files of its case: $(cat "$calls")"
+fi
 reset_tree
 
 write_base_result false '"boom"'

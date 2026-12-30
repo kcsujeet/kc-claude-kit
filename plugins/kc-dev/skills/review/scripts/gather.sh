@@ -7,9 +7,9 @@
 #   --branch <base>   the current branch and its uncommitted edits, from where it left <base>
 #                     (default: origin's default branch)
 #
-# Writes to <dir>: change.diff, files.txt (changed paths) and scans.txt (what each scan in scans/ printed:
-# lines that often hold a problem, each numbered so check-answers.sh can ask for its answer). Prints
-# the head commit, the size (small or full), why, and the rules pages the changed files call for.
+# Writes to <dir>: change.diff, files.txt (changed paths), head.txt (the commit and branch) and scans.txt (what each
+# scan in scans/ printed: lines that often hold a problem, each numbered so check-answers.sh can ask for its answer).
+# Prints the head commit, the size (small or full), why, and the rules pages the changed files call for.
 # Small is at most 5 files and 200 changed lines outside tests, with none of the risky paths below.
 # Exits 1 when the change cannot be read, 2 on a usage error.
 set -euo pipefail
@@ -65,7 +65,8 @@ else
   GIT_INDEX_FILE=$index_copy git add -A
   GIT_INDEX_FILE=$index_copy git -c core.quotePath=false diff --cached --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$merge_base" > "$out_dir/change.diff"
 fi
-git -c core.quotePath=false apply --numstat "$out_dir/change.diff" > "$out_dir/numstat.txt" 2>/dev/null || true
+# -z, so a name with a quote in it comes as it is.
+git apply --numstat -z "$out_dir/change.diff" 2>/dev/null | tr '\0' '\n' > "$out_dir/numstat.txt" || true
 cut -f3- "$out_dir/numstat.txt" > "$out_dir/files.txt"
 [ -s "$out_dir/files.txt" ] || fail "the change is empty"
 
@@ -101,6 +102,11 @@ read -r counted_files counted_lines < <(awk -F '\t' -v tests="$KC_TEST_PATHS" '$
 risky_path=$(grep -vE "$KC_TEST_PATHS" "$out_dir/files.txt" | grep -iE -m 1 "$RISKY_PATHS" || true)
 size=small
 if [ "$counted_files" -gt "$SMALL_FILES" ] || [ "$counted_lines" -gt "$SMALL_LINES" ] || [ -n "$risky_path" ]; then size=full; fi
+
+# check-answers.sh records the review for this commit, and for this branch when the branch itself was reviewed.
+branch_name=""
+[ -z "$branch_mode" ] || branch_name=$(git symbolic-ref --quiet --short HEAD || true)
+printf '%s\t%s\n' "$head" "$branch_name" > "$out_dir/head.txt"
 
 echo "head: $head"
 echo "size: $size ($counted_files files and $counted_lines lines outside tests${risky_path:+; risky: $risky_path})"
