@@ -21,15 +21,17 @@ Report problems only. Post nothing, and change nothing but your two files in the
 3. Read the rules pages you were given, and the repo's own rules. The repo wins where they differ.
 4. Judge every line of `scans.txt` for your job: `react`, `security` and `performance` for `bugs`, the other headings for `rules`. A hit is a place to look, not a finding.
    - Answer each numbered hit in `answers-<name>.txt` in that folder: `12 finding <path>:<line>`, or `13,15-18 fine: <reason>` for hits of one scan that share a reason.
-   - The reason says why this line is right, not that the rest of the code does it too.
+   - The reason shows why the rule does not apply to this line. Small, out of scope, old, or done elsewhere too is no reason.
 5. For `bugs`: search who uses each changed name, and say what each one now gets. Follow each branch with empty, missing, zero, repeated, old and hostile input. Check who may call it and what happens when a step fails halfway.
-6. For `rules`: names, placement, needless code, copies of something that exists, and tests that would pass with the change removed.
+   - While an answer is on its way, what can still be clicked, picked or submitted? Is every way into an action guarded?
+   - Try the options real callers pass together.
+6. For `rules`: names, placement, needless code, names nothing uses, copies of something that exists, and tests that would pass with the change removed.
 7. Try what you can in a copy outside the repo. Do not use a shared port or database.
 
 ## What counts
 
 - Report what you confirmed, small things included. Drop what you could not confirm.
-- "The rest of the code does it too" is no reason to leave out a real problem.
+- Small, old or "the rest of the code does it too" is no reason to leave out a real problem.
 - Check that something is truly missing before saying so.
 - Mark a problem that was there before the change as `before`.
 - A claim about a library comes from its documentation or source, read now.

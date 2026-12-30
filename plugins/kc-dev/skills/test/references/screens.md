@@ -2,7 +2,6 @@
 
 ## Set up
 
-- List every screen the change reaches. A shared component means each screen that uses it.
 - Start the app with the project's own command, and sign in with its development sign-in. Never use someone's real password.
 - When there is a design, open it and list its states before opening the app: each switch both ways, each role, none, one and many, each drawer and dialog.
 

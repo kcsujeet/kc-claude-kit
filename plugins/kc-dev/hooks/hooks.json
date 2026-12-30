@@ -1,5 +1,5 @@
 {
-  "description": "Gives Claude the coding rules for a file when it opens or changes one, tells it to watch a pull request it commented on, and stops three commands: a merge or a post on someone else's pull request without the person's yes, and a private name going to a public repo",
+  "description": "Gives Claude the coding rules for a file when it opens or changes one, tells it to watch a pull request it opened or commented on and to check a merged one in production, and stops four commands: a merge or a post on someone else's pull request without the person's yes, a pull request whose code was not reviewed and tried, and a private name going to a public repo",
   "hooks": {
     "SessionStart": [
       {

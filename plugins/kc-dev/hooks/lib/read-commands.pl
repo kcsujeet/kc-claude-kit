@@ -1,9 +1,14 @@
 #!/usr/bin/env perl
 # read-commands.pl <folder> < command text: the merges, posts, texts and pushes a shell command would do, one per line,
 # for guard-commands.sh. It reads quotes, comments, heredocs, $(...) and leading words (if, !, env, timeout 60) the way
-# a shell does, so what a command only mentions is not listed. Fields are cut by \x1f:
+# a shell does, so what a command only mentions is not listed. A variable set to a literal in the same command is read
+# as that, and a target held by a `for` over literal words gives one line for each. Fields are cut by \x1f:
 #   merge <approved> <stack split> <folder> <repo> <target>
 #   post  <approved> <folder> <repo> <pull|issue> <target>   target: empty = the current branch's, ? = cannot be told
+#   open  <steps skipped> <folder> <repo> <base> <head> <commits first> <switched>
+#         a pull request to open; empty base or head = the usual one. <switched>: the command leaves the branch first
+#   stack <steps skipped> <folder> <repo> <base> <commits first> <switched> <branch or pull request>...
+#         the pull requests of a stack to open, bottom first; none named = the stack gh tracks
 #   text  <folder> <repo> <words> <file>...                  a text sent to a pull request or an issue
 #   push  <folder> <remote> <ref> <words> <commits first>    ref: * = every branch; the last is 1 after a git commit
 # <words> is what the command says itself: the texts it writes, and the branch names it pushes.
@@ -13,7 +18,7 @@ use warnings;
 use Cwd qw(realpath);
 
 my $folder = $ARGV[0] // '.';
-my (@pushed_folders, %variables, %variable_files, @heredocs, @words_so_far, %written_files);
+my (@pushed_folders, %variables, %variable_files, %loops, @heredocs, @words_so_far, %written_files);
 # What an earlier part of the command did: made a commit, moved the branch, left the branch.
 my ($commits_first, $moves_branch, $leaves_branch);
 # The files the last command read out, for a pipe or a $(...) around it.
@@ -36,13 +41,14 @@ my %SHORT_VALUE_FLAGS = (
   'pr merge' => 'AbFtR', 'pr comment' => 'bFR', 'pr review' => 'bFR', 'pr create' => 'aBbFHlmprTtR', 'pr edit' => 'bFBtmR',
   'pr close' => 'cR', 'pr reopen' => 'cR', 'pr checkout' => 'bR',
   'issue create' => 'abFlmptTR', 'issue comment' => 'bFR', 'issue edit' => 'bFtmR', 'issue close' => 'crR', 'issue reopen' => 'cR',
-  'api' => 'FfHXqtp', 'stack merge' => '',
+  'api' => 'FfHXqtp', 'stack merge' => '', 'stack submit' => '', 'stack link' => '',
 );
 my $LONG_VALUE_FLAG = qr/^(?:author-email|body|body-file|match-head-commit|subject|repo|assignee|base|head|label|milestone
   |project|reviewer|template|title|recover|attach|field|raw-field|header|hostname|input|jq|method|cache|preview|reason
-  |add-.*|remove-(?!milestone).*|merge-method|push-option|receive-pack|exec)$/x;
+  |remote|add-.*|remove-(?!milestone).*|merge-method|push-option|receive-pack|exec)$/x;
 
 my $MERGE_MUTATION = qr/\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b/;
+my $OPEN_MUTATION = qr/\bcreatePullRequest\b/;
 my $POST_MUTATION = qr/\b(?:addComment|updateIssueComment|submitPullRequestReview|(?:add|update)PullRequestReview\w*)\b/;
 
 sub emit {
@@ -107,10 +113,39 @@ sub emit_text {
   emit('text', $folder, $repo, join(' ', @words_so_far, @said), map { expand_home($_) } @unread);
 }
 
+# The targets a word stands for: each word of a `for` for its variable. Any other variable stays as written.
+sub list_targets {
+  my $target = $_[0];
+  return $target =~ /^\$(\w+)$/ && $loops{$1} ? @{ $loops{$1} } : $target;
+}
+
+sub emit_post {
+  my ($approved, $repo, $kind, $target) = @_;
+  emit('post', $approved->{post}, $folder, $repo, $kind, $_) for list_targets($target);
+}
+
+# A pull request to open. A head held by a `for` over literal words gives one line for each.
+sub emit_open {
+  my ($approved, $repo, $base, $head) = @_;
+  emit('open', $approved->{skipped}, $folder, $repo, $base, $_, $commits_first, $leaves_branch) for list_targets($head // '');
+}
+
+# The head and base a call to the API names, from its fields, the files it reads or the query itself. A head that is in
+# none of them cannot be told.
+sub emit_api_open {
+  my ($approved, $repo, $text, $head_name, $base_name, @fields) = @_;
+  my %value;
+  for my $name ($head_name, $base_name) {
+    ($value{$name}) = map { /^$name=(.*)$/s ? $1 : () } @fields;
+    ($value{$name}) = $text =~ /\b$name\\?"?\s*:\s*\\?"([^"\\\$]+)/ unless defined $value{$name};
+  }
+  emit_open($approved, $repo, $value{$base_name}, $value{$head_name} // '$head');
+}
+
 # A merge, with what the person said about it.
 sub emit_merge {
   my ($approved, $repo, $target) = @_;
-  emit('merge', @$approved{qw(merge split)}, $folder, $repo, $target);
+  emit('merge', @$approved{qw(merge split)}, $folder, $repo, $_) for list_targets($target);
 }
 
 sub read_gh_api {
@@ -122,7 +157,8 @@ sub read_gh_api {
   if ($path eq 'graphql') {
     my $query = join "\n", @fields, @heredocs, map { read_file($_) } @files;
     emit_merge($approved, '', '?') if $query =~ $MERGE_MUTATION;
-    emit('post', $approved->{post}, $folder, '', 'pull', '?') if $query =~ $POST_MUTATION;
+    emit_api_open($approved, '', $query, 'headRefName', 'baseRefName', @fields) if $query =~ $OPEN_MUTATION;
+    emit_post($approved, '', 'pull', '?') if $query =~ $POST_MUTATION;
     emit_text('', $words, @files) if $query =~ /\bmutation\b/;
     return;
   }
@@ -134,8 +170,13 @@ sub read_gh_api {
   $repo = $approved->{repo} if $repo =~ /\{/;
   return emit_merge($approved, $repo, $1) if $section eq 'pulls' && $rest =~ m{^([^/]+)/merge\b};
   my $target_kind = $section eq 'pulls' ? 'pull' : 'issue';
-  if ($rest =~ m{^([^/]+)/(?:comments|reviews)\b}) { emit('post', $approved->{post}, $folder, $repo, $target_kind, $1) }
-  elsif ($rest =~ m{^comments/}) { emit('post', $approved->{post}, $folder, $repo, $target_kind, '?') }
+  my $target_kind = $section eq 'pulls' ? 'pull' : 'issue';
+  emit_api_open($approved, $repo, join("\n", @heredocs, map { read_file($_) } @files), 'head', 'base', @fields)
+    if $section eq 'pulls' && $rest eq '' && uc($method) eq 'POST';
+  return emit_merge($approved, $repo, $1) if $section eq 'pulls' && $rest =~ m{^([^/]+)/merge\b};
+  if ($rest =~ m{^([^/]+)/(?:comments|reviews)\b}) { emit_post($approved, $repo, $target_kind, $1) }
+  elsif ($rest =~ m{^comments/}) { emit_post($approved, $repo, $target_kind, '?') }
+  elsif ($rest =~ m{^comments/}) { emit_post($approved, $repo, $target_kind, '?') }
   emit_text($repo, $words, @files);
 }
 
@@ -143,6 +184,8 @@ sub read_gh {
   my ($approved, $target_from_stdin, $files, @words) = @_;
   my ($plain) = read_flags('R', $LONG_VALUE_FLAG, @words);
   my $name = ($plain->[0] // '') eq 'api' ? 'api' : join ' ', map { $_ // '' } @$plain[0, 1];
+  $name =~ s/ new$/ create/;
+  $moves_branch = $leaves_branch = 1 if $name =~ /^stack (?:add|checkout|switch|up|down|top|bottom|trunk)$/;
   return unless exists $SHORT_VALUE_FLAGS{$name};
   # --comment holds a text here; on a review it is a switch.
   my $closes = $name =~ / (?:close|reopen)$/;
@@ -159,7 +202,11 @@ sub read_gh {
   return emit_merge($approved, $repo, $target) if $name eq 'pr merge';
   # A whole stack lands in the right order by itself.
   return emit_merge($approved, $repo, '?') if $name eq 'stack merge';
-  emit('post', $approved->{post}, $folder, $repo, $target_kind, $target) if $name =~ / (?:comment|review|close|reopen)$/;
+  emit_post($approved, $repo, $target_kind, $target) if $name =~ / (?:comment|review|close|reopen)$/;
+  my ($base) = values_of($flags, qw(B base));
+  emit_open($approved, $repo, $base, (values_of($flags, qw(H head)))[0]) if $name eq 'pr create' && !$flags->{'dry-run'};
+  emit('stack', $approved->{skipped}, $folder, $repo, $base, $commits_first, $leaves_branch, @$plain[2 .. $#$plain])
+    if $name =~ /^stack (?:submit|link)$/;
   emit_text($repo, \@words, @$files, values_of($flags, qw(F body-file)));
 }
 
@@ -174,7 +221,8 @@ sub read_git {
   my $verb = shift @words // '';
   if ($verb eq 'commit') { $commits_first = 1; push @words_so_far, @words }
   $moves_branch = 1 if $verb =~ /^(?:checkout|switch|merge|rebase|cherry-pick|pull|reset|am)$/;
-  $leaves_branch = 1 if $verb =~ /^(?:checkout|switch)$/;
+  # A checkout after -- takes files, not another branch.
+  $leaves_branch = 1 if $verb eq 'switch' || $verb eq 'checkout' && !grep { $_ eq '--' } @words;
   return unless $verb eq 'push';
   my ($plain, $flags) = read_flags('o', $LONG_VALUE_FLAG, @words);
   return if grep { $flags->{$_} } qw(d delete n dry-run h help);
@@ -227,7 +275,14 @@ sub read_command {
     $variable_files{$_} = [@$files] for keys %assigned;
     @printed_files = @$files;
   }
-  elsif ($program eq 'for') { $variables{ $words[0] // '' } = '$' }
+  elsif ($program eq 'for') {
+    my ($name, $in, @values) = @words;
+    return unless defined $name;
+    $variables{$name} = "\$$name";
+    delete $loops{$name};
+    my $are_literal = !grep { !m{^[\w./:-]+$} } @values;
+    $loops{$name} = \@values if ($in // '') eq 'in' && @values && $are_literal;
+  }
   elsif ($program eq 'popd') { $folder = pop @pushed_folders if @pushed_folders }
   elsif ($program =~ /^(?:cd|pushd)$/) {
     push @pushed_folders, $folder if $program eq 'pushd';
@@ -238,7 +293,7 @@ sub read_command {
   elsif ($program eq 'git') { read_git(@words) }
   elsif ($program eq 'gh') {
     my %approved = (merge => $assigned{KC_MERGE_APPROVED}, split => $assigned{KC_STACK_SPLIT}, post => $assigned{KC_POST_APPROVED},
-      repo => $assigned{GH_REPO} // $variables{GH_REPO} // $ENV{GH_REPO});
+      skipped => $assigned{KC_STEPS_SKIPPED}, repo => $assigned{GH_REPO} // $variables{GH_REPO} // $ENV{GH_REPO});
     read_gh(\%approved, $target_from_stdin, $files, @words);
   }
   elsif ($program eq 'cat') { @printed_files = (@$files, grep { !/^-/ } @words) }

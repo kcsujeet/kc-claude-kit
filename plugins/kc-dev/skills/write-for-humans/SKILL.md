@@ -13,7 +13,7 @@ description: "How to write text a person reads: chat messages, ticket notes, pul
 - Name the thing each time. "That hook", "both places" and "the rule" make the reader search for what you mean.
 - Put the verb early: "A background job uploads the files", not "Uploading the files is done by a background job".
 - Give a number its own short sentence, with what was measured and how often. One run is an example, not a result.
-- Back a big claim ("nothing was lost", "it works everywhere") with how it was checked, or say what was not checked.
+- Back a claim about what works, what is broken or how code behaves with what you saw or read just now, or say it was not checked. A failing unit test of a part does not show a user can meet the bug.
 - Tell a result the way it went: what was tried, what failed, what worked. A first answer that turned out wrong is part of it.
 - Two sentences to a paragraph at most.
 - Be humble and plain: no ruling tone, no praise opener, no softener at the end, no emoji, no em dash.

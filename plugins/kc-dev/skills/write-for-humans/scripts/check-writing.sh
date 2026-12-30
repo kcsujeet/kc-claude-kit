@@ -16,6 +16,8 @@
 #   - with --comments, no name for a piece of code syntax where plain words do ("early return", "ternary",
 #     "spread", "memoize", "undefined"), outside inline code;
 #   - with --comments, no pointer the reader has to look up ("in both places", "the former", "respectively");
+#   - no "close", "fix" or "resolve" said with a "not" before a ticket or issue number ("does not close ABC-1"):
+#     a tracker reads the word and the number, ignores the "not", and links the merge to close it;
 #   - no sweeping claim ("nothing was lost", "no tests were dropped", "works everywhere") in a paragraph with
 #     neither a number nor a link that backs it.
 # A set of texts (two or more, each of two or more sentences) must not have two that open with the same
@@ -48,6 +50,11 @@ KC_COMMENTS=$comments perl -CSA -e '
   my $code_jargon = join "|", map { s/ /\\s+/r } sort { length $b <=> length $a } keys %plain_words_for;
   my $lost_pointer = qr/\b(in both places|in both spots|the former|the latter|respectively|the aforementioned)\b/i;
   my $sweeping_claim = qr/\b(nothing (?:else )?(?:(?:was|is|has been|got) )?(?:lost|changed|broken|broke|dropped|removed|missed)|no (?:\w+ )?(?:checks?|tests?|data|behaviou?r|features?) (?:(?:was|were|is|are|has been|have been|got) )?(?:lost|changed|broken|dropped|removed)|works? everywhere|(?:fully|completely) (?:safe|tested|covered))\b/i;
+  # A tracker key is in capitals; UTF-8, SHA-256 and ISO-8601 only look like one.
+  my $not = qr/\b(?:not|never|without|cannot|\w+n[\x27\x{2019}]t)\s+(?:(?:yet|actually|fully|quite)\s+)?/i;
+  my $closing_word = qr/(?:clos(?:e[sd]?|ing)|fix(?:es|ed|ing)?|resolv(?:e[sd]?|ing))\b:?\s*\[?/i;
+  my $ticket = qr/(?:(?!(?:UTF|SHA|ISO)-)[A-Z][A-Z0-9]*-\d+|(?:[\w.\/-]+)?#\d+|https?:\/\/\S+\/issues?\/[\w-]+)/;
+  my $negated_close = qr/(\b$not$closing_word$ticket)/;
   my $proof_mark = "\x{1}";
   my @texts;
   for my $path (@ARGV) {
@@ -63,6 +70,7 @@ KC_COMMENTS=$comments perl -CSA -e '
     my ($where, $text) = @$entry;
     $text =~ s/```.*?```//gs;
     (my $spoken = $text) =~ s/`[^`\n]*`//g;
+    report($where, "\"$1\" still links the number, so merging can close it; say it without close, fix or resolve") if $spoken =~ $negated_close;
     if ($ENV{KC_COMMENTS}) {
       if ($spoken =~ /\b($code_jargon)\b/i) {
         my $word = $1;

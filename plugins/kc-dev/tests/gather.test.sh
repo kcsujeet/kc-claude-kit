@@ -40,6 +40,7 @@ expect_has "the pages for its files are named" "rules/types.md" "$output"
 expect_has "a scan's hits are kept" "src/total.ts:1" "$(cat "$work_dir/small/scans.txt")"
 expect_has "a scan's hits carry its name" "## clarity-any-types (1)" "$(cat "$work_dir/small/scans.txt")"
 expect "the repo is left as it was" "$status_before" "$(git status --porcelain)"
+expect "the commit and branch are kept for the record" "$(printf '%s\twork' "$(git rev-parse HEAD)")" "$(cat "$work_dir/small/head.txt")"
 
 mkdir -p src/payments
 echo 'export const pay = 1' > src/payments/pay.ts
@@ -126,6 +127,8 @@ if [ "\$2" = view ]; then echo $head; else cat "$work_dir/pr.diff"; fi
 GH
 chmod +x "$work_dir/bin/gh"
 output=$(PATH="$work_dir/bin:$PATH" run_gather pr 7)
+expect "a pull request is recorded under no branch" "$(printf '%s\t' "$head")" "$(cat "$work_dir/pr/head.txt")"
+expect "a pull request is recorded under no branch" "$(printf '%s\t' "$head")" "$(cat "$work_dir/pr/head.txt")"
 expect "a pull request's files are read" "src/due.ts" "$(cat "$work_dir/pr/files.txt")"
 expect_has "one that is not checked out gets a checkout" "checkout: $work_dir/pr/checkout" "$output"
 expect "which holds its files" "export const due = new Date()" "$(cat "$work_dir/pr/checkout/src/due.ts")"

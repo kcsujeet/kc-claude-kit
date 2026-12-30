@@ -816,3 +816,175 @@ KC_FIXTURE_EOF
 write_file 'repo/src/orders/oldKey.ts' <<'KC_FIXTURE_EOF'
 export const oldKey = 2
 KC_FIXTURE_EOF
+
+fixture file-name-contents
+write_file repo/src/OrderGroups.tsx <<'FILE'
+export const getGroupProps = () => null
+FILE
+write_file repo/src/OrderChips.tsx <<'FILE'
+interface RenderParams {}
+export const renderChips = () => null
+FILE
+write_file repo/src/OrderForm.tsx <<'FILE'
+export const OrderForm = memo(() => null)
+FILE
+write_file repo/src/OrderRow.tsx <<'FILE'
+export default memo(() => null)
+FILE
+write_file repo/src/OrderList.tsx <<'FILE'
+const List = () => null
+export { List as OrderList }
+FILE
+write_file repo/src/OrderPage.tsx <<'FILE'
+export default function () {}
+FILE
+write_file repo/src/OrderTotal.ts <<'FILE'
+export interface OrderTotal {}
+FILE
+write_file repo/app/OrderRules.rb <<'FILE'
+module Shop::OrderRules
+end
+FILE
+write_file repo/src/OrderGroups.utils.tsx <<'FILE'
+export const getGroupProps = () => null
+FILE
+write_file repo/src/index.ts <<'FILE'
+export * from './OrderForm'
+FILE
+write_file repo/src/OrderCard.test.tsx <<'FILE'
+it()
+FILE
+write_file repo/src/OrderCard.stories.tsx <<'FILE'
+export default {}
+FILE
+write_file repo/src/__tests__/OrderStub.tsx <<'FILE'
+export const stub = 1
+FILE
+write_file repo/src/useOrder.ts <<'FILE'
+export const getOrder = () => null
+FILE
+write_file repo/src/API.ts <<'FILE'
+export const getOrder = () => null
+FILE
+write_file repo/src/README.md <<'FILE'
+notes
+FILE
+write_file input.diff <<'DIFF'
+diff --git a/src/OrderGroups.tsx b/src/OrderGroups.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderGroups.tsx
+@@ -0,0 +1,1 @@
++export const getGroupProps = () => null
+diff --git a/src/OrderChips.tsx b/src/OrderChips.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderChips.tsx
+@@ -0,0 +1,2 @@
++interface RenderParams {}
++export const renderChips = () => null
+diff --git a/src/OrderForm.tsx b/src/OrderForm.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderForm.tsx
+@@ -0,0 +1,1 @@
++export const OrderForm = memo(() => null)
+diff --git a/src/OrderRow.tsx b/src/OrderRow.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderRow.tsx
+@@ -0,0 +1,1 @@
++export default memo(() => null)
+diff --git a/src/OrderList.tsx b/src/OrderList.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderList.tsx
+@@ -0,0 +1,2 @@
++const List = () => null
++export { List as OrderList }
+diff --git a/src/OrderPage.tsx b/src/OrderPage.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderPage.tsx
+@@ -0,0 +1,1 @@
++export default function () {}
+diff --git a/src/OrderTotal.ts b/src/OrderTotal.ts
+new file mode 100644
+--- /dev/null
++++ b/src/OrderTotal.ts
+@@ -0,0 +1,1 @@
++export interface OrderTotal {}
+diff --git a/app/OrderRules.rb b/app/OrderRules.rb
+new file mode 100644
+--- /dev/null
++++ b/app/OrderRules.rb
+@@ -0,0 +1,2 @@
++module Shop::OrderRules
++end
+diff --git a/src/OrderGroups.utils.tsx b/src/OrderGroups.utils.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderGroups.utils.tsx
+@@ -0,0 +1,1 @@
++export const getGroupProps = () => null
+diff --git a/src/index.ts b/src/index.ts
+new file mode 100644
+--- /dev/null
++++ b/src/index.ts
+@@ -0,0 +1,1 @@
++export * from './OrderForm'
+diff --git a/src/OrderCard.test.tsx b/src/OrderCard.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderCard.test.tsx
+@@ -0,0 +1,1 @@
++it()
+diff --git a/src/OrderCard.stories.tsx b/src/OrderCard.stories.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/OrderCard.stories.tsx
+@@ -0,0 +1,1 @@
++export default {}
+diff --git a/src/__tests__/OrderStub.tsx b/src/__tests__/OrderStub.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/__tests__/OrderStub.tsx
+@@ -0,0 +1,1 @@
++export const stub = 1
+diff --git a/src/useOrder.ts b/src/useOrder.ts
+new file mode 100644
+--- /dev/null
++++ b/src/useOrder.ts
+@@ -0,0 +1,1 @@
++export const getOrder = () => null
+diff --git a/src/API.ts b/src/API.ts
+new file mode 100644
+--- /dev/null
++++ b/src/API.ts
+@@ -0,0 +1,1 @@
++export const getOrder = () => null
+diff --git a/src/README.md b/src/README.md
+new file mode 100644
+--- /dev/null
++++ b/src/README.md
+@@ -0,0 +1,1 @@
++notes
+DIFF
+write_file expected.txt <<'OUT'
+src/OrderGroups.tsx:1: OrderGroups declares no OrderGroups
+src/OrderChips.tsx:1: OrderChips declares no OrderChips
+OUT
+
+fixture file-name-contents.renamed
+write_file repo/src/OrderTotals.ts <<'FILE'
+export const getTotal = () => 0
+FILE
+write_file input.diff <<'DIFF'
+diff --git a/src/totals.ts b/src/OrderTotals.ts
+similarity index 100%
+rename from src/totals.ts
+rename to src/OrderTotals.ts
+DIFF
+write_file expected.txt <<'OUT'
+src/OrderTotals.ts:1: OrderTotals declares no OrderTotals
+OUT

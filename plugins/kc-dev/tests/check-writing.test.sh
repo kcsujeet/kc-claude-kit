@@ -113,4 +113,14 @@ expect_eq "no argument is a usage error" 2 "$status"
 status=0; bash "$check" "$work_dir/missing.txt" >/dev/null 2>&1 || status=$?
 expect_eq "a missing file is a usage error" 2 "$status"
 
+index=0
+for said in "This does not close ABC-1." "It doesn't fix ABC-12." "This will not resolve #42." "Never closes a/shop#7." "Merging this cannot close ABC-1." "It does not yet fix https://github.com/a/shop/issues/9." "This does not close [ABC-1](https://example.test/1)."; do
+  index=$((index + 1))
+  expect_contains "a negated closing word fails: $said" "still links the number" "$(run_check "$(write_text "negated-$index" "$said")")"
+done
+for said in "This fixes ABC-1." "ABC-1 stays open." "It does not fix the rounding." "It does not fix UTF-8 names." "We cannot resolve top-5 lists." "It never fixes sha-256 sums." "It does not fix ISO-8601 dates." "This does not close the menu on page 2." "The words \`does not close ABC-1\` link it."; do
+  index=$((index + 1))
+  expect_eq "it passes: $said" clean "$(run_check "$(write_text "negated-$index" "$said")")"
+done
+
 exit "$failures"

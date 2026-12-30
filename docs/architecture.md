@@ -20,8 +20,8 @@ kc-claude-kit/
     │   ├── skills/optimize/references/     # one worked example per kind of slow thing, read only for that kind
     │   ├── agents/                         # reviewer (bugs, rules) and skeptic (should this exist?)
     │   ├── hooks/load-rules.sh             # gives Claude a page when it opens or changes a matching file
-    │   ├── hooks/remind-to-watch.sh        # after a post on someone else's pull request, the command that watches it
-    │   ├── hooks/guard-commands.sh         # the only blocks: a merge, a post on someone else's pull request, a private name in a public repo
+    │   ├── hooks/remind-to-watch.sh        # the command that watches a pull request opened or commented on; after a merge, the check in production
+    │   ├── hooks/guard-commands.sh         # the only blocks: a merge, a post on someone else's pull request, a pull request not reviewed and tried, a private name in a public repo
     │   ├── scripts/default-branch.sh       # the branch a change is compared with; the review and clean-up use it
     │   ├── scripts/pages-for.sh            # which pages a file gets; the hook and the review both ask it
     │   ├── evals/                          # cases run with and without the plugin
@@ -41,7 +41,7 @@ kc-claude-kit/
 
 ### Few blocks, and only on the action
 
-- Instructions are context; a PreToolUse hook is what blocks an action ([memory](https://code.claude.com/docs/en/memory), [hooks](https://code.claude.com/docs/en/hooks)). `guard-commands.sh` blocks the three things that cannot be taken back, and nothing else.
+- Instructions are context; a PreToolUse hook is what blocks an action ([memory](https://code.claude.com/docs/en/memory), [hooks](https://code.claude.com/docs/en/hooks)). `guard-commands.sh` blocks the three things that cannot be taken back, and a pull request with a skipped review or try-out.
 - A Stop or SubagentStop hook runs after the person has read the reply, so a reminder or block there never improves the work. `scripts/check-stop-hooks.sh` allows none.
 
 ### Deterministic work is scripts

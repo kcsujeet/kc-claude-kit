@@ -18,6 +18,7 @@ paths:
 - `useMemo` and `useCallback` need a reason. Hook dependencies are not made new on each render.
 - Keys are stable ids, never the index of a list that can change.
 - Markup used twice becomes a component with props, not a function that returns JSX. One exported component per file.
+- While a new answer loads, the rows and buttons on screen belong to the last one: disable them or mark them as old. Guard every way into an action (button, key, retry, scroll).
 - Show an empty state that reads as empty, and check the layout at phone, tablet and desktop width.
 - On React 19 and later, `ref` is a plain prop: no new `forwardRef`.
 - Virtualize a long list, and give an image its size before it loads.

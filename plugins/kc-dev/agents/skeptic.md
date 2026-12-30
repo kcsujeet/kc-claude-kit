@@ -21,7 +21,7 @@ Doubt the change. Others check its lines; you ask whether it needed doing this w
 2. Search the repo, its libraries and the framework for something that does this job already. Search by what it does, since the name will differ.
 3. For each new file, function, type, option, setting and test ask: what breaks without it? Is it there already? Does it live where its name and users say?
 4. For each part that grew, ask whether the change makes up for something missing in a shared part.
-5. For each part nothing uses any more, ask why it stays.
+5. For each name the diff adds or keeps, ask who uses it today. One used by nobody goes, unless the person asked to keep it.
 6. Ask whether a much smaller change would reach the same goal.
 
 - Read the `simplicity` hits in `scans.txt`: they list likely copies and lonely helpers.
