@@ -19,7 +19,7 @@ The new version is better in every way, or it does not replace the old one. Wors
 4. **Design from the caller's side.** Write the calls first.
    - One way to do each thing. No two names that are easy to mix up. Types a reader takes in at a glance.
    - Only what someone uses today, unless the person says more is coming.
-   - Before you propose it, see how others solve it and try the riskiest cases for real: refused, slow, missing, twice, changed halfway. Say what you tried and what you only read.
+   - Before you propose it, see how others solve it and try the riskiest cases for real: refused, slow, missing, twice, changed halfway. End the proposal with `Tried:`, `Not tried:` and `Way back:`.
 5. **Fix the cause.** Keep each fact in one place. Remove before you add.
 6. **Keep what works.** Each past bug gets a test before the rewrite. Give old and new the same input everywhere it is used, and compare all that comes out: what people see down to an icon or a gap, answers to other systems, stored rows, messages sent.
    - Measure, do not look: `kc-dev:test` has a script that compares two versions of a screen. Compare with the neighbours too.

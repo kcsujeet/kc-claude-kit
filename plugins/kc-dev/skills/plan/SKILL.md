@@ -20,6 +20,6 @@ description: "Works out what to change and how before any code, compares it with
 
 ## What to show
 
-- Keep it to one screen: what changes for the user, the approach and why it beats the other one, what is left out, how it will be tested, what you tried and what you only read, and the questions only the person can answer.
+- Keep it to one screen: what changes for the user, the approach and why it beats the other one, what is left out, how it will be tested, how it is taken back, what you tried and what you did not, and the questions only the person can answer.
 - For a screen, add a quick sketch or point to the design it follows.
 - Wait for a yes. When the work turns out bigger than the plan, say so and ask again.
