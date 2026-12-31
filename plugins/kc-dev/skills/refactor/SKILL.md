@@ -46,6 +46,7 @@ The new version is better in every way, or it does not replace the old one. Wors
 - **Input:** empty, missing, zero, very long, repeated, wrong type, odd characters, a record with a field left out, one that was deleted.
 - **Every step on the way:** look after each key, click and tick, not only at the end. "21" passes through "2".
 - **Time:** act before the answer comes, go to something else straight after typing, twice in a row, while it is saving, after leaving. Answers that arrive late, in the wrong order, or never.
+- **The way there:** the same step by mouse, by keyboard, from a shortcut and right after another step; the same call after a success and after a failure.
 - **Order:** every action first, last and undone. Then thousands of random sequences, with a rule that must always hold, such as "nothing changes unless the user acts".
 - **Size:** nothing, one, and far more than anyone has. Compare speed and memory with the old version.
 - **Combinations:** the pairs of options real callers use together. A bug often sits between two options that each work alone.

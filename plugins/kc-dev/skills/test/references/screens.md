@@ -18,6 +18,7 @@
 
 - Reach it from each place a person can, as someone new, and note each spot where you had to stop and think.
 - In a form that fills fields in by itself, take detours: change a choice and change it back, edit another field and undo it, clear a filled field. Then do the steps again. The filled values still follow.
+- Reach each step in every way a person can: mouse, keyboard, an icon beside it, straight from the step before. A field that takes typing after a click can lose it after a pick. `ways` in `compare-versions.mjs` runs the same steps after each.
 - Do each action twice in a row, and once while the page is still loading.
 - Clear every field and save. Save a wrong value. The message says what to fix.
 - Use a record the new screen could not have made: blank fields, old values, an archived one.
