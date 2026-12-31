@@ -16,7 +16,7 @@ Passing unit tests do not show that a person can use it. Run the real thing.
 4. Keep a failure as you found it. Never adjust the data until it passes.
    - Search for its kind everywhere at once, before you fix that one alone.
 5. Go again after a round that found something, in a different way, until a round finds nothing. Do it without being asked. Write each in `<file>.answers`: `round 1: 3 found: <how you looked>`.
-6. Answer every row there too, `3 tried: <what was seen>` or `3 not tried: <reason>`, then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/check-tried.sh" <file>`. Report what you did, what you saw and what you could not check. Use a visible browser only when the person asks to watch.
+6. Answer every row under the list, which a new list clears, `3 tried: <what was seen>` or `3 not tried: <reason>`, then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/check-tried.sh" <file>`. Report what you did, what you saw and what you could not check. Use a visible browser only when the person asks to watch.
 
 ## Screen
 

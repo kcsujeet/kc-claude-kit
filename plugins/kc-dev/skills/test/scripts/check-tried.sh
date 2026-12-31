@@ -53,8 +53,8 @@ perl -e '
         next;
       }
       if ($line =~ /^\s*(?:-\s*)?round/i) { report_problem("cannot read \"$line\"; write \"round 1: 3 found: <how you looked>\", with a number"); next }
-      if ($line =~ /^\s*way back:\s*(.*?)\s*$/) { $way_back = $1; next }
-      if ($line =~ /^\s*report:\s*(.*?)\s*$/) { $report_link = $1; next }
+      if ($line =~ /^\s*(?:-\s*)?way back:\s*(.*?)\s*$/i) { $way_back = $1; next }
+      if ($line =~ /^\s*(?:-\s*)?report:\s*(.*?)\s*$/i) { $report_link = $1; next }
       my ($numbers, $kind, $text) = $line =~ /^\s*(\d+(?:[\s,-]+\d+)*)\s+(tried|not tried):\s*(.*?)\s*$/;
       if (!defined $numbers) { report_problem("cannot read \"$line\"; write \"3 tried: <what was seen>\" or \"3 not tried: <reason>\""); next }
       if ($text eq "") { report_problem("\"$line\" says nothing; write what was seen, or why it was not tried"); next }
@@ -110,7 +110,7 @@ perl -e '
   if (@rounds && $rounds[-1][1] > 0) { report_problem("round $rounds[-1][0] found $rounds[-1][1]; go again in a different way, until a round finds nothing") }
   if (grep { $row{$_} =~ /^\s+compare with/ && ($answer{$_}[1] // "") !~ /^not a version of it:/ } keys %row) {
     report_problem("a part replaces another: add \"report: <link>\", or \"report: in the pull request: <why a table is enough>\"") unless ($report_link // "") =~ m{^https?://\S+|^in the pull request: *\S};
-    report_problem("a part replaces another: add \"way back: <the switch that turns it off, or how it is taken back and why it needs none>\"") if ($way_back // "") eq "";
+    report_problem("a part replaces another: add \"way back: <the switch that turns it off, or how it is taken back and why it needs none>\"") unless ($way_back // "") =~ /\w/;
   }
   my ($tried, @skipped) = (0);
   for my $number (sort { $a <=> $b } keys %row) {

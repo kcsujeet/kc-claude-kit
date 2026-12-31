@@ -52,27 +52,28 @@ done
 
 if [ "${#paths[@]}" -gt 0 ]; then
   base=$(bash "$script_dir/../../../scripts/default-branch.sh" 2> /dev/null) || base=HEAD
-  here=$(pwd -P)
+  log() { git -C "$root" -c core.quotePath=false log "$@"; }
   for path in "${paths[@]}"; do
-    # GitHub names a file from the top of the repo.
-    name=$(perl -e '
-      my ($root, $here, $path) = @ARGV;
-      my @parts;
-      for (split m{/+}, $path =~ m{^/} ? $path : "$here/$path") { if ($_ eq "..") { pop @parts } elsif ($_ ne "" && $_ ne ".") { push @parts, $_ } }
-      my $full = "/" . join "/", @parts;
-      print $full eq $root ? "." : index($full, "$root/") == 0 ? substr($full, length($root) + 1) : "";
-    ' "$root" "$here" "$path")
-    [ -n "$name" ] || die "$path is outside $root"
-    follow=(); [ ! -f "$root/$name" ] || follow=(--follow)
-    git -C "$root" log ${follow[@]+"${follow[@]}"} --name-only --format= -- "$name" | sort -u > "$work_dir/some"
-    [ -s "$work_dir/some" ] || note "git has never known $path; check the name"
-    echo "$name" >> "$work_dir/names"
-    [ "${#follow[@]}" -eq 0 ] || cat "$work_dir/some" >> "$work_dir/names"
-    # First parent with -m, since a merge without conflicts is otherwise left out; HEAD for what is not on the main branch.
-    { git -C "$root" log ${follow[@]+"${follow[@]}"} -m --first-parent --format='%cs%x09%s' "$base" -- "$name"
-      git -C "$root" log ${follow[@]+"${follow[@]}"} --format='%cs%x09%s' -- "$name"; } |
-      perl -ne 'print "-\t$3\tmerged\t$1\t$2\n" if /^(\S+)\t(.*\(#(\d+)\))$/ || /^(\S+)\t(Merge pull request #(\d+) .*)$/' >> "$work_dir/found"
+    # GitHub names a file from the top of the repo, so find the real place of the nearest folder that exists.
+    folder=$path rest=''
+    while [ ! -d "$folder" ]; do rest=/$(basename "$folder")$rest; folder=$(dirname "$folder"); done
+    full=$(cd "$folder" && pwd -P)$rest
+    case "$full" in
+      "$root") name=. ;;
+      "$root"/*) name=${full#"$root"/} ;;
+      *) die "$path is outside $root" ;;
+    esac
+    : > "$work_dir/some"
+    [ -d "$full" ] || log --follow --name-only --format= -- "$name" > "$work_dir/some"
+    [ -s "$work_dir/some" ] || [ -n "$(log -1 --format=%h -- "$name")" ] || note "git has never known $path; check the name"
+    { echo "$name"; cat "$work_dir/some"; } | awk 'NF && !seen[$0]++' >> "$work_dir/names"
   done
+  while IFS= read -r name; do
+    # First parent with -m, since a merge without conflicts is otherwise left out; HEAD for what is not on the main branch.
+    { log -m --first-parent --format='%cs%x09%s' "$base" -- "$name"
+      log --format='%cs%x09%s' -- "$name"; } |
+      perl -ne 'print "-\t$3\tmerged\t$1\t$2\n" if /^(\S+)\t(.*\(#(\d+)\))$/ || /^(\S+)\t(Merge pull request #(\d+) .*)$/' >> "$work_dir/found"
+  done < "$work_dir/names"
   gh pr list --state closed --search "is:unmerged" --limit "$MAX_CLOSED" --json number,state,closedAt,title,files,changedFiles \
     -q ".[] | . as \$pull | (if .changedFiles > (.files | length) then \"\\(.number)\\tcut\" else empty end), (.files[].path as \$path | \$path + \"\\t-\\t\" + (\$pull | $row))" > "$work_dir/closed" 2> "$work_dir/error" || stop
   awk -F '\t' 'NR == FNR { wanted[$0]; next }
@@ -83,16 +84,19 @@ if [ "${#paths[@]}" -gt 0 ]; then
   note "a pull request merged by rebase carries no number in git; --search finds it"
 fi
 
-# Each once, the dropped ones first, then the newest.
-awk -F '\t' '!seen[$1, $2]++ { print ($3 ~ /^closed/ ? 0 : 1) "\t" $0 }' "$work_dir/found" | sort -t "$(printf '\t')" -k1,1n -k5,5r -k3,3nr | cut -f 2- > "$work_dir/pulls"
-count=$(grep -c . "$work_dir/pulls" || true)
+label() { if [ "$1" = - ]; then echo "#$2"; else echo "$1#$2"; fi; }
+# Each once: the dropped ones, the open ones, then the merged ones, the newest first.
+awk -F '\t' '!seen[$1, $2]++ { print ($3 ~ /^closed/ ? 0 : $3 == "open" ? 1 : 2) "\t" $0 }' "$work_dir/found" | sort -t "$(printf '\t')" -k1,1n -k5,5r -k3,3nr | cut -f 2- > "$work_dir/pulls"
+found_count=$(grep -c . "$work_dir/pulls" || true)
+count=$found_count
 head -n "$MAX_PULLS" "$work_dir/pulls" > "$work_dir/read"
 while IFS=$'\t' read -r repo number state date title; do
-  label="#$number"; [ "$repo" = - ] || label="$repo#$number"
+  label=$(label "$repo" "$number")
   where=$repo; [ "$repo" != - ] || where='{owner}/{repo}'
   if ! gh api "repos/$where/pulls/$number/commits" --paginate -q '.[] | "\(.commit.author.date[0:10]) \(.sha[0:10]) \(.commit.message | split("\n")[0])"' < /dev/null > "$work_dir/commits" 2> "$work_dir/error"; then
     grep -q 'HTTP 404' "$work_dir/error" || stop
     note "named in git but no pull request here: $label $title"
+    count=$((count - 1))
     continue
   fi
   printf '%s %s %s %s\n' "$label" "$state" "$date" "$title"
@@ -101,5 +105,5 @@ done < "$work_dir/read"
 
 [ "$count" -gt 0 ] || echo "no pull request found; try other words before you say nothing was tried"
 printf '\n%s pull requests, %s of them closed without a merge\n' "$count" "$(cut -f 3 "$work_dir/pulls" | grep -c '^closed' || true)"
-[ "$count" -le "$MAX_PULLS" ] || note "commits not read, use narrower words: $(tail -n +$((MAX_PULLS + 1)) "$work_dir/pulls" | cut -f 2 | sed 's/^/#/' | paste -sd ' ' -)"
+[ "$found_count" -le "$MAX_PULLS" ] || note "commits not read, use narrower words: $(tail -n +$((MAX_PULLS + 1)) "$work_dir/pulls" | while IFS=$'\t' read -r repo number _; do label "$repo" "$number"; done | paste -sd ' ' -)"
 cat "$work_dir/notes"
