@@ -20,7 +20,9 @@ Run it from the repo: the report names its commit. An address may hold a path or
   --playwright-from DIR    a folder that has Playwright, default here
   --max-time S             default 300; what was not reached by then is reported
 flows.json: {"watch": "<CSS selector of the part and what sits beside it>", "flows": [
-  {"name": "...", "path": "/orders/new", "ready": "<selector>", "steps": [<step>, ...], "actions": [<step>, ...]}]}
+  {"name": "...", "path": "/orders/new", "ready": "<selector>", "steps": [<step>, ...], "actions": [<step>, ...],
+   "ways": [[<step>, ...], ...]}]}
+ways: each way a person can get to the first step (a click, the Tab key, an icon, nothing); the steps run once after each.
 step: {"click"|"hover": "<selector>"}, {"type": "text"}, {"press": "Tab"}, {"wait": 500}, {"see": "<selector>"};
   with "fast": true the next step follows at once. These selectors are Playwright's.
   "see" says what should be right by then. It is the only thing that finds a fault both versions have.
@@ -193,7 +195,8 @@ const readPlan = (file) => {
 const plan = readPlan(positionals[0])
 if (!plan.watch || !plan.flows?.length) stop(`${positionals[0]} needs "watch" and "flows"`)
 if (plan.flows.some((flow) => !flow.name || typeof flow.path !== 'string')) stop('each flow needs a "name" and a "path"')
-for (const step of plan.flows.flatMap((flow) => [...(flow.steps ?? []), ...(flow.actions ?? [])])) {
+for (const { ways } of plan.flows) if (ways && !(ways.length && ways.every?.(Array.isArray))) stop('"ways" is a list of lists of steps')
+for (const step of plan.flows.flatMap((flow) => [...(flow.ways ?? []).flat(), ...(flow.steps ?? []), ...(flow.actions ?? [])])) {
   if (STEPS.filter((name) => step[name]).length !== 1) stop(`a step does one of ${STEPS.join(', ')}: ${JSON.stringify(step)}`)
 }
 const sizes = options.sizes.split(',').map((size) => size.split('x').map(Number))
@@ -338,7 +341,9 @@ try {
       const label = `${flow.name} ${size.join('x')}${options.dark ? ' dark' : ''}`
       const atRest = new Set()
       const add = (name, found) => problems.push(...found.map((text) => `${name}: ${text}`))
-      add(label, await compare(flow, size, flow.steps ?? [], false, atRest))
+      for (const [index, way] of (flow.ways ?? [[]]).entries()) {
+        add(flow.ways ? `${label} way ${index + 1}` : label, await compare(flow, size, [...way, ...(flow.steps ?? [])], false, atRest))
+      }
       for (let run = 0; flow.actions?.length && run < randomRuns; run++) {
         const random = makeRandom(firstSeed + run)
         const steps = Array.from({ length: 12 }, () => flow.actions[Math.floor(random() * flow.actions.length)])
