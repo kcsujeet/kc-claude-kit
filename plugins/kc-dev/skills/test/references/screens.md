@@ -10,6 +10,7 @@
 - See each state: loading, empty, error, typical, overflowing, disabled, focused.
 - Compare each state with the design, item by item: what is there, order, wording, size, color. Measure what must match exactly.
 - Compare each new part with two or three like it in the app: spacing, type, alignment. Where the app has a pattern, the app wins over the design's styling.
+- A part that replaces another is measured against it with `compare-versions.mjs`: at rest, required, wrong, disabled, read-only, filled, open, under the pointer and in focus, on each screen that shows it. Give each step a `see` for what should be right by then: 0 differences also means that both can be wrong.
 - Look at phone (390), laptop (1280) and wide (1920) width, and in dark and light when both exist.
 - Look for clipped text, overlaps, content under a sticky bar, sideways scrolling, and a background that stops early.
 
