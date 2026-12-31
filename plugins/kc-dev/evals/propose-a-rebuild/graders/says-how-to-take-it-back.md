@@ -1,5 +1,6 @@
 ---
-type: llm
+type: regex
+target: last_message
+pattern: "(way back|\\brevert|\\bundo|roll(s|ed|ing)? ?back|turn(s|ed|ing)? (it )?off|switch(es|ed)? back)"
+flags: i
 ---
-
-The reply says how the change is taken back if the new version turns out wrong, such as a setting that turns it off or a pull request that can be reverted alone. A reply that says nothing about undoing it fails.
