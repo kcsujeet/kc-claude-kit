@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: propose-a-rebuild
+description: A shop's photo saver quietly protects against five things. The proposal says for each how the new version keeps it, names what was not tried, and says how the change is taken back. The first is not scored, since Claude lists what the code does without the kit too.
+tags: [refactor, positive, lesson]
+context:
+  scaffold_script: setup.sh

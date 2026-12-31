@@ -25,8 +25,7 @@ description: "Takes a change you built to a pull request: reviews it once, fixes
 
 - What was wrong or missing, what changed, how to test it. A reader with no background understands the first two lines.
 - Say what could go wrong and how to undo it, when that is not obvious.
-- A change that touches many places gets a test report with screenshots of before and after, linked on the first line.
-- That report has more pictures than text, a light background in neutral colours, and headings that say what was fixed ("Enter picked the wrong row"), not the steps.
+- A refactor, or a change that touches many places, gets a test report, linked on the first line: `${CLAUDE_PLUGIN_ROOT}/skills/refactor/references/report.md`.
 - No "close", "fix" or "resolve" before a ticket number unless the merge should close it: the tracker ignores a "not".
 - Follow the repo's template, and `.claude/hand-off-checklist.md` when it has one.
 - Leave out the story of how it was made.

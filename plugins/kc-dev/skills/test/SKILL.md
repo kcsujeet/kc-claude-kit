@@ -12,9 +12,11 @@ Passing unit tests do not show that a person can use it. Run the real thing.
 1. Run `bash "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/list-uses.sh" --out <file>`: each changed file and what uses it. For each row pick the surfaces below that apply; a row that is not a screen is tried on each screen that shows it.
 2. Use realistic data: long names, empty lists, old records, a second user role.
 3. Try the normal path, then the ways it goes wrong.
-   - A row that says `compare with the other version`, or any part that takes another's place: measure it against the old one and what sits beside it, in every state and everywhere it is used, before you call it reviewed. For a screen, run `node "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/compare-versions.mjs" --help`. For the rest, give both the same input and compare all that comes out. The old one is a checklist, not the goal: for each difference say which one is better for the person using it, and fix in the new one what is wrong in both.
+   - A row that says `compare with the other version`, or any part that takes another's place: measure it against the old one and what sits beside it, in every state and everywhere it is used, before you call it reviewed. For a screen, run `node "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/compare-versions.mjs" --help`. For the rest, give both the same input and compare all that comes out. For each difference say which one is better for the person using it, and fix in the new one what is wrong in both.
 4. Keep a failure as you found it. Never adjust the data until it passes.
-5. Answer every row under the list, `3 tried: <what was seen>` or `3 not tried: <reason>`, then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/check-tried.sh" <file>`. Report what you did, what you saw and what you could not check. Use a visible browser only when the person asks to watch.
+   - Search for its kind everywhere at once, before you fix that one alone.
+5. Go again after a round that found something, in a different way, until a round finds nothing. Do it without being asked. Write each in `<file>.answers`: `round 1: 3 found: <how you looked>`.
+6. Answer every row under the list, which a new list clears, `3 tried: <what was seen>` or `3 not tried: <reason>`, then run `bash "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/check-tried.sh" <file>`. Report what you did, what you saw and what you could not check. Use a visible browser only when the person asks to watch.
 
 ## Screen
 
