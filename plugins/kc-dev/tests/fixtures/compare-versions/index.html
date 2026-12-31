@@ -22,6 +22,7 @@
   const hint = field.querySelector('.hint')
   let opens = 0
   if (faults.upload) hint.setAttribute('data-link', `${location.pathname.replace('index.html', '')}list`)
+  if (faults.crashing) setTimeout(() => { throw new Error('no sizes') })
   if (faults.tabbing) document.addEventListener('keydown', ({ key }) => { if (key === 'Tab') faults.typing = true })
   if (faults.polling) fetch('/slow')
   if (faults.extra) field.insertAdjacentHTML('beforeend', '<p>Pick a size</p>')

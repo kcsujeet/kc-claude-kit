@@ -195,9 +195,15 @@ const readPlan = (file) => {
 const plan = readPlan(positionals[0])
 if (!plan.watch || !plan.flows?.length) stop(`${positionals[0]} needs "watch" and "flows"`)
 if (plan.flows.some((flow) => !flow.name || typeof flow.path !== 'string')) stop('each flow needs a "name" and a "path"')
-for (const { ways } of plan.flows) if (ways && !(ways.length && ways.every?.(Array.isArray))) stop('"ways" is a list of lists of steps')
+const FLOW_KEYS = ['name', 'path', 'ready', 'ways', 'steps', 'actions']
+for (const flow of plan.flows) {
+  const unknown = Object.keys(flow).find((key) => !FLOW_KEYS.includes(key))
+  if (unknown) stop(`a flow has no "${unknown}", only ${FLOW_KEYS.join(', ')}`)
+  const { ways = [[]] } = flow
+  if (!Array.isArray(ways) || !ways.length || !ways.every(Array.isArray)) stop('"ways" is a list of lists of steps')
+}
 for (const step of plan.flows.flatMap((flow) => [...(flow.ways ?? []).flat(), ...(flow.steps ?? []), ...(flow.actions ?? [])])) {
-  if (STEPS.filter((name) => step[name]).length !== 1) stop(`a step does one of ${STEPS.join(', ')}: ${JSON.stringify(step)}`)
+  if (STEPS.filter((name) => step?.[name]).length !== 1) stop(`a step does one of ${STEPS.join(', ')}: ${JSON.stringify(step)}`)
 }
 const sizes = options.sizes.split(',').map((size) => size.split('x').map(Number))
 if (sizes.some(([width, height]) => !(width > 0 && height > 0))) stop('--sizes looks like 1400x1000,390x844')
@@ -317,7 +323,11 @@ const compare = async (flow, size, steps, isRandom, atRest) => {
       if (!before.isSettled || !after.isSettled) differences.push(`still loading or changing after 10 s on ${before.isSettled ? 'the new one' : after.isSettled ? 'the old one' : 'both'}`)
       for (const kind of ['errors', 'writes']) {
         const [one, other] = opened.map(({ seen }) => seen[kind].splice(0).join(' | '))
-        if (one !== other) differences.push(`${kind}: "${one}" -> "${other}"`)
+        const text = `${kind}: "${one}" -> "${other}"`
+        // What a page does each time it opens is named once too.
+        if (one === other || (!step && atRest.has(text))) continue
+        differences.push(text)
+        if (!step) atRest.add(text)
       }
       if (!differences.length) continue
       const shot = `D${problems.length + found.length + 1}`
@@ -362,7 +372,8 @@ const getCommit = () => {
     return 'unknown'
   }
 }
-const summary = `compared ${plan.flows.length} flows at ${sizes.length} sizes, ${stepCount} steps, ${watchedCount} elements watched: ${problems.length} differences
+const wayCount = plan.flows.reduce((count, { ways = [[]] }) => count + ways.length, 0)
+const summary = `compared ${plan.flows.length} flows in ${wayCount} ways at ${sizes.length} sizes, ${stepCount} steps, ${watchedCount} elements watched: ${problems.length} differences
 commit ${getCommit()}, old ${options.old}, new ${options.new}`
 fs.writeFileSync(report, `${[summary, ...problems.map((problem, index) => `D${index + 1} ${problem}`)].join('\n')}\n`)
 console.log(`${fs.readFileSync(report, 'utf8')}${report}\nThis shows where the two part, not that the old one was right. A fault both have is a fault of the new one.`)

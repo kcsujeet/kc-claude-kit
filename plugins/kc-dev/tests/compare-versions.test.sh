@@ -28,6 +28,7 @@ make_page cursor '' 'button { cursor: default }'
 make_page typing 'typing: true'
 make_page saving 'saving: true'
 make_page tabbing 'tabbing: true'
+make_page crashing 'crashing: true'
 make_page reopening 'reopening: true'
 make_page late 'late: true'
 make_page twice 'savingTwice: true'
@@ -76,6 +77,8 @@ write_flow opens .field '{ "click": "[aria-label=Open]" }, { "click": "[aria-lab
 write_flow click .field '{ "click": "[aria-label=Size]" }, { "type": "4" }'
 sed 's/"steps": \[{ "click": "\[aria-label=Size\]" }, /"ways": [[{ "click": "[aria-label=Size]" }], [{ "press": "Tab" }]], "steps": [/' "$work_dir/click.json" > "$work_dir/ways.json"
 sed 's/"steps"/"ways": [], "steps"/' "$work_dir/click.json" > "$work_dir/no-ways.json"
+for wrong in false null '[[null]]'; do sed "s/\"steps\"/\"ways\": $wrong, \"steps\"/" "$work_dir/click.json" > "$work_dir/ways-$wrong.json"; done
+sed 's/"ways"/"way"/' "$work_dir/ways.json" > "$work_dir/misspelled.json"
 write_flow total .field '{ "see": ".total" }'
 write_flow broken .field '{ "see": "[[x" }'
 write_flow wrong .field '{ "clik": "#save" }'
@@ -133,6 +136,7 @@ run see same see
 run one-way tabbing click
 run ways tabbing ways
 run ways-alike same ways
+run crashing crashing ways --random 0
 run held same held
 run sent same sent --allow-writes
 run reads saving slow --reads /orders
@@ -165,7 +169,8 @@ expect_contains "a fault both have is found by what should be seen" "see text=si
 expect_contains "a fault met only from the keyboard is missed by one way in" "0 differences" "$(said one-way)"
 expect_contains "and found when each way in is given" 'order 800x600 way 2: step 2, type 4: div#1 > p1: text "sizes from 4" -> "none"' "$(said ways)"
 expect_eq "the way that works is not blamed" 0 "$(grep -c " way 1:" "$work_dir/ways.said" || true)"
-expect_contains "equal versions differ in nothing whichever way" "0 differences" "$(said ways-alike)"
+expect_contains "equal versions differ in nothing whichever way" "in 2 ways at 1 sizes, 6 steps" "$(said ways-alike)"
+expect_eq "an error at each opening is named once" 1 "$(grep -c 'errors: "" -> "no sizes"' "$work_dir/crashing.said")"
 expect_contains "a save is answered 422" "0 differences" "$(said held)"
 expect_contains "or let through when asked" "0 differences" "$(said sent)"
 expect_contains "a request that only reads is not compared as a save" "0 differences" "$(said reads)"
@@ -193,6 +198,8 @@ expect_contains "so is a storage entry with no value" "looks like name=value" "$
 expect_contains "and comparing a version with itself" "nothing would be compared" "$(compare old save)"
 expect_contains "and random steps with no actions" 'needs a flow with "actions"' "$(compare same save --random 2)"
 expect_contains "and a broken pattern" "status 2" "$(compare same save --reads "(")"
+for wrong in false null '[[null]]'; do expect_contains "and ways that are $wrong" "status 2" "$(compare same "ways-$wrong")"; done
+expect_contains "and a misspelled key" 'a flow has no "way"' "$(compare same misspelled)"
 expect_contains "and an empty list of ways" "list of lists of steps" "$(compare same no-ways)"
 expect_contains "and a missing file" "status 2" "$(compare same missing)"
 
