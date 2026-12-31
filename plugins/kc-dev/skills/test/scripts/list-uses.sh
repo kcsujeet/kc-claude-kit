@@ -137,7 +137,7 @@ git -c core.quotePath=false ls-files --cached --others --exclude-standard |
   my $VERSION = qr/next|new|updated|rebuilt|old|legacy|v\d+/i;
   my %without_version;
   # A framework names these by the folder, where "new" is an address: orders/new/page.tsx.
-  my $ROUTE_FILE = qr/^(?:page|layout|route|loading|error|template|default|not-found)$/;
+  my $ROUTE_FILE = qr/^\+?(?:page|layout|route|loading|error|template|default|not-found)$/;
   sub drop_version {
     my ($path) = @_;
     my ($folder, $name, $ending) = $path =~ m{^(.*/)?([^/.]+)(\.\w+)$} or return "";

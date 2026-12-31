@@ -9,6 +9,7 @@ script=$(dirname "$tests_dir")/skills/test/scripts/compare-versions.mjs
 playwright_dir=${KC_VIDEO_PLAYWRIGHT:-$PWD}
 work_dir=$(mktemp -d)
 server_pid=""
+# shellcheck disable=SC2329 # the trap calls it
 cleanup() { [ -z "$server_pid" ] || { kill "$server_pid" && wait "$server_pid"; } 2> /dev/null || true; rm -rf "$work_dir"; }
 trap cleanup EXIT
 # shellcheck source=lib/assertions.sh
@@ -32,14 +33,20 @@ make_page twice 'savingTwice: true'
 make_page printing 'printing: true'
 make_page drawn 'upload: true' '.field { background: url(icon.png) }'
 make_page redrawn 'upload: true' '.field { background: url(icon.png) }'
+make_page polling 'polling: true'
+make_page extra 'extra: true'
+make_page flicker 'flicker: true'
 make_page loading 'loading: true'
 make_page icon '' '.field button::after { content: "x" }'
 make_page dark '' '@media (prefers-color-scheme: dark) { .field { width: 120px } }'
 make_page empty '' '</style><script>document.querySelectorAll(".field, #save").forEach((part) => part.remove())</script><style>'
 python3 -u -c '
-import functools, http.server, sys
+import functools, http.server, sys, time
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args): pass
+    def do_GET(self):
+        if self.path == "/slow": time.sleep(60)
+        super().do_GET()
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=sys.argv[1]))
 print(server.server_address[1])
 server.serve_forever()' "$work_dir/site" > "$work_dir/port" &
@@ -63,6 +70,10 @@ write_flow see .field '{ "type": "x" }, { "see": "text=sizes from x" }, { "click
 write_flow held .field '{ "click": "#save" }, { "see": "[data-answer=\"422\"]" }'
 write_flow sent .field '{ "click": "#save" }, { "see": "[data-answer=\"501\"]" }'
 write_flow state .field '{ "click": "input" }, { "type": "4" }, { "see": "text=none" }'
+write_flow between .field '{ "click": "#save" }, { "click": "[aria-label=Open]" }'
+write_flow opens .field '{ "click": "[aria-label=Open]" }, { "click": "[aria-label=Open]" }, { "click": "[aria-label=Open]" }'
+write_flow total .field '{ "see": ".total" }'
+write_flow broken .field '{ "see": "[[x" }'
 write_flow wrong .field '{ "clik": "#save" }'
 
 # compare <version> <flows> [<option>...]: its output, then its exit code.
@@ -123,6 +134,12 @@ old=drawn; run drawn redrawn save; unset old
 query='?version=2'; run query same save-query; unset query
 printf '{ "origins": [{ "origin": "%s", "localStorage": [{ "name": "flag", "value": "1" }] }] }' "$site" > "$work_dir/signed-in.json"
 run state same state --storage-state "$work_dir/signed-in.json"
+run between late between
+run extra extra slow
+run flicker flicker opens
+old=polling; run polling polling save --new-storage a=1; unset old
+run total same total
+run broken same broken
 run time same save-time --max-time 0
 old=empty; run empty empty save --new-storage a=1; unset old
 for pid in $pids; do wait "$pid"; done
@@ -145,6 +162,13 @@ expect_contains "a switch in storage is set for one version" 'type 4: div#1 > p1
 expect_contains "an upload and an image at another address do not differ" "0 differences" "$(said drawn)"
 expect_contains "a query that picks the version is kept" 'type 4: div#1 > p1: text' "$(said query)"
 expect_contains "both start from the storage state given" "0 differences" "$(said state)"
+expect_contains "a wrong answer that comes late belongs to its own step" 'step 1, click #save: div#1 > p1: text' "$(said between)"
+expect_contains "a part on one side only is named with its text" 'only in the new one, text "Pick a size"' "$(said extra)"
+expect_contains "and again when the text changes" 'only in the new one, text "Order lost"' "$(said extra)"
+expect_eq "a difference that comes back is named again" 2 "$(grep -c 'disabled "false" -> "true"' "$work_dir/flicker.said")"
+expect_contains "a request kept open is no difference" "0 differences" "$(said polling)"
+expect_contains "any visible match counts as seen" "0 differences" "$(said total)"
+expect_contains "a broken selector is not a page that is wrong" "failed on both" "$(said broken)"
 expect_contains "what the time did not reach is named" "not run, the time was up" "$(said time)"
 
 expect_contains "the report names its commit and addresses" "old $site/old/, new $site/same/" "$(cat "$work_dir/same-flows/report.txt")"
@@ -157,6 +181,7 @@ expect_eq "no old report or answer is left to pass for a new one" "no" "$([ -e "
 expect_contains "so is a storage entry with no value" "looks like name=value" "$(compare same save --new-storage flag)"
 expect_contains "and comparing a version with itself" "nothing would be compared" "$(compare old save)"
 expect_contains "and random steps with no actions" 'needs a flow with "actions"' "$(compare same save --random 2)"
+expect_contains "and a broken pattern" "status 2" "$(compare same save --reads "(")"
 expect_contains "and a missing file" "status 2" "$(compare same missing)"
 
 exit "$failures"

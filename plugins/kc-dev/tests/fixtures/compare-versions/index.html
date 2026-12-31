@@ -9,6 +9,7 @@
 <div class="field"><input aria-label="Size" /><button aria-label="Open">v</button><p class="hint"></p></div>
 <label class="field"><input type="checkbox" /> Gift</label>
 <button id="save">Save</button>
+<p class="total" hidden>Total</p><p class="total">Total</p>
 <form action="/orders" method="post" target="_blank"><button id="print" name="size" value="1">Print</button></form>
 <script>
   // What each fixture changes is set in its own file, so the pages stay alike.
@@ -20,9 +21,12 @@
   const input = field.querySelector('input')
   const hint = field.querySelector('.hint')
   let opens = 0
-  input.addEventListener('input', () => { hint.textContent = input.value === '4' && faults.typing ? 'none' : `sizes from ${input.value}` })
-  field.querySelector('button').addEventListener('click', () => { opens++; hint.textContent = faults.reopening && opens === 3 ? '' : 'S M L' })
-  const post = (body) => fetch('/orders', { method: 'POST', body }).then(({ status }) => { document.body.dataset.answer = status }).catch(() => {})
+  if (faults.upload) hint.setAttribute('data-link', `${location.pathname.replace('index.html', '')}list`)
+  if (faults.polling) fetch('/slow')
+  if (faults.extra) field.insertAdjacentHTML('beforeend', '<p>Pick a size</p>')
+  input.addEventListener('input', () => { if (faults.extra) field.lastElementChild.textContent = 'Order lost'; hint.textContent = input.value === '4' && faults.typing ? 'none' : `sizes from ${input.value}` })
+  field.querySelector('button').addEventListener('click', () => { opens++; if (faults.flicker) input.disabled = opens % 2 === 1; hint.textContent = faults.reopening && opens === 3 ? '' : 'S M L' })
+  const post = (body) => fetch(faults.upload ? 'orders' : '/orders', { method: 'POST', body }).then(({ status }) => { document.body.dataset.answer = status }).catch(() => {})
   document.querySelector('#save').addEventListener('click', () => {
     const upload = new FormData()
     upload.append('size', input.value)

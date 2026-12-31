@@ -24,7 +24,7 @@ flows.json: {"watch": "<CSS selector of the part and what sits beside it>", "flo
 step: {"click"|"hover": "<selector>"}, {"type": "text"}, {"press": "Tab"}, {"wait": 500}, {"see": "<selector>"};
   with "fast": true the next step follows at once. These selectors are Playwright's.
   "see" says what should be right by then. It is the only thing that finds a fault both versions have.
-Writes <dir>/report.txt: one line D<n> per difference, each named once, and a screenshot of both. Answer each under it,
+Writes <dir>/report.txt: one line D<n> per difference, named again only when it went away and came back, and a screenshot of both. Answer each under it,
 or in report.txt.answers: "D3 ok: <which one is better for the person using it, and why>". check-tried.sh reads it.
 Exits 0 when nothing differs, 1 when something does, 2 when it could not compare.`
 
@@ -82,10 +82,11 @@ const launchChrome = async (chromium) => {
 
 // Runs in the page: everything watched, down to each element's box, text, state and computed style.
 const measure = ([selector, address]) => {
+  const ownPath = new URL(address).pathname
   // These repeat the box.
   const REPEATED = /^(inline-size|block-size|width|height|perspective-origin|transform-origin)$/
   // React's generated ids, and the address of this version, differ without meaning anything.
-  const clean = (value) => value.replaceAll(address, 'ADDRESS/').replaceAll(location.origin, 'ADDRESS').replace(/:[rR][0-9a-z]+:|«[rR][0-9a-z]+»|_[rR]_[0-9a-z]+_/g, 'ID')
+  const clean = (value) => (ownPath !== '/' && value.startsWith(ownPath) ? `/${value.slice(ownPath.length)}` : value).replaceAll(address, 'ADDRESS/').replaceAll(location.origin, 'ADDRESS').replace(/:[rR][0-9a-z]+:|«[rR][0-9a-z]+»|_[rR]_[0-9a-z]+_/g, 'ID')
   const parts = {}
   const readStyle = (part, element, pseudo = '') => {
     const style = getComputedStyle(element, pseudo)
@@ -115,22 +116,29 @@ const measure = ([selector, address]) => {
 }
 
 // Waits until nothing is loading and nothing has changed for a while, so a slow answer is neither missed nor taken for a
-// difference. The last step waits longest: a save or a message may come a second later.
-const settle = async ({ page, seen, address }, isLast) => {
-  const quietTime = isLast ? 1500 : 400
+// difference. A save or a message may come a second later; only a random step on the way waits shorter, for speed.
+const settle = async ({ page, seen, address }, isShort) => {
+  const quietTime = isShort ? 400 : 1500
   const giveUpAt = Date.now() + 10000
   let last = ''
   let quietSince = Date.now()
+  let unchangedSince = Date.now()
   while (Date.now() < giveUpAt) {
     const parts = await page.evaluate(measure, [plan.watch, address])
     const now = JSON.stringify([parts, seen.writes.length])
+    if (now !== last) unchangedSince = Date.now()
     if (now !== last || seen.loading.size) quietSince = Date.now()
     if (Date.now() - quietSince >= quietTime) return { parts, isSettled: true }
     last = now
     await page.waitForTimeout(100)
   }
-  return { parts: await page.evaluate(measure, [plan.watch, address]), isSettled: false }
+  // A request kept open, such as one that waits for news, is not waited for again.
+  for (const request of seen.loading) seen.keptOpen.add(getPath(request))
+  seen.loading.clear()
+  return { parts: await page.evaluate(measure, [plan.watch, address]), isSettled: Date.now() - unchangedSince >= quietTime }
 }
+
+const getPath = (request) => new URL(request.url()).pathname
 
 const describe = (step) => Object.entries(step).filter(([key]) => key !== 'fast').map(([key, value]) => `${key} ${value}`).join(' ')
 
@@ -142,23 +150,24 @@ const act = async (page, step) => {
   else if (step.type) await page.keyboard.type(step.type)
   else if (step.press) await page.keyboard.press(step.press)
   else if (step.wait) await page.waitForTimeout(step.wait)
-  else await page.locator(step.see).first().waitFor({ timeout: 2000 })
+  else await page.locator(`${step.see} >> visible=true`).first().waitFor({ timeout: 2000 })
 }
 
-// Each difference once: one that stays would be repeated at every step.
+// Leaves out what the reading before had too: it would be repeated at every step. `current` is for the next reading.
 const listDifferences = (before, after, known) => {
   const differences = []
+  const current = new Set()
   for (const place of new Set([...Object.keys(before), ...Object.keys(after)])) {
     const [one, other] = [before[place], after[place]]
     const found = !one || !other
-      ? [`only in the ${one ? 'old' : 'new'} one`]
+      ? [`only in the ${one ? 'old' : 'new'} one, text "${(one ?? other).text.trim()}"`]
       : [...new Set([...Object.keys(one), ...Object.keys(other)])].filter((name) => one[name] !== other[name])
         .map((name) => `${name} "${one[name] ?? ''}" -> "${other[name] ?? ''}"`)
     const isNew = found.filter((text) => !known.has(`${place} ${text}`))
-    for (const text of isNew) known.add(`${place} ${text}`)
+    for (const text of found) current.add(`${place} ${text}`)
     if (isNew.length) differences.push(`${place}: ${isNew.join('; ')}`)
   }
-  return differences
+  return { differences, current }
 }
 
 const { values: options, positionals } = readOptions()
@@ -171,6 +180,7 @@ if (positionals.length !== 1 || !options.old || !options.new || !options.out) st
 const report = path.join(options.out, 'report.txt')
 fs.mkdirSync(options.out, { recursive: true })
 fs.rmSync(report, { force: true })
+for (const name of fs.readdirSync(options.out)) if (/^D\d+-(old|new)\.png$/.test(name)) fs.rmSync(path.join(options.out, name))
 if (fs.existsSync(`${report}.answers`)) fs.renameSync(`${report}.answers`, `${report}.answers.previous`)
 
 const readPlan = (file) => {
@@ -182,6 +192,7 @@ const readPlan = (file) => {
 }
 const plan = readPlan(positionals[0])
 if (!plan.watch || !plan.flows?.length) stop(`${positionals[0]} needs "watch" and "flows"`)
+if (plan.flows.some((flow) => !flow.name || typeof flow.path !== 'string')) stop('each flow needs a "name" and a "path"')
 for (const step of plan.flows.flatMap((flow) => [...(flow.steps ?? []), ...(flow.actions ?? [])])) {
   if (STEPS.filter((name) => step[name]).length !== 1) stop(`a step does one of ${STEPS.join(', ')}: ${JSON.stringify(step)}`)
 }
@@ -195,7 +206,14 @@ const versions = [
   { name: 'new', url: options.new, storage: options['new-storage'] }
 ]
 if (options.old === options.new && String(versions[0].storage) === String(versions[1].storage)) stop('both versions are the same address and storage: nothing would be compared')
-const reads = options.reads && new RegExp(options.reads)
+const readPattern = (text) => {
+  try {
+    return new RegExp(text)
+  } catch (error) {
+    return stop(`--reads: ${error.message}`)
+  }
+}
+const reads = options.reads && readPattern(options.reads)
 const deadline = Date.now() + maxTime * 1000
 const browser = await launchChrome(findChromium(options['playwright-from']))
 const problems = []
@@ -221,10 +239,11 @@ const open = async (version, flow, [width, height]) => {
     if (window !== window.top) return
     for (const entry of entries) localStorage.setItem(entry.slice(0, entry.indexOf('=')), entry.slice(entry.indexOf('=') + 1))
   }, version.storage)
-  const seen = { errors: [], writes: [], loading: new Set() }
+  const seen = { errors: [], writes: [], loading: new Set(), keptOpen: new Set() }
+  const address = getAddress(version, flow)
   // A path that starts with two underscores belongs to the development server, not the app.
-  const isOfDevServer = (request) => new URL(request.url()).pathname.startsWith('/__')
-  context.on('request', (request) => { if (!isOfDevServer(request) && ['fetch', 'xhr', 'script', 'stylesheet'].includes(request.resourceType())) seen.loading.add(request) })
+  const isOfDevServer = (request) => getPath(request).startsWith('/__')
+  context.on('request', (request) => { if (!isOfDevServer(request) && !seen.keptOpen.has(getPath(request)) && ['fetch', 'xhr', 'script', 'stylesheet'].includes(request.resourceType())) seen.loading.add(request) })
   for (const event of ['requestfinished', 'requestfailed']) context.on(event, (request) => seen.loading.delete(request))
   // On the context, so a tab the page opens is held back too.
   await context.route('**/*', (route) => {
@@ -232,14 +251,15 @@ const open = async (version, flow, [width, height]) => {
     if (isOfDevServer(request) || ['GET', 'HEAD', 'OPTIONS'].includes(request.method()) || reads?.test(request.url())) return route.continue()
     const boundary = /boundary=([^;]+)/.exec(request.headers()['content-type'] ?? '')?.[1]
     const body = request.postData() ?? ''
-    seen.writes.push(`${request.method()} ${new URL(request.url()).pathname} ${boundary ? body.replaceAll(boundary, 'BOUNDARY') : body}`)
+    const ownPath = new URL(address.base).pathname
+    const sentTo = getPath(request).startsWith(ownPath) ? `/${getPath(request).slice(ownPath.length)}` : getPath(request)
+    seen.writes.push(`${request.method()} ${sentTo} ${boundary ? body.replaceAll(boundary, 'BOUNDARY') : body}`)
     if (options['allow-writes']) return route.continue()
     const origin = request.headers().origin ?? '*'
     return route.fulfill({ status: 422, contentType: 'application/json', body: '{}', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' } })
   })
   const page = await context.newPage()
   page.on('pageerror', (error) => seen.errors.push(error.message))
-  const address = getAddress(version, flow)
   try {
     await page.goto(address.page)
     await page.locator(flow.ready ?? plan.watch).first().waitFor({ timeout: 10000 })
@@ -251,7 +271,8 @@ const open = async (version, flow, [width, height]) => {
 }
 
 // Returns what it found. Steps after one that failed are named, since nothing says how they compare.
-const compare = async (flow, size, steps, isRandom, known) => {
+const compare = async (flow, size, steps, isRandom, atRest) => {
+  let known = atRest
   const found = []
   const opened = []
   let done = 'opened'
@@ -275,19 +296,22 @@ const compare = async (flow, size, steps, isRandom, known) => {
         const failure = failures[0] || failures[1]
         const failedOn = failures[0] && failures[1] ? 'both' : `the ${failures[0] ? 'old' : 'new'} one only`
         // What should be right and is not: say so and go on.
-        if (failure && step.see) found.push(`${done}: not seen on ${failedOn}`)
+        if (failure && step.see && failures.every((text) => !text || /Timeout/.test(text))) found.push(`${done}: not seen on ${failedOn}`)
         // A random step may have nothing to click just now, which is only a difference when one version can.
         else if (failure && !(isRandom && failedOn === 'both')) return stopAt(index, `failed on ${failedOn}: ${failure}`)
         if (!failure) ranCount++
         if (step.fast && !isLast) continue
       }
       stepCount++
-      const [before, after] = await Promise.all(opened.map((version) => settle(version, isLast)))
+      const [before, after] = await Promise.all(opened.map((version) => settle(version, isRandom && step && !isLast)))
       const count = Object.keys(before.parts).length
       watchedCount = Math.max(watchedCount, count)
-      const differences = listDifferences(before.parts, after.parts, known)
+      const { differences, current } = listDifferences(before.parts, after.parts, known)
+      known = current
+      // What differs before any step is named once, not again in each random run.
+      if (!step && !isRandom) for (const text of current) atRest.add(text)
       if (!count && !Object.keys(after.parts).length) differences.push('nothing that "watch" names is on either one')
-      if (!before.isSettled || !after.isSettled) differences.push(`still loading or changing after 10 s on the ${before.isSettled ? 'new' : 'old'} one`)
+      if (!before.isSettled || !after.isSettled) differences.push(`still loading or changing after 10 s on ${before.isSettled ? 'the new one' : after.isSettled ? 'the old one' : 'both'}`)
       for (const kind of ['errors', 'writes']) {
         const [one, other] = opened.map(({ seen }) => seen[kind].splice(0).join(' | '))
         if (one !== other) differences.push(`${kind}: "${one}" -> "${other}"`)
@@ -312,13 +336,13 @@ try {
   for (const size of sizes) {
     for (const flow of plan.flows) {
       const label = `${flow.name} ${size.join('x')}${options.dark ? ' dark' : ''}`
-      const known = new Set()
+      const atRest = new Set()
       const add = (name, found) => problems.push(...found.map((text) => `${name}: ${text}`))
-      add(label, await compare(flow, size, flow.steps ?? [], false, known))
+      add(label, await compare(flow, size, flow.steps ?? [], false, atRest))
       for (let run = 0; flow.actions?.length && run < randomRuns; run++) {
         const random = makeRandom(firstSeed + run)
         const steps = Array.from({ length: 12 }, () => flow.actions[Math.floor(random() * flow.actions.length)])
-        add(`${label} seed ${firstSeed + run}`, await compare(flow, size, steps, true, known))
+        add(`${label} seed ${firstSeed + run}`, await compare(flow, size, steps, true, atRest))
       }
     }
   }

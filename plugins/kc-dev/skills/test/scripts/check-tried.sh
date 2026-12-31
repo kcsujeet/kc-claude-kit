@@ -53,8 +53,10 @@ perl -e '
     my @reports;
     while ($said =~ /(.*?report\.txt)/g) {
       my $piece = $1;
-      my ($report) = grep { -f $_ } map { substr($piece, $_) } grep { $_ == 0 || substr($piece, $_ - 1, 1) =~ /[\s,:(]/ } 0 .. length($piece) - 1;
-      push @reports, $report // do { report_problem("no such report: $piece"); () };
+      my ($report) = grep { -f $_ } map { substr($piece, $_) } grep { $_ == 0 || substr($piece, $_ - 1, 1) =~ /[\s,:(`"\x27]/ } 0 .. length($piece) - 1;
+      if (defined $report) { push @reports, $report; next }
+      my ($path) = $piece =~ /(\S*)$/;
+      report_problem("no such report: $path") if $path =~ m{/};
     }
     return @reports;
   }

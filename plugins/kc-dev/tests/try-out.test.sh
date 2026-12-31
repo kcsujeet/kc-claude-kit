@@ -234,7 +234,7 @@ expect_contains "a screen needs the report" "row 5 compares two versions" "$outp
 expect_eq "names alike by chance are passed over" "" "$(grep 'row 2' <<< "$output" || true)"
 mkdir "$work_dir/second run"
 sed 's/ 4 elements/ 0 elements/' "$report" > "$work_dir/second run/report.txt"
-printf '1,3,4 tried: opened each\n2 tried: gave both: 3 orders\n5 tried: %s and %s\n' "$report" "$work_dir/second run/report.txt" > "$answers"
+printf '1,3,4 tried: opened each\n2 tried: gave both: 3 orders\n5 tried: the report.txt files "%s" and %s\n' "$report" "$work_dir/second run/report.txt" > "$answers"
 output=$(run_tried)
 expect_contains "each report named is read, a space in its path too" "second run/report.txt watched nothing" "$output"
 expect_contains "with its own differences" "D1 is not explained" "$output"
@@ -243,6 +243,8 @@ expect_contains "a report of another commit is refused" "is of commit abc123" "$
 put src/NewField.tsx 'export const Field = 3'
 put app/orders/page.tsx 'export default 1'
 put app/orders/new/page.tsx 'export default 2'
+put app/orders/+page.svelte 'a'
+put app/orders/new/+page.svelte 'b'
 bash "$list" HEAD --out "$work_dir/rows" > /dev/null
 expect_eq "two new versions are each compared with the old one, and an address is no version" '  compare with the other version: src/order-list.ts
   compare with the other version: src/Field.tsx
