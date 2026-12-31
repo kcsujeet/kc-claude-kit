@@ -11,11 +11,12 @@
 #   4 tried: /tmp/compare/report.txt        what compare-versions.mjs wrote for this commit, with each difference explained
 #   4 tried: gave both: <input>, <result>   only when neither file is a screen's
 #   4 tried: not a version of it: <reason>  when the names are alike by chance
-# The rounds of trying stand there too, each done another way, until one finds nothing:
+# The rounds of trying stand in <file>.answers, which a new list leaves alone, each done another way, until one finds nothing:
 #   round 1: 3 found: walked each screen by hand
 #   round 2: 0 found: 2,000 random keys and clicks
-# A list with a row to compare two versions also names the report people read:
+# A list with a row to compare two versions also names the report people read, and the way back when it goes wrong:
 #   report: <link>                          or `report: in the pull request: <why a table is enough>`
+#   way back: <the switch that turns it off, or how the pull request is taken back and why it needs no switch>
 # Prints one line per problem, then `<n> tried, <m> not tried` and each reason a row was not tried, which the person is
 # shown. Only when every row was tried does it record the try-out of the changed files for the list's commit and branch,
 # so the pull request block lets the pull request through. Run it from the repo. Exits 0 then, 1 when not, 2 on a usage
@@ -34,7 +35,7 @@ perl -e '
   my $MAX_ROWS = 10; # more rows than this were not each looked at
   my (%row, %answer, %said, $problems);
   my $head = "";
-  my (@rounds, $report_link);
+  my (@rounds, $report_link, $way_back);
   sub report_problem { print "$_[0]\n"; $problems++ }
   for my $path (grep { defined } $list, $answers) {
     open(my $file, "<", $path) or die "cannot read $path\n";
@@ -43,7 +44,7 @@ perl -e '
       if ($path eq $list && $line =~ /^\[(\d+)\] (.*)/) { $row{$1} = $2; next }
       if ($path eq $list && $line =~ /^head (\w+)/) { $head = $1; next }
       next if $line =~ /^\s*$/;
-      if ($line =~ /^\s*round (\d+): (\d+) found:\s*(.*?)\s*$/) {
+      if ($line =~ /^\s*(?:-\s*)?round (\d+): *(\d+) found:\s*(.*?)[\s.;!]*$/i) {
         my ($number, $found, $how) = ($1, $2, $3);
         report_problem("round $number says nothing of how it was done") if $how eq "";
         report_problem("round $number comes after " . (@rounds ? "round $rounds[-1][0]" : "no other") . "; number them in turn") if $number != @rounds + 1;
@@ -51,6 +52,8 @@ perl -e '
         push @rounds, [$number, $found, $how];
         next;
       }
+      if ($line =~ /^\s*(?:-\s*)?round/i) { report_problem("cannot read \"$line\"; write \"round 1: 3 found: <how you looked>\", with a number"); next }
+      if ($line =~ /^\s*way back:\s*(.*?)\s*$/) { $way_back = $1; next }
       if ($line =~ /^\s*report:\s*(.*?)\s*$/) { $report_link = $1; next }
       my ($numbers, $kind, $text) = $line =~ /^\s*(\d+(?:[\s,-]+\d+)*)\s+(tried|not tried):\s*(.*?)\s*$/;
       if (!defined $numbers) { report_problem("cannot read \"$line\"; write \"3 tried: <what was seen>\" or \"3 not tried: <reason>\""); next }
@@ -103,10 +106,11 @@ perl -e '
     check_comparison($number, $answer{$number}[1]) if ($row{$number} // "") =~ /^\s+compare with/ && $answer{$number}[0] eq "tried";
   }
   for my $number (sort { $a <=> $b } keys %answer) { report_problem("there is no row $number") unless exists $row{$number} }
-  if (!@rounds) { report_problem("no round is written down; add \"round 1: <n> found: <how you looked>\"") }
-  elsif ($rounds[-1][1] > 0) { report_problem("round $rounds[-1][0] found $rounds[-1][1]; go again in a different way, until a round finds nothing") }
+  if (%row && !@rounds) { report_problem("no round is written down; add \"round 1: <n> found: <how you looked>\"") }
+  if (@rounds && $rounds[-1][1] > 0) { report_problem("round $rounds[-1][0] found $rounds[-1][1]; go again in a different way, until a round finds nothing") }
   if (grep { $row{$_} =~ /^\s+compare with/ && ($answer{$_}[1] // "") !~ /^not a version of it:/ } keys %row) {
     report_problem("a part replaces another: add \"report: <link>\", or \"report: in the pull request: <why a table is enough>\"") unless ($report_link // "") =~ m{^https?://\S+|^in the pull request: *\S};
+    report_problem("a part replaces another: add \"way back: <the switch that turns it off, or how it is taken back and why it needs none>\"") if ($way_back // "") eq "";
   }
   my ($tried, @skipped) = (0);
   for my $number (sort { $a <=> $b } keys %row) {

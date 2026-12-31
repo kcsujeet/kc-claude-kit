@@ -90,8 +90,9 @@ expect_eq "no file to write is a usage error" 2 "$status"
 
 # The rounds and the report stand under the list; a test about them sets its own.
 run_tried() {
-  grep -q '^round' "$work_dir/rows" || printf '%s\n' "${rounds-round 1: 0 found: by hand
-report: https://reports.example.test/1}" >> "$work_dir/rows"
+  grep -qiE '^(- )?round' "$work_dir/rows" || printf '%s\n' "${rounds-round 1: 0 found: by hand
+report: https://reports.example.test/1
+way back: the new-price setting}" >> "$work_dir/rows"
   local output status=0; output=$(bash "$tried" "$work_dir/rows" 2>&1) || status=$?; printf '%s\nstatus %s' "$output" "$status"
 }
 record=$repo/.git/kc-dev/tried
@@ -141,13 +142,16 @@ printf '1-10 tried: under the list\n11-17 tried: and the rest\n' >> "$work_dir/r
 expect_contains "answers under the list count" "17 tried, 0 not tried" "$(run_tried)"
 
 # try_rounds <line>...: the list with only these rounds under it.
-try_rounds() { sed -i.bak -E '/^(round|report)/d' "$work_dir/rows"; rounds=$(printf '%s\n' "$@") run_tried; }
+try_rounds() { sed -i.bak -E '/^(- )?(round|report|way back)/Id' "$work_dir/rows"; rounds=$(printf '%s\n' "$@") run_tried; }
 expect_contains "no round at all is refused" "no round is written down" "$(try_rounds '')"
 expect_contains "a last round that found something is refused" "round 1 found 14; go again in a different way" "$(try_rounds 'round 1: 14 found: by hand')"
 expect_contains "one more that finds nothing passes" "status 0" "$(try_rounds 'round 1: 14 found: by hand' 'round 2: 0 found: random keys')"
 expect_contains "the same way twice is refused" "round 2 was done as another round was" "$(try_rounds 'round 1: 14 found: By hand' 'round 2: 0 found: by hand')"
 expect_contains "a round with no way is refused" "round 1 says nothing of how" "$(try_rounds 'round 1: 0 found:')"
 expect_contains "a round left out is named" "round 3 comes after round 1" "$(try_rounds 'round 1: 2 found: by hand' 'round 3: 0 found: random keys')"
+expect_contains "a full stop does not make it another way" "round 2 was done as another round was" "$(try_rounds 'round 1: 14 found: by hand' 'round 2: 0 found: by hand.')"
+expect_contains "a capital and a bullet are read" "status 0" "$(try_rounds '- Round 1: 0 found: by hand')"
+expect_contains "a round with no number is told how to say it" 'write "round 1: 3 found' "$(try_rounds 'round 1: none found: by hand')"
 expect_contains "a list with nothing to compare needs no report" "status 0" "$(try_rounds 'round 1: 0 found: by hand')"
 
 # What counts as code, here and in the pull request block.
@@ -244,8 +248,9 @@ printf 'D1 ok: agreed narrower\nD2 ok: the old one was wrong\n' > "$report.answe
 printf '1,3,4 tried: opened each\n2 tried: gave both: 3 orders, the same list\n5 tried: %s\n' "$report" > "$answers"
 expect_contains "with every difference explained it passes" "status 0" "$(run_tried)"
 expect_contains "a replacement needs a report people can read" "a part replaces another" "$(try_rounds 'round 1: 0 found: by hand')"
-expect_contains "an empty link is none" "a part replaces another" "$(try_rounds 'round 1: 0 found: by hand' 'report: soon')"
-expect_contains "a small one can stand in the pull request" "status 0" "$(try_rounds 'round 1: 0 found: by hand' 'report: in the pull request: one function')"
+expect_contains "an empty link is none" "a part replaces another" "$(try_rounds 'round 1: 0 found: by hand' 'report: soon' 'way back: a setting')"
+expect_contains "a small one can stand in the pull request" "status 0" "$(try_rounds 'round 1: 0 found: by hand' 'report: in the pull request: one function' 'way back: revert it, only one page uses it')"
+expect_contains "with no way back it is refused" 'add "way back:' "$(try_rounds 'round 1: 0 found: by hand' 'report: https://reports.example.test/1')"
 printf '1,3,4 tried: opened each\n2 tried: not a version of it: lists other things\n5 tried: gave both: a name\n' > "$answers"
 output=$(run_tried)
 expect_contains "a screen needs the report" "row 5 compares two versions" "$output"

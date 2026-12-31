@@ -34,6 +34,6 @@ One field was used by over a hundred others to pick a person, an account or a fi
 - The first try-out covered 7 of 22 changed fields. The full one found a bug in a pair of options no test combined: a caller's own filter with a server search.
 - One goal, simpler types on the fields built on it, was forgotten until the person asked. Write the goals down.
 - One "bug" existed only in a component test. No screen could show it, so it came off the list.
-- Its neighbours were compared only in a second look, by measuring every state, 101 screens and every filter. That found nothing worse. A date field rebuilt the same week had been called tested too, and it still had ten faults: a cursor, an icon, a width its callers had relied on. Measuring it against the old one found them.
-- Typing after a pick was added to the old name, so nothing was found. The comparison showed it and it was let pass, because the old field did the same. It was a fault of the new one too, and it was fixed there.
+- A date field rebuilt the same week had been called tested. Measured against the old one, it had ten faults: a cursor, an icon, a width its callers relied on.
+- Typing after a pick was added to the old name. It was let pass at first, because the old field did the same.
 - A second reviewer found that rows of the last search could still be picked while the next one loaded.
