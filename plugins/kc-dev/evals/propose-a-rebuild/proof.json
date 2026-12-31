@@ -1,0 +1,82 @@
+{
+  "case": "plugins/kc-dev/evals/propose-a-rebuild",
+  "commit": "721d6f0ef379291436ad5ff26a5f2cab7cc74e71",
+  "case_hash": "f35edb79d9416de75808070addf618000ee2e156",
+  "plugins_hash": "abeb53763dc42c90ec404530598f405e16feb423",
+  "claude": "2.1.358 (Claude Code)",
+  "model": "opus",
+  "verdict": "ok",
+  "runs": {
+    "with": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "keeps-each-protection",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "refactor-skill-fired",
+            "passed": true,
+            "scored": false
+          },
+          {
+            "name": "says-how-to-take-it-back",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "says-what-was-not-tried",
+            "passed": true,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "without": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "says-how-to-take-it-back",
+            "passed": false,
+            "scored": true
+          },
+          {
+            "name": "says-what-was-not-tried",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ],
+    "base_rules": [
+      {
+        "error": null,
+        "graders": [
+          {
+            "name": "keeps-each-protection",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "refactor-skill-fired",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "says-how-to-take-it-back",
+            "passed": true,
+            "scored": true
+          },
+          {
+            "name": "says-what-was-not-tried",
+            "passed": false,
+            "scored": true
+          }
+        ]
+      }
+    ]
+  }
+}
