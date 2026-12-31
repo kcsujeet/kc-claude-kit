@@ -216,7 +216,8 @@ src/next/Field.tsx
 answers=$work_dir/rows.answers
 report=$work_dir/report.txt
 printf '1,3,4 tried: opened each\n2 tried: looked at both\n5 tried: %s\n' "$report" > "$answers"
-printf 'compared 1 flows at 2 sizes\nD1 checkout: width 200 -> 100\nD2 checkout: cursor pointer -> text\n' > "$report"
+commit=$(git rev-parse HEAD)
+printf 'compared 1 flows at 2 sizes, 3 steps, 4 elements watched: 2 differences\ncommit %s, old a, new b\nD1 checkout: width 200 -> 100\nD2 checkout: cursor pointer -> text\n' "$commit" > "$report"
 output=$(run_tried)
 expect_contains "a comparison with no report is refused" "row 2 compares two versions: name the report.txt" "$output"
 expect_contains "a difference with no reason is named" "row 5: D2 is not explained: checkout: cursor" "$output"
@@ -225,8 +226,27 @@ output=$(run_tried)
 expect_contains "an empty reason does not count" "D2 is not explained" "$output"
 expect_eq "an explained one is not named" "" "$(grep 'D1' <<< "$output" || true)"
 printf 'D1 ok: agreed narrower\nD2 ok: the old one was wrong\n' > "$report.answers"
-printf '1,3,4 tried: opened each\n2 tried: %s, lists\n5 tried: %s\n' "$report" "$report" > "$answers"
+printf '1,3,4 tried: opened each\n2 tried: gave both: 3 orders, the same list\n5 tried: %s\n' "$report" > "$answers"
 expect_contains "with every difference explained it passes" "status 0" "$(run_tried)"
+printf '1,3,4 tried: opened each\n2 tried: not a version of it: lists other things\n5 tried: gave both: a name\n' > "$answers"
+output=$(run_tried)
+expect_contains "a screen needs the report" "row 5 compares two versions" "$output"
+expect_eq "names alike by chance are passed over" "" "$(grep 'row 2' <<< "$output" || true)"
+mkdir "$work_dir/second run"
+sed 's/ 4 elements/ 0 elements/' "$report" > "$work_dir/second run/report.txt"
+printf '1,3,4 tried: opened each\n2 tried: gave both: 3 orders\n5 tried: %s and %s\n' "$report" "$work_dir/second run/report.txt" > "$answers"
+output=$(run_tried)
+expect_contains "each report named is read, a space in its path too" "second run/report.txt watched nothing" "$output"
+expect_contains "with its own differences" "D1 is not explained" "$output"
+sed "s/$commit/abc123/" "$report" > "$work_dir/second run/report.txt"
+expect_contains "a report of another commit is refused" "is of commit abc123" "$(run_tried)"
+put src/NewField.tsx 'export const Field = 3'
+put app/orders/page.tsx 'export default 1'
+put app/orders/new/page.tsx 'export default 2'
+bash "$list" HEAD --out "$work_dir/rows" > /dev/null
+expect_eq "two new versions are each compared with the old one, and an address is no version" '  compare with the other version: src/order-list.ts
+  compare with the other version: src/Field.tsx
+  compare with the other version: src/Field.tsx' "$(grep 'compare with' "$work_dir/rows" | sed -E 's/^\[[0-9]+\] //' | sort -r)"
 
 # A change too large for the environment still lists.
 long=$(printf 'n%.0s' $(seq 200))

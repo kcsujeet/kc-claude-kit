@@ -136,20 +136,24 @@ git -c core.quotePath=false ls-files --cached --others --exclude-standard |
   # The version a changed file is made to replace: the same name and folder, once a word such as "next" or "new" is off.
   my $VERSION = qr/next|new|updated|rebuilt|old|legacy|v\d+/i;
   my %without_version;
+  # A framework names these by the folder, where "new" is an address: orders/new/page.tsx.
+  my $ROUTE_FILE = qr/^(?:page|layout|route|loading|error|template|default|not-found)$/;
   sub drop_version {
     my ($path) = @_;
     my ($folder, $name, $ending) = $path =~ m{^(.*/)?([^/.]+)(\.\w+)$} or return "";
-    return "" if $name eq "index";
+    return "" if $name eq "index" || $name =~ $ROUTE_FILE;
     $folder = join "/", grep { !/^(?:$VERSION)$/ } split m{/}, $folder // "";
     # The word stands alone: NewField and new-field, not Newsletter.
     $name =~ s/^(?:$VERSION)(?=[A-Z])|^(?:$VERSION)[-_]|[-_](?:$VERSION)$|(?<=[a-z])(?:Next|New|Updated|Rebuilt|Old|Legacy|V\d+)$//;
-    return "$folder/$name$ending";
+    return $folder eq "" ? "$name$ending" : "$folder/$name$ending";
   }
+  # The one with no such word when there is one: two new versions are each compared with it, not with each other.
   sub find_other_version {
     my ($path) = @_;
     if (!%without_version) { push @{ $without_version{ drop_version($_) } }, $_ for @files }
     my $bare = drop_version($path);
     return if $bare eq "";
+    return $bare if $exists{$bare} && $bare ne $path;
     return (grep { $_ ne $path } @{ $without_version{$bare} })[0];
   }
 
@@ -202,7 +206,7 @@ git -c core.quotePath=false ls-files --cached --others --exclude-standard |
   for my $path (@changed) {
     printf "[%d] %s\n", ++$number, $path;
     my $other = find_other_version($path);
-    if (defined $other && !$is_compared{ drop_version($path) }++) { printf "[%d]   compare with the other version: %s\n", ++$number, $other }
+    if (defined $other && !$is_compared{ join "\0", sort $path, $other }++) { printf "[%d]   compare with the other version: %s\n", ++$number, $other }
     my @users;
     if ($path =~ $JS) { read_imports(); @users = find_importers($path, { $path => 1 }) }
     else { @users = find_namers($path) }

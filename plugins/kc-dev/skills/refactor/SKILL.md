@@ -18,6 +18,8 @@ The new version is better in every way, or it does not replace the old one. Wors
    - Only what someone uses today, unless the person says more is coming.
 5. **Fix the cause.** Keep each fact in one place. Remove before you add.
 6. **Keep what works.** Each past bug and each behaviour an old fix put there gets a test before the rewrite. Run old and new side by side with the same input, everywhere it is used, and explain each difference: a bug fixed, or a bug made. Compare all that comes out, part by part: what people see down to an icon or a gap, answers to other systems, stored rows, messages sent.
+   - The old one is a checklist, not the goal. Comparing shows what got lost or broken. For each difference ask which one is better for the person using it: bring back what the old one did well, and leave its faults behind.
+   - Alike is not yet right. Judge each thing both do as if it were new, and fix a fault they share in the new one.
    - Measure, do not look: `kc-dev:test` has a script that does the same steps on both versions of a screen and prints each difference. Looking at the new one alone shows what it does, never what it lost.
    - Look for what the old one did unasked: a default its callers never set, such as a width, an icon, a limit or an order.
    - Compare it with its neighbours too. A part can match the old one and still stand out beside the others.
@@ -57,7 +59,8 @@ The new version is better in every way, or it does not replace the old one. Wors
 ## Ready to replace the old one
 
 - [ ] Every goal is ticked or named as not done.
-- [ ] Every user of it was measured, old against new, in every state, and each difference is explained. Until then it is not called reviewed or tested.
+- [ ] Every user of it was measured, old against new, in every state, and each difference is explained by which one is better for the person using it. Until then it is not called reviewed or tested.
+- [ ] No fault of the old one came along because both had it.
 - [ ] It is not worse in anything: behaviour, speed, size, accessibility, error messages, ease of use.
 - [ ] It has fewer parts, or the reason it has more is written down.
 - [ ] The person can see the proof: what was compared, what was fixed, what was not reached.

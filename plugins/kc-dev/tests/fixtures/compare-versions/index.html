@@ -9,14 +9,25 @@
 <div class="field"><input aria-label="Size" /><button aria-label="Open">v</button><p class="hint"></p></div>
 <label class="field"><input type="checkbox" /> Gift</label>
 <button id="save">Save</button>
+<form action="/orders" method="post" target="_blank"><button id="print" name="size" value="1">Print</button></form>
 <script>
   // What each fixture changes is set in its own file, so the pages stay alike.
   const faults = window.faults ?? {}
+  if (localStorage.getItem('flag') === '1' || new URLSearchParams(location.search).get('version') === '2') faults.typing = true
+  if (faults.printing) document.querySelector('#print').value = '2'
+  if (faults.loading) setInterval(() => { document.querySelector('.hint').textContent = Date.now() }, 50)
   const field = document.querySelector('.field')
   const input = field.querySelector('input')
   const hint = field.querySelector('.hint')
   let opens = 0
   input.addEventListener('input', () => { hint.textContent = input.value === '4' && faults.typing ? 'none' : `sizes from ${input.value}` })
   field.querySelector('button').addEventListener('click', () => { opens++; hint.textContent = faults.reopening && opens === 3 ? '' : 'S M L' })
-  document.querySelector('#save').addEventListener('click', () => fetch('/orders', { method: 'POST', body: JSON.stringify({ size: faults.saving ? '' : input.value }) }).catch(() => {}))
+  const post = (body) => fetch('/orders', { method: 'POST', body }).then(({ status }) => { document.body.dataset.answer = status }).catch(() => {})
+  document.querySelector('#save').addEventListener('click', () => {
+    const upload = new FormData()
+    upload.append('size', input.value)
+    post(faults.upload ? upload : JSON.stringify({ size: faults.saving ? '' : input.value }))
+    if (faults.late) setTimeout(() => { hint.textContent = 'sold out' }, 900)
+    if (faults.savingTwice) setTimeout(() => post('again'), 1100)
+  })
 </script>

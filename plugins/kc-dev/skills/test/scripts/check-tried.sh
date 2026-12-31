@@ -6,8 +6,11 @@
 #              3 tried: the total updates after removing a line
 #              5-9 tried: opened each, saved, read the row again
 #              12 not tried: needs a card terminal
-# One `tried` answer covers at most 10 rows, and no two say the same. A row that says to compare two versions is tried by
-# naming the report compare-versions.mjs wrote (`4 tried: /tmp/compare/report.txt`), with each difference in it explained.
+# One `tried` answer covers at most 10 rows, and no two say the same. A row that says to compare two versions
+# is tried with one of:
+#   4 tried: /tmp/compare/report.txt        what compare-versions.mjs wrote for this commit, with each difference explained
+#   4 tried: gave both: <input>, <result>   only when neither file is a screen's
+#   4 tried: not a version of it: <reason>  when the names are alike by chance
 # Prints one line per problem, then `<n> tried, <m> not tried` and each reason a row was not tried, which the person is
 # shown. Only when every row was tried does it record the try-out of the changed files for the list's commit and branch,
 # so the pull request block lets the pull request through. Run it from the repo. Exits 0 then, 1 when not, 2 on a usage
@@ -25,13 +28,15 @@ perl -e '
   my ($list, $answers) = @ARGV;
   my $MAX_ROWS = 10; # more rows than this were not each looked at
   my (%row, %answer, %said, $problems);
+  my $head = "";
   sub report_problem { print "$_[0]\n"; $problems++ }
   for my $path (grep { defined } $list, $answers) {
     open(my $file, "<", $path) or die "cannot read $path\n";
     while (my $line = <$file>) {
       chomp $line;
       if ($path eq $list && $line =~ /^\[(\d+)\] (.*)/) { $row{$1} = $2; next }
-      next if $line =~ /^\s*$/ || $path eq $list && $line =~ /^head /;
+      if ($path eq $list && $line =~ /^head (\w+)/) { $head = $1; next }
+      next if $line =~ /^\s*$/;
       my ($numbers, $kind, $text) = $line =~ /^\s*(\d+(?:[\s,-]+\d+)*)\s+(tried|not tried):\s*(.*?)\s*$/;
       if (!defined $numbers) { report_problem("cannot read \"$line\"; write \"3 tried: <what was seen>\" or \"3 not tried: <reason>\""); next }
       if ($text eq "") { report_problem("\"$line\" says nothing; write what was seen, or why it was not tried"); next }
@@ -42,22 +47,40 @@ perl -e '
       report_problem("\"$text\" answers two lines; say what was seen for each") if $said{$text}++;
     }
   }
+  # Each report an answer names. A path may hold spaces, so it starts at the first place that makes a file.
+  sub find_reports {
+    my ($said) = @_;
+    my @reports;
+    while ($said =~ /(.*?report\.txt)/g) {
+      my $piece = $1;
+      my ($report) = grep { -f $_ } map { substr($piece, $_) } grep { $_ == 0 || substr($piece, $_ - 1, 1) =~ /[\s,:(]/ } 0 .. length($piece) - 1;
+      push @reports, $report // do { report_problem("no such report: $piece"); () };
+    }
+    return @reports;
+  }
   # A difference is explained under the report, or in <report>.answers, as "D3 ok: <reason>".
   sub check_comparison {
     my ($number, $said) = @_;
-    my ($report) = grep { -f $_ } $said =~ m{(\S*report\.txt)}g;
-    if (!defined $report) { report_problem("row $number compares two versions: name the report.txt that compare-versions.mjs wrote"); return }
-    my (%difference, %is_explained, $is_whole);
-    for my $path (grep { -f $_ } $report, "$report.answers") {
-      open(my $file, "<", $path) or die "cannot read $path\n";
-      while (<$file>) {
-        if (/^compared \d+ flows/) { $is_whole = 1 }
-        elsif (/^D(\d+) ok:\s*\S/) { $is_explained{$1} = 1 }
-        elsif (/^D(\d+) (.*)/) { $difference{$1} = $2 }
+    return if $said =~ /^not a version of it: *\S/;
+    return if $said =~ /^gave both: *\S/ && $row{$number} !~ /\.(?:[jt]sx|vue|svelte|html?|erb|haml|slim|s?css)$/;
+    my @reports = find_reports($said);
+    if (!@reports) { report_problem("row $number compares two versions: name the report.txt that compare-versions.mjs wrote"); return }
+    for my $report (@reports) {
+      my (%difference, %is_explained, $watched, $commit);
+      for my $path (grep { -f $_ } $report, "$report.answers") {
+        open(my $file, "<", $path) or die "cannot read $path\n";
+        while (<$file>) {
+          if (/^compared \d+ flows.* (\d+) elements watched/) { $watched = $1 }
+          elsif (/^commit (\w+), old /) { $commit = $1 }
+          elsif (/^D(\d+) ok:\s*\S/) { $is_explained{$1} = 1 }
+          elsif (/^D(\d+) (.*)/) { $difference{$1} = $2 }
+        }
       }
+      if (!defined $watched || !defined $commit) { report_problem("$report is not a report of compare-versions.mjs"); next }
+      report_problem("$report watched nothing") unless $watched;
+      report_problem("$report is of commit $commit, not of the list\x27s: compare again") if $commit ne $head;
+      for (sort { $a <=> $b } keys %difference) { report_problem("row $number: D$_ is not explained: " . substr($difference{$_}, 0, 200)) unless $is_explained{$_} }
     }
-    report_problem("$report is not a report of compare-versions.mjs") unless $is_whole;
-    for (sort { $a <=> $b } keys %difference) { report_problem("row $number: D$_ is not explained: " . substr($difference{$_}, 0, 200)) unless $is_explained{$_} }
   }
   for my $number (sort { $a <=> $b } keys %answer) {
     check_comparison($number, $answer{$number}[1]) if ($row{$number} // "") =~ /^\s+compare with/ && $answer{$number}[0] eq "tried";
